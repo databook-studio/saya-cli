@@ -95,6 +95,7 @@ check "no manifest entry writes nothing" empty_home "$HOME_DIR"
 # Archive that escapes the extraction directory is refused.
 RELEASE=slip run_install slip Linux x86_64
 check "path traversal refuses" [ "$RC" -ne 0 ]
+check "path traversal is named as unsafe" contains "$OUT" "unsafe paths"
 check "path traversal writes nothing" empty_home "$HOME_DIR"
 check "path traversal escapes nowhere" sh -c "[ ! -e '$WORK/escaped-by-archive' ]"
 
