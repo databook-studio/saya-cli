@@ -23,6 +23,10 @@ mod tests;
 mod ignored_override_tests;
 
 #[cfg(test)]
+#[path = "doctor/host_commands_tests.rs"]
+mod host_commands_tests;
+
+#[cfg(test)]
 #[path = "doctor/tools_deprecation_tests.rs"]
 mod tools_deprecation_tests;
 
@@ -59,6 +63,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
     lines.extend(tools_deprecation_lines(
         runtime.resolved.tools.deprecation_notes(),
     ));
+    lines.extend(host_commands_lines(&runtime.resolved.host_commands));
     let secret_report = secret_lines(runtime);
     let selected_unresolved = secret_report.selected_unresolved;
     lines.extend(secret_report.lines);
@@ -162,6 +167,14 @@ fn tools_deprecation_lines(notes: &[String]) -> Vec<String> {
         .iter()
         .map(|note| format!("[tools] allow: {note}"))
         .collect()
+}
+
+/// The `[host_commands]` line: empty unless the section was stated.
+fn host_commands_lines(commands: &saya_config::ResolvedHostCommands) -> Vec<String> {
+    commands
+        .retired_note()
+        .map(|note| vec![note.to_owned()])
+        .unwrap_or_default()
 }
 
 fn path(value: &Option<std::path::PathBuf>) -> String {

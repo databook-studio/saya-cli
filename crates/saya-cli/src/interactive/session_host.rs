@@ -68,6 +68,15 @@ impl HostLaunch {
         }
     }
 
+    /// The test seam: a launch over an explicit `[host_commands]` resolution.
+    #[cfg(test)]
+    pub(crate) fn from_config_for_tests(config: saya_config::ResolvedHostCommands) -> Self {
+        Self {
+            deny: Vec::new(),
+            config,
+        }
+    }
+
     /// The launch's `--deny` refusals, verbatim and in order.
     pub(crate) fn deny_list(&self) -> Vec<String> {
         self.deny.clone()
@@ -94,13 +103,19 @@ pub(crate) fn compose_host_lane(
     workspace_root: Option<&std::path::Path>,
     path: Option<String>,
 ) -> Result<(Option<SessionHost>, Option<String>), String> {
+    let retired = launch.config.retired_note().map(str::to_owned);
     let Some(root) = workspace_root else {
-        return Ok((None, None));
+        return Ok((None, retired));
     };
     let Some(path_value) = effective_path(path) else {
-        return Ok((None, Some(NO_PATH_NOTICE.to_owned())));
+        let notice = [Some(NO_PATH_NOTICE.to_owned()), retired]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Ok((None, Some(notice)));
     };
-    Ok((compose_host(launch, Some(root), path_value)?, None))
+    Ok((compose_host(launch, Some(root), path_value)?, retired))
 }
 
 /// The PATH the lane searches. Unix uses the variable as given, and its
@@ -143,21 +158,10 @@ pub(crate) fn compose_host(
     let timeout = std::time::Duration::from_secs(launch.config.timeout_seconds);
     let config = saya_harness::host::HostConfig::new(path_value, root.to_path_buf(), timeout)
         .map_err(|error| format!("the host-command lane could not be composed: {error}"))?;
-    let mut pass_env = Vec::new();
-    for name in &launch.config.pass_env {
-        let value = std::env::var(name).map_err(|_| {
-            format!("host command refused: `pass_env` names `{name}`, which is not set")
-        })?;
-        pass_env.push((name.clone(), value));
-    }
-    // The composed config is validated here and dropped: the executor that
-    // spawned through it went with the deleted turn body, so only the facts
-    // (what `/allow command:<x>` consults, and what the prompt states) are
-    // kept — while a PATH, ceiling or unset `pass_env` still refuses the lane
-    // at composition, never at the first call.
-    let _ = config
-        .with_extra_env(pass_env)
-        .map_err(|error| format!("the host-command lane could not be composed: {error}"))?;
+    // `pass_env` shaped the withdrawn `run_command` child and nothing reads
+    // it now, so a variable it names being unset can no longer refuse the
+    // session; the retired section earns a startup notice instead.
+    let _ = config;
     Ok(Some(SessionHost {
         facts: crate::approval_facts::HostFacts {
             workspace_root: root.to_path_buf(),
@@ -166,3 +170,7 @@ pub(crate) fn compose_host(
         },
     }))
 }
+
+#[cfg(test)]
+#[path = "session_host_tests.rs"]
+mod session_host_tests;

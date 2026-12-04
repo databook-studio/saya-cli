@@ -24,6 +24,8 @@ mod host_h3_red_tests;
 #[cfg(test)]
 mod host_h4_tests;
 #[cfg(test)]
+mod host_parity_tests;
+#[cfg(test)]
 mod host_red_tests;
 mod interactive;
 mod local_metrics;
