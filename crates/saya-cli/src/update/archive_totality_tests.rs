@@ -113,7 +113,7 @@ fn zip_sizes_and_offsets_at_u32_extremes_are_refused() {
     // Central directory entry: compressed size 20, size 24, local offset 42.
     for field in [20usize, 24, 42] {
         for value in [u32::MAX, i32::MAX as u32, 0x8000_0000, 0] {
-            for entry in [central, central + 46 + 45 + 0] {
+            for entry in [central, central + 46 + 45] {
                 let mut zip = base.clone();
                 if entry + field + 4 <= zip.len() {
                     zip[entry + field..entry + field + 4].copy_from_slice(&value.to_le_bytes());

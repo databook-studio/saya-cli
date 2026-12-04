@@ -95,6 +95,8 @@ fn write_cache(path: &Path, cache: &Cache) {
 /// it to the user, so a launch that never shows it announces it next time.
 pub(crate) struct Begun {
     pub line: Option<String>,
+    /// Tests join it; the launch lets it run detached.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub refresh: Option<std::thread::JoinHandle<()>>,
     cache_file: PathBuf,
     announced: Cache,

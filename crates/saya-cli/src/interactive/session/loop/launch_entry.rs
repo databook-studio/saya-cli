@@ -17,13 +17,13 @@ pub fn run(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         run_terminal(ctx, update)
     } else {
         // The plain line REPL on a terminal keeps stderr for the line.
-        if ctx.terminal_probe {
-            if let Some(update) = crate::update::startup::run_at_startup(ctx.runtime.resolved.ui_update_check) {
-                if let Some(line) = &update.line {
-                    eprintln!("{line}");
-                    update.acknowledge();
-                }
-            }
+        if ctx.terminal_probe
+            && let Some(update) =
+                crate::update::startup::run_at_startup(ctx.runtime.resolved.ui_update_check)
+            && let Some(line) = &update.line
+        {
+            eprintln!("{line}");
+            update.acknowledge();
         }
         run_headless(ctx)
     }
