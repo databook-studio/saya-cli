@@ -47,17 +47,46 @@ pub(crate) async fn run(
         }
     };
     let store = SqliteStateStore::new(crate::state_path::state_db_path());
-    let application = CodingApplication::open_default_with_mode(
-        runtime,
-        store,
-        Path::new("."),
-        &state_root,
-        &git,
-        &program_dir,
-        RootMode::InPlace,
-        &CancellationToken::new(),
-    )
-    .await?;
+    // The folder's shape decides the root, as it does for a session: a folder
+    // that cannot root an in-place job (the home directory, a filesystem root)
+    // is a folder the run has no workspace in, not a reason to refuse the task.
+    let folder = std::fs::canonicalize(".").map_err(|error| error.to_string())?;
+    let workspace = crate::chat::workspace_shape(&folder, &state_root, session.id()).workspace();
+    let token = CancellationToken::new();
+    let (application, plan) = match workspace {
+        crate::chat::Workspace::None => {
+            let application = CodingApplication::session_without_workspace(
+                runtime,
+                store,
+                &folder,
+                RootMode::NoWorkspace,
+                &state_root,
+                &token,
+            )
+            .await?;
+            // Nothing here can be written: the plan states no scope.
+            request.write_paths.clear();
+            let plan = LaunchPlan {
+                write_paths: Vec::new(),
+                ..plan
+            };
+            (application, plan)
+        }
+        crate::chat::Workspace::Here => {
+            let application = CodingApplication::open_default_with_mode(
+                runtime,
+                store,
+                Path::new("."),
+                &state_root,
+                &git,
+                &program_dir,
+                RootMode::InPlace,
+                &token,
+            )
+            .await?;
+            (application, plan)
+        }
+    };
     let application = Launch::Detached(plan.policy).compose(application);
 
     let mode = request.mode;

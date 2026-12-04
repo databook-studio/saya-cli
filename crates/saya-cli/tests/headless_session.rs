@@ -152,3 +152,25 @@ fn an_interactive_turn_resumes_a_headless_session() {
         "the headless turns reach the interactive run: {body}"
     );
 }
+
+/// A folder that cannot root an in-place job (the home directory) is no reason
+/// to refuse the task: the run has no workspace there, as a session has none,
+/// and still answers.
+#[test]
+fn a_headless_run_answers_where_a_session_has_no_workspace() {
+    let root = temp_root("noworkspace");
+    let _repo = repository(&root);
+    let home = root.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let provider = answering(vec!["an answer without files"]);
+    let (code, result, stderr) = run_json(&root, &home, &provider.address, "say something", &[]);
+
+    assert_eq!(code, 0, "the run completes: {result} {stderr}");
+    assert_eq!(result["result"], "an answer without files", "{result}");
+    let bodies = provider.bodies.lock().unwrap();
+    let body = bodies.first().expect("the model was asked");
+    assert!(
+        !body.contains("\"name\":\"write\"") && !body.contains("\"name\":\"shell\""),
+        "a run with no workspace is offered no file-changing or shell tool: {body}"
+    );
+}
