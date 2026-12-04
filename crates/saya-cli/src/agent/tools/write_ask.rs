@@ -234,7 +234,7 @@ impl WriteAsk {
                     .await
                 {
                     Answer::Deny => false,
-                    Answer::Once | Answer::Session => true,
+                    Answer::Once | Answer::Session | Answer::Always => true,
                 }
             }
         }
@@ -249,7 +249,7 @@ impl WriteAsk {
         match self.prompt.answer(arguments).await {
             Answer::Deny => false,
             Answer::Once => true,
-            Answer::Session => {
+            Answer::Session | Answer::Always => {
                 self.prompt.record(WORKSPACE_WRITE_TOKEN);
                 true
             }

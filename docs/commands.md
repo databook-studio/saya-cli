@@ -259,7 +259,7 @@ is not in this table.
 | `/remember` | `<table> <kind> <value…>` | Store a confirmed contract claim | — |
 | `/forget` | `<id>` | Tombstone a contract claim so recall excludes it | — |
 | `/allow` | `<scopes…>` | Seed pre-authorised scopes into this session's grant store | — |
-| `/permissions` | — | One read-only view: the mode, the grant store, the deny list, the host lane and data sharing | `/grants` |
+| `/permissions` | — | One read-only view: the mode, the grant store, the deny list, the host lane and data sharing; `saved` lists and `forget <prefix>` removes always-allow rules | `/grants` |
 | `/doctor` | — | Diagnose config: secrets, provider endpoint | — |
 | `/status` | — | One panel: the session, the model, the workspace, the instruction sources and the limits in force. It only reads; /doctor is the command that checks | `/workspace`, `/context` |
 | `/usage` | `[--limit <usd>]` | This session's requests, prompt, cached and completion tokens, reported cost and context share; --limit <usd> sets a cost ceiling | — |

@@ -63,12 +63,13 @@ fn handle_permissions(
     // one view.
     let denied = session.universe().approval_facts(runtime).denied_programs;
     session_emit::emit_action(
-        SessionAction::Message(crate::chat::ops_permissions::answer(
+        SessionAction::Message(crate::chat::ops_permissions_saved::answer_with_saved(
             state,
             request,
             session.policy().mode(),
             session.policy().grants(),
             &denied,
+            crate::always_allow::store_for_launch().as_ref(),
         )),
         format,
         state,

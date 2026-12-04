@@ -164,6 +164,18 @@ impl RunComposition {
         let job = application
             .create(request, &approval, CancellationToken::new())
             .await?;
+        // The session's "always allow" answer saves into the launch project's
+        // store; a session whose directory cannot be read offers none.
+        if let Ok(cwd) = std::env::current_dir() {
+            let resolved = &job.runtime_config().resolved;
+            operator.enable_always_allow(crate::always_allow::AlwaysAllow::new(
+                crate::always_allow::store_for(&cwd),
+                &session,
+                &resolved.permissions.rules,
+                &resolved.session_deny.programs,
+                &crate::always_allow::project_root(&cwd),
+            ));
+        }
         let plugins = compose_plugins::run_plugins(
             &application,
             &job,

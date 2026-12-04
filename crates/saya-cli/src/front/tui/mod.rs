@@ -161,6 +161,9 @@ mod update_changes_tests;
 mod session_diff_tests;
 
 #[cfg(test)]
+#[path = "cards_always_tests.rs"]
+mod cards_always_tests;
+#[cfg(test)]
 #[path = "cards_keys_tests.rs"]
 mod cards_keys_tests;
 

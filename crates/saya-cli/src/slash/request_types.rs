@@ -111,10 +111,23 @@ pub(crate) const MAX_REPORT_ROWS: usize = 100;
 /// `/grants` is this command's one-release alias, so it produces **this**
 /// request with [`Self::via_grants_alias`] set: one view, two spellings, and
 /// the note rides the view.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PermissionsRequest {
     /// The deprecated `/grants` spelling stated it (one release only).
     pub via_grants_alias: bool,
+    /// The saved-rules sub-view or removal this request asks for, when it is
+    /// not the five-fact view.
+    pub saved: Option<SavedRulesRequest>,
+}
+
+/// What `/permissions` does with the project's saved "always allow" rules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SavedRulesRequest {
+    /// `/permissions saved` — list the rules and when each was saved.
+    List,
+    /// `/permissions forget <prefix>` — remove the rule stating exactly this
+    /// prefix, words joined by single spaces.
+    Forget(String),
 }
 
 impl PermissionsRequest {
@@ -122,6 +135,7 @@ impl PermissionsRequest {
     pub(crate) const fn permissions() -> Self {
         Self {
             via_grants_alias: false,
+            saved: None,
         }
     }
 
@@ -129,6 +143,15 @@ impl PermissionsRequest {
     pub(crate) const fn grants() -> Self {
         Self {
             via_grants_alias: true,
+            saved: None,
+        }
+    }
+
+    /// `/permissions saved` or `/permissions forget <prefix>`.
+    pub(crate) const fn saved(request: SavedRulesRequest) -> Self {
+        Self {
+            via_grants_alias: false,
+            saved: Some(request),
         }
     }
 }

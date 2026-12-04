@@ -285,7 +285,7 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/runs [id]", 49))),
     cmd("allow", Model, BOTH, "Seed pre-authorised scopes into this session's grant store",
         Some(("/allow <scopes…>", 18))),
-    aliased("permissions", Model, BOTH, "One read-only view: the mode, the grant store, the deny list, the host lane and data sharing",
+    aliased("permissions", Model, BOTH, "One read-only view: the mode, the grant store, the deny list, the host lane and data sharing; `saved` lists and `forget <prefix>` removes always-allow rules",
         Some(("/permissions", 19)),
         &[Alias { name: "grants", description: "Deprecated alias for /permissions (removed next release)" }]),
     cmd("doctor", Session, BOTH, "Diagnose config: secrets, provider endpoint",

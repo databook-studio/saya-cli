@@ -63,6 +63,10 @@ pub use model::{
     HostCommandsFile, JobFile, JobLimitsFile, JobRootMode, JobsFile, MAX_CONFIG_FILE_BYTES,
     SessionCommandsFile, ToolsFile,
 };
+pub use permissions::saved::{
+    AlwaysRefusal, LoadedRules, MAX_SAVED_RULES, SavedRule, SavedRulesError, SavedRulesStore,
+    always_allow_prefix, is_offerable_prefix,
+};
 pub use permissions::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
     PermissionsFile, ReadOnlySet, ResolvedPermissions, decide, named_paths,

@@ -228,7 +228,14 @@ fn load_with_provider(
             },
             trust_project_config: options.trust_project_config,
         });
-    let resolved = resolve(input)?;
+    let mut resolved = resolve(input)?;
+    // The project's saved "always allow" rules join the allow list here, after
+    // resolution: they sit outside every config layer, so a model-writable
+    // repository file has no way to state one.
+    crate::always_allow::merge_saved_rules(
+        &mut resolved.permissions.rules,
+        &crate::always_allow::store_for(&source_cwd),
+    );
     let cache_scope = super::scope::resolve(selected_connections, &source_cwd);
     Ok(RuntimeConfig {
         resolved,

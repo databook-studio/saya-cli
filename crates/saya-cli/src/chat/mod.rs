@@ -21,6 +21,7 @@ mod ops_context;
 mod ops_continue;
 mod ops_job;
 pub(crate) mod ops_permissions;
+pub(crate) mod ops_permissions_saved;
 mod ops_rewind;
 mod ops_rewind_run;
 pub(crate) mod ops_status;

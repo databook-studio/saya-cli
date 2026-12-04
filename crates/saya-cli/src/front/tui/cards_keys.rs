@@ -31,6 +31,7 @@ pub(crate) fn answer_of(key: &str) -> Option<Answer> {
     match key {
         "y" => Some(Answer::Once),
         "s" => Some(Answer::Session),
+        "p" => Some(Answer::Always),
         "n" | "Esc" => Some(Answer::Deny),
         _ => None,
     }
@@ -67,6 +68,12 @@ pub(crate) fn card_intent(question: &Question, key: KeyEvent) -> Option<CardInte
             .grant
             .as_ref()
             .map(|_| CardIntent::Answer(Answer::Session)),
+        // An always-allow save needs a prefix to state: a call the operator
+        // was offered none for has none to take, so `p` is no answer at all.
+        KeyCode::Char('p' | 'P') => question
+            .always
+            .as_ref()
+            .map(|_| CardIntent::Answer(Answer::Always)),
         KeyCode::Char('n' | 'N' | 'd' | 'D') | KeyCode::Esc => {
             Some(CardIntent::Answer(Answer::Deny))
         }

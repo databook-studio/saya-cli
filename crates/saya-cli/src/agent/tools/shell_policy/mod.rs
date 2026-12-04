@@ -232,6 +232,8 @@ pub(crate) use poll::WallClock;
 // The refusal and notice texts are read only from test code and `ShellPolicy`
 // only from the doc link in `interactive::session::universe::shell`, so none is
 // a live path in a non-test build; callers still name them through this module.
+#[cfg(test)]
+pub(crate) use policy::Lane;
 #[allow(unused_imports)]
 pub(crate) use policy::{HOST_APPROVAL_UNAVAILABLE, SANDBOX_DOWNGRADE_NOTICE, ShellPolicy};
 pub(crate) use prompt::prompt;

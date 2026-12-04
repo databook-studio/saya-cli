@@ -111,7 +111,7 @@ impl JobDesk {
                     // The job's own operator records the token its call's
                     // arguments name (`worker::chat_operator`), so the surface
                     // only has to report *that* a session-wide yes was given.
-                    Answer::Session => ApprovalChoice::AllowSession {
+                    Answer::Session | Answer::Always => ApprovalChoice::AllowSession {
                         token: String::new(),
                     },
                 };
@@ -133,6 +133,7 @@ impl JobDesk {
             caller: caller.to_owned(),
             facts,
             grant: None,
+            always: None,
             change: Vec::new(),
         }
     }

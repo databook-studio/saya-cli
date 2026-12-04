@@ -285,7 +285,29 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
         // `/grants` is `/permissions`'s one-release alias, not a second
         // command: one variant, one view, one rendering.
         "grants" => SlashCommand::Permissions(PermissionsRequest::grants()),
-        "permissions" => SlashCommand::Permissions(PermissionsRequest::permissions()),
+        "permissions" => {
+            let mut words = arg.split_whitespace();
+            match (words.next(), words.next()) {
+                (Some("saved"), _) => SlashCommand::Permissions(PermissionsRequest::saved(
+                    SavedRulesRequest::List,
+                )),
+                (Some("forget"), None) => {
+                    return Err(SlashParseError(
+                        "forget requires a saved rule: /permissions forget <prefix> \
+                         (list them with /permissions saved)"
+                            .into(),
+                    ));
+                }
+                (Some("forget"), Some(_)) => {
+                    let prefix: Vec<&str> = arg.split_whitespace().skip(1).collect();
+                    SlashCommand::Permissions(PermissionsRequest::saved(
+                        SavedRulesRequest::Forget(prefix.join(" ")),
+                    ))
+                }
+                // Other trailing arguments are ignored, like /doctor's.
+                _ => SlashCommand::Permissions(PermissionsRequest::permissions()),
+            }
+        }
         "help" => SlashCommand::Help((!arg.is_empty()).then_some(arg)),
         "tasks" => match arg.as_str() {
             "" => SlashCommand::Tasks(None),

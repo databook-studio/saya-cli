@@ -161,12 +161,14 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
             let runtime = deps.runtime.current();
             let denied = deps.universe.approval_facts(&runtime).denied_programs;
             let mut state = deps.state();
-            let text = crate::chat::ops_permissions::answer(
+            let saved = crate::always_allow::store_for_launch();
+            let text = crate::chat::ops_permissions_saved::answer_with_saved(
                 &mut state,
                 request,
                 deps.policy.mode(),
                 deps.policy.grants(),
                 &denied,
+                saved.as_ref(),
             );
             Asked::Notice(text)
         }

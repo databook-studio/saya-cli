@@ -21,7 +21,7 @@ use saya_agent::CancellationToken;
 
 use crate::agent::tools::consent::Answer;
 use crate::chat::Question;
-use crate::grant_token::session_answers_line;
+use crate::grant_token::{always_answer_suffix, session_answers_line};
 use crate::local_metrics::LocalMetrics;
 use crate::prompt_approval::terminal_choice;
 
@@ -37,9 +37,10 @@ pub(super) async fn put(
         return Answer::Deny;
     }
     eprint!(
-        "{}\n{} ",
+        "{}\n{}{} ",
         question.facts,
-        session_answers_line(question.grant.as_deref())
+        session_answers_line(question.grant.as_deref()),
+        always_answer_suffix(question.always.as_deref())
     );
     let _ = std::io::Write::flush(&mut std::io::stderr());
     let Ok(Some(answer)) = crate::prompt_approval_metrics::wait_and_record(metrics, turn).await
@@ -51,9 +52,60 @@ pub(super) async fn put(
     if turn.is_cancelled() {
         return Answer::Deny;
     }
-    match terminal_choice(&answer, question.grant.as_deref()) {
+    answer_of(&answer, question)
+}
+
+/// The typed answer as the operator's [`Answer`]. `p` is the always-allow
+/// answer, and only where the prompt offered it: typed against a prompt that
+/// offered none it is an unrecognised word, which denies.
+fn answer_of(answer: &str, question: &Question) -> Answer {
+    if answer.trim().eq_ignore_ascii_case("p") {
+        return if question.always.is_some() {
+            Answer::Always
+        } else {
+            Answer::Deny
+        };
+    }
+    match terminal_choice(answer, question.grant.as_deref()) {
         saya_agent::ApprovalChoice::AllowOnce => Answer::Once,
         saya_agent::ApprovalChoice::AllowSession { .. } => Answer::Session,
         saya_agent::ApprovalChoice::Deny => Answer::Deny,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::answer_of;
+    use crate::agent::tools::consent::Answer;
+    use crate::chat::Question;
+
+    fn question(always: Option<&str>) -> Question {
+        Question {
+            grant: Some("shell:cargo test".to_owned()),
+            always: always.map(str::to_owned),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn p_is_always_allow_only_where_it_was_offered() {
+        assert_eq!(
+            answer_of("p", &question(Some("cargo test"))),
+            Answer::Always
+        );
+        assert_eq!(
+            answer_of(" P ", &question(Some("cargo test"))),
+            Answer::Always
+        );
+        assert_eq!(answer_of("p", &question(None)), Answer::Deny);
+    }
+
+    #[test]
+    fn the_other_answers_keep_their_meaning() {
+        let offered = question(Some("cargo test"));
+        assert_eq!(answer_of("y", &offered), Answer::Once);
+        assert_eq!(answer_of("s", &offered), Answer::Session);
+        assert_eq!(answer_of("d", &offered), Answer::Deny);
+        assert_eq!(answer_of("always", &offered), Answer::Deny);
     }
 }

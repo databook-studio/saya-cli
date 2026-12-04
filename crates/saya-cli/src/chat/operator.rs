@@ -59,6 +59,9 @@ pub(crate) struct SessionOperator {
     /// is about to put to the answer that came back, and a later ask waits here
     /// rather than being refused.
     queue: tokio::sync::Mutex<()>,
+    /// What an "always allow" answer needs, stated once the session knows its
+    /// project. Empty — the default — offers no such answer.
+    always: std::sync::OnceLock<crate::always_allow::AlwaysAllow>,
 }
 
 impl SessionOperator {
@@ -69,7 +72,14 @@ impl SessionOperator {
             grants: SessionGrants::default(),
             next_id: AtomicU64::new(0),
             queue: tokio::sync::Mutex::new(()),
+            always: std::sync::OnceLock::new(),
         }
+    }
+
+    /// States the project this session saves "always allow" rules for. Stated
+    /// once; a second statement is ignored.
+    pub(crate) fn enable_always_allow(&self, always: crate::always_allow::AlwaysAllow) {
+        let _ = self.always.set(always);
     }
 
     /// The turn now asking. Its stop drops that turn's pending and waiting asks
@@ -86,6 +96,19 @@ impl SessionOperator {
             .clone()
     }
 
+    /// Settles an "always allow" answer. It saves only the prefix this very
+    /// question offered, and is a yes for the session whether or not the save
+    /// landed (the consent given is the run's; a failed write widens nothing).
+    /// An answer to a question that offered nothing is one call's yes and
+    /// nothing more: no front can mint a rule the operator did not offer.
+    fn settle_always(&self, question: &Question) -> Answer {
+        let (Some(prefix), Some(always)) = (question.always.as_deref(), self.always.get()) else {
+            return Answer::Once;
+        };
+        always.save(prefix);
+        Answer::Session
+    }
+
     /// The question one call becomes, or `None` for a call whose facts cannot
     /// be shown in full — a refusal, never an empty question.
     fn question(&self, caller: &str, arguments: &Value) -> Option<Question> {
@@ -95,6 +118,7 @@ impl SessionOperator {
             caller: caller.to_owned(),
             facts,
             grant: crate::grant_token::shell_token_for_host_route(arguments),
+            always: self.always.get().and_then(|always| always.offer(arguments)),
             // The change the call makes, from its own bytes: the panel paints
             // it under the path, so the operator answers for what they read.
             change: crate::change_diff::of(arguments)
@@ -136,6 +160,10 @@ impl Operator for SessionOperator {
         let answer = tokio::select! {
             _ = turn.cancelled() => Answer::Deny,
             answer = self.front.ask(&question) => answer,
+        };
+        let answer = match answer {
+            Answer::Always => self.settle_always(&question),
+            other => other,
         };
         if answer == Answer::Session
             && let Some(token) = question.grant.as_deref()
@@ -213,6 +241,9 @@ fn facts(arguments: &Value) -> Option<String> {
     Some(format!("GET {}", sanitise_prompt_text(url)))
 }
 
+#[cfg(test)]
+#[path = "operator_always_tests.rs"]
+mod always_tests;
 #[cfg(test)]
 #[path = "operator_answer_tests.rs"]
 mod answer_tests;
