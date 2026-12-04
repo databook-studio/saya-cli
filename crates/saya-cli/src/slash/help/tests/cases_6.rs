@@ -42,7 +42,7 @@ Provider, model & privacy
   /privacy [on|off] — Enable or disable data sharing privacy
   /mode [ask|accept-edits|plan|bypass|read-only|never] — Set the session's consent mode: ask, accept-edits, plan, bypass, read-only, or never
   /allow <scopes…> — Seed pre-authorised scopes into this session's grant store
-  /permissions — One read-only view: the mode, the grant store, the deny list, the host lane and data sharing
+  /permissions — One read-only view: the mode, the grant store, the deny list, the host lane and data sharing; `saved` lists and `forget <prefix>` removes always-allow rules
 
 Query & data
   /schema [refresh] — Inspect or refresh database schema
