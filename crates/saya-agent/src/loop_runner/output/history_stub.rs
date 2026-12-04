@@ -101,8 +101,9 @@ pub(in crate::loop_runner) fn stub_with_limits(
     }
     let calls = calls::collect(messages, &groups);
     // The newest group holds results the model has not received yet: no stage
-    // replaces them, whatever the budget says. They may still supersede older
-    // results.
+    // replaces them, whatever the budget says. Stage 1 needs no check (nothing
+    // is later than the newest group), stage 2 keeps the newest groups whole,
+    // and stage 3 skips it below. Its calls may still supersede older results.
     let newest = groups.len() - 1;
     let low_water = budget / 2;
     let last_whole = groups.len().saturating_sub(LAST_WHOLE_GROUPS);
@@ -113,9 +114,6 @@ pub(in crate::loop_runner) fn stub_with_limits(
     for (position, call) in calls.iter().enumerate() {
         if total <= low_water {
             break;
-        }
-        if call.group == newest {
-            continue;
         }
         let Some(index) = call.result_index else {
             continue;
