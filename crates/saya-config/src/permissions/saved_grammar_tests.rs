@@ -157,3 +157,83 @@ fn a_deny_rule_longer_than_the_prefix_refuses_only_what_it_matches() {
         Ok("cargo test".to_owned())
     );
 }
+
+/// Programs whose longer forms destroy or exfiltrate are never offered, one
+/// family at a time; the same table refuses a stored rule on load.
+#[test]
+fn destructive_programs_are_never_offered() {
+    for (family, commands) in [
+        (
+            "files",
+            &[
+                "rm x",
+                "rmdir x",
+                "mv a b",
+                "cp a b",
+                "dd if=a",
+                "truncate x",
+                "shred x",
+                "ln a b",
+                "install a b",
+                "tee x",
+                "RM x",
+                "rm.exe x",
+            ][..],
+        ),
+        ("ownership", &["chmod x y", "chown x y", "chgrp x y"][..]),
+        ("process", &["kill 1", "pkill x", "killall x"][..]),
+        (
+            "network",
+            &[
+                "curl x",
+                "wget x",
+                "nc x",
+                "ncat x",
+                "scp a b",
+                "rsync a b",
+                "ftp x",
+                "sftp x",
+            ][..],
+        ),
+        (
+            "git",
+            &[
+                "git push origin",
+                "git reset x",
+                "git clean x",
+                "git checkout x",
+                "git restore x",
+                "git rebase x",
+                "git filter-branch x",
+                "git gc x",
+                "git update-ref x",
+                "git config x",
+                "GIT push x",
+            ][..],
+        ),
+    ] {
+        for command in commands {
+            let command = command.replace("GIT", "git").replace("RM", "rm");
+            assert_eq!(
+                offer(&command),
+                Err(AlwaysRefusal::Destructive),
+                "{family}: {command}"
+            );
+        }
+    }
+}
+
+#[test]
+fn read_only_git_and_other_tools_are_still_offered() {
+    for command in ["git status", "git diff --stat", "git log -5", "cargo build"] {
+        assert!(offer(command).is_ok(), "{command}");
+    }
+}
+
+#[test]
+fn a_stored_destructive_prefix_is_not_offerable() {
+    for prefix in ["rm x", "git push origin", "curl x", "chmod x y"] {
+        assert!(!super::is_offerable_prefix(prefix), "{prefix}");
+    }
+    assert!(super::is_offerable_prefix("git status"));
+}

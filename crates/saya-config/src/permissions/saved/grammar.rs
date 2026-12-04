@@ -16,6 +16,8 @@
 
 use std::path::Path;
 
+use super::destructive::is_destructive;
+
 use super::super::{CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, decide};
 
 /// Why a command is not offered as a saved rule.
@@ -54,6 +56,8 @@ pub enum AlwaysRefusal {
     FlagAfterProgram,
     /// A deny rule matches the command or the prefix.
     Denied,
+    /// A program (or git subcommand) whose longer forms destroy or exfiltrate.
+    Destructive,
 }
 
 impl AlwaysRefusal {
@@ -75,6 +79,7 @@ impl AlwaysRefusal {
             Self::Launcher => "it launches another program",
             Self::FlagAfterProgram => "a flag follows the program",
             Self::Denied => "a deny rule covers it",
+            Self::Destructive => "its longer forms can destroy or send data",
         }
     }
 }
@@ -180,6 +185,9 @@ pub fn always_allow_prefix(
     };
     if argument.starts_with('-') {
         return Err(R::FlagAfterProgram);
+    }
+    if is_destructive(folded, argument) {
+        return Err(R::Destructive);
     }
     if !is_plain_word(program) || !is_plain_word(argument) {
         return Err(R::NotPlain);

@@ -2,6 +2,7 @@
 //! ([`grammar`]) and the per-project store that keeps what the user chose
 //! ([`store`]).
 
+mod destructive;
 mod grammar;
 mod store;
 
