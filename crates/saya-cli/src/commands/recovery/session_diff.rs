@@ -76,6 +76,7 @@ pub(crate) struct SessionDiff {
 
 impl SessionDiff {
     /// The files whose rows the byte budget withheld.
+    #[cfg(test)]
     pub(crate) fn cut_files(&self) -> usize {
         let cut = |file: &&FileChange| matches!(file.body, Body::Cut { .. });
         self.files.iter().filter(cut).count()
@@ -91,25 +92,54 @@ pub(crate) fn session_diff(
     let records = store
         .list_checkpoints(session_id)
         .map_err(|error| error.to_string())?;
-    let mut paths: Vec<&str> = Vec::new();
+    let mut paths: Vec<(i64, &str)> = Vec::new();
     for record in &records {
-        if !paths.contains(&record.path.as_str()) {
-            paths.push(&record.path);
+        match paths.iter_mut().find(|(_, path)| *path == record.path) {
+            Some(seen) => seen.0 = seen.0.min(record.created_unix_ms),
+            None => paths.push((record.created_unix_ms, &record.path)),
         }
     }
+    // The store stamps whole milliseconds, so files edited in one are ordered by
+    // name rather than by an id that carries no order.
+    paths.sort_unstable();
     let mut diff = SessionDiff {
         more_files: paths.len().saturating_sub(MAX_FILES),
         ..SessionDiff::default()
     };
     let mut budget = MAX_ROW_BYTES;
-    for path in paths.into_iter().take(MAX_FILES) {
-        let edits: Vec<&EditCheckpoint> = records.iter().filter(|r| r.path == path).collect();
+    for (_, path) in paths.into_iter().take(MAX_FILES) {
+        let edits = in_order(records.iter().filter(|r| r.path == path).collect());
         if let Some(mut file) = net_change(store, session_id, workspace, &edits) {
             fit(&mut file.body, &mut budget);
             diff.files.push(file);
         }
     }
     Ok(diff)
+}
+
+/// One path's edits oldest first. Edits stamped in the same millisecond are put
+/// in the order their bytes chain: an edit whose before-image is another's
+/// result comes after it, so the first pre-image is the file's own.
+fn in_order(mut edits: Vec<&EditCheckpoint>) -> Vec<&EditCheckpoint> {
+    edits.sort_by_key(|edit| edit.created_unix_ms);
+    let mut ordered = Vec::with_capacity(edits.len());
+    while !edits.is_empty() {
+        let stamp = edits[0].created_unix_ms;
+        let tied = edits
+            .iter()
+            .take_while(|e| e.created_unix_ms == stamp)
+            .count();
+        let follows =
+            |edit: &EditCheckpoint, other: &EditCheckpoint| match (&edit.before, &other.after) {
+                (BeforeImage::Present(before), Some(after)) => before.sha256 == after.sha256,
+                _ => false,
+            };
+        let next = (0..tied)
+            .find(|&at| !(0..tied).any(|other| other != at && follows(edits[at], edits[other])))
+            .unwrap_or(0);
+        ordered.push(edits.remove(next));
+    }
+    ordered
 }
 
 /// Spends the row budget on `body`, or turns it into counts when it is spent.

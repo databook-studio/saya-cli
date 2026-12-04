@@ -55,6 +55,7 @@ Query & data
 
 Session
   /continue [<id> <agent>] — Continue the turn that paused: it sends the message Continue. The <id> <agent> spelling is the job control /job continue for this release
+  /diff [session|turn] — What this session changed, net per file; /diff turn is the last turn's pane
   /clear — Clear current session context
   /undo — Undo the last turn's file edits: restore the run's checkpoint taken before that turn
   /rewind [<id>] — List the run's checkpoints, newest first, or restore the one you name

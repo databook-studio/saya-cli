@@ -12,7 +12,15 @@ use super::*;
 /// Records an edit that took `path` from `before` to `after`, and leaves the
 /// file holding `after`, as the file tools do.
 fn edit(sandbox: &Sandbox, path: &str, before: Option<&[u8]>, after: &[u8]) {
-    record_commit(sandbox, path, EditSource::WorkspaceEdit, before, after, 1);
+    // Each edit one millisecond after the last, so the order is the edit order.
+    static CLOCK: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(1);
+    let at = CLOCK.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    edit_at(sandbox, at, path, before, after);
+}
+
+/// The same, stamped at `at`: the store keeps whole milliseconds.
+fn edit_at(sandbox: &Sandbox, at: i64, path: &str, before: Option<&[u8]>, after: &[u8]) {
+    record_commit(sandbox, path, EditSource::WorkspaceEdit, before, after, at);
     fs::write(sandbox.ws_root().join(path), after).expect("the file must write");
 }
 
@@ -34,8 +42,10 @@ fn rows_of(file: &FileChange) -> (&[String], usize, usize) {
 #[test]
 fn two_edits_of_one_file_are_one_net_diff_from_the_first_pre_image() {
     let sandbox = Sandbox::new("sd-net");
-    edit(&sandbox, "a.txt", Some(b"one\n"), b"two\n");
-    edit(&sandbox, "a.txt", Some(b"two\n"), b"three\n");
+    // Both edits land in one millisecond: the bytes chain, not the clock, say
+    // which came first.
+    edit_at(&sandbox, 7, "a.txt", Some(b"one\n"), b"two\n");
+    edit_at(&sandbox, 7, "a.txt", Some(b"two\n"), b"three\n");
     let diff = diff_of(&sandbox);
     assert_eq!(diff.files.len(), 1, "one file, one entry");
     let (rows, added, removed) = rows_of(&diff.files[0]);
@@ -169,4 +179,15 @@ fn rows_past_the_byte_budget_keep_their_counts() {
         }),
         "a cut file still states its whole change"
     );
+}
+
+#[test]
+fn files_edited_in_one_millisecond_list_by_name() {
+    let sandbox = Sandbox::new("sd-order");
+    for name in ["c.txt", "a.txt", "b.txt"] {
+        edit_at(&sandbox, 5, name, Some(b"x\n"), b"y\n");
+    }
+    let diff = diff_of(&sandbox);
+    let names: Vec<&str> = diff.files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(names, ["a.txt", "b.txt", "c.txt"]);
 }

@@ -14,6 +14,7 @@ mod render_outcome;
 mod restore;
 mod session;
 mod session_diff;
+mod session_diff_render;
 
 pub(crate) use diff::diff_change;
 #[cfg(test)]
@@ -22,9 +23,11 @@ pub(crate) use ops::{list_changes, sha256_hex};
 pub(crate) use render::render_changes;
 pub(crate) use render_outcome::{render_diff_outcome, render_restore};
 pub(crate) use restore::restore_change;
-pub(crate) use session::{RecoveryCommand, run_recovery};
+pub(crate) use session::{RecoveryCommand, run_recovery, session_view};
 #[allow(unused_imports)]
 pub(crate) use session_diff::{Body, Fate, FileChange, SessionDiff, session_diff};
+#[allow(unused_imports)]
+pub(crate) use session_diff_render::{NOTHING as NOTHING_CHANGED, render_session_diff};
 
 use saya_types::{CheckpointState, CheckpointUsage, EditSource, FileVersion, RestoreEligibility};
 
@@ -141,6 +144,9 @@ mod render_tests;
 #[cfg(test)]
 #[path = "restore_tests.rs"]
 mod restore_tests;
+#[cfg(test)]
+#[path = "session_diff_render_tests.rs"]
+mod session_diff_render_tests;
 #[cfg(test)]
 #[path = "session_diff_tests.rs"]
 mod session_diff_tests;

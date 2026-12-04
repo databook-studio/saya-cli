@@ -33,6 +33,8 @@ pub(crate) enum Work {
     Preferences(crate::cli::PreferencesCommand),
     /// `/contracts …` — the knowledge store's one operation.
     Contracts(crate::slash::ContractsRequest),
+    /// `/diff` — the whole session's net change, read for the changes pane.
+    SessionDiff,
     /// `/recovery …` — the session's per-edit recovery store.
     Recovery(crate::commands::recovery::RecoveryCommand),
     /// `/doctor` — the configuration check.
@@ -45,6 +47,28 @@ pub(crate) enum Work {
     Sql(String),
     /// `/investigation …` — saved investigations.
     Investigation(crate::cli::InvestigationCommand),
+}
+
+/// The whole-session diff the pane paints, or the words `/diff` says instead —
+/// the one operation the slash command's text is rendered from.
+pub(crate) fn session_diff(
+    deps: &OpsDeps,
+) -> Result<crate::commands::recovery::SessionDiff, Asked> {
+    let (store, session_id, _) = deps.recovery.parts();
+    let universe = deps.universe.workspace();
+    crate::commands::recovery::session_view(
+        &store,
+        &session_id,
+        universe.as_deref(),
+        deps.recovery.is_enabled(),
+    )
+    .map_err(|(ok, words)| {
+        if ok {
+            Asked::Notice(words)
+        } else {
+            Asked::Error(words)
+        }
+    })
 }
 
 /// Performs one shared operation and answers with the words it produced.
@@ -112,6 +136,10 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
                 |code| code == 0,
             )
         }
+        Work::SessionDiff => match session_diff(deps) {
+            Ok(diff) => Asked::Notice(crate::commands::recovery::render_session_diff(&diff)),
+            Err(said) => said,
+        },
         Work::Recovery(command) => {
             let universe = deps.universe.workspace();
             let now = crate::interactive::session::continuation::now_unix_ms();

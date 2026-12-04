@@ -84,6 +84,8 @@ pub(crate) enum Msg {
     /// first, as the store and their records listed them. The answer arrives on
     /// the queue like every other one, so a slow store never holds a frame.
     Sessions(Vec<super::view::SessionRow>),
+    /// The whole-session diff `/diff` asked for: the changes pane opens on it.
+    SessionDiff(crate::commands::recovery::SessionDiff),
     /// The session a `/resume` opened in place of this one: the words the surface
     /// says, the turns the record carries, and the facts the status row names.
     Resumed(ResumedView),

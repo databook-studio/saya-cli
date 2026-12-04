@@ -8,6 +8,9 @@
 
 use super::keys::Intent;
 use super::model::Model;
+use super::msg::Cmd;
+use crate::commands::recovery::RecoveryCommand;
+use crate::slash::SlashCommand;
 
 /// How many rows one page of the pane walks: its asked rows, less its two
 /// borders and its hint row.
@@ -25,6 +28,21 @@ pub(crate) fn handles(intent: Intent) -> bool {
             | Intent::ChangesPageDown
             | Intent::ChangesClose
     )
+}
+
+/// Switches the pane between the last turn and the whole session. The session
+/// view is read afresh each time, by the one operation `/diff` runs.
+pub(crate) fn toggle(model: &mut Model, cmds: &mut Vec<Cmd>) {
+    let Some(changes) = model.changes() else {
+        return;
+    };
+    if changes.session.is_some() {
+        model.open_changes();
+        return;
+    }
+    cmds.push(Cmd::Op(SlashCommand::Recovery(
+        RecoveryCommand::SessionDiff,
+    )));
 }
 
 /// Carries out one press the changes pane owns.

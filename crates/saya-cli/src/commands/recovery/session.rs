@@ -24,6 +24,10 @@ pub enum RecoveryCommand {
     List,
     Diff(String),
     Restore(String),
+    /// `/diff` — the whole session's net change per file.
+    SessionDiff,
+    /// `/diff turn` — the last turn's change: the interactive pane's view.
+    TurnDiff,
 }
 
 /// Runs one `/recovery` command over the session's own recovery handle:
@@ -65,6 +69,8 @@ pub(crate) fn run_recovery(
             Ok(id) => render_diff_outcome(&diff_change(&store, &session_id, workspace, &id)),
             Err(message) => (false, message),
         },
+        RecoveryCommand::SessionDiff => session_diff_text(&store, &session_id, workspace, handle),
+        RecoveryCommand::TurnDiff => (true, TURN_VIEW_IS_THE_PANE.to_owned()),
         RecoveryCommand::Restore(typed) => {
             match resolve_typed(&store, &session_id, workspace, &typed) {
                 Ok(id) => {
@@ -81,6 +87,56 @@ pub(crate) fn run_recovery(
                 Err(message) => (false, message),
             }
         }
+    }
+}
+
+/// What `/diff turn` says where there is no pane to open.
+const TURN_VIEW_IS_THE_PANE: &str = "The per-turn diff is the interactive pane: press Ctrl+D \
+    in the full-screen terminal, or use /diff for the whole session.";
+
+/// `/diff`: the session's net change as text, from the one operation the
+/// TUI pane reads too.
+fn session_diff_text(
+    store: &FsSessionStore,
+    session_id: &str,
+    workspace: Option<&Workspace>,
+    handle: &RecoveryHandle,
+) -> (bool, String) {
+    match session_view(store, session_id, workspace, handle.is_enabled()) {
+        Ok(diff) => (true, super::render_session_diff(&diff)),
+        Err(said) => said,
+    }
+}
+
+/// The session's net change, or the sentence a surface says instead (and whether
+/// it is a success): no workspace, a store that failed, or nothing to show. The
+/// text command and the TUI pane both read it, so they agree on every case.
+pub(crate) fn session_view(
+    store: &FsSessionStore,
+    session_id: &str,
+    workspace: Option<&Workspace>,
+    recording: bool,
+) -> Result<super::SessionDiff, (bool, String)> {
+    let Some(workspace) = workspace else {
+        return Err((
+            false,
+            "No workspace is bound, so there are no file edits to diff. Launch inside a git \
+             worktree or pass --workspace <dir>."
+                .to_owned(),
+        ));
+    };
+    match super::session_diff(store, session_id, workspace) {
+        Ok(diff) if !diff.is_empty() => Ok(diff),
+        Ok(_) if recording => Err((true, super::NOTHING_CHANGED.to_owned())),
+        Ok(_) => Err((
+            true,
+            format!(
+                "{} Recovery is off, so file edits are not recorded: /recovery on starts \
+                 recording.",
+                super::NOTHING_CHANGED
+            ),
+        )),
+        Err(error) => Err((false, format!("could not build the session diff: {error}"))),
     }
 }
 

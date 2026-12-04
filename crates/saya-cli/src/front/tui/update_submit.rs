@@ -94,6 +94,11 @@ pub(super) fn submit(model: &mut Model, cmds: &mut Vec<Cmd>) {
             model.say(words);
             return;
         }
+        direct::Read::Changes => {
+            model.forget_turn();
+            model.open_changes();
+            return;
+        }
         direct::Read::Turn => {}
     }
     // A command the surface does not answer itself is the session's own

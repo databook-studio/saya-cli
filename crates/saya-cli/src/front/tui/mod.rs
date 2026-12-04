@@ -157,6 +157,10 @@ mod run_draw_changes_bounds_tests;
 mod update_changes_tests;
 
 #[cfg(test)]
+#[path = "session_diff_tests.rs"]
+mod session_diff_tests;
+
+#[cfg(test)]
 #[path = "cards_keys_tests.rs"]
 mod cards_keys_tests;
 

@@ -182,6 +182,12 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
             let tail = trimmed.strip_prefix("/recovery").unwrap_or("").trim();
             SlashCommand::Recovery(parse_recovery(tail)?)
         }
+        "diff" => {
+            // `/diff [session|turn]` is the `/recovery` store's whole-session
+            // view; it maps onto the same `RecoveryCommand` every surface runs.
+            let tail = trimmed.strip_prefix("/diff").unwrap_or("").trim();
+            SlashCommand::Recovery(parse_diff(tail)?)
+        }
         "columns" => SlashCommand::Columns((!arg.is_empty()).then_some(arg)),
         "undo" => {
             // `/undo` takes no argument: the run's checkpoints are named with

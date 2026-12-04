@@ -109,6 +109,14 @@ impl Model {
         self.overlay = Some(Overlay::Changes(Changes::default()));
     }
 
+    /// Opens the changes pane on the whole-session diff, at its first row.
+    pub(crate) fn open_session_diff(&mut self, diff: crate::commands::recovery::SessionDiff) {
+        self.overlay = Some(Overlay::Changes(Changes {
+            session: Some(diff),
+            ..Changes::default()
+        }));
+    }
+
     /// Walks the changes pane by `step` rows; a negative count moves it up. It
     /// never moves above the first row.
     pub(crate) fn scroll_changes(&mut self, step: isize) {
