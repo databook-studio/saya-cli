@@ -2,6 +2,8 @@
 mod compaction;
 #[path = "tests/history_budget.rs"]
 mod history_budget;
+#[path = "tests/history_newest.rs"]
+mod history_newest;
 #[path = "tests/history_policy.rs"]
 mod history_policy;
 #[path = "tests/history_stub.rs"]

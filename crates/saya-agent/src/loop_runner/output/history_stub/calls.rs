@@ -90,7 +90,9 @@ pub(super) fn superseded_by(calls: &[Call], position: usize) -> Option<&Call> {
         .unwrap_or(&[])
         .iter()
         .find(|later| {
-            if !later.ran_ok() {
+            // Only a later turn replaces a result: calls the model issued
+            // together are siblings, each one's result as current as the other.
+            if later.group <= earlier.group || !later.ran_ok() {
                 return false;
             }
             if earlier.is_read() {
