@@ -12,6 +12,7 @@ mod compose;
 mod compose_plugins;
 mod event;
 mod front;
+mod headless;
 mod link;
 pub(crate) mod mentions;
 mod operator;
@@ -48,6 +49,8 @@ pub(crate) use compose::{RunComposition, SessionRun};
 pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Question};
 #[allow(unused_imports)]
 pub(crate) use front::ChatFront;
+#[allow(unused_imports)]
+pub(crate) use headless::run_task as run_headless_task;
 #[allow(unused_imports)]
 pub(crate) use link::{Resume, RunFacts, after_prepare, decide};
 #[allow(unused_imports)]

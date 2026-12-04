@@ -46,6 +46,10 @@ pub(crate) struct JobPort {
     /// the last answering call's `input_tokens` and the gates, never a
     /// rendering of them.
     last: Mutex<Option<AgentOutput>>,
+    /// The engine's own error from the last prepare or turn that failed, kept
+    /// beside the outcome the session reads: a surface that reports the failure
+    /// (the headless run) takes it once, instead of a rendering of it.
+    failed: Mutex<Option<CodingError>>,
 }
 
 impl JobPort {
@@ -58,6 +62,7 @@ impl JobPort {
             cancelled: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             last: Mutex::new(None),
+            failed: Mutex::new(None),
         }
     }
 
@@ -73,6 +78,7 @@ impl JobPort {
             cancelled: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             last: Mutex::new(None),
+            failed: Mutex::new(None),
         }
     }
 
@@ -85,6 +91,15 @@ impl JobPort {
 
     fn inputs(&self) -> MutexGuard<'_, Option<TurnInputs>> {
         self.inputs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The engine's error from the last prepare or turn that failed, taken
+    /// once by the surface above: the error as the engine stated it.
+    pub(crate) fn take_failure(&self) -> Option<CodingError> {
+        self.failed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
     }
 
     /// The typed output of the last turn this port ran, taken once by the
@@ -107,10 +122,11 @@ impl RunPort for JobPort {
         let Some(inputs) = self.inputs().take() else {
             return Ok(Prepared::default());
         };
-        self.job
-            .run_prepare(&NoopEventSink, inputs)
-            .await
-            .map_err(|error| error.to_string())?;
+        if let Err(error) = self.job.run_prepare(&NoopEventSink, inputs).await {
+            let sentence = error.to_string();
+            *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
+            return Err(sentence);
+        }
         Ok(Prepared::default())
     }
 
@@ -122,11 +138,20 @@ impl RunPort for JobPort {
         // This turn's cancel is the operator's, stated during it: a message
         // after it starts the next one uncancelled.
         self.cancelled.store(false, Ordering::Release);
+        self.failed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
         // A helper's own tool calls join this turn's stream, stamped with the
         // helper's id, so a surface draws one block per helper (`02` §3.6).
         // Stated for the turn and cleared when the turn ends, however it ends.
         let forwarded = Forwarding::new(&self.job, Arc::clone(&sink));
-        let turn = ChatTurn::new(&self.job, self.metrics.clone(), &self.cancelled, &self.last);
+        let turn = ChatTurn::new(
+            &self.job,
+            self.metrics.clone(),
+            &self.cancelled,
+            (&self.last, &self.failed),
+        );
         let outcome = turn.run(sink.as_ref(), &prompt).await;
         drop(forwarded);
         outcome
@@ -163,6 +188,8 @@ pub(crate) struct ChatTurn<'a> {
     /// Where this turn's typed output is left for the surface: the turn's own
     /// report, kept beside the outcome it settled on.
     output: &'a Mutex<Option<AgentOutput>>,
+    /// Where the engine's error is left when the turn did not answer.
+    failed: &'a Mutex<Option<CodingError>>,
 }
 
 impl<'a> ChatTurn<'a> {
@@ -170,13 +197,17 @@ impl<'a> ChatTurn<'a> {
         job: &'a NativeCodingJob,
         metrics: Option<Arc<LocalMetrics>>,
         cancelled: &'a AtomicBool,
-        output: &'a Mutex<Option<AgentOutput>>,
+        (output, failed): (
+            &'a Mutex<Option<AgentOutput>>,
+            &'a Mutex<Option<CodingError>>,
+        ),
     ) -> Self {
         Self {
             job,
             metrics,
             cancelled,
             output,
+            failed,
         }
     }
 
@@ -199,12 +230,14 @@ impl<'a> ChatTurn<'a> {
             }
             Err(CodingError::Busy) => Err(PortError::Busy),
             Err(error) => {
+                let sentence = error.to_string();
+                *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
                 // A turn that ended on its own stop — the operator's cancel, a
                 // guard, a failure — says so in the stop it latched. A refusal
                 // that latched none (a finished run, a managed checkout) is the
                 // engine's own sentence, for the front to show.
                 match self.read() {
-                    ChatOutcome::Answered => Err(PortError::Failed(error.to_string())),
+                    ChatOutcome::Answered => Err(PortError::Failed(sentence)),
                     ended => Ok(ended),
                 }
             }

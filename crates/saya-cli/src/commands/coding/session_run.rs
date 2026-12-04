@@ -1,0 +1,44 @@
+//! A job's run driven by the session engine.
+//!
+//! [`NativeCodingJob::run`] opens the run and runs the task's turn in one call.
+//! This entry runs the same task through the engine a session drives — prepare,
+//! one turn, close — and ends the job the way `run` does, so a surface
+//! can choose its driver without choosing a different job.
+
+use super::{CodingError, NativeCodingJob, TurnInputs};
+use saya_agent::{AgentEventSink, AgentOutput};
+use std::sync::Arc;
+
+impl NativeCodingJob {
+    /// Runs the job's task as the first turn of a session over its run, with
+    /// the run's end the one [`NativeCodingJob::run`] states. The turn carries
+    /// no session inputs: it is the job's own request, so the model is sent
+    /// what a job root sends.
+    pub async fn run_as_session(
+        self: &Arc<Self>,
+        sink: Arc<dyn AgentEventSink>,
+    ) -> Result<AgentOutput, CodingError> {
+        self.run_as_session_seeded(sink, Vec::new()).await
+    }
+
+    /// The same, with the conversation the run begins with — the settled
+    /// (prompt, answer) pairs of the session it continues, oldest first.
+    pub(crate) async fn run_as_session_seeded(
+        self: &Arc<Self>,
+        sink: Arc<dyn AgentEventSink>,
+        seed: Vec<(String, String)>,
+    ) -> Result<AgentOutput, CodingError> {
+        // The one open of this run: a job whose mailbox is gone is already
+        // running or ran, and is refused before the run is set up.
+        if self.root_mailbox.lock().await.is_none() {
+            return Err(CodingError::Busy);
+        }
+        let task = self.request.task.clone();
+        let inputs = TurnInputs {
+            seed,
+            ..TurnInputs::default()
+        };
+        self.drive(crate::chat::run_headless_task(self, sink, inputs, task))
+            .await
+    }
+}

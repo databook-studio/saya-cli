@@ -115,6 +115,7 @@ mod root_checkout;
 mod root_direct;
 pub(crate) mod root_mode;
 mod session_parent;
+mod session_run;
 mod setup;
 mod task_flow;
 mod task_history;

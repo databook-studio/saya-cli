@@ -17,7 +17,7 @@ use crate::{
 };
 use saya_agent::{AgentEventSink, CancellationToken, NoopEventSink};
 use saya_store::SqliteStateStore;
-use std::{io::Write as _, path::Path, time::Instant};
+use std::{io::Write as _, path::Path, sync::Arc, time::Instant};
 
 /// Runs one `-p` task to completion and returns the process exit code.
 pub(crate) async fn run(
@@ -49,11 +49,11 @@ pub(crate) async fn run(
     let started = Instant::now();
     // Ndjson streams every event; json and text keep stdout for the result
     // alone. Both read the same job.
-    let sink: Box<dyn AgentEventSink> = match format {
-        RenderFormat::Ndjson => Box::new(TerminalSink::new(RenderFormat::Ndjson)),
-        RenderFormat::Text | RenderFormat::Json => Box::new(NoopEventSink),
+    let sink: Arc<dyn AgentEventSink> = match format {
+        RenderFormat::Ndjson => Arc::new(TerminalSink::new(RenderFormat::Ndjson)),
+        RenderFormat::Text | RenderFormat::Json => Arc::new(NoopEventSink),
     };
-    let work = job.run(sink.as_ref());
+    let work = job.run_as_session(sink);
     tokio::pin!(work);
     let result = tokio::select! {
         result = &mut work => result,
