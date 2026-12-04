@@ -134,12 +134,6 @@ pub fn always_allow_prefix(
     if command.len() > MAX_COMMAND_RULE_BYTES {
         return Err(R::TooLong);
     }
-    if command
-        .chars()
-        .any(|c| c.is_control() && c != '\n' && c != '\r')
-    {
-        return Err(R::NotPlain);
-    }
     let first = command.split_whitespace().next().unwrap_or_default();
     if first.contains('=') {
         return Err(R::EnvAssignment);

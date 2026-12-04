@@ -104,6 +104,8 @@ fn every_refused_construct_is_refused_with_its_own_reason() {
         ("git -C x push", FlagAfterProgram),
         ("ls -la", FlagAfterProgram),
         ("cargo ..", NotPlain),
+        ("cargo test 'unbalanced", NotPlain),
+        ("cargo test \"unbalanced", NotPlain),
         ("python3 tools/check.py --all", Interpreter),
         ("cargo t$HOME", NotPlain),
         ("cargo t{a,b}", NotPlain),
@@ -137,6 +139,21 @@ fn a_denied_program_or_prefix_is_never_offered() {
     );
     assert_eq!(
         always_allow_prefix("cargo test", &rules, None),
+        Ok("cargo test".to_owned())
+    );
+}
+
+/// A deny rule longer than the prefix still refuses the command that matches
+/// it, and leaves the shorter commands offered.
+#[test]
+fn a_deny_rule_longer_than_the_prefix_refuses_only_what_it_matches() {
+    let rules = deny(&["cargo test -p secret"]);
+    assert_eq!(
+        always_allow_prefix("cargo test -p secret", &rules, None),
+        Err(AlwaysRefusal::Denied)
+    );
+    assert_eq!(
+        always_allow_prefix("cargo test -p other", &rules, None),
         Ok("cargo test".to_owned())
     );
 }
