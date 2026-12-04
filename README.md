@@ -127,10 +127,16 @@ every [release](https://github.com/databook-studio/saya-cli/releases), with
 `SHA256SUMS` to verify them.
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | sh   # macOS / Linux
+irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.ps1 | iex       # Windows (PowerShell)
 brew install databook-studio/tap/saya   # macOS / Linux
 cargo binstall saya-cli                 # prebuilt binary, no compile
 cargo install saya-cli                  # from source (takes a few minutes)
 ```
+
+The install scripts verify the archive against `SHA256SUMS` before unpacking,
+install to a user directory (`~/.local/bin`, or `%LOCALAPPDATA%\Programs\saya`
+on Windows), and never use `sudo` or edit your shell profile.
 
 Building from crates.io needs one flag for SQLite's maths functions, which the
 released binaries already carry:

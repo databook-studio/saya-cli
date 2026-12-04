@@ -109,6 +109,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: bash scripts/check-release-workflow.sh
 
+  # The one-line installers run against a local fake release (no network, no
+  # real download). The Linux job starts in a bare image with no curl or wget
+  # to prove the missing-downloader case fails clearly, then adds curl.
+  install-scripts-linux:
+    name: Install script (Linux)
+    runs-on: ubuntu-latest
+    container: debian:stable-slim
+    steps:
+      - name: Base tools
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Refuses clearly without curl or wget
+        run: |
+          if sh scripts/install.sh --dir "$RUNNER_TEMP/none" 2>err.txt; then echo "expected a failure" >&2; exit 1; fi
+          grep -q curl err.txt && grep -q wget err.txt
+          test ! -e "$RUNNER_TEMP/none"
+      - name: Install curl
+        run: apt-get install -y --no-install-recommends curl
+      - run: bash scripts/tests/test-install.sh
+
+  install-scripts-windows:
+    name: Install script (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: .\scripts\tests\test-install.ps1
+      - name: PowerShell 7
+        shell: pwsh
+        run: .\scripts\tests\test-install.ps1
+
   # Enforces the 250-line source file cap for the exact index contents.
   source-file-length:
     name: Source file length

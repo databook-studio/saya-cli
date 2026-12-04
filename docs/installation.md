@@ -5,6 +5,43 @@ SAYA CLI ships prebuilt binaries for macOS (Apple Silicon + Intel), Linux
 [release](https://github.com/databook-studio/saya-cli/releases), and is
 published on crates.io. Building from source requires Rust 1.89.0 or newer.
 
+## One-line install
+
+macOS and Linux (x86_64, arm64):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | sh
+```
+
+Windows (x86_64), in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.ps1 | iex
+```
+
+The scripts are fetched from the tagged ref, so they match the release you
+install. Each one downloads the release archive and `SHA256SUMS`, checks the
+archive's SHA-256 **before** unpacking, and stops with nothing written if the
+checksum is missing or does not match. They install `saya` into
+`$SAYA_INSTALL_DIR` (default `~/.local/bin`; `%LOCALAPPDATA%\Programs\saya` on
+Windows), never use `sudo`, and never edit a shell profile. They print every
+path they wrote and, when the directory is not on your `PATH`, the line to add.
+
+To pin a release, download the script and pass the version:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh
+sh install.sh --version 0.5.3 --dir "$HOME/bin"
+```
+
+```powershell
+.\install.ps1 -Version 0.5.3 -InstallDir "$HOME\bin"
+```
+
+Without a version they install the latest release. Linux needs `curl` or
+`wget`; Windows on ARM and other platforms are not covered by prebuilt
+archives, so use Cargo there.
+
 ## Install a release build
 
 ```bash
