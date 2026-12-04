@@ -30,6 +30,6 @@ url.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true
-flate2 = "1"
+flate2 = "1.1.11"
 proptest.workspace = true
 tempfile = "3"

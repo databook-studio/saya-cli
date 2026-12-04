@@ -31,7 +31,7 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 clap.workspace = true
-clap_complete = "4"
+clap_complete = "4.6.12"
 futures-util.workspace = true
 saya-agent = { path = "../saya-agent", version = "0.5.2" }
 saya-config = { path = "../saya-config", version = "0.5.2" }
@@ -49,7 +49,7 @@ sha2.workspace = true
 reqwest.workspace = true
 # Release archives unpack in memory; already in Cargo.lock through the
 # connectors' dev-dependencies and reqwest's gzip support.
-flate2 = "1"
+flate2 = "1.1.11"
 chrono.workspace = true
 ratatui.workspace = true
 # MCP stdio server (ADR 0008): pinned exactly, minimal features — `server`
@@ -63,13 +63,13 @@ terminal-colorsaurus.workspace = true
 # Both are already in Cargo.lock (transitive via ratatui); these pins add no
 # new supply chain.
 unicode-segmentation = "=1.13.3"
-unicode-width = "=0.2.2"
+unicode-width = "=0.2.3"
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc = "0.2.191"
 
 [dev-dependencies]
-libc = "0.2"
+libc = "0.2.191"
 insta.workspace = true
 proptest.workspace = true
 # Owning temp directories that clean up on drop: the line front's end-to-end
