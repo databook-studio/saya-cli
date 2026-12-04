@@ -41,7 +41,9 @@ impl NativeCodingJob {
             seed,
             ..TurnInputs::default()
         };
-        self.drive(crate::chat::run_headless_task(self, sink, inputs, task))
-            .await
+        self.drive(Box::pin(crate::chat::run_headless_task(
+            self, sink, inputs, task,
+        )))
+        .await
     }
 }

@@ -3,6 +3,13 @@ use saya_agent::{AgentError, AgentEventSink, AgentOutput, ProviderError};
 use saya_types::CodingRunFailure;
 use std::sync::Arc;
 
+/// The turn a run is driven around, boxed: a run's frame stays the size it was
+/// when `run` held the turn inline, so a deeply nested caller is not asked for
+/// more stack than it had.
+pub(super) type TurnFuture<'a> = std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<AgentOutput, CodingError>> + Send + 'a>,
+>;
+
 impl NativeCodingJob {
     /// Whether the launch scan has landed its summary yet: the fact a test
     /// waits on, and nothing a surface reads — no message is ever held for a
@@ -33,8 +40,12 @@ impl NativeCodingJob {
             .await
             .take()
             .ok_or(CodingError::Busy)?;
-        self.drive(self.open_root(sink, mailbox, TurnInputs::default()))
-            .await
+        self.drive(Box::pin(self.open_root(
+            sink,
+            mailbox,
+            TurnInputs::default(),
+        )))
+        .await
     }
 
     /// The run around one root turn, whoever drives that turn: the run's
@@ -48,7 +59,7 @@ impl NativeCodingJob {
     /// run that ended.
     pub(super) async fn drive(
         self: &Arc<Self>,
-        turn: impl std::future::Future<Output = Result<AgentOutput, CodingError>>,
+        turn: TurnFuture<'_>,
     ) -> Result<AgentOutput, CodingError> {
         let monitor_stop = saya_agent::CancellationToken::new();
         let _closed = self.root_run.closable();
