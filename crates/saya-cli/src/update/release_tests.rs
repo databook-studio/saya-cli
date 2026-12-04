@@ -109,7 +109,9 @@ bbbb  saya-0.5.3-x86_64-unknown-linux-musl.tar.gz
 cccc  saya-0.5.2-x86_64-unknown-linux-musl.tar.gz
 ";
     assert_eq!(
-        pick_asset(sums, "x86_64-unknown-linux-musl").unwrap().sha256,
+        pick_asset(sums, "x86_64-unknown-linux-musl")
+            .unwrap()
+            .sha256,
         "bbbb"
     );
     assert_eq!(
