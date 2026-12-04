@@ -5,8 +5,13 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 VERSION="${SAYA_VERSION:-$(sed -n '/^\[package\]/,/^\[/ s/^version = "\(.*\)"/\1/p' crates/saya-cli/Cargo.toml | head -n 1)}"
-HOST="$(rustc -vV | sed -n 's/^host: //p')"
+# SAYA_TARGET builds for another target triple (for example
+# x86_64-unknown-linux-musl, the static Linux build; it needs that rustup target
+# and its C toolchain installed). The archive is then named for that triple.
+TARGET="${SAYA_TARGET:-}"
+HOST="${TARGET:-$(rustc -vV | sed -n 's/^host: //p')}"
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+BIN_DIR="$TARGET_DIR${TARGET:+/$TARGET}/release"
 OUTPUT_DIR="${SAYA_PACKAGE_DIR:-$ROOT_DIR/dist}"
 ARCHIVE="${OUTPUT_DIR}/saya-${VERSION}-${HOST}.tar.gz"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/saya-package.XXXXXX")"
@@ -14,11 +19,11 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 
 source scripts/release-build-env.sh
 configure_saya_release_build_env "$ROOT_DIR"
-cargo build --release --locked -p saya-cli
-python3 scripts/check-artifact-content.py binary "$TARGET_DIR/release/saya"
+cargo build --release --locked -p saya-cli ${TARGET:+--target "$TARGET"}
+python3 scripts/check-artifact-content.py binary "$BIN_DIR/saya"
 
 mkdir -p "$OUTPUT_DIR" "$WORK_DIR/saya-${VERSION}-${HOST}"
-cp "$TARGET_DIR/release/saya" "$WORK_DIR/saya-${VERSION}-${HOST}/saya"
+cp "$BIN_DIR/saya" "$WORK_DIR/saya-${VERSION}-${HOST}/saya"
 cp README.md LICENSE SECURITY.md "$WORK_DIR/saya-${VERSION}-${HOST}/"
 COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" -C "$WORK_DIR" "saya-${VERSION}-${HOST}"
 python3 scripts/check-artifact-content.py archive "$ARCHIVE"
