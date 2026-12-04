@@ -1465,6 +1465,12 @@ helper, rewind) on every platform the CI matrix covers.
 | Helpers | works | A helper edits the session's own folder under the root's lease. |
 | Approvals | works | The same prompts and `--approval-mode` as elsewhere. |
 | `/diff` and `job review` | works with note | Need Git 2.34 or newer on `PATH`. |
+| Start a job | works | Runs in the session's own folder, or in a separate checkout with `--checkout`; both are exercised through the real binary. |
+| List, show, events, export, notes, accept | works | Read the durable job record; nothing here depends on the platform. |
+| Cancel | works | A request is recorded durably and the live job stops itself, joining its helpers. |
+| One job per folder | works | A second job over a folder a live job holds is refused: another job is already running in this folder. The lease is released when the job ends. |
+| Job beside a session (`/start`) | works | The job runs in the session's folder under the session's lease. |
+| Follow-up on a helper | works with note | Needs the separate checkout a job makes with `--checkout`. A job that ran in place is refused with one message that points to a message in the session; `saya follow-up`, the session's `/follow-up` and the panel share it. |
 | OS sandbox for commands | not supported | Windows has no OS sandbox; see above. |
 
 Inside a session the same grammar is spelled `/start`, `/follow-up`, and

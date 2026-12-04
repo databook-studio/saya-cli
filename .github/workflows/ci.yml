@@ -329,7 +329,7 @@ jobs:
       - uses: taiki-e/install-action@1ed6d7be6168f6c9046541087ff549b6bc581fdf # v2.87.2
         with:
           tool: cargo-nextest
-      - run: cargo nextest run -p saya-cli --locked --profile ci --test job_apply_e2e --test chat_session_line_e2e --test session_journey_e2e
+      - run: cargo nextest run -p saya-cli --locked --profile ci --test job_apply_e2e --test chat_session_line_e2e --test session_journey_e2e --test job_paths_e2e
 
   # Proves the default full-screen interface paints under ConPTY, on the same
   # runner as the suite. The Unix-only `tui_pty_smoke` suite cannot read what
