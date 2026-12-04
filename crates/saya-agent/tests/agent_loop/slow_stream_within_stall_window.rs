@@ -75,8 +75,7 @@ async fn requests_for_a_pause(stall: Duration) -> usize {
     .await
     .expect("the run completes");
     assert_eq!(output.answer, "The answer is 42.");
-    let made = requests.lock().unwrap().len();
-    made
+    requests.lock().unwrap().len()
 }
 
 /// A pause shorter than the configured stall window is not a stall: the same
