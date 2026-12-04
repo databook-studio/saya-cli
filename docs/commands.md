@@ -1450,6 +1450,23 @@ other host command. The managed Node runtime is supported only on arm64 macOS
 and arm64 Linux; everywhere else, Windows and x86-64 hosts included, it refuses
 with a clear error.
 
+### Windows session capabilities
+
+What a session does on Windows, and what is checked there. The session journey
+test drives one scripted session through the real binary (edit, command,
+helper, rewind) on every platform the CI matrix covers.
+
+| Capability | Windows | Note |
+| --- | --- | --- |
+| Read, write, edit files | works | Edits are byte-exact. A multi-line anchor written with plain newlines also matches a CRLF file and keeps its CRLF endings; a binary or non-UTF-8 file is refused. |
+| Search (`grep`, `glob`, list) | works | Paths are shown with `/` separators. |
+| Run commands | works with note | Commands run through the Windows command shell as unsandboxed host commands and go through the host-command approval policy. Write them in that shell's spelling. |
+| Rewind | works with note | `saya job rewind` restores file content the file tools wrote. A command's effects, downloads and database effects are never rewound, on any platform. |
+| Helpers | works | A helper edits the session's own folder under the root's lease. |
+| Approvals | works | The same prompts and `--approval-mode` as elsewhere. |
+| `/diff` and `job review` | works with note | Need Git 2.34 or newer on `PATH`. |
+| OS sandbox for commands | not supported | Windows has no OS sandbox; see above. |
+
 Inside a session the same grammar is spelled `/start`, `/follow-up`, and
 `/job <verb>`. Ordinary work is just a message. `/start [--id <id>] <task>`
 is the opt-in for long or background work: the task is the whole remaining
