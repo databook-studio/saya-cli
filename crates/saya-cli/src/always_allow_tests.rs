@@ -187,3 +187,20 @@ fn a_project_is_its_git_root() {
     std::fs::write(linked.join(".git"), "gitdir: elsewhere").expect("pointer");
     assert_eq!(project_root(&linked.join("src")), linked);
 }
+
+#[test]
+fn a_configured_deny_rule_is_never_offered() {
+    let dir = scratch("configured");
+    let always = AlwaysAllow::new(
+        SavedRulesStore::for_project(&dir, &dir),
+        "s1",
+        &denying(&["cargo test"]),
+        &[],
+        &dir,
+    );
+    assert_eq!(always.offer(&json!({"command": "cargo test"})), None);
+    assert_eq!(
+        always.offer(&json!({"command": "cargo build"})),
+        Some("cargo build".to_owned())
+    );
+}

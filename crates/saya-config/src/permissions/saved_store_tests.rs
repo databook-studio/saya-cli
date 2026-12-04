@@ -155,3 +155,20 @@ fn the_file_is_private_to_the_user() {
         .mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+#[test]
+fn a_hand_edited_file_over_the_bound_loads_only_the_bound() {
+    let dir = scratch("overbound");
+    let store = store(&dir, "/work/a");
+    store.save(rule("cargo test")).expect("save");
+    let mut text = std::fs::read_to_string(store.path()).expect("read");
+    for index in 0..MAX_SAVED_RULES {
+        text.push_str(&format!(
+            "\n[[allow]]\nprefix = \"make t{index}\"\nsaved_at = \"x\"\nsession = \"y\"\n"
+        ));
+    }
+    std::fs::write(store.path(), text).expect("write");
+    let loaded = store.load();
+    assert_eq!(loaded.rules.len(), MAX_SAVED_RULES);
+    assert_eq!(loaded.diagnostics.len(), 1, "{:?}", loaded.diagnostics);
+}
