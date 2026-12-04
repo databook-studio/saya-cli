@@ -160,10 +160,8 @@ fn the_deny_list_still_journals_and_still_refuses_run_command() {
         Some("curl".to_owned()),
         "run_command's own deny path reads the list as before"
     );
-    let dir = std::path::Path::new("target").join(format!("tmp-deny-shell-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("the state directory creates");
-    let journal = saya_store::SessionJournal::open(&dir);
+    let scratch = tempfile::tempdir().expect("the state directory creates");
+    let journal = saya_store::SessionJournal::open(scratch.path());
     journal
         .deny_list(&deny.programs())
         .expect("the start event journals");
@@ -174,5 +172,4 @@ fn the_deny_list_still_journals_and_still_refuses_run_command() {
         }],
         "the launch still journals `session-deny-list` once, unchanged"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }

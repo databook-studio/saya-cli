@@ -3,38 +3,39 @@
 //! offers, which is the file tools' own.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use saya_harness::workspace::Workspace;
 
 use super::{HEADER, MAX_FILE_BYTES, MAX_TOTAL_BYTES, attach, candidates, private_sentence};
 
-/// A workspace under `./target`, removed when it drops: the rule for every
-/// temporary file this repository's tests write.
+/// A workspace under the system temp directory, removed when it drops.
 struct Fixture {
     root: PathBuf,
     ws: Workspace,
+    _dir: tempfile::TempDir,
 }
 
 impl Fixture {
     fn new(label: &str) -> Self {
-        let root = Path::new("target").join(format!("tmp-mentions-{label}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("saya-mentions-{label}-"))
+            .tempdir()
+            .expect("fixture directory must create");
+        let root = dir.path().to_path_buf();
         fs::create_dir_all(root.join("src")).expect("fixture directory must create");
         let ws = Workspace::open(&root).expect("workspace root must open");
-        Self { root, ws }
+        Self {
+            root,
+            ws,
+            _dir: dir,
+        }
     }
 
     fn write(&self, path: &str, bytes: &[u8]) {
         let at = self.root.join(path);
         fs::create_dir_all(at.parent().expect("a parent")).expect("parent must create");
         fs::write(at, bytes).expect("fixture file must write");
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

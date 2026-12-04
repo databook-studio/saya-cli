@@ -3,7 +3,7 @@
 //! composer is refused with, because it is this tool's read a mention performs.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use saya_agent::{ToolError, ToolExecutor};
@@ -11,20 +11,27 @@ use saya_harness::workspace::Workspace;
 
 use super::*;
 
-/// A workspace under `./target`, removed when it drops.
+/// A workspace under the system temp directory, removed when it drops.
 struct Sandbox {
     root: PathBuf,
     ws: Workspace,
+    _dir: tempfile::TempDir,
 }
 
 impl Sandbox {
     fn new(label: &str) -> Self {
-        let root =
-            Path::new("target").join(format!("tmp-read-private-{label}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let dir = tempfile::Builder::new()
+            .prefix(&format!("saya-read-private-{label}-"))
+            .tempdir()
+            .expect("sandbox directory must create");
+        let root = dir.path().to_path_buf();
         fs::create_dir_all(root.join("src")).expect("sandbox directory must create");
         let ws = Workspace::open(&root).expect("workspace root must open");
-        Self { root, ws }
+        Self {
+            root,
+            ws,
+            _dir: dir,
+        }
     }
 
     fn tools(&self) -> DatabaseTools {
@@ -39,12 +46,6 @@ impl Sandbox {
 
     fn write(&self, path: &str, bytes: &[u8]) {
         fs::write(self.root.join(path), bytes).expect("fixture file must write");
-    }
-}
-
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 
