@@ -106,6 +106,12 @@ fn named(arguments: &Value, keys: &[&str]) -> Option<String> {
     keys.iter().find_map(|key| text(arguments, key))
 }
 
+/// The bounded diff between two sides of text, as the call or the session
+/// states them: the one engine every surface reads.
+pub(crate) fn between(before_raw: &str, after_raw: &str) -> Diff {
+    diff_of(before_raw, after_raw)
+}
+
 /// The bounded diff between the two sides, as the call states them.
 fn diff_of(before_raw: &str, after_raw: &str) -> Diff {
     let bytes = before_raw.len().max(after_raw.len());
