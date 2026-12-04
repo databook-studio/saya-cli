@@ -232,15 +232,34 @@ pub async fn wait_group_gone(pgid: u32) -> bool {
     .unwrap_or(false)
 }
 
+/// The argument every wrapper answers with an immediate exit, so the first
+/// execution of a freshly written file can happen here instead of inside the
+/// service's ten-second Git read timeout.
+const WARMUP_ARGUMENT: &str = "--saya-fixture-warmup";
+
 /// Writes an executable wrapper that is safe to exec immediately (see
 /// `exec_ready`). A thread that forks while the file is open for writing
 /// leaves its child holding a write descriptor until that child execs, and
 /// exec of the wrapper then fails with ETXTBSY on Linux.
+///
+/// The first execution of a new file can also queue behind every other new
+/// executable on the machine (macOS assesses each one once, system-wide), so
+/// under load it may take longer than the service's read timeout. The wrapper
+/// is executed once here, before any service sees it, and answers the warm-up
+/// argument without doing anything else.
 fn write_executable(path: &Path, body: &[u8]) {
-    fs::write(path, body).expect("temporary helper writes");
+    let guard = format!("[ \"$1\" = '{WARMUP_ARGUMENT}' ] && exit 0\n");
+    let body = String::from_utf8_lossy(body).replacen('\n', &format!("\n{guard}"), 1);
+    fs::write(path, body.as_bytes()).expect("temporary helper writes");
     fs::set_permissions(path, fs::Permissions::from_mode(0o700))
         .expect("temporary helper is executable");
     exec_ready::wait_until_exec_ready(path);
+    let warmed = Command::new(path)
+        .arg(WARMUP_ARGUMENT)
+        .stdin(std::process::Stdio::null())
+        .status()
+        .expect("temporary helper starts");
+    assert!(warmed.success(), "temporary helper answers the warm-up");
 }
 
 fn shell_quote(value: &str) -> String {
