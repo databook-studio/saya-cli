@@ -65,22 +65,42 @@ fn print_with_a_subcommand_is_refused() {
     );
 }
 
-/// `--continue` and `--resume` name an interactive session; `-p` resumes
-/// nothing and points at the job verb instead.
+/// `--continue` names the interactive REPL's most recent session; `-p` refuses
+/// it and points at `--resume <id>`, which it does take.
 #[test]
-fn print_refuses_continue_and_resume() {
-    for argv in [
-        vec!["saya", "--continue", "-p", "a task"],
-        vec!["saya", "--resume", "session-1", "-p", "a task"],
-    ] {
-        let cli = Cli::try_parse_from(argv).expect("the flag parses");
-        let error = super::print::refuse_session_flags(&cli.options)
-            .expect_err("a session flag must refuse on `-p`");
-        assert!(
-            error.contains("saya job resume"),
-            "the refusal names the job verb: {error}"
-        );
-    }
+fn print_refuses_continue_and_accepts_resume() {
+    let cli = Cli::try_parse_from(["saya", "--continue", "-p", "a task"]).expect("the flag parses");
+    let error = super::print::refuse_session_flags(&cli.options)
+        .expect_err("`--continue` must refuse on `-p`");
+    assert!(
+        error.contains("--resume <id>"),
+        "the refusal names the flag that works: {error}"
+    );
+
+    let cli = Cli::try_parse_from(["saya", "--resume", "session-1", "-p", "a task"])
+        .expect("the flag parses");
+    assert!(
+        super::print::refuse_session_flags(&cli.options).is_ok(),
+        "`--resume <id>` continues a saved session headless"
+    );
+}
+
+/// A resumed session already has its name: stating one beside it is two intents.
+#[test]
+fn print_refuses_resume_beside_a_new_job_id() {
+    let cli = Cli::try_parse_from([
+        "saya",
+        "--resume",
+        "session-1",
+        "--job-id",
+        "other",
+        "-p",
+        "a task",
+    ])
+    .expect("the flags parse");
+    let error = super::print::refuse_conflicting_limits(&cli.print, &cli.options)
+        .expect_err("`--resume` and `--job-id` must refuse together");
+    assert!(error.contains("--job-id"), "{error}");
 }
 
 /// `--allow`/`--deny` are session grants; `-p` has no session. The refusal

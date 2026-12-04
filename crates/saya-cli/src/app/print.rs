@@ -74,7 +74,11 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         .enable_all()
         .build()?
         .block_on(crate::commands::coding::oneshot_cli::run(
-            request, plan, format, runtime,
+            request,
+            plan,
+            format,
+            runtime,
+            options.resume.clone(),
         ));
     match result {
         Ok(code) => Ok(code),
