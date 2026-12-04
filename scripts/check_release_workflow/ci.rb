@@ -16,6 +16,9 @@ uses_toolchain = text.scan(%r{dtolnay/rust-toolchain@\S+}).length
 pinned_toolchain = text.scan(%r{dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4}).length
 raise "CI has an unpinned rust-toolchain" unless uses_toolchain.positive? && pinned_toolchain == uses_toolchain
 raise "CI matrix does not include Linux" unless workflow.dig("jobs", "verify", "strategy", "matrix", "os").include?("ubuntu-latest")
+# The perf report script's unit tests run on a cheap Linux job, not only by hand.
+perf_tests = "python3 -m unittest discover -s scripts/tests -p 'test_perf_compare_report.py'"
+raise "CI does not run the perf report tests on Linux" unless workflow.fetch("jobs").values.any? { |job| job["runs-on"] == "ubuntu-latest" && job.fetch("steps", []).any? { |step| step["run"] == perf_tests } }
 # macOS and Windows run lint and sharded tests. Each platform's gate keeps the
 # required check name and must depend on both; the shards together must cover
 # every partition, or a slice of the suite silently stops running there.
@@ -25,8 +28,17 @@ raise "CI matrix does not include Linux" unless workflow.dig("jobs", "verify", "
   gate = workflow.dig("jobs", "#{key}-gate") or raise "#{runner} gate missing"
   raise "#{runner} jobs run elsewhere" unless lint["runs-on"] == runner && tests["runs-on"] == runner
   raise "#{runner} shards do not cover 1..#{count}" unless tests.dig("strategy", "matrix", "shard") == (1..count).to_a
-  partition = tests.fetch("steps").map { |step| step["run"] }.compact.find { |run| run.start_with?("cargo nextest run --workspace") }
-  raise "#{runner} shards do not partition by #{count}" unless partition&.end_with?("--partition count:${{ matrix.shard }}/#{count}")
+  run = tests.fetch("steps").map { |step| step["run"] }.compact.find { |cmd| cmd.start_with?("cargo nextest run --workspace") }
+  if key == "macos"
+    # macOS splits by test binary: shard 1 runs the slow binaries, shard 2 is
+    # exactly the complement, so every test runs once.
+    slow = "binary_id(saya-cli) or binary_id(saya-cli::coding_lifecycle)"
+    filters = tests.dig("strategy", "matrix", "include").to_h { |entry| [entry["shard"], entry["filter"]] }
+    raise "#{runner} run does not use the shard filter" unless run&.end_with?("-E '${{ matrix.filter }}'")
+    raise "#{runner} shard filters are not a complementary split" unless filters == { 1 => slow, 2 => "not (#{slow})" }
+  else
+    raise "#{runner} shards do not partition by #{count}" unless run&.end_with?("--partition count:${{ matrix.shard }}/#{count}")
+  end
   raise "#{runner} lint is incomplete" unless (["cargo fmt --check", "cargo test --workspace --doc --locked"] - lint.fetch("steps").map { |step| step["run"] }).empty?
   raise "#{runner} gate does not keep the required check name" unless gate["name"] == runner
   raise "#{runner} gate does not need lint and shards" unless gate["needs"].sort == ["#{key}-lint", "#{key}-tests"]
