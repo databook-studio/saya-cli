@@ -149,6 +149,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: python3 -m unittest discover -s scripts/tests/file_limits -t scripts/tests/file_limits
+      - run: python3 -m unittest discover -s scripts/tests -p 'test_perf_compare_report.py'
       - run: python3 scripts/check_file_limits.py --view index
 
   msrv:
@@ -170,9 +171,9 @@ jobs:
 
   # The workspace tests take ~20 min to run on macOS and ~27 min on Windows on
   # top of the build, so those platforms run fmt/clippy/doctests in a lint job
-  # and the tests in shards. nextest's `count` partition deals the tests
-  # round-robin: every shard builds the same binaries and runs about 1/N of
-  # them. The required checks keep their names: `macos-latest` and
+  # and the tests in shards. Every shard builds the same binaries; Windows
+  # deals the tests round-robin with nextest's `count` partition, macOS splits
+  # by test binary (see the shard filters below). The required checks keep their names: `macos-latest` and
   # `windows-latest` are gates that pass only when that platform's lint job
   # and every shard passed.
   macos-lint:
@@ -206,6 +207,15 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2]
+        # The two slowest test binaries (the saya-cli unit tests and the job
+        # lifecycle tests) run together in shard 1; shard 2 is exactly the
+        # complement, so no test runs twice and none is skipped. A `count`
+        # partition dealt those binaries' slow tests unevenly.
+        include:
+          - shard: 1
+            filter: binary_id(saya-cli) or binary_id(saya-cli::coding_lifecycle)
+          - shard: 2
+            filter: not (binary_id(saya-cli) or binary_id(saya-cli::coding_lifecycle))
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
@@ -216,7 +226,7 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest
-      - run: cargo nextest run --workspace --locked --profile ci --partition count:${{ matrix.shard }}/2
+      - run: cargo nextest run --workspace --locked --profile ci -E '${{ matrix.filter }}'
 
   macos-gate:
     name: macos-latest

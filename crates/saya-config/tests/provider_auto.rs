@@ -157,3 +157,29 @@ fn provider_chosen_reports_whether_a_provider_exists() {
         resolve(ResolutionInput::new(ConnectionsFile::default()).with_user(file)).unwrap();
     assert!(configured.provider_chosen());
 }
+
+/// The default-model table names a model for every provider, and a key that
+/// keeps its provider's own endpoint offers the same model the table does.
+#[test]
+fn default_model_table_covers_every_provider_and_agrees_with_the_keys() {
+    for (provider, model) in [
+        (AiProvider::Ollama, "qwen2.5-coder:14b"),
+        (AiProvider::OpenaiCompatible, "gpt-4o-mini"),
+        (AiProvider::Openai, "gpt-4o-mini"),
+        (AiProvider::Anthropic, "claude-sonnet-4-5"),
+        (AiProvider::Gemini, "gemini-2.5-flash"),
+    ] {
+        assert_eq!(saya_config::default_model(provider), model, "{provider:?}");
+    }
+    for key in saya_config::KEYS
+        .iter()
+        .filter(|key| key.base_url.is_none())
+    {
+        assert_eq!(
+            key.model,
+            saya_config::default_model(key.provider),
+            "{}",
+            key.env
+        );
+    }
+}
