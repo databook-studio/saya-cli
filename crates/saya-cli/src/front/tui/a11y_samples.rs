@@ -194,6 +194,7 @@ pub(crate) fn conversation() -> TurnView {
             state: StepState::Done {
                 summary: String::from("1 row"),
             },
+            output: None,
         }],
         ended: true,
         folded: false,

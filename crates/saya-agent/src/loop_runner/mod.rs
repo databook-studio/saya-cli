@@ -35,6 +35,7 @@ mod tool_shape;
 mod tools;
 mod turn;
 mod turn_tools;
+mod ui_output;
 
 pub use clarification_args::{
     MAX_CLARIFICATION_OPTION_CHARS, MAX_CLARIFICATION_OPTIONS, MAX_CLARIFICATION_QUESTION_CHARS,

@@ -1,0 +1,17 @@
+---
+source: crates/saya-cli/src/front/tui/view/transcript_output_tests.rs
+expression: "rows.join(\"\\n\")"
+---
+  │ ❯ check the pricing tests
+
+  ✓ 1 step · 1 command · 14s                                                        Ctrl+O compact
+    ✓ Run python3 -m unittest tests/test_pricing.py tests/test_orders.py tests/test_refunds.py
+      -v
+      python3 exited 1
+      running 3 tests
+      test pricing::total ... FAILED
+        left: 4
+       right: 5
+      1 failed; 2 passed
+
+  The pricing tests fail on the old total.

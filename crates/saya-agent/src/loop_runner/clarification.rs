@@ -217,6 +217,7 @@ pub(super) async fn handle(
         AgentEvent::ToolCompleted {
             name: REQUEST_CLARIFICATION_TOOL.into(),
             summary: output::completion_summary(&summary, truncated),
+            output: None,
             caller: None,
         },
     )

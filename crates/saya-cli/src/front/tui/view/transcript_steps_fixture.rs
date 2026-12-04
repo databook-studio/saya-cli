@@ -31,6 +31,7 @@ pub(super) fn done(tool: &str, arguments: Value, summary: &str) -> Step {
         state: StepState::Done {
             summary: summary.to_owned(),
         },
+        output: None,
     }
 }
 
@@ -40,6 +41,7 @@ pub(super) fn running(tool: &str, arguments: Value) -> Step {
         tool: tool.to_owned(),
         arguments,
         state: StepState::Running,
+        output: None,
     }
 }
 

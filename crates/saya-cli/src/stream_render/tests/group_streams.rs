@@ -17,6 +17,7 @@ fn piped_text_run_of_successful_calls_emits_one_summary_line() {
         AgentEvent::ToolCompleted {
             name: "write".into(),
             summary: "notes.md written".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::tool_requested(
@@ -27,6 +28,7 @@ fn piped_text_run_of_successful_calls_emits_one_summary_line() {
         AgentEvent::ToolCompleted {
             name: "write".into(),
             summary: "other.md written".into(),
+            output: None,
             caller: None,
         },
     ];
@@ -55,6 +57,7 @@ fn piped_text_group_with_failure_emits_header_plus_full_pair() {
         AgentEvent::ToolCompleted {
             name: "write".into(),
             summary: "notes.md written".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::tool_requested(
@@ -65,6 +68,7 @@ fn piped_text_group_with_failure_emits_header_plus_full_pair() {
         AgentEvent::ToolCompleted {
             name: "run_command".into(),
             summary: "failed pytest".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::complete(),
@@ -92,6 +96,7 @@ fn piped_text_single_call_matches_todays_lines_byte_for_byte() {
         AgentEvent::ToolCompleted {
             name: "write".into(),
             summary: "notes.md written".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::complete(),
@@ -114,6 +119,7 @@ fn piped_text_single_call_matches_todays_lines_byte_for_byte() {
             AgentEvent::ToolCompleted {
                 name: "write".into(),
                 summary: "notes.md written".into(),
+                output: None,
                 caller: None,
             },
             RenderFormat::Text,

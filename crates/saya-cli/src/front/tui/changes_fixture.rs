@@ -17,6 +17,7 @@ pub(crate) fn edited(path: &str, old_text: &str, new_text: &str) -> Step {
         state: StepState::Done {
             summary: String::from("workspace file edited"),
         },
+        output: None,
     }
 }
 
@@ -28,6 +29,7 @@ pub(crate) fn written(path: &str, content: &str) -> Step {
         state: StepState::Done {
             summary: String::from("workspace file written"),
         },
+        output: None,
     }
 }
 
@@ -81,5 +83,6 @@ pub(crate) fn read_step() -> Step {
         state: StepState::Done {
             summary: String::from("read"),
         },
+        output: None,
     }
 }
