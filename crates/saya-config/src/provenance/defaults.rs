@@ -22,6 +22,7 @@ pub(crate) const USER_FACING: &[&str] = &[
     "ai.timeout_seconds",
     "ai.idle_timeout_seconds",
     "ai.request_timeout_seconds",
+    "ai.stall_timeout_seconds",
     "ai.max_output_tokens",
     "ai.reasoning_effort",
     "ai.retry_delays_ms",

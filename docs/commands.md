@@ -435,6 +435,32 @@ interrupted job from resuming; it never refunds a charge or re-runs anything,
 and it is only for a job that is not running anywhere — a live in-flight
 effect looks the same as a crashed one.
 
+## Shell completions: `saya completions`
+
+`saya completions --shell <shell>` prints a completion script for subcommands
+and flags to stdout; `<shell>` is `bash`, `zsh`, `fish` or `powershell`. Install
+it once and restart the shell:
+
+```sh
+# bash
+saya completions --shell bash > ~/.local/share/bash-completion/completions/saya
+
+# zsh (the directory must be on $fpath, before compinit runs)
+mkdir -p ~/.zfunc && saya completions --shell zsh > ~/.zfunc/_saya
+
+# fish
+saya completions --shell fish > ~/.config/fish/completions/saya.fish
+```
+
+```powershell
+# PowerShell: load it from your profile
+saya completions --shell powershell | Out-String | Invoke-Expression
+```
+
+To make PowerShell load it in every session, add that line to the file named by
+`$PROFILE`. Regenerate the script after upgrading saya so new subcommands
+complete.
+
 ## Try it: `saya demo`
 
 `saya demo` builds a deterministic synthetic SQLite database — 240
@@ -1401,9 +1427,10 @@ The retired `saya coding` spelling was replaced by three commands. On-disk job
 state, ids, and paths are unchanged, so a job started by an earlier binary
 still lists, resumes, reviews, and applies.
 
-- `saya start <id> <task> [--write <path>]... [--database-profile <name>]...
+- `saya start [<id>] <task> [--write <path>]... [--database-profile <name>]...
   [--plan] [--in-place | --managed] [--approve] [--repository <path>]
-  [--program-dir <path>]` starts a job. `--write` is repeatable and states the
+  [--program-dir <path>]` starts a job. One positional is the task and the job
+  gets a fresh id; two positionals are an exact durable `<id> <task>`. `--write` is repeatable and states the
   repository-relative paths the job may edit (pass `.` to cover the whole
   repository); `--database-profile` selects existing bounded, non-whitespace
   profile names for read-only queries; `--plan` starts plan-first, needs an

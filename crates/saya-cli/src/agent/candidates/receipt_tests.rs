@@ -186,6 +186,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                 timeout_seconds: 2,
                 idle_timeout_seconds: 2,
                 request_timeout_seconds: 180,
+                stall_timeout_seconds: 120,
                 max_output_tokens: Some(128),
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,

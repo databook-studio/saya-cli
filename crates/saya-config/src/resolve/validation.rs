@@ -88,3 +88,25 @@ pub(super) fn require_candidates(value: usize) -> Result<(), ConfigError> {
         })
     }
 }
+
+/// The accepted `[ai] stall_timeout_seconds` window, the range the provider
+/// layer enforces when it is built. Below the floor a healthy stream that
+/// pauses to think is cut; above the ceiling a dead one is not noticed.
+pub(super) const MIN_STALL_TIMEOUT_SECONDS: u64 = 30;
+pub(super) const MAX_STALL_TIMEOUT_SECONDS: u64 = 600;
+pub(super) const DEFAULT_STALL_TIMEOUT_SECONDS: u64 = 120;
+
+/// Rejects an `[ai] stall_timeout_seconds` outside 30..=600, reporting the
+/// accepted range.
+pub(super) fn require_stall_timeout(value: u64) -> Result<(), ConfigError> {
+    if (MIN_STALL_TIMEOUT_SECONDS..=MAX_STALL_TIMEOUT_SECONDS).contains(&value) {
+        Ok(())
+    } else {
+        Err(ConfigError::SettingOutOfRange {
+            field: "stall_timeout_seconds",
+            value: usize::try_from(value).unwrap_or(usize::MAX),
+            min: MIN_STALL_TIMEOUT_SECONDS as usize,
+            max: MAX_STALL_TIMEOUT_SECONDS as usize,
+        })
+    }
+}
