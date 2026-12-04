@@ -96,18 +96,16 @@ async fn test_send_stream_honors_retry_after() {
     let addr = listener.local_addr().unwrap();
 
     let server_task = tokio::spawn(async move {
-        if let Ok((socket, _)) = listener.accept().await {
+        if let Ok((mut socket, _)) = listener.accept().await {
             let mut buf = [0_u8; 1024];
-            let _ = socket.readable().await;
-            let _ = socket.try_read(&mut buf);
+            let _ = tokio::io::AsyncReadExt::read(&mut socket, &mut buf).await;
             let response = "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 0\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
             let _ = socket.writable().await;
             let _ = socket.try_write(response.as_bytes());
         }
-        if let Ok((socket, _)) = listener.accept().await {
+        if let Ok((mut socket, _)) = listener.accept().await {
             let mut buf = [0_u8; 1024];
-            let _ = socket.readable().await;
-            let _ = socket.try_read(&mut buf);
+            let _ = tokio::io::AsyncReadExt::read(&mut socket, &mut buf).await;
             let response = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
             let _ = socket.writable().await;
             let _ = socket.try_write(response.as_bytes());
