@@ -9,7 +9,7 @@ fn the_missing_path_notice_names_fact_consequence_and_remedy() {
         "the notice states the fact: {NO_PATH_NOTICE:?}"
     );
     assert!(
-        NO_PATH_NOTICE.contains("run_command is unavailable"),
+        NO_PATH_NOTICE.contains("host commands are unavailable"),
         "the notice names the consequence: {NO_PATH_NOTICE:?}"
     );
     assert!(

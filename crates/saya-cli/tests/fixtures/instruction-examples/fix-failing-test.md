@@ -27,12 +27,9 @@ command's own output says so.
 
 ## Verify
 
-4. Run the project's test command with `run_command` — only when the
-   host-command lane is enabled for the session (`--host-commands` at launch
-   or `[host_commands] enable = true` in the user config; the lane runs
-   programs unsandboxed, see `HOST-COMMANDS-v1.md` at the repository root).
-   If the lane is not enabled, do not attempt it: say so and give the user
-   the exact command to run themselves.
+4. Run the project's test command with `shell`; the operator approves it
+   unless the session already allows that command. If it is refused, say so
+   and give the user the exact command to run themselves.
 
 ## Report
 

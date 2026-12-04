@@ -43,7 +43,7 @@ pub(crate) fn trust_prompt() -> String {
 /// The bypass × unbound × non-terminal note: bypass runs with the lane
 /// absent — the fail-closed intersection — and says so.
 pub(crate) const BYPASS_UNBOUND_NO_LANE: &str = "bypass on with no workspace bound: \
-    run_command is unavailable — the folder prompt needs a terminal, so nothing bound; \
+    host commands are unavailable — the folder prompt needs a terminal, so nothing bound; \
     launch with `--workspace <dir>` or answer the trust prompt on a terminal.";
 
 const MAX_TRUST_READS: usize = 8;

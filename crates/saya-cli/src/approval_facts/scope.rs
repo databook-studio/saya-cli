@@ -14,8 +14,6 @@
 /// offer — `None` renders no sentence, ever. The sentence names only the
 /// offered token's scope:
 ///
-/// - `run_command`: the token covers that program with any arguments for the
-///   session.
 /// - fetch tools: the token covers that scheme and host, any path.
 /// - `workspace-write`: the token covers every workspace write, not this
 ///   one path.
@@ -26,12 +24,6 @@
 pub(super) fn scope_sentence(name: &str, grant: Option<&str>) -> Option<String> {
     let token = grant?;
     match name {
-        "run_command" => {
-            let program = token.strip_prefix("command:")?;
-            Some(format!(
-                "  [s] covers {program} with any arguments for this session — not just this argv"
-            ))
-        }
         "http_fetch" | "http_download" => {
             let destination = token.strip_prefix("fetch:")?;
             let (scheme, host) = destination.split_once('+')?;
@@ -52,20 +44,14 @@ mod tests {
 
     #[test]
     fn no_grant_offered_means_no_scope_sentence() {
-        for name in [
-            "run_command",
-            "http_fetch",
-            "http_download",
-            "write",
-            "edit",
-        ] {
+        for name in ["http_fetch", "http_download", "write", "edit"] {
             assert_eq!(scope_sentence(name, None), None);
         }
     }
 
     #[test]
     fn a_scope_sentence_never_names_a_token_outside_its_family() {
-        assert_eq!(scope_sentence("run_command", Some("sql:analytics")), None);
+        assert_eq!(scope_sentence("write", Some("sql:analytics")), None);
         assert_eq!(scope_sentence("http_fetch", Some("workspace-write")), None);
         assert_eq!(
             scope_sentence("write", Some("fetch:https+example.com")),

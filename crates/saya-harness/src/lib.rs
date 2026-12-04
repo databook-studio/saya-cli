@@ -12,7 +12,6 @@ pub mod coding;
 pub mod endpoints;
 pub mod engine;
 pub mod fetch;
-pub mod host;
 pub mod instructions;
 pub mod journal;
 pub mod lock;

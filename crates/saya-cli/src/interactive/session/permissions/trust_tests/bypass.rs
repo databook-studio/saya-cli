@@ -119,7 +119,7 @@ fn bypass_unbound_headless_composes_no_lane_and_says_so() {
     let note =
         bypass_no_lane_note(true, universe.host_composed()).expect("the absent lane is said");
     assert!(
-        note.contains("run_command is unavailable"),
+        note.contains("host commands are unavailable"),
         "the note names the consequence: {note}"
     );
     assert!(
@@ -134,27 +134,35 @@ fn bypass_unbound_headless_composes_no_lane_and_says_so() {
 // ---------------------------------------------------------------------------
 
 /// Deny holds in all four corners: ask/bypass × trusted/unbound. A denied
-/// name refuses under ask, under bypass, trusted folder or not.
+/// name is a deny rule the shell policy decides before any mode.
 #[test]
 fn a_denied_name_refuses_in_all_four_corners() {
+    let deny =
+        crate::interactive::session::permissions::deny::SessionDeny::from_names(
+            ["curl".to_owned()],
+        )
+        .expect("a bare name builds");
+    let rules = crate::interactive::session::permissions::deny::shell_rules(
+        &saya_config::CommandRules::default(),
+        &deny,
+    )
+    .expect("the list converts");
     for mode in [ApprovalPolicy::Ask, ApprovalPolicy::Bypass] {
         for trusted in [false, true] {
-            let denied = crate::interactive::session::permissions::deny::denied_call_program(
-                "run_command",
-                &serde_json::json!({"program": "curl"}),
-                &["curl".to_owned()],
-            );
-            assert_eq!(
-                denied.as_deref(),
-                Some("curl"),
+            assert!(
+                matches!(
+                    saya_config::decide(&rules, "curl -s example.com", None),
+                    saya_config::CommandDecision::Deny(_)
+                ),
                 "a denied name refuses under {mode:?}, trusted={trusted}"
             );
         }
     }
-    let open = crate::interactive::session::permissions::deny::denied_call_program(
-        "run_command",
-        &serde_json::json!({"program": "make"}),
-        &["curl".to_owned()],
+    assert!(
+        !matches!(
+            saya_config::decide(&rules, "make", None),
+            saya_config::CommandDecision::Deny(_)
+        ),
+        "a name outside the list still runs"
     );
-    assert!(open.is_none(), "a name outside the list still runs");
 }

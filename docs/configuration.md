@@ -243,27 +243,21 @@ settings. Layering is per key: a layer that declares a key replaces that key's
 whole value from the lower layers, so the `tokens_per_endpoint` map and the
 `[jobs.fetch]` sub-table are replaced wholesale rather than merged field-wise.
 
-`[host_commands]` shapes the interactive session's unsandboxed host lane,
-which composes wherever a workspace root binds — no declaration needed.
-User-layer only — a project-layer `[host_commands]` is a typed resolve
-error, because a model-writable file must never shape unsandboxed execution:
-
-```toml
-[host_commands]
-pass_env = ["CI_TOKEN"]    # parent variable names the built child env carries
-timeout_seconds = 600      # per-call ceiling; a call may narrow, never widen
-```
-
-`run_command` claims no containment: the child runs as your user with your
-whole filesystem and network, resolved on your PATH. The contained lane's
-guarantees are the sandbox's, not this one's. Under bypass, a hostile
-workspace file is effectively arbitrary code execution as the user.
+`[host_commands]` is retired. It shaped a second command lane that is no
+longer offered: commands run through the `shell` tool. The section still
+parses, so an existing config keeps working, but nothing reads it — `config
+doctor` and the session's startup notice say so once. Remove it. A
+project-layer `[host_commands]` is still a typed resolve error. To narrow
+commands use `--deny` or `[session_commands] deny`; to allow a program use
+`--allow command:<program>` or `/allow`, which `shell` honours for that
+program. Under bypass, a hostile workspace file is effectively arbitrary code
+execution as the user.
 
 `[session_commands] deny` states the session's deny list of bare program
 names. User-layer only — a project-layer `[session_commands]` is a typed
 resolve error — and refusal-only: it composes nothing, and gates every
-session door that execs a program by name (`run_command`, and the `shell`
-host lane), before every grant, every approval prompt, and bypass, in
+session door that execs a program by name (the `shell` host
+route), before every grant, every approval prompt, and bypass, in
 every mode. The deny list bounds the direct ask only — a denied `curl` does
 not stop an allowed `make` from invoking curl, nor a renamed copy (`mycurl`,
 a symlink or copy of curl) asked under its own spelling: deny matches the

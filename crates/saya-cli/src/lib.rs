@@ -23,7 +23,7 @@ mod grant_token_tests;
 #[cfg(test)]
 mod host_h3_red_tests;
 #[cfg(test)]
-mod host_h4_tests;
+mod host_parity_tests;
 #[cfg(test)]
 mod host_red_tests;
 mod interactive;

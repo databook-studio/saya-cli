@@ -13,12 +13,6 @@ mod session_narrative_feed_tests;
 #[cfg(test)]
 #[path = "session/permissions/deny_red_tests.rs"]
 mod session_deny_red_tests;
-// What still reaches the `run_command` matcher in `session/permissions/deny.rs`:
-// the one-release alias of `shell` and the legacy `command:<program>` grant, so
-// a later unit cannot remove that branch by claiming it was unreachable.
-#[cfg(test)]
-#[path = "session/permissions/deny_run_command_reach_tests.rs"]
-mod session_deny_run_command_reach_tests;
 // The old session surface's tool definitions, kept as test fixtures: the
 // approval, deny and prompt-facts tests pin the exact shape of each old door.
 #[cfg(test)]

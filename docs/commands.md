@@ -47,8 +47,8 @@ and scripted sessions; after the interactive loop ends, once the terminal is
 restored, for a TUI session. The section is fixed-vocabulary diagnostics
 only: stdout stays byte-identical, the exit code never changes, nothing is
 persisted, and no section prints without the flag.
-The host-command lane composes in the interactive session wherever a
-workspace root binds (`run_command` runs PATH-resolved programs
+The host route composes in the interactive session wherever a
+workspace root binds (the `shell` tool's host route runs programs
 unsandboxed — as your user, with your whole filesystem and network; no root,
 no lane); `--deny` states the session's deny list
 of bare program names, evaluated before every grant, every approval prompt,
@@ -183,7 +183,7 @@ sandboxed `shell` call is confined to; the session's lock lives outside it, at
 reach it. The status header's `host:` segment names the host-command lane:
 `host:unsandboxed` where the lane composed, `host:off` where it did not, plus
 `deny:<names>` where the session's deny list is non-empty. The host lane is
-the unsandboxed second lane: `run_command` runs PATH-resolved programs
+the unsandboxed route of the `shell` tool: it runs programs
 unsandboxed — as your user, with your whole filesystem and network. Its
 guarantees are not the sandbox's: the contained lane's sandbox bounds do
 not apply here. Under bypass, a hostile workspace file is effectively
@@ -338,7 +338,7 @@ live here.
 - `--deny <program>` (repeatable) states the session's deny list of bare
   program names: a user-stated refusal evaluated before every grant, every
   approval prompt, and bypass, at every session door that execs a program by
-  name — the `run_command` door, and the `shell` tool, whose copy of the list
+  name — the `shell` tool, whose copy of the list
   is a deny rule in the `[permissions]` set it decides first. The rule reads
   the program a command really runs, so a `command`/`builtin`/`exec` prefix,
   an `env` with options, a path (`./curl`, `/usr/bin/curl`), a launcher that
@@ -1678,7 +1678,7 @@ tool family usable instead of leaving the tools hidden:
 - `workspace-write` — `write` + `edit`
 - `fetch:<destination>` — `http_fetch` (+ `http_download` when a workspace
   is bound)
-- `command:<program>` — `run_command` (only where the host lane is composed)
+- `command:<program>` — that program through `shell` (only where the host route is composed)
 
 Available is not authorised: every call is still judged on its own
 arguments. A fetch grant for one host does not allow another host, a command

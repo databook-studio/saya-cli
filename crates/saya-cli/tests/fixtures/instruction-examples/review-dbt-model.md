@@ -27,8 +27,7 @@ files unless asked; never run a write.
 5. When a profile exists: `schema_discovery` for the compiled relation, then
    `result_shape` (row count, column types) and a small `bounded_sql_query`
    (with `LIMIT`) to compare the model's output with what its sources imply.
-   Read only. Do not run `dbt` itself unless the user asked and the
-   host-command lane is enabled (see `HOST-COMMANDS-v1.md`).
+   Read only. Do not run `dbt` itself unless the user asked.
 
 ## Report
 

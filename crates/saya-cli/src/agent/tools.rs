@@ -23,10 +23,6 @@ mod executor;
 /// The one rule for a model write that lands in a repository's git directory:
 /// the shapes that name it, and the question such a write is put under.
 pub(crate) mod git_write;
-mod host_argv;
-#[cfg(test)]
-#[path = "tools/host_argv_tests.rs"]
-mod host_argv_tests;
 mod knowledge;
 /// The one lean, model-facing text and advertised schema for the shared
 /// coding tools.

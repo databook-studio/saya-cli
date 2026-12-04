@@ -12,7 +12,6 @@
 pub mod env;
 pub mod error;
 pub mod output;
-pub mod refuse;
 pub mod sandbox;
 pub mod shell;
 pub(crate) mod spawn;
@@ -32,5 +31,3 @@ pub use shell::{
     SHELL_PATH, ShellCall, ShellOutcome, WorkspaceShell, path_with_toolchain, toolchain_dirs,
     toolchain_dirs_for_process,
 };
-
-pub use refuse::{MAX_ARG_BYTES, MAX_ARG_COUNT, MAX_ARGV_BYTES};

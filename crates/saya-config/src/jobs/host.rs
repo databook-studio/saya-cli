@@ -13,6 +13,7 @@ pub(crate) fn resolve_host_commands(
             return Err(ConfigError::InvalidHostPassEnv { name: name.clone() });
         }
     }
+    let stated = !file.pass_env.is_empty() || file.timeout_seconds.is_some();
     let mut pass_env = file.pass_env;
     pass_env.sort();
     pass_env.dedup();
@@ -23,6 +24,7 @@ pub(crate) fn resolve_host_commands(
     Ok(ResolvedHostCommands {
         pass_env,
         timeout_seconds,
+        stated,
     })
 }
 

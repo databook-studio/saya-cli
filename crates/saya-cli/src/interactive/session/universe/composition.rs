@@ -108,10 +108,7 @@ impl SessionUniverse {
                 &unstated
             }
         };
-        let (host, no_path_notice) = match root {
-            Some(_) => session_host::compose_host_lane(lane, root, path)?,
-            None => (session_host::compose_host(lane, None, String::new())?, None),
-        };
+        let (host, no_path_notice) = session_host::compose_host_lane(lane, root, path)?;
         // The startup notice names the exceptional shapes: a vanished pin,
         // a missing PATH on a root-bound session, or an unavailable Windows
         // host lane. The lane facts may coincide, so retain each rather
