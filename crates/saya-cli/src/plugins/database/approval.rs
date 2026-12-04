@@ -208,7 +208,7 @@ impl DbApprovalLane {
                 Some(prompt) => match prompt.answer(arguments).await {
                     Answer::Deny => false,
                     Answer::Once => true,
-                    Answer::Session => {
+                    Answer::Session | Answer::Always => {
                         if let Some(token) = token {
                             self.grants.grant(&token);
                         }

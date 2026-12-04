@@ -131,7 +131,7 @@ impl Operator for ChatOperator {
         match self.answer(subject, arguments).await {
             Answer::Deny => false,
             Answer::Once => true,
-            Answer::Session => {
+            Answer::Session | Answer::Always => {
                 if let Some(token) = crate::grant_token::shell_token_for_host_route(arguments) {
                     self.grants.grant(&token);
                 }

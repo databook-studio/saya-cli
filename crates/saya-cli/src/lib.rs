@@ -1,4 +1,5 @@
 mod agent;
+mod always_allow;
 mod answering_receipts;
 mod app;
 mod approval_facts;

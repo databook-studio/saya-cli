@@ -35,3 +35,13 @@ pub(crate) fn session_answers_line(grant: Option<&str>) -> String {
         None => "[a] allow once   [d] deny   (no session grant for this tool)".to_owned(),
     }
 }
+
+/// The answers line's suffix for an offered always-allow: the exact prefix the
+/// rule would state, verbatim, and where it is kept. Empty when nothing is
+/// offered, so a prompt without the offer reads exactly as it always has.
+pub(crate) fn always_answer_suffix(prefix: Option<&str>) -> String {
+    match prefix {
+        Some(prefix) => format!("   [p] always allow commands starting `{prefix}` in this project"),
+        None => String::new(),
+    }
+}
