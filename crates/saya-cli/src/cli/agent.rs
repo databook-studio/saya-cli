@@ -8,7 +8,11 @@ use std::path::PathBuf;
 
 /// Start a job using the configured provider and owned
 /// checkouts.
+///
+/// One positional is the task and the job gets a fresh id; two are an exact
+/// durable `<id> <task>`.
 #[derive(Debug, Clone, PartialEq, Eq, Args)]
+#[command(override_usage = "saya start [OPTIONS] [ID] <TASK>")]
 pub struct StartCommand {
     /// Original repository to snapshot; never a child-provided path.
     #[arg(long, default_value = ".")]
@@ -16,10 +20,10 @@ pub struct StartCommand {
     /// Trusted directory containing installed programs for confined commands.
     #[arg(long, default_value_os_t = super::default_program_dir())]
     pub program_dir: PathBuf,
-    /// Exact durable job id; use a new id for a new task.
-    pub id: String,
-    /// The task to give the agent.
-    pub task: String,
+    /// `<TASK>`, or `<ID> <TASK>` to name the job: an exact durable id (use a
+    /// new id for a new task), then the task to give the agent.
+    #[arg(value_names = ["ID", "TASK"], num_args = 1..=2, required = true)]
+    pub words: Vec<String>,
     /// Repository-relative paths this job may edit (repeatable; `.` covers all).
     #[arg(long = "write")]
     pub write_paths: Vec<String>,
@@ -53,10 +57,15 @@ impl StartCommand {
     /// the launch resolves it into the runtime before the job starts, so
     /// nothing is stated per subcommand. The session-only spelling, which has
     /// no launch to resolve into, fills the same field through its own parser.
-    pub fn into_coding(self) -> CodingCommand {
+    pub fn into_coding(mut self) -> CodingCommand {
+        let task = self.words.pop().unwrap_or_default();
+        let id = self
+            .words
+            .pop()
+            .unwrap_or_else(|| crate::commands::coding::generate_job_id().to_string());
         CodingCommand::Start {
-            id: self.id,
-            task: self.task,
+            id,
+            task,
             write_paths: self.write_paths,
             database_profiles: self.database_profiles,
             tools: Vec::new(),
@@ -128,3 +137,7 @@ impl FollowUpCommand {
         (self.into_coding(), repository, program_dir)
     }
 }
+
+#[cfg(test)]
+#[path = "agent_tests.rs"]
+mod tests;
