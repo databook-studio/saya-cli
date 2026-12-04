@@ -171,6 +171,9 @@ pub struct ResolvedConfig {
     /// The `[ui] notify_after_seconds` threshold: how long a turn must run
     /// before its end is worth a notification.
     pub ui_notify_after_seconds: u64,
+    /// The `[ui] update_check` switch: whether an interactive start-up may
+    /// check for a newer release.
+    pub ui_update_check: bool,
     pub memory: ResolvedMemory,
     /// The resolved `[instructions]` sources and their validated byte
     /// limits: which instruction files load and how many bytes of them may

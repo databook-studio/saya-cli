@@ -55,6 +55,7 @@ pub(crate) const USER_FACING: &[&str] = &[
     "ui.theme",
     "ui.notifications",
     "ui.notify_after_seconds",
+    "ui.update_check",
     "memory.mode",
     "memory.max_contracts",
     "memory.max_claims_per_contract",
