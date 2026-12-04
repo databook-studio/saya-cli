@@ -53,7 +53,7 @@ pub(crate) enum Work {
 /// the one operation the slash command's text is rendered from.
 pub(crate) fn session_diff(
     deps: &OpsDeps,
-) -> Result<crate::commands::recovery::SessionDiff, Asked> {
+) -> Result<crate::commands::recovery::SessionDiff, (bool, String)> {
     let (store, session_id, _) = deps.recovery.parts();
     let universe = deps.universe.workspace();
     crate::commands::recovery::session_view(
@@ -62,13 +62,15 @@ pub(crate) fn session_diff(
         universe.as_deref(),
         deps.recovery.is_enabled(),
     )
-    .map_err(|(ok, words)| {
-        if ok {
-            Asked::Notice(words)
-        } else {
-            Asked::Error(words)
-        }
-    })
+}
+
+/// The words of a refused or empty session diff, as the answer they are.
+pub(crate) fn asked((ok, words): (bool, String)) -> Asked {
+    if ok {
+        Asked::Notice(words)
+    } else {
+        Asked::Error(words)
+    }
 }
 
 /// Performs one shared operation and answers with the words it produced.
@@ -138,7 +140,7 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
         }
         Work::SessionDiff => match session_diff(deps) {
             Ok(diff) => Asked::Notice(crate::commands::recovery::render_session_diff(&diff)),
-            Err(said) => said,
+            Err(said) => asked(said),
         },
         Work::Recovery(command) => {
             let universe = deps.universe.workspace();

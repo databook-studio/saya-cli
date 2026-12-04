@@ -93,7 +93,7 @@ impl SessionPort {
             let asked = if matches!(work, super::ops_work::Work::SessionDiff) {
                 match super::ops_work::session_diff(&deps) {
                     Ok(diff) => return front.session_diff(diff),
-                    Err(said) => said,
+                    Err(said) => super::ops_work::asked(said),
                 }
             } else {
                 super::ops_work::perform(&deps, work)
