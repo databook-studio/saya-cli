@@ -3,6 +3,25 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **`saya update`.** Replaces the running binary with the latest release after
+  checking the archive against the release's `SHA256SUMS`; a mismatch leaves the
+  installed binary untouched. `saya update --check` only reports. Homebrew and
+  cargo installs print their package manager's command instead of replacing
+  themselves.
+- **A quiet new-version line.** The full-screen session checks for a newer
+  release at most once a day, in the background, and prints one line the next
+  time it starts. `[ui] update_check = false` or `SAYA_NO_UPDATE_CHECK=1` turns
+  it off; scripted and headless runs never check.
+
+### Fixed
+
+- `scripts/install.sh` and `scripts/install.ps1` refuse an archive whose `saya`
+  entry is a symlink or other non-regular file.
+
 ## 0.5.2 — 2026-11-25
 
 A session starts from one provider key, and state commands take effect on the

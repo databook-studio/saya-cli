@@ -281,6 +281,7 @@ The `[ui]` table sets the interactive TUI's colour palette and its notifications
 theme = "auto"            # dark | light | auto
 notifications = true      # default: on
 notify_after_seconds = 30 # default: 30
+update_check = true       # default: on
 ```
 
 `theme` selects the palette the full-screen TUI paints with. `auto` (the
@@ -302,6 +303,12 @@ sequence. A long turn's end notifies only while the terminal window is
 unfocused, when the terminal reports focus changes at all — otherwise it is
 always news. Set `notifications = false` to turn the bell and the desktop
 notification off entirely.
+
+`update_check` lets the full-screen session look for a newer release at most
+once every 24 hours, in the background, and print one quiet line when it finds
+one. Set `update_check = false` to turn it off; the `SAYA_NO_UPDATE_CHECK=1`
+environment variable does the same for one environment. Scripted and headless
+runs never check. See [Installation](installation.md#update).
 
 The `[ai]` table tunes the provider request the agent loop assembles.
 
