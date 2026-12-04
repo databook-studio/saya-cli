@@ -160,6 +160,11 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         .clone()
         .unwrap_or_else(|| DEFAULT_RETRY_DELAYS_MS.to_vec());
     require_retry_delays(&retry_delays_ms)?;
+    let stall_timeout_seconds = file
+        .ai
+        .stall_timeout_seconds
+        .unwrap_or(DEFAULT_STALL_TIMEOUT_SECONDS);
+    require_stall_timeout(stall_timeout_seconds)?;
     let candidates = file.run.candidates.unwrap_or(DEFAULT_CANDIDATES);
     require_candidates(candidates)?;
     let jobs = crate::jobs::resolve(&file.jobs)?;
@@ -177,6 +182,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         timeout_seconds: file.ai.timeout_seconds.unwrap_or(60),
         idle_timeout_seconds: file.ai.idle_timeout_seconds.unwrap_or(90),
         request_timeout_seconds: file.ai.request_timeout_seconds.unwrap_or(600),
+        stall_timeout_seconds,
         max_output_tokens: file.ai.max_output_tokens,
         reasoning_effort: file.ai.reasoning_effort,
         app_attribution: file.ai.app_attribution.unwrap_or(true),

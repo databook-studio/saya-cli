@@ -36,6 +36,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
                 timeout_seconds: 60,
                 idle_timeout_seconds: 90,
                 request_timeout_seconds: 180,
+                stall_timeout_seconds: 120,
                 max_output_tokens: None,
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,

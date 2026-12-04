@@ -21,6 +21,10 @@ pub struct AiFile {
     /// delivering chunks. The loop takes the smaller of this and the job's
     /// remaining wall clock.
     pub request_timeout_seconds: Option<u64>,
+    /// Longest the stream may go without a content-bearing event before the
+    /// request is cut as stalled and the turn retried, in seconds. Bounded
+    /// 30..=600; unset keeps two minutes.
+    pub stall_timeout_seconds: Option<u64>,
     /// Per-response output-token ceiling requested from the provider.
     pub max_output_tokens: Option<u32>,
     /// How hard the model is asked to think before it answers. Absent — the

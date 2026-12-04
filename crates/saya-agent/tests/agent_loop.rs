@@ -25,6 +25,7 @@ include!("agent_loop/reasoning_provider.rs");
 include!("agent_loop/stall_then_answer_provider.rs");
 include!("agent_loop/silent_after_content_provider.rs");
 include!("agent_loop/silent_stream_is_cut_and_retried.rs");
+include!("agent_loop/slow_stream_within_stall_window.rs");
 include!("agent_loop/always_dropping_provider.rs");
 include!("agent_loop/cut_after_content_provider.rs");
 include!("agent_loop/cut_sequence_provider.rs");

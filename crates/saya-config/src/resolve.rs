@@ -212,6 +212,9 @@ pub struct ResolvedAi {
     /// Total deadline for one model request, including a stream that keeps
     /// delivering chunks.
     pub request_timeout_seconds: u64,
+    /// Longest the stream may go without a content-bearing event before the
+    /// request is cut as stalled and the turn retried.
+    pub stall_timeout_seconds: u64,
     /// Per-response output-token ceiling requested from the provider, or
     /// `None` when no layer stated one — the model's own default then applies.
     pub max_output_tokens: Option<u32>,
@@ -259,6 +262,7 @@ mod validation;
 
 pub use resolution::resolve;
 use validation::{
-    require_candidates, require_compaction_trigger_percent, require_context_byte_budget,
-    require_context_window_tokens, require_retry_delays,
+    DEFAULT_STALL_TIMEOUT_SECONDS, require_candidates, require_compaction_trigger_percent,
+    require_context_byte_budget, require_context_window_tokens, require_retry_delays,
+    require_stall_timeout,
 };

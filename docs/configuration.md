@@ -366,6 +366,14 @@ counted separately from completed replies. The 600 s default is long enough
 for a deep reasoning call while still bounding a stalled stream; raise it for
 longer thinking calls.
 
+`stall_timeout_seconds` is the longest a response stream may go without
+producing content (text, reasoning or a tool call) before the request is cut as
+stalled and the turn retried; keep-alive frames do not count. The default is
+120 s and the accepted range is 30 to 600 s — a value outside it is a
+configuration error. Raise it for a model that thinks silently for minutes
+before it answers. It applies on the next request after `/reload`, and
+`saya config doctor` reports the value in effect.
+
 `retry_delays_ms` is the provider retry schedule, in milliseconds and in
 order. The default is eight delays — 500, 1000, 2000, 4000, 8000, 16000,
 30000, 30000 — so a request that keeps failing is retried eight times with
