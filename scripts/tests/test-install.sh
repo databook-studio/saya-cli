@@ -60,6 +60,40 @@ for spec in "Linux x86_64" "Linux aarch64" "Darwin arm64" "Darwin x86_64"; do
     check "$c leaves no temp files in dest" sh -c "[ \"\$(ls -A '$DEST')\" = saya ]"
 done
 
+# libc choice on Linux: glibc builds by default, musl when asked (SAYA_LIBC) or
+# when this machine's glibc is older than the one the glibc build needs.
+installed_triple() { sed -n 's/^Installed .* (\(.*\)), checksum verified\.$/\1/p' "$OUT"; }
+libc_case() { # libc_case <case> <arch> <expected triple> [VAR=value...]
+    local c="$1" arch="$2" want="$3"; shift 3
+    HOME_DIR="$WORK/$c-home"; DEST="$HOME_DIR/.local/bin"; mkdir -p "$HOME_DIR"
+    OUT="$WORK/$c.out"
+    env -u SAYA_INSTALL_DIR -u SAYA_LIBC -u SAYA_INSTALL_GLIBC HOME="$HOME_DIR" \
+        SAYA_INSTALL_OS=Linux SAYA_INSTALL_ARCH="$arch" \
+        SAYA_RELEASE_BASE_URL="file://$WORK/good" "$@" sh "$INSTALL" >"$OUT" 2>&1
+    RC=$?
+    check "$c exits 0" [ "$RC" -eq 0 ]
+    check "$c installs $want" [ "$(installed_triple)" = "$want" ]
+}
+libc_case libc-default x86_64 x86_64-unknown-linux-gnu
+libc_case libc-musl-x86 x86_64 x86_64-unknown-linux-musl SAYA_LIBC=musl
+libc_case libc-musl-arm aarch64 aarch64-unknown-linux-musl SAYA_LIBC=musl
+libc_case libc-old x86_64 x86_64-unknown-linux-musl SAYA_INSTALL_GLIBC=2.31
+libc_case libc-old-arm aarch64 aarch64-unknown-linux-musl SAYA_INSTALL_GLIBC=2.35
+libc_case libc-minor-numeric x86_64 x86_64-unknown-linux-musl SAYA_INSTALL_GLIBC=2.9
+libc_case libc-none x86_64 x86_64-unknown-linux-musl SAYA_INSTALL_GLIBC=none
+libc_case libc-exact x86_64 x86_64-unknown-linux-gnu SAYA_INSTALL_GLIBC=2.39
+libc_case libc-newer x86_64 x86_64-unknown-linux-gnu SAYA_INSTALL_GLIBC=2.41
+libc_case libc-major x86_64 x86_64-unknown-linux-gnu SAYA_INSTALL_GLIBC=3.0
+libc_case libc-gnu-wins x86_64 x86_64-unknown-linux-gnu SAYA_INSTALL_GLIBC=2.31 SAYA_LIBC=gnu
+libc_case libc-musl-wins x86_64 x86_64-unknown-linux-musl SAYA_INSTALL_GLIBC=2.41 SAYA_LIBC=musl
+libc_case libc-junk-glibc x86_64 x86_64-unknown-linux-gnu SAYA_INSTALL_GLIBC=weird
+RELEASE=good SAYA_LIBC=bogus run_install libc-bogus Linux x86_64
+check "unknown SAYA_LIBC refuses" [ "$RC" -ne 0 ]
+check "unknown SAYA_LIBC names the choices" contains "$OUT" "SAYA_LIBC must be gnu or musl"
+check "unknown SAYA_LIBC writes nothing" empty_home "$HOME_DIR"
+RELEASE=good SAYA_LIBC=musl run_install libc-mac Darwin arm64
+check "SAYA_LIBC is ignored on macOS" [ "$(installed_triple)" = aarch64-apple-darwin ]
+
 # Pinned version, install dir override, PATH already holding the dir.
 RELEASE=good run_install pinned Linux x86_64 --version 0.9.9
 check "pinned version installs" [ "$RC" -eq 0 ]
@@ -110,6 +144,7 @@ check "symlinked binary writes nothing" empty_home "$HOME_DIR"
 RELEASE=good run_install freebsd FreeBSD amd64
 check "unknown os refuses" [ "$RC" -ne 0 ]
 check "unknown os lists support" contains "$OUT" "x86_64-unknown-linux-gnu"
+check "unknown os lists musl support" contains "$OUT" "aarch64-unknown-linux-musl"
 check "unknown os writes nothing" empty_home "$HOME_DIR"
 RELEASE=good run_install riscv Linux riscv64
 check "unknown arch refuses" [ "$RC" -ne 0 ]

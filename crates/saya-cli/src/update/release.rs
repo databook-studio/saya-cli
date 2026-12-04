@@ -13,10 +13,21 @@ pub(crate) struct Asset {
 }
 
 /// The release target this binary was built for, spelled as asset names do.
+/// A musl build keeps updating to musl archives, a glibc build to glibc ones.
 pub(crate) fn target_triple() -> Option<&'static str> {
-    Some(match (std::env::consts::OS, std::env::consts::ARCH) {
+    triple_for(
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        cfg!(target_env = "musl"),
+    )
+}
+
+pub(crate) fn triple_for(os: &str, arch: &str, musl: bool) -> Option<&'static str> {
+    Some(match (os, arch) {
         ("macos", "aarch64") => "aarch64-apple-darwin",
         ("macos", "x86_64") => "x86_64-apple-darwin",
+        ("linux", "aarch64") if musl => "aarch64-unknown-linux-musl",
+        ("linux", "x86_64") if musl => "x86_64-unknown-linux-musl",
         ("linux", "aarch64") => "aarch64-unknown-linux-gnu",
         ("linux", "x86_64") => "x86_64-unknown-linux-gnu",
         ("windows", "x86_64") => "x86_64-pc-windows-msvc",
