@@ -6,10 +6,7 @@ impl RunTools {
         Self {
             database,
             fetch,
-            host: None,
-            deny: crate::interactive::session::permissions::deny::SessionDeny::default(),
             tasks: None,
-            journal: None,
             tools: saya_config::ResolvedTools::default(),
         }
     }
@@ -28,47 +25,5 @@ impl RunTools {
     /// serve themselves.
     pub(crate) fn admits(&self, name: &str) -> bool {
         super::admits(&self.tools, name)
-    }
-
-    /// Composes with the session deny list: refused at the `run_command`
-    /// door before anything else. The deleted session executor was its
-    /// production caller; the `run_command` reach tests bind the list here so
-    /// the deny matcher's branch is exercised rather than assumed.
-    #[cfg(test)]
-    pub(crate) fn with_session_deny(
-        mut self,
-        deny: crate::interactive::session::permissions::deny::SessionDeny,
-    ) -> Self {
-        self.deny = deny;
-        self
-    }
-
-    /// Composes with the session journal: a deny firing is written there
-    /// before the refusal is relayed. Wired by `SessionUniverse`'s
-    /// journal-carrying executor; the deny tests attach it directly.
-    #[cfg(test)]
-    pub(crate) fn with_session_journal(
-        mut self,
-        journal: std::sync::Arc<saya_store::SessionJournal>,
-    ) -> Self {
-        self.journal = Some(journal);
-        self
-    }
-
-    /// Composes with the host lane: the executor config, whose workspace
-    /// root the child runs with as its cwd. The session surface is the only
-    /// caller — runs never get the lane. The `run_command` tests compose it
-    /// here now that the session executor is gone.
-    #[cfg(test)]
-    pub(crate) fn with_host(
-        mut self,
-        config: saya_harness::host::HostConfig,
-        cancellation: &CancellationToken,
-    ) -> Self {
-        self.host = Some(HostCommandMember {
-            config,
-            cancellation: cancellation.clone(),
-        });
-        self
     }
 }

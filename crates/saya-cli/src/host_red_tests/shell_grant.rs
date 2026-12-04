@@ -120,10 +120,9 @@ fn no_key_without_the_host_route_or_a_readable_command() {
     );
 }
 
-/// Family isolation: `shell:` and `command:` are two words, and neither
-/// pre-answers the other's door.
+/// Family isolation: a `command:` grant admits no `shell:` key.
 #[test]
-fn a_shell_key_and_a_command_key_never_stand_in_for_each_other() {
+fn a_command_key_never_stands_in_for_a_shell_key() {
     let shell = crate::agent::tools::shell_policy::definition();
     let command = json!({ "command": "cargo test" });
     let policy = SessionPolicy::new(ApprovalPolicy::Ask);
@@ -137,21 +136,6 @@ fn a_shell_key_and_a_command_key_never_stand_in_for_each_other() {
         policy.resolve(&shell.effect, Some("shell:cargo test")),
         ApprovalDecision::Ask,
         "a `command:cargo` grant admits no shell call"
-    );
-
-    let run = crate::interactive::session_definitions::run_command();
-    let argv = json!({ "program": "cargo", "args": ["test"] });
-    let policy = SessionPolicy::new(ApprovalPolicy::Ask);
-    policy.grants().grant("shell:cargo test");
-    assert_eq!(
-        grant_token(&run.name, &argv, None, &host_facts()).as_deref(),
-        Some("command:cargo"),
-        "the run-command call's own key"
-    );
-    assert_eq!(
-        policy.resolve(&run.effect, Some("command:cargo")),
-        ApprovalDecision::Ask,
-        "a `shell:cargo test` grant admits no run_command call"
     );
 }
 

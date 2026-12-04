@@ -1,10 +1,9 @@
 //! **Test fixtures now.** The interactive session's write-shaped tool
 //! definitions served the deleted turn body's surface; the approval, deny and
 //! prompt-facts tests still need a definition of each old door's exact shape
-//! (`run_command`'s argv, `http_fetch`'s URL, `write`'s digest precondition),
-//! and those facts code paths are live (the `run_command` alias, the write
-//! family). So the module is compiled for tests alone rather than deleted a
-//! second time.
+//! (`http_fetch`'s URL, `write`'s digest precondition), and those facts code
+//! paths are live (the write family). So the module is compiled for tests
+//! alone rather than deleted a second time.
 //!
 //! The interactive session's write-shaped tool definitions: the same
 //! members the run's toolset builder advertises, reworded for the session
@@ -114,41 +113,5 @@ pub(crate) fn http_download() -> ToolDefinition {
         effect: write_shape(true),
         concurrency: ToolConcurrency::Serial,
         completion: Some("downloaded a URL into the workspace".into()),
-    }
-}
-
-/// `run_command` over the session's host lane: one PATH-resolved program
-/// with typed argv, **unsandboxed** — the user's uid, whole filesystem, full
-/// network. Nothing here claims containment. Ask-gated like every other
-/// write-shaped tool; the engine decides every call.
-pub(crate) fn run_command() -> ToolDefinition {
-    ToolDefinition {
-        name: "run_command".into(),
-        description: "Run one program from your PATH with typed argv — unsandboxed: as \
-            your user, with your whole filesystem and your network, unconfined. Every \
-            argument is passed verbatim as one argv element — no shell, no interpolation, \
-            no command-line string anywhere. The grant names the program only (`command:<program>`); \
-            any argv runs under it, and what the program spawns, downloads, or executes is not \
-            bounded. Output is capped and redacted; a timeout kills the whole process group."
-            .into(),
-        read_only: false,
-        parameters: serde_json::json!({
-            "type": "object",
-            "properties": {
-                "program": { "type": "string" },
-                "args": { "type": "array", "items": { "type": "string" } },
-                "timeout_seconds": { "type": "integer", "minimum": 1 }
-            },
-            "required": ["program"],
-            "additionalProperties": false
-        }),
-        effect: ToolEffect {
-            database_data: false,
-            external_side_effect: true,
-            requires_approval: true,
-            local_state: LocalStateEffect::WriteWorkspace,
-        },
-        concurrency: ToolConcurrency::Serial,
-        completion: Some("host command ran".into()),
     }
 }

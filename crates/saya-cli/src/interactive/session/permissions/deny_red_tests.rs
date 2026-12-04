@@ -5,25 +5,15 @@
 use crate::interactive::session::permissions::deny;
 
 /// 1. A denied name refuses at every door before prompt, grant, and bypass
-///    (`run_command`, the session's one program-naming door — deny first,
-///    then grant lookup, then the approval prompt, then bypass auto-allow).
+///    (`shell` — deny first, then grant lookup, then the approval prompt,
+///    then bypass auto-allow).
 #[test]
 fn a_denied_name_refuses_at_every_door_before_prompt_grant_and_bypass() {
     let deny = deny::SessionDeny::from_names(["curl".to_owned()]).expect("a bare name builds");
-    let door = "run_command";
-    assert!(
-        deny.contains("curl"),
-        "a denied name refuses at the {door} door"
-    );
+    assert!(deny.contains("curl"), "a denied name refuses");
     assert!(
         !deny.contains("make"),
         "a name outside the list is not refused"
-    );
-    // The refusal's bytes name the policy and the not-bounded clause.
-    let refusal = deny::denied_refusal("curl");
-    assert!(
-        refusal.contains("deny list") && refusal.contains("allowed programs may still invoke it"),
-        "the refusal carries the policy and the not-bounded clause: {refusal}"
     );
 }
 
@@ -105,44 +95,14 @@ fn the_project_layer_cannot_deny_either() {
     );
 }
 
-/// 7. The refusal carries the pinned bytes and the not-bounded clause
-///    (the policy and where stated; the not-a-failure disclaimer;
-///    the list bounds only the named program).
-#[test]
-fn the_denied_refusal_carries_the_pinned_bytes_and_the_not_bounded_clause() {
-    let refusal = deny::denied_refusal("curl");
-    for pin in [
-        "deny list",
-        "stated at launch or in user config",
-        "this is saya's refusal, not a program failure",
-        "bounds only the program named in the ask",
-        "allowed programs may still invoke it",
-    ] {
-        assert!(
-            refusal.contains(pin),
-            "the refusal carries the pinned bytes ({pin}): {refusal}"
-        );
-    }
-}
-
 /// The confirmed limit: a deny entry refuses its own exact spelling only — a
-/// renamed copy
-/// (`mycurl` for denied `curl`) is outside the list. Until content-based
-/// detection exists (explicitly not this product), the refusal text must say
-/// so rather than read as an execution block.
+/// renamed copy (`mycurl` for denied `curl`) is outside the list.
 #[test]
-fn the_deny_refusal_states_the_exact_name_limit() {
+fn the_deny_list_is_exact_name() {
     let deny = deny::SessionDeny::from_names(["curl".to_owned()]).expect("a bare name builds");
     assert!(
         !deny.contains("mycurl"),
         "deny is exact-name: a renamed copy is outside the list"
-    );
-    let refusal = deny::denied_refusal("curl");
-    assert!(
-        refusal.contains("exact")
-            && refusal.contains("name")
-            && (refusal.contains("renamed") || refusal.contains("spelling")),
-        "the refusal must state the exact-name limit rather than overstate what deny bounds: {refusal}"
     );
 }
 

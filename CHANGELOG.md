@@ -5,6 +5,15 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Deprecated
+
+- **`[host_commands]` is retired.** The second command lane it shaped is no
+  longer offered; commands run through `shell`. The section still parses and
+  has no effect, `config doctor` and the session's startup notice name the
+  replacement once, and an unset `pass_env` variable no longer stops a session
+  from starting. `command:<program>` grants and `--deny` apply to `shell` as
+  before.
+
 ### Added
 
 - **`saya update`.** Replaces the running binary with the latest release after

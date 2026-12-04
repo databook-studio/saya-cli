@@ -325,12 +325,11 @@ saya query --sql "SELECT count(*) FROM orders"
   there is no network. With no operator to answer a host call it falls back to
   the sandbox, or refuses with a reason when none is proven.
   → [commands](docs/commands.md)
-- 🖥️ **Host commands (unsandboxed)** — the `run_command` lane composes
-  wherever a workspace root binds: PATH-resolved programs run as your user
-  with your whole filesystem and network. `run_command` claims no
-  containment — the contained lane's guarantees are the sandbox's, not
-  this one's. Under bypass, a hostile workspace file is effectively
-  arbitrary code execution as the user. `--deny <program>` (repeatable)
+- 🖥️ **Host commands (unsandboxed)** — the `shell` tool's host route runs
+  programs as your user with your whole filesystem and network; the
+  sandbox's guarantees do not apply to it. Under bypass, a hostile
+  workspace file is effectively arbitrary code execution as the user.
+  `--deny <program>` (repeatable)
   refuses named programs at every session door before every grant, prompt,
   and bypass; the deny list bounds the direct ask only — a denied `curl`
   does not stop an allowed `make` from invoking curl. → [commands](docs/commands.md)

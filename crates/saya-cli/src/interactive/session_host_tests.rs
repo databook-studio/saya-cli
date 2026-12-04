@@ -27,12 +27,15 @@ fn an_unset_pass_env_name_no_longer_refuses_the_session() {
 fn a_stated_section_earns_one_startup_notice_naming_shell() {
     let launch = HostLaunch::from_config_for_tests(stated(&[]));
     let root = std::env::temp_dir();
-    let (_, notice) = compose_host_lane(&launch, Some(&root), Some("/usr/bin".to_owned()))
-        .expect("composes");
+    let (_, notice) =
+        compose_host_lane(&launch, Some(&root), Some("/usr/bin".to_owned())).expect("composes");
     let notice = notice.expect("a stated section is mentioned once at startup");
-    assert!(notice.contains("`shell`"), "names the replacement: {notice}");
+    assert!(
+        notice.contains("`shell`"),
+        "names the replacement: {notice}"
+    );
     let quiet = HostLaunch::from_config_for_tests(saya_config::ResolvedHostCommands::default());
-    let (_, none) = compose_host_lane(&quiet, Some(&root), Some("/usr/bin".to_owned()))
-        .expect("composes");
+    let (_, none) =
+        compose_host_lane(&quiet, Some(&root), Some("/usr/bin".to_owned())).expect("composes");
     assert_eq!(none, None, "an unstated section says nothing");
 }

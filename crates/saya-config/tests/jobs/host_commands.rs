@@ -58,18 +58,18 @@ fn host_commands_default_to_shaping_defaults() {
 /// that names the replacement (`shell`); an unstated one earns none.
 #[test]
 fn a_stated_host_commands_section_earns_a_note_naming_shell() {
-    let resolved = resolve(
-        ResolutionInput::new(ConnectionsFile::default()).with_user(
-            ConfigFile::from_toml("[host_commands]\ntimeout_seconds = 42\n")
-                .expect("fixture parses"),
-        ),
-    )
+    let resolved = resolve(ResolutionInput::new(ConnectionsFile::default()).with_user(
+        ConfigFile::from_toml("[host_commands]\ntimeout_seconds = 42\n").expect("fixture parses"),
+    ))
     .expect("resolution succeeds");
     let note = resolved
         .host_commands
         .retired_note()
         .expect("a stated section earns a note");
-    assert!(note.contains("[host_commands]"), "names the section: {note}");
+    assert!(
+        note.contains("[host_commands]"),
+        "names the section: {note}"
+    );
     assert!(note.contains("`shell`"), "names the replacement: {note}");
     let unstated =
         resolve(ResolutionInput::new(ConnectionsFile::default())).expect("resolution succeeds");

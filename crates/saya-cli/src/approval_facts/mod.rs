@@ -15,7 +15,6 @@
 mod command_file;
 mod fetch_tools;
 mod plan;
-mod run_command;
 mod scope;
 mod session_line;
 mod session_tools;
@@ -80,41 +79,18 @@ pub(crate) struct FetchFacts {
     pub(crate) download: Option<saya_harness::fetch::DownloadBudget>,
 }
 
-/// The host-command route's composition facts: what the route's own
-/// prompt may state, and what `/allow command:<x>` consults. The route is
-/// off unless stated at launch or in the user layer, and it never composes
-/// without a bound workspace root.
-///
-/// The composition gate and the universe read these facts. The prompt body
-/// that states the per-call fields (`timeout_seconds`, `pass_env`) is not
-/// wired yet.
+/// The host route's composition fact: present when a workspace root bound
+/// and (where the platform needs one) a PATH is set. `/allow command:<x>`
+/// and the shell's `command:` grant mapping consult its presence; it carries
+/// no per-call fields.
 #[derive(Clone)]
-pub(crate) struct HostFacts {
-    /// The workspace root the child runs with as its cwd.
-    pub(crate) workspace_root: PathBuf,
-    /// The per-call timeout ceiling, in seconds — a call may narrow it,
-    /// never widen it. Stored at composition; the prompt body reads it when
-    /// wired.
-    #[cfg_attr(not(test), allow(dead_code))]
-    #[cfg_attr(test, allow(dead_code))]
-    pub(crate) timeout_seconds: u64,
-    /// The parent variable names the built child environment carries. Stored
-    /// at composition; the prompt body reads it when wired.
-    #[cfg_attr(not(test), allow(dead_code))]
-    #[cfg_attr(test, allow(dead_code))]
-    pub(crate) pass_env: Vec<String>,
-}
+pub(crate) struct HostFacts;
 
 impl HostFacts {
-    /// The test seam: a composed route over a fixed root, the executor's own
-    /// ceiling, and no passed variables.
+    /// The test seam: a composed route.
     #[cfg(test)]
     pub(crate) fn for_tests() -> Self {
-        Self {
-            workspace_root: PathBuf::from("/home/user/proj"),
-            timeout_seconds: saya_harness::host::resolve::DEFAULT_HOST_TIMEOUT.as_secs(),
-            pass_env: Vec::new(),
-        }
+        Self
     }
 }
 
@@ -139,7 +115,6 @@ pub(crate) fn call_facts(
         | "result_shape"
         | "column_health"
         | "join_check" => sql_family::sql_facts(name, arguments, facts, primary, session_line),
-        "run_command" => run_command::facts(arguments, facts, session_line, grant),
         "shell" => shell::facts(arguments, facts, session_line),
         "write" => session_tools::workspace_write_facts(arguments, facts, session_line, grant),
         "edit" => session_tools::workspace_edit_facts(arguments, facts, session_line, grant),
