@@ -19,6 +19,10 @@ const TASK: &str = "answer after the refused calls";
 const OLD: &str = "session-engine-aa";
 const NEW: &str = "session-engine-bb";
 
+/// The fixtures name their folders by label and instant: runs that share the
+/// two labels above take turns instead of racing for one folder name.
+static TURNS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 enum Driver {
     OneCall,
     Session,
@@ -129,6 +133,7 @@ fn tool_names(bodies: &[String]) -> Vec<String> {
 
 #[tokio::test]
 async fn the_session_engine_runs_the_same_transcript_with_the_same_result() {
+    let _turn = TURNS.lock().await;
     let old = run_with(Driver::OneCall, OLD).await;
     let new = run_with(Driver::Session, NEW).await;
 
@@ -162,6 +167,7 @@ async fn the_session_engine_runs_the_same_transcript_with_the_same_result() {
 
 #[tokio::test]
 async fn the_session_engine_sends_no_more_request_bytes_or_turns() {
+    let _turn = TURNS.lock().await;
     let old = run_with(Driver::OneCall, OLD).await;
     let new = run_with(Driver::Session, NEW).await;
 
@@ -192,6 +198,7 @@ async fn the_session_engine_sends_no_more_request_bytes_or_turns() {
 /// subtype and exit code, and the failure the owner recorded.
 #[tokio::test]
 async fn the_session_engine_ends_a_budget_stopped_job_the_same_way() {
+    let _turn = TURNS.lock().await;
     let mut seen = Vec::new();
     for (driver, id) in [(Driver::OneCall, OLD), (Driver::Session, NEW)] {
         let provider = Provider::repeated_status();
@@ -238,6 +245,36 @@ async fn the_session_engine_ends_a_budget_stopped_job_the_same_way() {
     }
     assert_eq!(seen[1].0, "error_max_turns", "{seen:?}");
     assert_eq!(seen[1].2, 5, "{seen:?}");
+    assert_eq!(
+        seen[1], seen[0],
+        "the failure reads the same on both engines"
+    );
+}
+
+/// A run whose provider cannot be reached fails with the engine's own error on
+/// either driver: the same subtype, failure class and exit code.
+#[tokio::test]
+async fn the_session_engine_reports_a_provider_failure_as_the_one_call_run_does() {
+    let _turn = TURNS.lock().await;
+    let mut seen = Vec::new();
+    for (driver, id) in [(Driver::OneCall, OLD), (Driver::Session, NEW)] {
+        let fixture = Fixture::in_place_git_with_endpoint(id, "http://127.0.0.1:1").await;
+        let job = start(&fixture, id).await;
+        let started = Instant::now();
+        let output = match driver {
+            Driver::OneCall => job.run(&NoopEventSink).await,
+            Driver::Session => job.run_as_session(Arc::new(NoopEventSink)).await,
+        };
+        assert!(output.is_err(), "the unreachable provider fails the run");
+        let result = finish(&fixture.application, &job, output, started).await;
+        seen.push((
+            result.value["subtype"].clone(),
+            result.value["failure_class"].clone(),
+            result.exit_code,
+        ));
+    }
+    assert_eq!(seen[1].2, 5, "{seen:?}");
+    assert_ne!(seen[1].1, serde_json::Value::Null, "{seen:?}");
     assert_eq!(
         seen[1], seen[0],
         "the failure reads the same on both engines"
