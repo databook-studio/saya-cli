@@ -1360,14 +1360,21 @@ files (`.csv`/`.json`).
 
 `saya -p "<task>"` runs one job headless in the current directory and
 exits. It is the same job `saya start` runs — one durable id, one event
-journal, the same `outcome` block and usage — with no session and no
-follow-up.
+journal, the same `outcome` block and usage — driven as a session of one turn:
+the id is a session id, the run leaves a session record, and a later `-p` or
+an interactive launch continues it with `--resume <id>`.
 
 Flags:
 
 - `-p, --print <TASK>` — the task. `-p -` reads it from stdin, bounded to
   16 KiB.
-- `--job-id <ID>` — a stated durable id; otherwise `p<unix-millis>-<pid>`.
+- `--job-id <ID>` — a stated durable id (also the session's name); otherwise
+  `p<unix-millis>-<pid>`. An id a session already holds is refused.
+- `--resume <ID>` — continue a saved session with this task: the earlier turns
+  reach the model, the linked job continues at its next epoch when it can (a
+  job of its own otherwise), and the record gains the turn. It cannot be
+  stated with `--job-id`. An unknown id is a usage error, exit `2`. A record
+  from an edit-capable run resumes asking: the consent is not carried over.
 - `--write <PATH>` — the write scope (repeatable); needs an edit-capable
   consent. With none stated, the job may edit the whole workspace (`.`).
 - `--max-turns <N>` — a backstop on logical model requests. Reaching it ends

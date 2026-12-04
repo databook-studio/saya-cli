@@ -18,22 +18,25 @@ impl NativeCodingJob {
         self: &Arc<Self>,
         sink: Arc<dyn AgentEventSink>,
     ) -> Result<AgentOutput, CodingError> {
-        self.run_as_session_seeded(sink, Vec::new()).await
+        let task = self.request.task.clone();
+        self.run_as_session_seeded(sink, Vec::new(), task).await
     }
 
     /// The same, with the conversation the run begins with — the settled
-    /// (prompt, answer) pairs of the session it continues, oldest first.
+    /// (prompt, answer) pairs of the session it continues, oldest first — and
+    /// the message this turn carries: a run that continues a session says a new
+    /// thing, not the job's first task.
     pub(crate) async fn run_as_session_seeded(
         self: &Arc<Self>,
         sink: Arc<dyn AgentEventSink>,
         seed: Vec<(String, String)>,
+        task: String,
     ) -> Result<AgentOutput, CodingError> {
         // The one open of this run: a job whose mailbox is gone is already
         // running or ran, and is refused before the run is set up.
         if self.root_mailbox.lock().await.is_none() {
             return Err(CodingError::Busy);
         }
-        let task = self.request.task.clone();
         let inputs = TurnInputs {
             seed,
             ..TurnInputs::default()

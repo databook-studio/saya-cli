@@ -67,7 +67,8 @@ pub(crate) use self::begin::facts as record_facts;
 /// answer the run this process opens and a picker's row both come from.
 #[allow(unused_imports)]
 pub(crate) use self::resume::{
-    Facts as ResumeFacts, decision as resume_decision, facts as resume_facts,
+    Facts as ResumeFacts, Opening as ResumeOpening, decision as resume_decision,
+    facts as resume_facts, opening as resume_opening,
 };
 
 #[allow(unused_imports)]

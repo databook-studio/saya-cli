@@ -1,0 +1,154 @@
+//! `saya -p` is a session: it names one, records it, and resumes one by id the
+//! way the interactive surfaces do. The result object keeps `job_id` as an
+//! alias of `session_id`.
+#![cfg(unix)]
+
+#[path = "headless_session/provider.rs"]
+mod provider;
+#[path = "oneshot_ndjson/support.rs"]
+mod support;
+
+use provider::answering;
+use serde_json::Value;
+use std::path::Path;
+use support::{repository, saya, temp_root, text};
+
+fn run_json(
+    root: &Path,
+    repo: &Path,
+    address: &str,
+    task: &str,
+    extra: &[&str],
+) -> (i32, Value, String) {
+    let mut args = vec!["--format", "json"];
+    args.extend_from_slice(extra);
+    args.extend_from_slice(&["-p", task]);
+    let output = saya(root, repo, address, &args);
+    let (stdout, stderr) = text(&output);
+    let value = serde_json::from_str::<Value>(stdout.trim()).unwrap_or(Value::Null);
+    (output.status.code().unwrap_or(-1), value, stderr)
+}
+
+fn record(root: &Path, id: &str) -> Value {
+    let path = root.join("sessions").join(format!("{id}.json"));
+    let bytes = std::fs::read(&path)
+        .unwrap_or_else(|error| panic!("the session record {} reads: {error}", path.display()));
+    serde_json::from_slice(&bytes).expect("the record is JSON")
+}
+
+/// A fresh run is a session: its id is the result's `session_id`, `job_id`
+/// stays its alias, and the record names the run it belongs to.
+#[test]
+fn a_headless_run_records_a_session_and_keeps_the_job_id_alias() {
+    let root = temp_root("record");
+    let repo = repository(&root);
+    let provider = answering(vec!["first answer"]);
+    let (code, result, stderr) = run_json(&root, &repo, &provider.address, "first question", &[]);
+
+    assert_eq!(code, 0, "the run completes: {result} {stderr}");
+    let session = result["session_id"]
+        .as_str()
+        .expect("the result states its session");
+    assert_eq!(
+        result["job_id"], result["session_id"],
+        "job_id is an alias: {result}"
+    );
+    let saved = record(&root, session);
+    assert_eq!(saved["turns"][0]["user"], "first question", "{saved}");
+    assert_eq!(saved["turns"][0]["assistant"], "first answer", "{saved}");
+    assert_eq!(
+        saved["run"]["job"], session,
+        "the record links its run: {saved}"
+    );
+}
+
+/// `--resume <id>` continues the session: the earlier conversation reaches the
+/// model, the result names the same session, and the record gains the turn.
+#[test]
+fn a_headless_run_resumes_a_session_by_id() {
+    let root = temp_root("resume");
+    let repo = repository(&root);
+    let first = answering(vec!["first answer"]);
+    let (_, result, _) = run_json(&root, &repo, &first.address, "first question", &[]);
+    let id = result["session_id"]
+        .as_str()
+        .expect("a session id")
+        .to_owned();
+
+    let second = answering(vec!["second answer"]);
+    let (code, resumed, stderr) = run_json(
+        &root,
+        &repo,
+        &second.address,
+        "second question",
+        &["--resume", &id],
+    );
+
+    assert_eq!(code, 0, "the resume completes: {resumed} {stderr}");
+    assert_eq!(resumed["session_id"], id.as_str(), "{resumed}");
+    assert_eq!(resumed["result"], "second answer", "{resumed}");
+    let bodies = second.bodies.lock().unwrap();
+    let body = bodies.first().expect("the model was asked");
+    assert!(
+        body.contains("first question") && body.contains("first answer"),
+        "the earlier turns reach the model: {body}"
+    );
+    let saved = record(&root, &id);
+    assert_eq!(saved["turns"].as_array().map(Vec::len), Some(2), "{saved}");
+    assert_eq!(saved["turns"][1]["user"], "second question", "{saved}");
+}
+
+/// A session id nobody saved is refused as a usage error, before any run.
+#[test]
+fn resuming_an_unknown_session_is_refused() {
+    let root = temp_root("unknown");
+    let repo = repository(&root);
+    let provider = answering(vec![]);
+    let output = saya(
+        &root,
+        &repo,
+        &provider.address,
+        &["--resume", "no-such-session", "-p", "a task"],
+    );
+    let (stdout, stderr) = text(&output);
+    assert_eq!(output.status.code(), Some(2), "{stdout} {stderr}");
+    assert!(
+        format!("{stdout}{stderr}").contains("not found"),
+        "the refusal says the session was not found: {stdout} {stderr}"
+    );
+}
+
+/// The record a headless run leaves is the interactive surfaces' own: a scripted
+/// interactive turn resumes it and the earlier conversation reaches the model.
+#[test]
+fn an_interactive_turn_resumes_a_headless_session() {
+    let root = temp_root("interactive");
+    let repo = repository(&root);
+    let first = answering(vec!["first answer"]);
+    let (_, result, _) = run_json(&root, &repo, &first.address, "first question", &[]);
+    let id = result["session_id"]
+        .as_str()
+        .expect("a session id")
+        .to_owned();
+
+    let turn = root.join("turn.txt");
+    std::fs::write(&turn, "second question").unwrap();
+    let second = answering(vec!["second answer", "unused"]);
+    let output = saya(
+        &root,
+        &repo,
+        &second.address,
+        &["--resume", &id, "--turn-file", turn.to_str().unwrap()],
+    );
+    let (stdout, stderr) = text(&output);
+    assert!(
+        output.status.success(),
+        "the resumed turn runs: {stdout} {stderr}"
+    );
+    let bodies = second.bodies.lock().unwrap();
+    let body = bodies.first().expect("the model was asked");
+    assert!(
+        body.contains("first question") && body.contains("first answer"),
+        "the headless turns reach the interactive run: {body}"
+    );
+}

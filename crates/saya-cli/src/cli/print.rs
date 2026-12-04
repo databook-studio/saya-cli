@@ -48,20 +48,15 @@ pub(crate) fn refuse_subcommand(
     Ok(())
 }
 
-/// The session-only flags have no session to bind on `-p`. `--allow-command`
-/// and `--deny-command` are the command-rule spelling and stay accepted.
+/// The session-only flags have no interactive session to bind on `-p`.
+/// `--resume <id>` is accepted — it continues a saved session by id, as the
+/// interactive surfaces do — and so are `--allow-command` and `--deny-command`,
+/// the command-rule spelling.
 pub(crate) fn refuse_session_flags(options: &GlobalOptions) -> Result<(), String> {
     if options.continue_session {
         return Err(
             "`--continue` continues the interactive REPL session, not a one-shot \
-                    task; resume a job by id: `saya job resume <id>`"
-                .to_owned(),
-        );
-    }
-    if options.resume.is_some() {
-        return Err(
-            "`--resume` resumes an interactive session, not a one-shot task; \
-                    resume a job by id: `saya job resume <id>`"
+                    task; continue a saved session by id with `--resume <id>`"
                 .to_owned(),
         );
     }
@@ -106,6 +101,13 @@ pub(crate) fn refuse_conflicting_limits(
         return Err(
             "`--max-turns` and `--coding-max-logical-model-requests` state the same \
                     limit: state one of them"
+                .to_owned(),
+        );
+    }
+    if options.resume.is_some() && print.job_id.is_some() {
+        return Err(
+            "`--resume` continues a saved session and `--job-id` names a new one: state one of \
+             them"
                 .to_owned(),
         );
     }

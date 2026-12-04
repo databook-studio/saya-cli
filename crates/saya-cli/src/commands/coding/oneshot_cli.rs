@@ -5,8 +5,8 @@
 //! process surface — the sink, the signal, and the terminal events.
 
 use super::{
-    CodingApplication, CodingError, Launch, LaunchPlan, OneShotRequest, cli::find_git,
-    oneshot_finish, oneshot_start, root_mode::session_inputs,
+    CodingApplication, Launch, LaunchPlan, OneShotRequest, cli::find_git, generate_job_id,
+    oneshot_finish, oneshot_session::HeadlessSession, oneshot_start, root_mode::session_inputs,
 };
 use crate::{
     cli::RootMode,
@@ -19,15 +19,33 @@ use saya_agent::{AgentEventSink, CancellationToken, NoopEventSink};
 use saya_store::SqliteStateStore;
 use std::{io::Write as _, path::Path, sync::Arc, time::Instant};
 
-/// Runs one `-p` task to completion and returns the process exit code.
+/// Runs one `-p` task to completion and returns the process exit code. A
+/// refusal before the run starts — a session that cannot be claimed or resumed
+/// — is an error the caller states as a usage answer.
+///
+/// `resume` names a saved session the task continues; without it the run is a
+/// fresh session named by the request's id.
 pub(crate) async fn run(
-    request: OneShotRequest,
+    mut request: OneShotRequest,
     plan: LaunchPlan,
     format: RenderFormat,
     runtime: RuntimeConfig,
-) -> Result<i32, CodingError> {
+    resume: Option<String>,
+) -> Result<i32, Box<dyn std::error::Error>> {
     let (state_root, program_dir) = session_inputs(&runtime)?;
     let git = find_git()?;
+    let session = match resume.as_deref() {
+        Some(id) => HeadlessSession::resume(id, &runtime).await?,
+        None => {
+            let id = request
+                .job_id
+                .clone()
+                .unwrap_or_else(|| generate_job_id().to_string());
+            request.job_id = Some(id.clone());
+            let folder = std::fs::canonicalize(".").map_err(|error| error.to_string())?;
+            HeadlessSession::fresh(&id, &runtime, request.mode, &folder).await?
+        }
+    };
     let store = SqliteStateStore::new(crate::state_path::state_db_path());
     let application = CodingApplication::open_default_with_mode(
         runtime,
@@ -43,7 +61,13 @@ pub(crate) async fn run(
     let application = Launch::Detached(plan.policy).compose(application);
 
     let mode = request.mode;
-    let job = oneshot_start(&application, request, &plan, CancellationToken::new()).await?;
+    let task = request.task.clone();
+    let opened = session
+        .open(&application, &state_root, async || {
+            oneshot_start(&application, request, &plan, CancellationToken::new()).await
+        })
+        .await?;
+    let job = opened.job;
     emit_started(&application, &job, mode, &plan, format);
 
     let started = Instant::now();
@@ -53,7 +77,7 @@ pub(crate) async fn run(
         RenderFormat::Ndjson => Arc::new(TerminalSink::new(RenderFormat::Ndjson)),
         RenderFormat::Text | RenderFormat::Json => Arc::new(NoopEventSink),
     };
-    let work = job.run_as_session(sink);
+    let work = job.run_as_session_seeded(sink, opened.seed, task.clone());
     tokio::pin!(work);
     let result = tokio::select! {
         result = &mut work => result,
@@ -65,8 +89,19 @@ pub(crate) async fn run(
         }
     };
 
+    let output = result.as_ref().ok().cloned();
     let result = oneshot_finish(&application, &job, result, started.elapsed()).await;
-    emit_result(result.value, format);
+    let session_id = session.id().to_owned();
+    // The session's record is written before the result: a surface that reads
+    // the result may resume the session at once.
+    if let Err(error) = session.settle(&job, &task, output.as_ref()).await {
+        eprintln!("the session record could not be saved: {error}");
+    }
+    let mut value = result.value;
+    if let Some(object) = value.as_object_mut() {
+        object.insert("session_id".into(), serde_json::Value::String(session_id));
+    }
+    emit_result(value, format);
     let _ = std::io::stdout().flush();
     Ok(result.exit_code)
 }
