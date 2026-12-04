@@ -1,7 +1,7 @@
 //! One row of the sessions picker as cells: the selection mark, the state mark,
 //! the title, and the facts beside it.
 //!
-//! A row reads `▸ ✓ <title>  <database>  <turns>  <age>`. Each column is as wide
+//! A row reads `▸ ✓ <title>  <database>  <folder>  <turns>  <age>`. Each column is as wide
 //! as its visible rows need, so the facts line up down the pane, and a column
 //! that does not fit gives way whole: the title is what an operator chooses by,
 //! so it is the last thing cut.
@@ -36,12 +36,13 @@ const GAP: usize = 2;
 const MIN_TITLE: usize = 12;
 
 /// The column widths one pane draws: the mark, the title left over, and the
-/// four facts beside it. A width of zero is a column that gave way.
+/// five facts beside it. A width of zero is a column that gave way.
 pub(super) struct Layout {
     /// The widest state mark, so the titles line up.
     mark: usize,
     title: usize,
     database: usize,
+    folder: usize,
     turns: usize,
     age: usize,
     note: usize,
@@ -64,6 +65,7 @@ impl Layout {
             mark,
             title: 0,
             database: widest(shown, |row| database(row, charset)),
+            folder: widest(shown, |row| folder(row, charset)),
             turns: widest(shown, |row| turns(row.turns)),
             age: widest(shown, age),
             note: widest(shown, note),
@@ -75,6 +77,8 @@ impl Layout {
                 layout.note = 0;
             } else if layout.age > 0 {
                 layout.age = 0;
+            } else if layout.folder > 0 {
+                layout.folder = 0;
             } else if layout.turns > 0 {
                 layout.turns = 0;
             } else if layout.database > 0 {
@@ -95,7 +99,7 @@ impl Layout {
 
     /// The cells every column beside the title takes, gaps included.
     fn tail(&self) -> usize {
-        [self.database, self.turns, self.age, self.note]
+        [self.database, self.folder, self.turns, self.age, self.note]
             .into_iter()
             .map(|width| if width == 0 { 0 } else { GAP + width })
             .sum()
@@ -133,6 +137,7 @@ pub(super) fn row_runs(
     ];
     for (text, width) in [
         (database(row, charset), layout.database),
+        (folder(row, charset), layout.folder),
         (turns(row.turns), layout.turns),
         (age(row), layout.age),
         (note(row), layout.note),
@@ -180,6 +185,17 @@ fn database(row: &SessionRow, charset: Charset) -> String {
             Charset::Ascii => NO_DATABASE_ASCII.to_owned(),
         },
     }
+}
+
+/// The folder a row was started in, as the column says it.
+fn folder(row: &SessionRow, charset: Charset) -> String {
+    if row.folder.is_empty() {
+        return match charset {
+            Charset::Utf8 => NO_DATABASE.to_owned(),
+            Charset::Ascii => NO_DATABASE_ASCII.to_owned(),
+        };
+    }
+    row.folder.clone()
 }
 
 /// How many turns a row settled.

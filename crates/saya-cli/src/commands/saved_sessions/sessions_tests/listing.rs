@@ -134,3 +134,29 @@ fn listing_pages_up_to_the_bound_and_says_more_beyond() {
     assert!(text.contains("(more available)"), "{text}");
     let _ = std::fs::remove_dir_all(base);
 }
+
+#[test]
+fn listing_names_each_sessions_folder_and_shares_the_formatter() {
+    let sessions = scratch("folder");
+    let base = sessions.parent().unwrap().to_path_buf();
+    let store = FsSessionStore::new(&sessions);
+    block_on(store.save(RedactedSession {
+        id: "bound".into(),
+        workspace_root: Some("/srv/pricing".into()),
+        ..Default::default()
+    }))
+    .unwrap();
+    block_on(store.save(RedactedSession {
+        id: "unbound".into(),
+        ..Default::default()
+    }))
+    .unwrap();
+    let listing = block_on(list_sessions(&store)).unwrap();
+    let text = render_listing(&listing, super::operations::unix_ms_now(), &sessions);
+    let bound = text.lines().find(|line| line.starts_with("bound\t")).unwrap();
+    let unbound = text.lines().find(|line| line.starts_with("unbound\t")).unwrap();
+    assert!(bound.contains("\t/srv/pricing\t"), "{bound}");
+    assert!(unbound.contains("\t-\t"), "{unbound}");
+    assert!(bound.ends_with("ago") || bound.ends_with("now"), "age stays last: {bound}");
+    let _ = std::fs::remove_dir_all(base);
+}

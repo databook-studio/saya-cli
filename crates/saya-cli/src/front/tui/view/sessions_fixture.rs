@@ -37,6 +37,7 @@ pub(super) fn stored(id: &str, modified_unix_ms: u128) -> StoredRow {
         size_bytes: 4096,
         status: SessionCapacityStatus::Ok,
         modified_unix_ms,
+        folder: None,
     }
 }
 
@@ -46,6 +47,7 @@ pub(super) fn facts(title: &str, database: Option<&str>, turns: usize) -> Facts 
         title: title.to_owned(),
         database: database.map(str::to_owned),
         turns,
+        folder: None,
     }
 }
 

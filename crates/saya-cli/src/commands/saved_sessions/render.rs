@@ -1,13 +1,14 @@
 //! Rendering for the saved-session operations: plain text, one decision
 //! per line, reusable by any surface that shares the typed outcomes.
 
+use super::folder::{FOLDER_MAX, NO_FOLDER, folder_label, home_dir};
 use super::{DeleteOutcome, EXIT_SESSIONS_ERROR, RETAINED_NOTE, SessionListing};
 use crate::interactive::tui::replay::relative_time;
 use saya_store::SessionCapacityStatus;
 use std::path::Path;
 
 /// Renders the listing: one line per session (id, size in KiB, capacity
-/// status, age), pending deletions named separately, then the storage root
+/// status, folder, age), pending deletions named separately, then the storage root
 /// as the last line.
 pub(crate) fn render_listing(
     listing: &SessionListing,
@@ -15,17 +16,23 @@ pub(crate) fn render_listing(
     sessions_root: &Path,
 ) -> String {
     let mut lines: Vec<String> = Vec::new();
+    let home = home_dir();
     if listing.rows.is_empty() && listing.pending.is_empty() {
         lines.push("No saved sessions.".to_owned());
     }
     for row in &listing.rows {
         let age = relative_time(now_ms.saturating_sub(row.modified_unix_ms));
         let size = format!("{} KiB", row.size_bytes.div_ceil(1024));
+        let folder = row.folder.as_deref().map_or_else(
+            || NO_FOLDER.to_owned(),
+            |root| folder_label(root, home.as_deref(), FOLDER_MAX, "…"),
+        );
         lines.push(format!(
-            "{}\t{}\t{}\t{}",
+            "{}\t{}\t{}\t{}\t{}",
             row.id,
             size,
             capacity_label(row.status),
+            folder,
             age
         ));
     }

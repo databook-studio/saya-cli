@@ -29,11 +29,18 @@ pub(crate) async fn list_sessions(store: &FsSessionStore) -> Result<SessionListi
             let Some(capacity) = store.stored_capacity(&entry.id)? else {
                 continue;
             };
+            let folder = store
+                .load(&entry.id)
+                .await
+                .ok()
+                .flatten()
+                .and_then(|record| record.workspace_root);
             rows.push(SessionRow {
                 id: entry.id,
                 size_bytes: capacity.used_bytes,
                 status: capacity.status,
                 modified_unix_ms: entry.modified_unix_ms,
+                folder,
             });
         }
         match next_query {
