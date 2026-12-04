@@ -265,6 +265,7 @@ is not in this table.
 | `/usage` | `[--limit <usd>]` | This session's requests, prompt, cached and completion tokens, reported cost and context share; --limit <usd> sets a cost ceiling | — |
 | `/thinking` | `[on\|off]` | Toggle display of the model's chain-of-thought | — |
 | `/tasks` | `[clear]` | Show the session's task list, or clear it with /tasks clear | — |
+| `/diff` | `[session\|turn]` | What this session changed, net per file; /diff turn is the last turn's pane | — |
 | `/help` | `[command]` | Show help for slash commands | — |
 | `/exit` | — | Exit the REPL | `/quit` |
 
@@ -287,7 +288,7 @@ where editing is the reader's `Up`/`Down` recall and no key below applies.
 | `Ctrl+R` | Search the input history: type to narrow, `Ctrl+R` again steps one match older, `Enter` takes it, `Esc` closes the search |
 | `Ctrl+K`, or `/` on an empty line | Open the command palette over the catalogue below: `↑`/`↓` choose, `Enter` runs or fills the selected command, `Esc` closes. A non-empty line keeps its `/` |
 | `Ctrl+O` | Show every step of every turn in full — its whole command and the outcome it reported — or fold the transcript back to one line per step. A turn's steps are visible either way: a settled turn no longer hides what it ran |
-| `Ctrl+D` | Show the diff of every file the last turn that wrote changed: `↑`/`↓` walk the files, `PgUp`/`PgDn` a screen at a time, `Esc` closes it. With nothing changed the key does nothing |
+| `Ctrl+D` | Show the diff of every file the last turn that wrote changed: `↑`/`↓` walk the files, `PgUp`/`PgDn` a screen at a time, `Tab` switches to the whole session (what every recorded edit changed, net per file, as `/diff` prints it) and back, `Esc` closes it. With nothing changed the key does nothing |
 | `Tab` | Move the keyboard between the composer and the open approval panel: the panel answers only while it holds it |
 | `Tab`/`Enter`, `↑`/`↓`, `Esc` in the `@` list | Take the path the `@` list points at into the composer, choose among the listed paths, or close the list without taking one |
 | `?` on an empty line | Open the key sheet; `Esc` closes it |
@@ -1187,6 +1188,12 @@ them back.
 - `/recovery list` — the recorded edits, one line each, with their
   `ck-…` ids and whether each is restorable now.
 - `/recovery diff <id>` — preview what restoring that edit would change.
+- `/diff` — what the session changed in total: one net diff per file, from the
+  first recorded version to the file as it is now, listing at most 20 files and
+  saying how many it left out. A file whose bytes are not text is named with its
+  sizes, and a file that is no longer what Saya last wrote is marked as changed
+  on disk. `/diff turn` is the last turn's pane (`Ctrl+D`). Only edits recorded
+  while recovery was on are in it.
 - `/recovery restore <id>` — undo that edit. `<id>` is the full `ck-…`
   id from `/recovery list` or a unique prefix of at least 6 characters
   after `ck-`.

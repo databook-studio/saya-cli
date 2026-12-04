@@ -88,18 +88,29 @@ impl SessionPort {
     pub(super) fn work(&self, work: super::ops_work::Work) {
         let deps = Arc::clone(&self.deps);
         let front = Arc::clone(&self.front);
-        tokio::task::spawn_blocking(move || match super::ops_work::perform(&deps, work) {
-            Asked::Notice(words) => front.deliver(Worker {
-                direct: Some(super::direct::DirectOutcome::Notice(words)),
-                ..Worker::default()
-            }),
-            Asked::Error(words) => front.deliver(Worker {
-                direct: Some(super::direct::DirectOutcome::Error(words)),
-                ..Worker::default()
-            }),
-            // A shared read answers with words only; anything else is the
-            // caller's, never this thread's.
-            _ => {}
+        tokio::task::spawn_blocking(move || {
+            // The pane opens on the typed diff; every other answer is words.
+            let asked = if matches!(work, super::ops_work::Work::SessionDiff) {
+                match super::ops_work::session_diff(&deps) {
+                    Ok(diff) => return front.session_diff(diff),
+                    Err(said) => super::ops_work::asked(said),
+                }
+            } else {
+                super::ops_work::perform(&deps, work)
+            };
+            match asked {
+                Asked::Notice(words) => front.deliver(Worker {
+                    direct: Some(super::direct::DirectOutcome::Notice(words)),
+                    ..Worker::default()
+                }),
+                Asked::Error(words) => front.deliver(Worker {
+                    direct: Some(super::direct::DirectOutcome::Error(words)),
+                    ..Worker::default()
+                }),
+                // A shared read answers with words only; anything else is the
+                // caller's, never this thread's.
+                _ => {}
+            }
         });
     }
 }

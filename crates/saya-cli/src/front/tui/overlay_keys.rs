@@ -106,6 +106,7 @@ fn changes(key: KeyEvent) -> Option<Intent> {
         KeyCode::Down => Some(Intent::ChangesDown),
         KeyCode::PageUp => Some(Intent::ChangesPageUp),
         KeyCode::PageDown => Some(Intent::ChangesPageDown),
+        KeyCode::Tab => Some(Intent::ChangesToggle),
         KeyCode::Esc => Some(Intent::ChangesClose),
         _ => None,
     }

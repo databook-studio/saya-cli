@@ -47,6 +47,7 @@ fn line_for(name: &str) -> &'static str {
         "explain" => "/explain select 1",
         "clear" => "/clear",
         "undo" => "/undo",
+        "diff" => "/diff",
         "rewind" => "/rewind",
         "compact" => "/compact",
         "notes" => "/notes",

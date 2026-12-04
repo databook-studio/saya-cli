@@ -153,6 +153,12 @@ impl Forward {
         let _ = self.msgs.send(Msg::Sessions(rows));
     }
 
+    /// The whole-session diff `/diff` read off the loop's thread: the changes
+    /// pane opens on it.
+    pub(crate) fn session_diff(&self, diff: crate::commands::recovery::SessionDiff) {
+        let _ = self.msgs.send(Msg::SessionDiff(diff));
+    }
+
     /// The session a `/resume` opened: the transcript is that conversation from
     /// the next frame on, and the row names what it is on.
     pub(crate) fn resumed(&self, view: super::msg::ResumedView) {

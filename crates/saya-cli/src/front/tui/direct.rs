@@ -22,6 +22,7 @@ use saya_types::{ExecutionEvidence, QueryResult};
 
 use super::model::Model;
 use super::msg::Cmd;
+use crate::commands::recovery::RecoveryCommand;
 use crate::front::view::{Entry, Error, Notice, ResultPreview};
 use crate::interactive::tui::LastQuery;
 use crate::slash::{ExportRequest, SlashCommand, parse_slash_command};
@@ -89,6 +90,8 @@ pub(crate) enum Read {
     Cmd(Cmd),
     /// The words the line is answered with instead of running.
     Said(String),
+    /// Open the changes pane on the last turn (`/diff turn`).
+    Changes,
 }
 
 /// Reads one submitted line as a direct command, or leaves it to a turn.
@@ -115,6 +118,15 @@ pub(crate) fn read(model: &Model, line: &str) -> Read {
                 command,
                 last_query: last_query(model),
             }))
+        }
+        // `/diff turn` is the pane's own view of the transcript; `/diff` is the
+        // session's operation, which the chat layer's table reads.
+        Ok(Some(SlashCommand::Recovery(RecoveryCommand::TurnDiff))) => {
+            if model.has_changes() {
+                Read::Changes
+            } else {
+                Read::Said(super::view::changes::NOTHING.to_owned())
+            }
         }
         // O5: the harness run engine is not this surface's, so every spelling
         // of it — `/run …`, `/run cancel …`, `/runs` — is one pointer line to

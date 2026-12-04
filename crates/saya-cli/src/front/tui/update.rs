@@ -89,6 +89,9 @@ pub(crate) fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
         // The saved sessions the command asked for: the pane opens on them, and
         // `↵` is the resume it states.
         Msg::Sessions(rows) => model.open_sessions(rows),
+        // The whole-session diff the command asked for: the changes pane opens
+        // on it.
+        Msg::SessionDiff(diff) => model.open_session_diff(diff),
         // A session was resumed: the transcript is that conversation from here
         // on, and the row names the model and database it is on.
         Msg::Resumed(view) => resumed(model, view),
@@ -196,6 +199,7 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
         ) => overlay_press::press(model, intent, cmds),
         // The changes pane (UI5): its keys are `changes_press`'s list, and this
         // hands it every press that list names.
+        Some(Intent::ChangesToggle) => changes_press::toggle(model, cmds),
         Some(intent) if changes_press::handles(intent) => changes_press::press(model, intent),
         Some(Intent::FocusUp) => model.move_focus(false),
         Some(Intent::FocusDown) => model.move_focus(true),

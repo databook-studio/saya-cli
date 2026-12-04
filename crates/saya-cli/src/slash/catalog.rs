@@ -300,6 +300,8 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/thinking [on|off]", 39))),
     cmd("tasks", Session, BOTH, "Show the session's task list, or clear it with /tasks clear",
         Some(("/tasks [clear]", 41))),
+    cmd("diff", Session, BOTH, "What this session changed, net per file; /diff turn is the last turn's pane",
+        Some(("/diff [session|turn]", 23))),
     hidden_cmd("recovery", Session, BOTH, "Record file edits so you can undo them; list, preview and restore",
         Some(("/recovery [on|off|list|diff <id>|restore <id>]", 50))),
     cmd("help", Session, BOTH, "Show help for slash commands",
