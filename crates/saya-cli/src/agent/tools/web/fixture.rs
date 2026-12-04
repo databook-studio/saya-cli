@@ -146,6 +146,7 @@ impl FetchTransport for CannedNet {
 pub(crate) struct RecordingOperator {
     approve: bool,
     calls: Mutex<usize>,
+    subjects: Mutex<Vec<String>>,
 }
 
 impl RecordingOperator {
@@ -153,18 +154,25 @@ impl RecordingOperator {
         Arc::new(Self {
             approve,
             calls: Mutex::new(0),
+            subjects: Mutex::new(Vec::new()),
         })
     }
 
     pub(crate) fn calls(&self) -> usize {
         *self.calls.lock().unwrap()
     }
+
+    /// The line each prompt was put under, in order.
+    pub(crate) fn subjects(&self) -> Vec<String> {
+        self.subjects.lock().unwrap().clone()
+    }
 }
 
 #[async_trait]
 impl Operator for RecordingOperator {
-    async fn ask(&self, _subject: &str, _arguments: &Value) -> bool {
+    async fn ask(&self, subject: &str, _arguments: &Value) -> bool {
         *self.calls.lock().unwrap() += 1;
+        self.subjects.lock().unwrap().push(subject.to_owned());
         self.approve
     }
 }

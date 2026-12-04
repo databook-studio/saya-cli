@@ -42,7 +42,7 @@ use saya_harness::fetch::{BodyBound, FetchLimits, HttpFetchTool, bounded_block_e
 use saya_harness::runner::{OutputRing, elision_marker};
 use serde_json::{Map, Value, json};
 
-use super::bounds::{MAX_URL_BYTES, body_cap, max_body_bytes};
+use super::bounds::{DEFAULT_BODY_BYTES, MAX_URL_BYTES, body_cap, max_body_bytes};
 use super::definition::is_web_fetch;
 use super::text;
 use crate::agent::tools::consent::{Caller, Operator, OwnApproval, Prompt};
@@ -83,6 +83,22 @@ pub(crate) fn advertised(policy: ApprovalPolicy) -> bool {
 /// The line the operator's prompt opens with, in this tool's own words.
 pub(crate) fn line(caller: &Caller) -> String {
     caller.line("Fetch a web page", "fetch a web page")
+}
+
+/// The question one call is put under: the prompt's own line, then what the
+/// operator allows by saying yes — the host, the most text the call returns,
+/// and how long the fetch may run.
+pub(crate) fn bounded_line(base: &str, arguments: &Value) -> String {
+    let host = arguments
+        .get("url")
+        .and_then(Value::as_str)
+        .map_or("an unnamed host", host_of);
+    let bytes = body_cap(arguments).unwrap_or(DEFAULT_BODY_BYTES);
+    let seconds = FetchLimits::for_tool_lane().time_budget.as_secs();
+    format!(
+        "{base} (host {host}, up to {} KiB of text, {seconds}s limit)",
+        bytes / 1024
+    )
 }
 
 /// The operator and the line one caller's fetch is put to it under: the shared
@@ -244,7 +260,11 @@ impl ApprovalDecider for WebFetchTool {
         match self.policy {
             ApprovalPolicy::Bypass => true,
             ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => match &self.prompt {
-                Some(prompt) => prompt.ask(arguments).await,
+                Some(prompt) => {
+                    prompt
+                        .ask_as(&bounded_line(prompt.line(), arguments), arguments)
+                        .await
+                }
                 None => false,
             },
             ApprovalPolicy::ReadOnly | ApprovalPolicy::Never => false,
