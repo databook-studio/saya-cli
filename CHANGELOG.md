@@ -3,7 +3,79 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.5.3 — 2026-12-04
+
+Saya installs in one line, keeps itself current, and works the same on Windows
+as on macOS and Linux. Approvals can be saved, `/diff` covers the whole
+session, and step details show what a command printed.
+
+### Added
+
+- **One-line install.** `scripts/install.sh` (macOS, Linux) and
+  `scripts/install.ps1` (Windows) download a release, check it against the
+  release's `SHA256SUMS` before unpacking, and install to a user folder
+  (`~/.local/bin` or `%LOCALAPPDATA%\Programs\saya`). They never use `sudo`,
+  never edit a shell profile, and print the `PATH` line to add.
+- **`saya update`.** Replaces the running binary with the latest release after
+  checking the archive against the release's `SHA256SUMS`; a mismatch leaves the
+  installed binary untouched. `saya update --check` only reports. Homebrew and
+  cargo installs print their package manager's command instead of replacing
+  themselves.
+- **A quiet new-version notice.** The full-screen session checks for a newer
+  release at most once a day, in the background, and shows one quiet notice
+  when there is one. `[ui] update_check = false` or `SAYA_NO_UPDATE_CHECK=1`
+  turns it off; scripted and headless runs never check.
+- **Static musl builds for Linux.** Releases now include
+  `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` archives,
+  smoke-tested in Alpine. `scripts/install.sh` picks musl when there is no
+  glibc or it is older than 2.39, or when `SAYA_LIBC=musl`; `saya update` stays
+  on the libc it was built for.
+- **winget and scoop manifests.** `scripts/generate-package-manifests.sh X.Y.Z`
+  writes both from the release's `SHA256SUMS`, ready to submit.
+- **"Always allow" saves a command prefix.** On a command approval, `p` saves
+  the program and its first argument as a rule for this project, kept in Saya's
+  state folder rather than in project files. Commands with redirection,
+  substitution, heredocs, shells or interpreters, launchers, and programs that
+  delete, move, overwrite, change permissions, stop processes, reach the network
+  or rewrite git history are never offered. Deny rules and read-only SQL safety
+  still win. `/permissions saved` lists the rules and `/permissions forget
+  <prefix>` removes one.
+- **Whole-session `/diff`.** `/diff session` shows each file's net change since
+  the session started (bounded to 20 files and 32 KiB) and `/diff turn` the last
+  turn; Tab switches between them in the Ctrl+D pane.
+- **Step details show the command's output.** Ctrl+O detail shows the
+  command's output under its outcome, redacted and bounded to 40 lines and
+  4 KiB (head and tail, with a cut marker). What the model receives is
+  unchanged.
+- **`saya -p` is a session.** A headless run claims a session id, records its
+  turn and its job link, and `saya -p "<task>" --resume <id>` continues a saved
+  session with the earlier turns in context. `job_id` stays an alias of
+  `session_id` in the result object, and a folder no in-place job can root
+  (such as the home directory) runs with no workspace instead of being refused.
+- **`saya start "<task>"`.** One argument starts a background job with a new
+  id; two arguments still mean `<id> <task>`.
+- **`[ai] stall_timeout_seconds`.** Sets how long a silent provider stream may
+  pause before the request is retried (default 120, 30–600), applied on
+  `/reload` and shown by `config doctor`.
+- **Shell completions documented** for bash, zsh, fish and PowerShell.
+- **Several connections, one line of guidance.** When two or more databases are
+  connected, the model is told to name the connection in every database call
+  and to ask when the question does not say which one.
+- **Session folders in the picker.** The session picker and `saya sessions
+  list` show each session's folder.
+
+### Changed
+
+- **Windows.** A multi-line edit written with plain newlines now matches a file
+  with Windows line endings, in single and batch edits, and keeps the file's
+  endings. Session and job paths run on Windows in CI, and `docs/commands.md`
+  lists what works there. A follow-up on a job that ran in place gives one
+  clear message naming `--checkout`.
+- **The managed runtime helper** names the host it refuses (it supports arm64
+  macOS and arm64 Linux).
+- **The `web_fetch` approval** states the host, the byte limit and the time
+  limit.
+- **Dependencies** updated, including tokio 1.54.1 and rmcp 3.12.0.
 
 ### Deprecated
 
@@ -14,34 +86,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   from starting. `command:<program>` grants and `--deny` apply to `shell` as
   before.
 
-### Added
-
-- **`saya update`.** Replaces the running binary with the latest release after
-  checking the archive against the release's `SHA256SUMS`; a mismatch leaves the
-  installed binary untouched. `saya update --check` only reports. Homebrew and
-  cargo installs print their package manager's command instead of replacing
-  themselves.
-- **A quiet new-version line.** The full-screen session checks for a newer
-  release at most once a day, in the background, and prints one line the next
-  time it starts. `[ui] update_check = false` or `SAYA_NO_UPDATE_CHECK=1` turns
-  it off; scripted and headless runs never check.
-
-- **Static musl builds for Linux.** Releases now include
-  `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` archives, smoke-tested
-  in Alpine. `scripts/install.sh` picks musl when there is no glibc or it is older
-  than 2.39, or when `SAYA_LIBC=musl`; `saya update` stays on the libc it was built for.
-- **`saya -p` is a session.** A headless run claims a session id, records its
-  turn and its job link, and `saya -p "<task>" --resume <id>` continues a saved
-  session with the earlier turns in context. `job_id` stays an alias of `session_id` in the result object, and a
-  folder no in-place job can root (such as the home directory) runs with no
-  workspace instead of being refused.
-- **winget and scoop manifests.** `scripts/generate-package-manifests.sh X.Y.Z`
-  writes both from the release's `SHA256SUMS`, ready to submit.
-
 ### Fixed
 
 - `scripts/install.sh` and `scripts/install.ps1` refuse an archive whose `saya`
   entry is a symlink or other non-regular file.
+- Several tests that failed under load or in parallel now check the same
+  property without a timing bound load can break, and tests no longer write
+  inside the source tree.
 
 ## 0.5.2 — 2026-11-25
 
