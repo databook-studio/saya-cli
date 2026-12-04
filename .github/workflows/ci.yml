@@ -108,6 +108,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: bash scripts/check-release-workflow.sh
+      - run: bash scripts/test-generate-package-manifests.sh
 
   # The one-line installers run against a local fake release (no network, no
   # real download). The Linux job starts in a bare image with no curl or wget

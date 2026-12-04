@@ -11,6 +11,8 @@ text = File.read(workflow_path)
 PUBLISHED = {
   "linux-x86_64" => ["x86_64-unknown-linux-gnu", "tar.gz"],
   "linux-arm64" => ["aarch64-unknown-linux-gnu", "tar.gz"],
+  "linux-musl-x86_64" => ["x86_64-unknown-linux-musl", "tar.gz"],
+  "linux-musl-arm64" => ["aarch64-unknown-linux-musl", "tar.gz"],
   "macos-arm64" => ["aarch64-apple-darwin", "tar.gz"],
   "macos-x86_64" => ["x86_64-apple-darwin", "tar.gz"],
   "windows-x86_64" => ["x86_64-pc-windows-msvc", "zip"],
@@ -33,11 +35,24 @@ end
 known = PUBLISHED.values.map(&:first)
 { "install.sh" => sh, "install.ps1" => ps }.each do |name, script|
   errors << "#{name} does not verify SHA256SUMS" unless script.include?("SHA256SUMS")
-  script.scan(/[a-z0-9_]+-(?:apple-darwin|unknown-linux-gnu|pc-windows-msvc)/).uniq.each do |triple|
+  script.scan(/[a-z0-9_]+-(?:apple-darwin|unknown-linux-gnu|unknown-linux-musl|pc-windows-msvc)/).uniq.each do |triple|
     errors << "#{name} names unpublished target #{triple}" unless known.include?(triple)
   end
   errors << "#{name} must not use sudo" if script.lines.reject { |l| l.strip.start_with?("#") }.join.match?(/\bsudo\b/)
 end
+# A musl platform builds with its own target and is smoke-tested in Alpine; the
+# install script must still be able to choose it (SAYA_LIBC / old glibc).
+matrix = workflow.dig("jobs", "build", "strategy", "matrix", "include")
+PUBLISHED.each do |platform, (triple, _)|
+  next unless triple.end_with?("-musl")
+  entry = matrix.find { |e| e["platform"] == platform }
+  next if entry.nil?
+  errors << "#{platform} must build with target #{triple}" unless entry["target"] == triple
+end
+errors << "package.sh cannot build a non-host target (SAYA_TARGET)" unless File.read(File.join(root_dir, "scripts", "package.sh")).include?("SAYA_TARGET")
+errors << "install.sh does not honour SAYA_LIBC" unless sh.include?("SAYA_LIBC")
+errors << "install.sh does not know the glibc floor (GLIBC_MIN)" unless sh.match?(/^GLIBC_MIN="\d+\.\d+"/)
+errors << "workflow no longer smoke-tests the musl binary in Alpine" unless text.include?("scripts/smoke-musl-alpine.sh")
 errors << "install.sh lists a Windows target; Windows installs via install.ps1" if sh.include?("windows")
 unless errors.empty?
   warn errors.map { |e| "install contract: #{e}" }.join("\n")

@@ -9,12 +9,55 @@
 # to $SAYA_INSTALL_DIR (default ~/.local/bin). The script never uses sudo and
 # never edits a shell profile: it prints the PATH line to add instead.
 #
+# Linux gets the glibc build by default. SAYA_LIBC=musl picks the static musl
+# build instead (SAYA_LIBC=gnu forces glibc); with neither set, musl is chosen
+# when the machine has no glibc (Alpine) or one older than GLIBC_MIN.
+#
 # Test seams: SAYA_RELEASE_BASE_URL (directory holding the release files),
-# SAYA_INSTALL_OS and SAYA_INSTALL_ARCH (replace `uname -s` / `uname -m`).
+# SAYA_INSTALL_OS and SAYA_INSTALL_ARCH (replace `uname -s` / `uname -m`),
+# SAYA_INSTALL_GLIBC (a glibc version, or "none", instead of asking `ldd`).
 set -eu
 
 REPO="databook-studio/saya-cli"
-SUPPORTED="aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
+SUPPORTED="aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-unknown-linux-musl aarch64-unknown-linux-musl"
+# The oldest glibc the glibc release build runs on (it is built on Ubuntu 24.04).
+GLIBC_MIN="2.39"
+
+# True when glibc version $1 is older than $2 (both MAJOR.MINOR).
+glibc_older() {
+    a_major="${1%%.*}"; a_minor="${1#*.}"; a_minor="${a_minor%%.*}"
+    b_major="${2%%.*}"; b_minor="${2#*.}"
+    [ "$a_major" -lt "$b_major" ] || { [ "$a_major" -eq "$b_major" ] && [ "$a_minor" -lt "$b_minor" ]; }
+}
+
+# Prints the glibc version, "none" for a musl system, or nothing when unknown.
+detect_glibc() {
+    if [ -n "${SAYA_INSTALL_GLIBC:-}" ]; then
+        printf '%s\n' "$SAYA_INSTALL_GLIBC"
+        return
+    fi
+    command -v ldd >/dev/null 2>&1 || return 0
+    ldd_out="$(ldd --version 2>&1 | head -n 1)" || true
+    case "$ldd_out" in
+        *musl*) echo none ;;
+        *[Gg][Nn][Uu]*|*[Gg][Ll][Ii][Bb][Cc]*) printf '%s\n' "${ldd_out##* }" ;;
+    esac
+}
+
+# Prints "gnu" or "musl" for this Linux machine.
+choose_libc() {
+    if [ -n "${SAYA_LIBC:-}" ]; then
+        echo "$SAYA_LIBC"
+        return
+    fi
+    glibc="$(detect_glibc)"
+    case "$glibc" in
+        none) echo musl ;;
+        *[!0-9.]*) echo gnu ;;
+        [0-9]*.[0-9]*) if glibc_older "$glibc" "$GLIBC_MIN"; then echo musl; else echo gnu; fi ;;
+        *) echo gnu ;;
+    esac
+}
 
 die() {
     echo "install.sh: $*" >&2
@@ -39,11 +82,16 @@ while [ "$#" -gt 0 ]; do
 done
 VERSION="${VERSION#v}"
 
+case "${SAYA_LIBC:-}" in
+    "" | gnu | musl) ;;
+    *) die "SAYA_LIBC must be gnu or musl (got: $SAYA_LIBC)" ;;
+esac
+
 OS="${SAYA_INSTALL_OS:-$(uname -s)}"
 ARCH="${SAYA_INSTALL_ARCH:-$(uname -m)}"
 case "$OS" in
     Darwin) os_part="apple-darwin" ;;
-    Linux) os_part="unknown-linux-gnu" ;;
+    Linux) os_part="unknown-linux-$(choose_libc)" ;;
     MINGW* | MSYS* | CYGWIN*) die "on Windows use scripts/install.ps1 (PowerShell) instead" ;;
     *) die "unsupported operating system: $OS (supported targets: $SUPPORTED)" ;;
 esac

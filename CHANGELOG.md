@@ -17,6 +17,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   time it starts. `[ui] update_check = false` or `SAYA_NO_UPDATE_CHECK=1` turns
   it off; scripted and headless runs never check.
 
+- **Static musl builds for Linux.** Releases now include
+  `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` archives, smoke-tested
+  in Alpine. `scripts/install.sh` picks musl when there is no glibc or it is older
+  than 2.39, or when `SAYA_LIBC=musl`; `saya update` stays on the libc it was built for.
+- **winget and scoop manifests.** `scripts/generate-package-manifests.sh X.Y.Z`
+  writes both from the release's `SHA256SUMS`, ready to submit.
+
 ### Fixed
 
 - `scripts/install.sh` and `scripts/install.ps1` refuse an archive whose `saya`

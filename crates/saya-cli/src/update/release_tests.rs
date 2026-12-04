@@ -67,3 +67,56 @@ fn versions_compare_numerically() {
     assert!(!version::is_newer("garbage", "0.5.2"));
     assert!(!version::is_newer("0.6.0-rc1", "0.5.2"));
 }
+
+#[test]
+fn linux_triple_follows_the_libc_the_binary_was_built_for() {
+    assert_eq!(
+        triple_for("linux", "x86_64", true),
+        Some("x86_64-unknown-linux-musl")
+    );
+    assert_eq!(
+        triple_for("linux", "aarch64", true),
+        Some("aarch64-unknown-linux-musl")
+    );
+    assert_eq!(
+        triple_for("linux", "x86_64", false),
+        Some("x86_64-unknown-linux-gnu")
+    );
+    assert_eq!(
+        triple_for("linux", "aarch64", false),
+        Some("aarch64-unknown-linux-gnu")
+    );
+}
+
+#[test]
+fn musl_flag_does_not_change_other_platforms() {
+    assert_eq!(
+        triple_for("macos", "aarch64", true),
+        Some("aarch64-apple-darwin")
+    );
+    assert_eq!(
+        triple_for("windows", "x86_64", true),
+        Some("x86_64-pc-windows-msvc")
+    );
+    assert_eq!(triple_for("linux", "riscv64", true), None);
+}
+
+#[test]
+fn musl_and_gnu_assets_are_picked_independently() {
+    let sums = "\
+aaaa  saya-0.5.3-x86_64-unknown-linux-gnu.tar.gz
+bbbb  saya-0.5.3-x86_64-unknown-linux-musl.tar.gz
+cccc  saya-0.5.2-x86_64-unknown-linux-musl.tar.gz
+";
+    assert_eq!(
+        pick_asset(sums, "x86_64-unknown-linux-musl")
+            .unwrap()
+            .sha256,
+        "bbbb"
+    );
+    assert_eq!(
+        pick_asset(sums, "x86_64-unknown-linux-gnu").unwrap().sha256,
+        "aaaa"
+    );
+    assert!(pick_asset(sums, "aarch64-unknown-linux-musl").is_none());
+}

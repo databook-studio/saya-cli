@@ -1,7 +1,7 @@
 # Installation
 
 SAYA CLI ships prebuilt binaries for macOS (Apple Silicon + Intel), Linux
-(x86_64), and Windows (x86_64) on every
+(x86_64, arm64; glibc and static musl builds), and Windows (x86_64) on every
 [release](https://github.com/databook-studio/saya-cli/releases), and is
 published on crates.io. Building from source requires Rust 1.89.0 or newer.
 
@@ -38,6 +38,16 @@ sh install.sh --version 0.5.3 --dir "$HOME/bin"
 .\install.ps1 -Version 0.5.3 -InstallDir "$HOME\bin"
 ```
 
+On Linux the script installs the glibc build, and the static musl build when the
+machine has no glibc (Alpine) or one older than 2.39. Force a choice with
+`SAYA_LIBC=musl` or `SAYA_LIBC=gnu`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | SAYA_LIBC=musl sh
+```
+
+`saya update` keeps the build you run: a musl binary updates to the musl archive.
+
 Without a version they install the latest release. Linux needs `curl` or
 `wget`; Windows on ARM and other platforms are not covered by prebuilt
 archives, so use Cargo there.
@@ -56,6 +66,13 @@ cargo install saya-cli
 ```
 
 All of these install a single `saya` binary onto your `PATH`.
+
+Windows package managers (once the maintainers have submitted the manifests):
+
+```powershell
+winget install DatabookStudio.Saya
+scoop install saya   # from the bucket that carries saya.json
+```
 
 ## Update
 
