@@ -156,20 +156,16 @@ fn headless_launches_make_no_release_request() {
     use std::io::Write;
     let dir = temp_dir("cli-headless");
     let home = dir.path();
+    let workspace = home.join("ws");
+    fs::create_dir_all(&workspace).unwrap();
     fs::write(home.join("demo.sqlite3"), b"").unwrap();
-    fs::write(
-        home.join("config.toml"),
-        "[ai]\nmodel = 'smoke'\n\n[run]\nmax_rows = 10\n",
-    )
-    .unwrap();
-    fs::write(
-        home.join("connections.toml"),
-        format!(
-            "[profiles.demo]\ntype = 'sqlite'\npath = '{}'\nread_only = false\n",
-            home.join("demo.sqlite3").display()
-        ),
-    )
-    .unwrap();
+    let config = "[ai]\nprovider = 'ollama'\nmodel = 'smoke'\n\n[run]\nmax_rows = 10\n";
+    fs::write(home.join("config.toml"), config).unwrap();
+    let profile = format!(
+        "[profiles.demo]\ntype = 'sqlite'\npath = '{}'\nread_only = false\n",
+        home.join("demo.sqlite3").display()
+    );
+    fs::write(home.join("connections.toml"), profile).unwrap();
     let server = FakeRelease::start(release_files("99.0.0", b"NEW-BINARY", false));
     let launch = |extra: &[&str], stdin: &str| {
         let mut child = Command::new(env!("CARGO_BIN_EXE_saya"))
@@ -178,29 +174,27 @@ fn headless_launches_make_no_release_request() {
                 "--connections",
                 home.join("connections.toml").to_str().unwrap(),
             ])
-            .args([
-                "--approval-mode",
-                "read-only",
-                "--workspace",
-                home.to_str().unwrap(),
-            ])
+            .args(["--approval-mode", "read-only"])
             .args(extra)
+            .current_dir(&workspace)
             .env("HOME", home)
             .env("SAYA_STATE_DB", home.join("state.sqlite3"))
             .env("SAYA_SESSION_DIR", home.join("sessions"))
             .env("SAYA_RELEASE_BASE_URL", server.url())
             .env_remove("SAYA_NO_UPDATE_CHECK")
+            .env_remove("SAYA_PROVIDER")
+            .env_remove("OPENROUTER_API_KEY")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .spawn()
             .expect("saya spawns");
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(stdin.as_bytes())
-            .unwrap();
+        // Stay open long enough that a background check, had the launch
+        // started one, would have reached the endpoint by now.
+        if !stdin.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+        }
+        let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
         let output = child.wait_with_output().unwrap();
         format!(
             "{}{}",
@@ -208,7 +202,14 @@ fn headless_launches_make_no_release_request() {
             String::from_utf8_lossy(&output.stderr)
         )
     };
-    let printed = [launch(&["-p", "hello"], ""), launch(&[], "/exit\n")];
+    let printed = [
+        launch(&["-p", "hello"], ""),
+        launch(&["--workspace", workspace.to_str().unwrap()], "/exit\n"),
+    ];
+    // The launches really ran: `-p` got past argument checks and the session
+    // reached its own exit.
+    assert!(!printed[0].contains("not a one-shot"), "{}", printed[0]);
+    assert!(!printed[1].contains("Error:"), "{}", printed[1]);
     assert!(server.hits().is_empty(), "{:?}", server.hits());
     assert!(
         printed.iter().all(|text| !text.contains("99.0.0")),
