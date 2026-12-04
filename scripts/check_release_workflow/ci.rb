@@ -15,7 +15,26 @@ raise "CI has an unpinned checkout" unless uses_checkout.positive? && text.scan(
 uses_toolchain = text.scan(%r{dtolnay/rust-toolchain@\S+}).length
 pinned_toolchain = text.scan(%r{dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4}).length
 raise "CI has an unpinned rust-toolchain" unless uses_toolchain.positive? && pinned_toolchain == uses_toolchain
-raise "CI matrix does not include Windows" unless workflow.dig("jobs", "verify", "strategy", "matrix", "os").include?("windows-latest")
+raise "CI matrix does not include Linux" unless workflow.dig("jobs", "verify", "strategy", "matrix", "os").include?("ubuntu-latest")
+# macOS and Windows run lint and sharded tests. Each platform's gate keeps the
+# required check name and must depend on both; the shards together must cover
+# every partition, or a slice of the suite silently stops running there.
+{ "macos" => ["macos-latest", 2], "windows" => ["windows-latest", 3] }.each do |key, (runner, count)|
+  lint = workflow.dig("jobs", "#{key}-lint") or raise "#{runner} lint job missing"
+  tests = workflow.dig("jobs", "#{key}-tests") or raise "#{runner} test shards missing"
+  gate = workflow.dig("jobs", "#{key}-gate") or raise "#{runner} gate missing"
+  raise "#{runner} jobs run elsewhere" unless lint["runs-on"] == runner && tests["runs-on"] == runner
+  raise "#{runner} shards do not cover 1..#{count}" unless tests.dig("strategy", "matrix", "shard") == (1..count).to_a
+  partition = tests.fetch("steps").map { |step| step["run"] }.compact.find { |run| run.start_with?("cargo nextest run --workspace") }
+  raise "#{runner} shards do not partition by #{count}" unless partition&.end_with?("--partition count:${{ matrix.shard }}/#{count}")
+  raise "#{runner} lint is incomplete" unless (["cargo fmt --check", "cargo test --workspace --doc --locked"] - lint.fetch("steps").map { |step| step["run"] }).empty?
+  raise "#{runner} gate does not keep the required check name" unless gate["name"] == runner
+  raise "#{runner} gate does not need lint and shards" unless gate["needs"].sort == ["#{key}-lint", "#{key}-tests"]
+  [lint, tests].each do |job|
+    raise "#{runner} build jobs exceed two" unless %w[1 2].include?(job.dig("env", "CARGO_BUILD_JOBS"))
+    raise "#{runner} test debug info is enabled" unless job.dig("env", "CARGO_PROFILE_TEST_DEBUG") == "0"
+  end
+end
 resource_env = workflow.dig("jobs", "verify", "env")
 raise "CI build jobs are not serialized" unless resource_env["CARGO_BUILD_JOBS"] == "1"
 raise "CI test debug info is enabled" unless resource_env["CARGO_PROFILE_TEST_DEBUG"] == "0"
