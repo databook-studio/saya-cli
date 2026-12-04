@@ -44,6 +44,7 @@ make_release good
 make_release bad --tamper
 make_release nosums --no-sums-entries
 make_release slip --traversal
+make_release link --symlink
 
 # Good installs on every unix platform.
 for spec in "Linux x86_64" "Linux aarch64" "Darwin arm64" "Darwin x86_64"; do
@@ -98,6 +99,12 @@ check "path traversal refuses" [ "$RC" -ne 0 ]
 check "path traversal is named as unsafe" contains "$OUT" "unsafe paths"
 check "path traversal writes nothing" empty_home "$HOME_DIR"
 check "path traversal escapes nowhere" sh -c "[ ! -e '$WORK/escaped-by-archive' ]"
+
+# A symlinked saya entry would make cp copy whatever it points at: refused.
+RELEASE=link run_install link Linux x86_64
+check "symlinked binary refuses" [ "$RC" -ne 0 ]
+check "symlinked binary is named" contains "$OUT" "not a regular file"
+check "symlinked binary writes nothing" empty_home "$HOME_DIR"
 
 # Unknown platforms.
 RELEASE=good run_install freebsd FreeBSD amd64
