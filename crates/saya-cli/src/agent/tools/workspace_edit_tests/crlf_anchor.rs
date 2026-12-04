@@ -56,3 +56,34 @@ async fn an_anchor_that_matches_as_written_is_never_translated() {
         "the as-written match is replaced as written"
     );
 }
+
+/// The batch form resolves each entry the same way: two bare-newline anchors
+/// edit a CRLF file and every line keeps its CRLF ending.
+#[tokio::test]
+async fn a_batch_of_newline_anchors_edits_a_crlf_file() {
+    let sandbox = Sandbox::new("crlf-batch");
+    sandbox
+        .ws
+        .write("lib.rs", b"fn a() {\r\n    1\r\n}\r\nfn b() {\r\n    2\r\n}\r\n")
+        .expect("seed write must succeed");
+    sandbox
+        .tools()
+        .execute(
+            "edit",
+            serde_json::json!({
+                "path": "lib.rs",
+                "expected_digest": observed_digest(&sandbox, "lib.rs"),
+                "edits": [
+                    {"old_text": "fn a() {\n    1\n}", "new_text": "fn a() {\n    10\n    // a\n}"},
+                    {"old_text": "fn b() {\n    2\n}", "new_text": "fn b() {\n    20\n}"}
+                ]
+            }),
+        )
+        .await
+        .expect("newline anchors resolve against a CRLF file in a batch");
+    assert_eq!(
+        fs::read(sandbox.ws_root().join("lib.rs")).expect("file must exist"),
+        b"fn a() {\r\n    10\r\n    // a\r\n}\r\nfn b() {\r\n    20\r\n}\r\n".as_slice(),
+        "every line of the batch result keeps its CRLF ending"
+    );
+}
