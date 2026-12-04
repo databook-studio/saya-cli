@@ -163,6 +163,8 @@ pub async fn run(
         // Runtime operators are dispatched before configuration or state is
         // opened; this match arm keeps the shared command router exhaustive.
         Command::Runtime { .. } => unreachable!("handled in dispatch"),
+        // `saya update` is dispatched before configuration or state is opened.
+        Command::Update { .. } => unreachable!("handled in dispatch"),
     }
 }
 

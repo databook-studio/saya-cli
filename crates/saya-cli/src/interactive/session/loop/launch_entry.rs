@@ -11,6 +11,9 @@ pub fn run(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     let ctx = prepare_launch(cli)?;
     let tui_surface = ctx.terminal_probe && !ctx.plain;
     if tui_surface {
+        // The terminal surface only: scripted, piped and `-p` launches make no
+        // request and print nothing extra.
+        crate::update::startup::run_at_startup(ctx.runtime.resolved.ui_update_check);
         run_terminal(ctx)
     } else {
         run_headless(ctx)
