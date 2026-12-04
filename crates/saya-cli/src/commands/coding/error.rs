@@ -84,6 +84,12 @@ pub enum CodingError {
     )]
     InPlaceRequiresGit { operation: &'static str },
     #[error(
+        "a follow-up needs the separate checkout a job makes with `--checkout`, and this job ran in \
+         place in your folder: say what to change as a message in the session, or start the job \
+         with `--checkout`"
+    )]
+    FollowUpNeedsCheckout,
+    #[error(
         "another job is already running in this folder; wait for it to finish before starting a new one"
     )]
     InPlaceRootBusy,
