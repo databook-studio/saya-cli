@@ -11,13 +11,16 @@
 //! when the window is unknown. A typical short job never reaches it and sends
 //! exactly the bytes it sent before this policy existed.
 //!
-//! Over budget, a pass replaces results in three stages, oldest first:
+//! Over budget, a pass replaces results in three stages, oldest first. No
+//! stage touches the newest group: those are results the model has not
+//! received yet.
 //!
 //! 1. **Superseded** results that can never be needed again: a read whose path
-//!    a later read covers at the same or a wider range, or that a later
-//!    successful write or edit changed; and a shell, search or database result
-//!    whose exact call ran again later. Their stub names the later call and
-//!    never tells the model to call again.
+//!    a read in a later turn covers at the same or a wider range, or that a
+//!    later successful write or edit changed; and a shell, search or database
+//!    result whose exact call ran again in a later turn. Calls issued in the
+//!    same turn never supersede each other. Their stub names the later call
+//!    and never tells the model to call again.
 //! 2. **Old non-read output** outside the last [`LAST_WHOLE_GROUPS`] groups.
 //! 3. **Reads** only while the history is still above the hard ceiling (80 %
 //!    of a known window, or the fixed ceiling when it is unknown). Their stub
@@ -97,6 +100,11 @@ pub(in crate::loop_runner) fn stub_with_limits(
         return 0;
     }
     let calls = calls::collect(messages, &groups);
+    // The newest group holds results the model has not received yet: no stage
+    // replaces them, whatever the budget says. Stage 1 needs no check (nothing
+    // is later than the newest group), stage 2 keeps the newest groups whole,
+    // and stage 3 skips it below. Its calls may still supersede older results.
+    let newest = groups.len() - 1;
     let low_water = budget / 2;
     let last_whole = groups.len().saturating_sub(LAST_WHOLE_GROUPS);
     let mut stubbed = 0;
@@ -150,7 +158,7 @@ pub(in crate::loop_runner) fn stub_with_limits(
             if total <= low_water {
                 break;
             }
-            if !call.is_read() {
+            if !call.is_read() || call.group == newest {
                 continue;
             }
             let Some(index) = call.result_index else {
