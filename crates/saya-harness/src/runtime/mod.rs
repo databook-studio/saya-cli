@@ -12,6 +12,7 @@ mod npm_install_receipt;
 mod npm_lock;
 mod npm_receipt;
 mod npm_snapshot;
+mod platform;
 mod podman;
 mod podman_cleanup;
 mod podman_process;
@@ -43,13 +44,12 @@ pub use npm::{
     verified_npm_toolchain_identity,
 };
 pub use npm_receipt::{NpmCheckAction, NpmCheckOutcome, NpmCheckStatus, NpmInputBundleReceipt};
+pub use platform::UnsupportedHost;
 
 /// Observes the exact private installation record without modifying state or
 /// starting the engine. Image presence and execution still need revalidation.
 pub fn node_installation_recorded(state_root: &Path) -> Result<bool, NodeInstallError> {
-    if !supported_platform() {
-        return Err(NodeInstallError::UnsupportedPlatform);
-    }
+    platform::current().map_err(NodeInstallError::UnsupportedPlatform)?;
     Registry::installation_recorded(state_root).map_err(registry_error)
 }
 
@@ -63,9 +63,7 @@ pub async fn install_node(
     if consent.is_none() {
         return Err(NodeInstallError::ConsentRequired);
     }
-    if !supported_platform() {
-        return Err(NodeInstallError::UnsupportedPlatform);
-    }
+    platform::current().map_err(NodeInstallError::UnsupportedPlatform)?;
     let mut podman = Podman::discover().map_err(podman_unavailable)?;
     let registry = Registry::open(state_root).map_err(registry_error)?;
     podman.bind_authfile(registry.authfile());
@@ -145,13 +143,6 @@ async fn install_with(
     })
 }
 
-fn supported_platform() -> bool {
-    cfg!(all(
-        target_arch = "aarch64",
-        any(target_os = "macos", target_os = "linux")
-    ))
-}
-
 fn podman_unavailable(error: PodmanError) -> NodeInstallError {
     match error {
         PodmanError::Unavailable => NodeInstallError::EngineUnavailable,
@@ -201,10 +192,13 @@ fn operation_error(
 }
 
 // The private runtime machinery is proven on the platforms the facade
-// supports. Windows keeps only the refusal contract: the public entry points
-// answer `UnsupportedPlatform` before any state root is touched.
+// supports. Every other host keeps only the refusal contract: the public entry
+// points answer `UnsupportedPlatform` before any state root is touched.
 #[cfg(all(test, not(windows)))]
 mod tests;
-#[cfg(all(test, windows))]
+#[cfg(all(
+    test,
+    not(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux")))
+))]
 #[path = "unsupported_tests.rs"]
 mod unsupported_tests;

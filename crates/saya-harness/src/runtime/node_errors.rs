@@ -2,6 +2,8 @@
 
 use thiserror::Error;
 
+use super::platform::UnsupportedHost;
+
 /// Whether removal of an installer-owned container was proved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CleanupStatus {
@@ -26,8 +28,8 @@ pub enum NodeInstallPhase {
 pub enum NodeInstallError {
     #[error("managed Node installation requires explicit consent")]
     ConsentRequired,
-    #[error("the managed Node runtime is unsupported on this platform")]
-    UnsupportedPlatform,
+    #[error("{0}")]
+    UnsupportedPlatform(UnsupportedHost),
     #[error("the trusted Podman engine is unavailable")]
     EngineUnavailable,
     #[error("the private managed-runtime state root is unsafe or unavailable")]

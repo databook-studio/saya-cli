@@ -238,3 +238,5 @@ mod npm_actions;
 #[cfg(unix)]
 #[path = "runtime_installation/registry_binding.rs"]
 mod registry_binding;
+#[path = "runtime_installation/unsupported_host.rs"]
+mod unsupported_host;

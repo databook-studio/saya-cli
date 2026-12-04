@@ -1447,8 +1447,9 @@ a job runs there is a host command, the header reports `host:unsandboxed`,
 `saya job doctor` states that host-command confinement is not available on
 this platform, and a command runs only through the same approval policy as any
 other host command. The managed Node runtime is supported only on arm64 macOS
-and arm64 Linux; everywhere else, Windows and x86-64 hosts included, it refuses
-with a clear error.
+and arm64 Linux; everywhere else, Windows and x86-64 hosts included, `saya
+runtime install-node`, `install-deps`, and `check-node` refuse with one error
+that names the host's CPU and operating system and creates no state.
 
 ### Windows session capabilities
 

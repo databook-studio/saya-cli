@@ -1,7 +1,7 @@
-//! Windows has no proven managed Node runtime or podman registry: the public
-//! entry points refuse by name, and the refusal happens before a state root
-//! is opened or created. The private registry, install, and npm machinery is
-//! not compiled into the Windows test binary.
+//! Hosts other than arm64 macOS and arm64 Linux (Windows, x86-64 Linux, ...)
+//! have no proven managed Node runtime: the public entry points refuse by
+//! name, and the refusal happens before a state root is opened or created.
+//! Only Linux x86-64 and Windows CI run these tests.
 
 use std::path::PathBuf;
 
@@ -18,7 +18,7 @@ fn the_record_probe_refuses_an_unsupported_host() {
     let root = state_root("record");
     let refusal = node_installation_recorded(&root).expect_err("the record probe must refuse");
     assert!(
-        matches!(refusal, NodeInstallError::UnsupportedPlatform),
+        matches!(refusal, NodeInstallError::UnsupportedPlatform(_)),
         "{refusal:?}"
     );
     assert!(!root.exists(), "the refusal creates no state root");
@@ -36,7 +36,7 @@ async fn install_refuses_before_opening_the_state_root() {
     .await
     .expect_err("install must refuse");
     assert!(
-        matches!(refusal, NodeInstallError::UnsupportedPlatform),
+        matches!(refusal, NodeInstallError::UnsupportedPlatform(_)),
         "{refusal:?}"
     );
     assert!(!root.exists(), "the refusal creates no state root");
@@ -56,4 +56,14 @@ fn consent_still_comes_first() {
         "{refusal:?}"
     );
     assert!(!root.exists(), "the refusal creates no state root");
+}
+
+#[test]
+fn the_refusal_names_this_host() {
+    let root = state_root("named");
+    let refusal = node_installation_recorded(&root).expect_err("the record probe must refuse");
+    let message = refusal.to_string();
+    assert!(message.contains(std::env::consts::OS), "{message}");
+    assert!(message.contains(std::env::consts::ARCH), "{message}");
+    assert!(message.contains("arm64 macOS and arm64 Linux"), "{message}");
 }
