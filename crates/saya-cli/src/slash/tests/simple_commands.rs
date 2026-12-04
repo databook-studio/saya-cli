@@ -166,6 +166,19 @@ fn test_parse_allow_and_permissions() {
             PermissionsRequest::permissions()
         )))
     );
+    assert_eq!(
+        parse_slash_command("/permissions saved"),
+        Ok(Some(SlashCommand::Permissions(PermissionsRequest::saved(
+            SavedRulesRequest::List
+        ))))
+    );
+    assert_eq!(
+        parse_slash_command("/permissions forget  cargo   test"),
+        Ok(Some(SlashCommand::Permissions(PermissionsRequest::saved(
+            SavedRulesRequest::Forget("cargo test".into())
+        ))))
+    );
+    assert!(parse_slash_command("/permissions forget").is_err());
     let error = parse_slash_command("/allow").unwrap_err();
     assert!(
         error.0.contains("not a listing") && error.0.contains("/permissions"),

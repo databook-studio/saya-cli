@@ -36,6 +36,12 @@ pub(crate) fn store_for(cwd: &Path) -> SavedRulesStore {
     SavedRulesStore::for_project(dir, &project_root(cwd))
 }
 
+/// The store of the project this process was launched in, `None` when the
+/// launch directory cannot be read.
+pub(crate) fn store_for_launch() -> Option<SavedRulesStore> {
+    std::env::current_dir().ok().map(|cwd| store_for(&cwd))
+}
+
 /// Appends the project's saved rules to the allow list, and every refused entry
 /// to the diagnostics. A rule already stated (by the user layer or an earlier
 /// merge) is not added twice.
