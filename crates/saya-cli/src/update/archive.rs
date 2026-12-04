@@ -65,13 +65,14 @@ fn from_tar_gz(want: &str, gz: &[u8]) -> Result<Vec<u8>, UpdateError> {
             .ok_or_else(|| bad("archive has an unreadable entry size"))?
             as usize;
         let data = pos + 512;
-        let next = data + size.div_ceil(512) * 512;
-        if data + size > tar.len() {
+        let end = data.checked_add(size).filter(|end| *end <= tar.len());
+        let next = end.and_then(|_| data.checked_add(size.div_ceil(512).checked_mul(512)?));
+        let (Some(end), Some(next)) = (end, next) else {
             return Err(bad("archive is truncated"));
-        }
+        };
         let kind = header[156];
         if kind == b'L' {
-            long_name = Some(text(&tar[data..data + size]));
+            long_name = Some(text(&tar[data..end]));
         } else if !matches!(kind, b'x' | b'g') {
             let prefix = text(&header[345..500]);
             let mut path = long_name.take().unwrap_or_else(|| text(&header[..100]));
@@ -83,7 +84,7 @@ fn from_tar_gz(want: &str, gz: &[u8]) -> Result<Vec<u8>, UpdateError> {
                 if !matches!(kind, b'0' | 0) {
                     return Err(bad(format!("{want} is not a regular file")));
                 }
-                found = Some(tar[data..data + size].to_vec());
+                found = Some(tar[data..end].to_vec());
             }
         }
         pos = next;
@@ -92,11 +93,11 @@ fn from_tar_gz(want: &str, gz: &[u8]) -> Result<Vec<u8>, UpdateError> {
 }
 
 fn le16(bytes: &[u8], at: usize) -> Option<usize> {
-    Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize)
+    Some(u16::from_le_bytes(bytes.get(at..at.checked_add(2)?)?.try_into().ok()?) as usize)
 }
 
 fn le32(bytes: &[u8], at: usize) -> Option<usize> {
-    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize)
+    Some(u32::from_le_bytes(bytes.get(at..at.checked_add(4)?)?.try_into().ok()?) as usize)
 }
 
 fn from_zip(want: &str, zip: &[u8]) -> Result<Vec<u8>, UpdateError> {
@@ -109,25 +110,25 @@ fn from_zip(want: &str, zip: &[u8]) -> Result<Vec<u8>, UpdateError> {
     let mut pos = le32(zip, eocd + 16).ok_or_else(truncated)?;
     let mut found = None;
     for _ in 0..count {
-        if zip.get(pos..pos + 4) != Some(b"PK\x01\x02") {
+        if zip.get(pos..pos.saturating_add(4)) != Some(b"PK\x01\x02") {
             return Err(truncated());
         }
-        let method = le16(zip, pos + 10).ok_or_else(truncated)?;
-        let packed = le32(zip, pos + 20).ok_or_else(truncated)?;
-        let size = le32(zip, pos + 24).ok_or_else(truncated)?;
+        let method = le16(zip, pos.saturating_add(10)).ok_or_else(truncated)?;
+        let packed = le32(zip, pos.saturating_add(20)).ok_or_else(truncated)?;
+        let size = le32(zip, pos.saturating_add(24)).ok_or_else(truncated)?;
         let (name_len, extra, comment) = (
-            le16(zip, pos + 28).ok_or_else(truncated)?,
-            le16(zip, pos + 30).ok_or_else(truncated)?,
-            le16(zip, pos + 32).ok_or_else(truncated)?,
+            le16(zip, pos.saturating_add(28)).ok_or_else(truncated)?,
+            le16(zip, pos.saturating_add(30)).ok_or_else(truncated)?,
+            le16(zip, pos.saturating_add(32)).ok_or_else(truncated)?,
         );
-        let attributes = le32(zip, pos + 38).ok_or_else(truncated)?;
-        let local = le32(zip, pos + 42).ok_or_else(truncated)?;
+        let attributes = le32(zip, pos.saturating_add(38)).ok_or_else(truncated)?;
+        let local = le32(zip, pos.saturating_add(42)).ok_or_else(truncated)?;
         let name = String::from_utf8_lossy(
-            zip.get(pos + 46..pos + 46 + name_len)
+            zip.get(pos.saturating_add(46)..pos.saturating_add(46 + name_len))
                 .ok_or_else(truncated)?,
         )
         .into_owned();
-        pos += 46 + name_len + extra + comment;
+        pos = pos.saturating_add(46 + name_len + extra + comment);
         safe_path(&name)?;
         if name != want {
             continue;
@@ -147,7 +148,7 @@ fn from_zip(want: &str, zip: &[u8]) -> Result<Vec<u8>, UpdateError> {
         found = Some(match method {
             0 => raw.to_vec(),
             8 => {
-                let mut out = Vec::with_capacity(size);
+                let mut out = Vec::new();
                 DeflateDecoder::new(raw)
                     .take(MAX_BYTES + 1)
                     .read_to_end(&mut out)

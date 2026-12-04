@@ -18,6 +18,8 @@ mod version;
 #[cfg(test)]
 mod archive_tests;
 #[cfg(test)]
+mod archive_totality_tests;
+#[cfg(test)]
 mod install_kind_tests;
 #[cfg(test)]
 mod release_tests;

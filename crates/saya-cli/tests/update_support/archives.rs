@@ -28,6 +28,17 @@ fn octal(field: &mut [u8], value: u64) {
 }
 
 pub fn tar_gz(entries: &[Entry]) -> Vec<u8> {
+    gzip(&raw_tar(entries))
+}
+
+pub fn gzip(raw: &[u8]) -> Vec<u8> {
+    let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
+    gz.write_all(raw).expect("gzip");
+    gz.finish().expect("gzip finish")
+}
+
+/// The uncompressed tar bytes, so tests can corrupt header fields.
+pub fn raw_tar(entries: &[Entry]) -> Vec<u8> {
     let mut tar = Vec::new();
     for entry in entries {
         let (name, data, kind, link) = match entry {
@@ -53,9 +64,7 @@ pub fn tar_gz(entries: &[Entry]) -> Vec<u8> {
         tar.resize(tar.len().div_ceil(512) * 512, 0);
     }
     tar.extend_from_slice(&[0u8; 1024]);
-    let mut gz = GzEncoder::new(Vec::new(), Compression::fast());
-    gz.write_all(&tar).expect("gzip");
-    gz.finish().expect("gzip finish")
+    tar
 }
 
 /// A zip archive of deflated entries. CRCs are zero: the readers under test
