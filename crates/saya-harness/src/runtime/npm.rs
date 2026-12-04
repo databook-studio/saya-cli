@@ -10,6 +10,7 @@ use crate::{fetch::FetchTransport, workspace::Workspace};
 use super::{
     npm_bundle, npm_check, npm_install, npm_lock,
     npm_receipt::{NpmCheckAction, NpmCheckOutcome, NpmInputBundleReceipt},
+    platform::UnsupportedHost,
     registry::{Registry, RegistryError},
 };
 
@@ -98,6 +99,8 @@ pub struct NpmCheckRequest<'a> {
 pub enum NpmRuntimeError {
     #[error("explicit npm dependency consent is required")]
     ConsentRequired,
+    #[error("{0}")]
+    UnsupportedPlatform(UnsupportedHost),
     #[error("the pinned Node runtime is not already installed and verified")]
     NodeRuntimeNotReady,
     #[error("the project package manifest is missing or invalid")]

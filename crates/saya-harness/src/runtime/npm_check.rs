@@ -20,6 +20,7 @@ const MAX_CHECK_TIME: Duration = Duration::from_secs(600);
 
 pub(super) async fn run(request: NpmCheckRequest<'_>) -> Result<NpmCheckOutcome, NpmRuntimeError> {
     validate_request(&request)?;
+    super::platform::current().map_err(NpmRuntimeError::UnsupportedPlatform)?;
     let binding = npm_lock::bind_project_inputs(request.project)?;
     let registry = open_ready_registry(request.state_root)?;
     let mut podman = Podman::discover().map_err(|_| NpmRuntimeError::Failed)?;
