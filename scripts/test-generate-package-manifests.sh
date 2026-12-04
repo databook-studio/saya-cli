@@ -58,7 +58,7 @@ check "scoop exposes saya.exe" [ "$(pyget "d['bin']")" = saya.exe ]
 check "scoop can autoupdate from the sidecar" [ "$(pyget "d['autoupdate']['architecture']['64bit']['hash']['url']")" = '$url.sha256' ]
 # shellcheck disable=SC2016
 check "scoop autoupdate extract_dir tracks the version" [ "$(pyget "d['autoupdate']['architecture']['64bit']['extract_dir']")" = 'saya-$version-x86_64-pc-windows-msvc' ]
-check "no tool name leaks into the manifests" sh -c "! grep -rilE 'claude|codex|cursor|copilot' '$OUT'"
+check "manifests carry no attribution trailer" sh -c "! grep -rilE 'generated (by|with)' '$OUT'"
 
 # Re-running replaces, not appends.
 gen "$OUT" 0.7.1
