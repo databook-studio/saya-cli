@@ -36,8 +36,13 @@ fn no_test_roots_its_scratch_directory_at_a_cwd_relative_target() {
     let mut offenders = Vec::new();
     for file in files {
         let text = fs::read_to_string(&file).expect("a source file reads");
-        for (number, line) in text.lines().enumerate() {
-            if needles.iter().any(|needle| line.contains(needle.as_str())) {
+        let lines: Vec<&str> = text.lines().collect();
+        for (number, line) in lines.iter().enumerate() {
+            let relative_join = line.contains(&[".join(\"", "target\")"].concat())
+                && lines[number.saturating_sub(3)..=number]
+                    .iter()
+                    .any(|nearby| nearby.contains("current_dir()"));
+            if relative_join || needles.iter().any(|needle| line.contains(needle.as_str())) {
                 offenders.push(format!("{}:{}", file.display(), number + 1));
             }
         }

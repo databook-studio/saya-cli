@@ -4,17 +4,14 @@
 use super::*;
 
 pub(super) fn scratch(label: &str) -> PathBuf {
-    let base = std::env::current_dir()
-        .expect("the test runs in the checkout")
-        .join("target")
-        .join(format!(
-            "tmp-job-records-{label}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+    let base = std::env::temp_dir().join(format!(
+        "tmp-job-records-{label}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(&base).expect("the scratch root is creatable");
     base
