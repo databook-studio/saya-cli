@@ -41,7 +41,7 @@ fn scratch(label: &str, ui_table: &str) -> tempfile::TempDir {
 }
 
 /// Launch the TUI, quit through its own command, and return every raw byte.
-fn launch(home: &Path, base: &str, env: &[(&str, &str)]) -> Vec<u8> {
+fn launch(home: &Path, base: &str, env: &[(&str, &str)]) -> (Vec<u8>, String) {
     let pair = native_pty_system()
         .openpty(PtySize {
             rows: 24,
@@ -96,6 +96,7 @@ fn launch(home: &Path, base: &str, env: &[(&str, &str)]) -> Vec<u8> {
     let (mut raw, mut parser) = (Vec::new(), vt100::Parser::new(24, 80, 0));
     let start = Instant::now();
     let mut quit_sent = false;
+    let mut ready_screen = String::new();
     loop {
         match rx.recv_timeout(Duration::from_millis(250)) {
             Ok(bytes) => {
@@ -106,6 +107,13 @@ fn launch(home: &Path, base: &str, env: &[(&str, &str)]) -> Vec<u8> {
             Err(_) => break,
         }
         if !quit_sent && parser.screen().contents().contains("? help") {
+            // Let the first frames land, then read what the interface shows.
+            std::thread::sleep(Duration::from_millis(700));
+            while let Ok(bytes) = rx.try_recv() {
+                parser.process(&bytes);
+                raw.extend_from_slice(&bytes);
+            }
+            ready_screen = parser.screen().contents();
             writer.write_all(b"/quit\r").unwrap();
             writer.flush().unwrap();
             quit_sent = true;
@@ -119,7 +127,7 @@ fn launch(home: &Path, base: &str, env: &[(&str, &str)]) -> Vec<u8> {
         }
     }
     let _ = child.wait();
-    raw
+    (raw, ready_screen)
 }
 
 fn line_before_screen(raw: &[u8], needle: &str) -> bool {
@@ -143,27 +151,31 @@ fn wait_for_cache(home: &Path) {
 }
 
 #[test]
-fn the_line_appears_on_the_start_after_the_check_and_only_once() {
+fn the_line_appears_in_the_interface_on_the_start_after_the_check_and_only_once() {
     let dir = scratch("pty-line", "");
     let home = dir.path();
     let server = FakeRelease::start(release_files("99.0.0", b"BIN", false));
 
-    let first = launch(home, &server.url(), &[]);
+    let (first, first_screen) = launch(home, &server.url(), &[]);
     wait_for_cache(home);
     assert!(
-        !line_before_screen(&first, "99.0.0"),
+        !first_screen.contains("99.0.0"),
         "the first start never waits for the network"
     );
 
-    let second = launch(home, &server.url(), &[]);
+    let (second, second_screen) = launch(home, &server.url(), &[]);
     assert!(
-        line_before_screen(&second, "99.0.0 is available"),
-        "{}",
-        String::from_utf8_lossy(&second)
+        second_screen.contains("99.0.0 is available"),
+        "{second_screen}"
+    );
+    assert!(
+        !line_before_screen(&second, "99.0.0"),
+        "not printed ahead of the interface"
     );
 
-    let third = launch(home, &server.url(), &[]);
-    assert!(!line_before_screen(&third, "99.0.0"), "shown once");
+    let (_, third_screen) = launch(home, &server.url(), &[]);
+    assert!(!third_screen.contains("99.0.0"), "shown once");
+    assert!(!String::from_utf8_lossy(&first).contains("99.0.0"));
     assert_eq!(
         server.hits(),
         vec!["/SHA256SUMS".to_owned()],

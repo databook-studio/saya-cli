@@ -13,7 +13,6 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    io::Write,
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -90,9 +89,31 @@ fn write_cache(path: &Path, cache: &Cache) {
     }
 }
 
-/// Print the news line if there is one and start the refresh if it is due.
-/// The returned handle exists so tests can wait for the refresh; callers drop it.
-pub(crate) fn begin(startup: Startup, out: &mut dyn Write) -> Option<std::thread::JoinHandle<()>> {
+/// What start-up found: the news line, if there is one and it is not yet
+/// announced, and the background refresh, if one was due. The line counts as
+/// announced only when the surface calls [`Begun::acknowledge`] after handing
+/// it to the user, so a launch that never shows it announces it next time.
+pub(crate) struct Begun {
+    pub line: Option<String>,
+    pub refresh: Option<std::thread::JoinHandle<()>>,
+    cache_file: PathBuf,
+    announced: Cache,
+}
+
+impl Begun {
+    /// Record that the line reached the user.
+    pub(crate) fn acknowledge(&self) {
+        if self.line.is_some() {
+            let mut cache = read_cache(&self.cache_file).unwrap_or_else(|| self.announced.clone());
+            cache.notified = self.announced.notified.clone();
+            write_cache(&self.cache_file, &cache);
+        }
+    }
+}
+
+/// Decide what to say and start the refresh if it is due. Nothing is printed
+/// and nothing waits on the network.
+pub(crate) fn begin(startup: Startup) -> Begun {
     let hint = match install_kind::upgrade_command(startup.kind) {
         Some(command) => format!("Upgrade with `{command}`."),
         None => "Run `saya update`.".to_owned(),
@@ -103,13 +124,6 @@ pub(crate) fn begin(startup: Startup, out: &mut dyn Write) -> Option<std::thread
         &startup.current,
         &hint,
     );
-    if let Some(line) = &plan.line {
-        let _ = writeln!(out, "{line}");
-        write_cache(&startup.cache_file, &plan.cache);
-    }
-    if !plan.refresh {
-        return None;
-    }
     let Startup {
         cache_file,
         now,
@@ -117,46 +131,58 @@ pub(crate) fn begin(startup: Startup, out: &mut dyn Write) -> Option<std::thread
         triple,
         ..
     } = startup;
-    let mut cache = plan.cache;
-    std::thread::Builder::new()
-        .name("update-check".to_owned())
-        .spawn(move || {
-            let lookup = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map(|runtime| runtime.block_on(latest_asset(&base, triple, CHECK_TIMEOUT)));
-            // A failed look still counts as today's check: no retry storm.
-            cache.checked_at = now;
-            if let Ok(Ok(asset)) = lookup {
-                cache.latest = Some(asset.version);
-            }
-            write_cache(&cache_file, &cache);
-        })
-        .ok()
+    let announced = plan.cache;
+    let seed = announced.clone();
+    let refresh = plan.refresh.then(|| {
+        let file = cache_file.clone();
+        std::thread::Builder::new()
+            .name("update-check".to_owned())
+            .spawn(move || {
+                let lookup = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map(|runtime| runtime.block_on(latest_asset(&base, triple, CHECK_TIMEOUT)));
+                // Merge into whatever is on disk now (the line's acknowledgement
+                // may have landed first). A failed look still counts as today's
+                // check: no retry storm.
+                let mut cache = read_cache(&file).unwrap_or(seed);
+                cache.checked_at = now;
+                if let Ok(Ok(asset)) = lookup {
+                    cache.latest = Some(asset.version);
+                }
+                write_cache(&file, &cache);
+            })
+            .ok()
+    });
+    Begun {
+        line: plan.line,
+        refresh: refresh.flatten(),
+        cache_file,
+        announced,
+    }
 }
 
 /// The interactive start-up hook. `enabled` is the `[ui] update_check`
 /// setting; the environment switch can still turn it off.
-pub(crate) fn run_at_startup(enabled: bool) {
+pub(crate) fn run_at_startup(enabled: bool) -> Option<Begun> {
     let env = std::env::var("SAYA_NO_UPDATE_CHECK").ok();
     if !allowed(enabled, env.as_deref()) {
-        return;
+        return None;
     }
     let (Some(triple), Ok(base), Ok(exe)) = (target_triple(), base_url(), std::env::current_exe())
     else {
-        return;
+        return None;
     };
     let cache_file = crate::state_path::state_db_path().with_file_name(CACHE_FILE);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let startup = Startup {
+    Some(begin(Startup {
         cache_file,
         now,
         current: env!("CARGO_PKG_VERSION").to_owned(),
         base,
         triple,
         kind: install_kind::classify(&exe),
-    };
-    drop(begin(startup, &mut std::io::stderr()));
+    }))
 }

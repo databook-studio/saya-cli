@@ -1,4 +1,7 @@
-fn run_terminal(ctx: LaunchContext) -> Result<i32, Box<dyn std::error::Error>> {
+fn run_terminal(
+    ctx: LaunchContext,
+    update: Option<crate::update::startup::Begun>,
+) -> Result<i32, Box<dyn std::error::Error>> {
     let LaunchContext {
         runtime,
         store,
@@ -50,7 +53,18 @@ fn run_terminal(ctx: LaunchContext) -> Result<i32, Box<dyn std::error::Error>> {
         &state_db,
         format,
     );
-    let model = surface_model(&state, fresh, &runtime.resolved);
+    let mut model = surface_model(&state, fresh, &runtime.resolved);
+    // The new-version line rides the first frame as a transcript notice; it
+    // counts as announced only now that the surface holds it.
+    if let Some(update) = update.as_ref() {
+        if let Some(line) = &update.line {
+            crate::front::tui::direct::land(
+                &mut model,
+                crate::front::tui::direct::DirectOutcome::Notice(line.clone()),
+            );
+            update.acknowledge();
+        }
+    }
     // `NO_COLOR` is read here, once, and handed to the pure resolver: any
     // non-empty value selects the no-colour column (02 §12 rule 4, no-color.org),
     // and nothing later in the process reads it again.
