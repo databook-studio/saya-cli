@@ -57,6 +57,7 @@ mod anchor;
 mod append;
 mod args;
 mod hint;
+mod line_ending;
 mod multi;
 mod replace;
 mod replace_all;
