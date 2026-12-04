@@ -148,3 +148,70 @@ fn a_release_base_that_is_not_https_is_refused() {
     assert!(text.contains("https"), "{text}");
     assert_eq!(fs::read(&exe).unwrap(), before);
 }
+
+/// Headless launches (`-p`, and a piped line session) make no release request
+/// and print no update line, even with the endpoint reachable.
+#[test]
+fn headless_launches_make_no_release_request() {
+    use std::io::Write;
+    let dir = temp_dir("cli-headless");
+    let home = dir.path();
+    fs::write(home.join("demo.sqlite3"), b"").unwrap();
+    fs::write(
+        home.join("config.toml"),
+        "[ai]\nmodel = 'smoke'\n\n[run]\nmax_rows = 10\n",
+    )
+    .unwrap();
+    fs::write(
+        home.join("connections.toml"),
+        format!(
+            "[profiles.demo]\ntype = 'sqlite'\npath = '{}'\nread_only = false\n",
+            home.join("demo.sqlite3").display()
+        ),
+    )
+    .unwrap();
+    let server = FakeRelease::start(release_files("99.0.0", b"NEW-BINARY", false));
+    let launch = |extra: &[&str], stdin: &str| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_saya"))
+            .args(["--config", home.join("config.toml").to_str().unwrap()])
+            .args([
+                "--connections",
+                home.join("connections.toml").to_str().unwrap(),
+            ])
+            .args([
+                "--approval-mode",
+                "read-only",
+                "--workspace",
+                home.to_str().unwrap(),
+            ])
+            .args(extra)
+            .env("HOME", home)
+            .env("SAYA_STATE_DB", home.join("state.sqlite3"))
+            .env("SAYA_SESSION_DIR", home.join("sessions"))
+            .env("SAYA_RELEASE_BASE_URL", server.url())
+            .env_remove("SAYA_NO_UPDATE_CHECK")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("saya spawns");
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(stdin.as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+    };
+    let printed = [launch(&["-p", "hello"], ""), launch(&[], "/exit\n")];
+    assert!(server.hits().is_empty(), "{:?}", server.hits());
+    assert!(
+        printed.iter().all(|text| !text.contains("99.0.0")),
+        "{printed:?}"
+    );
+}
