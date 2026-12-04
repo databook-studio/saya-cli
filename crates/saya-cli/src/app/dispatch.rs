@@ -1,5 +1,4 @@
 use super::*;
-use clap::CommandFactory as _;
 
 pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     // The retired `saya coding` spelling answers before any guard or config
@@ -104,23 +103,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         return crate::update::run_update(*check, cli.options.format.into());
     }
     if let Command::Completions { shell } = command {
-        // Building the command tree and walking it in the shell generators
-        // recurses, and the Windows main thread's stack reserve is 1 MiB —
-        // smaller than the debug build's peak on every shell. Generate on a
-        // thread with a stack sized for the tree, so the script is produced
-        // on every host.
-        let script = std::thread::Builder::new()
-            .name("completions".to_owned())
-            .stack_size(16 * 1024 * 1024)
-            .spawn(move || {
-                let mut cmd = Cli::command();
-                let mut script = Vec::new();
-                clap_complete::generate(shell, &mut cmd, "saya", &mut script);
-                script
-            })
-            .expect("the completions thread starts")
-            .join()
-            .expect("the completions generator does not panic");
+        let script = super::completions::script(shell);
         // A closed pipe is the reader's choice, not a failure to report; the
         // generator's own write was never checked either.
         let mut stdout = std::io::stdout().lock();
