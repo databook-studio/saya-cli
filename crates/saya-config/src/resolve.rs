@@ -15,8 +15,6 @@ use crate::{
     },
 };
 
-const DEFAULT_MODEL: &str = "qwen2.5-coder:14b";
-
 /// Default conversation byte budget: the 256 KiB the agent loop used before
 /// this setting existed (a user with no setting changes nothing).
 const DEFAULT_CONTEXT_BYTE_BUDGET: usize = 256 * 1024;

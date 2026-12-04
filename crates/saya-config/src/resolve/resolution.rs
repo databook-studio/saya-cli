@@ -126,7 +126,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         .ai
         .model
         .clone()
-        .unwrap_or_else(|| DEFAULT_MODEL.into());
+        .unwrap_or_else(|| crate::default_model(crate::AiProvider::Ollama).into());
     let known_window = file
         .ai
         .context_window_tokens
