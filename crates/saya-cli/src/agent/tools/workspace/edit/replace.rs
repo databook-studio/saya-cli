@@ -79,6 +79,8 @@ impl DatabaseTools {
         };
         let size = file.size;
         let digest = hex_digest(&file.bytes);
+        let (old_text, new_text) = super::line_ending::resolve(current, old_text, new_text);
+        let (old_text, new_text) = (old_text.as_ref(), new_text.as_ref());
         // A replace with no digest at all is a read-first refusal, and it is
         // raised before the `expected_size` check: the file has been read by
         // now, so the refusal carries the state the model retries from.
