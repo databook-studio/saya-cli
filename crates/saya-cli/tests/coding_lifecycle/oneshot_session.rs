@@ -181,7 +181,6 @@ async fn the_session_engine_sends_no_more_request_bytes_or_turns() {
         "the turn count did not grow"
     );
     for (turn, (after, before)) in new.bodies.iter().zip(&old.bodies).enumerate() {
-        println!("request {turn}: {} -> {} bytes", before.len(), after.len());
         assert!(
             after.len() <= before.len(),
             "request {turn} grew: {} -> {} bytes",

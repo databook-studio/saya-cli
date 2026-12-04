@@ -21,6 +21,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
   `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` archives, smoke-tested
   in Alpine. `scripts/install.sh` picks musl when there is no glibc or it is older
   than 2.39, or when `SAYA_LIBC=musl`; `saya update` stays on the libc it was built for.
+- **`saya -p` is a session.** A headless run claims a session id, records its
+  turn and its job link, and `saya -p "<task>" --resume <id>` continues a saved
+  session with the earlier turns in context. `job_id` stays an alias of `session_id` in the result object, and a
+  folder no in-place job can root (such as the home directory) runs with no
+  workspace instead of being refused.
 - **winget and scoop manifests.** `scripts/generate-package-manifests.sh X.Y.Z`
   writes both from the release's `SHA256SUMS`, ready to submit.
 

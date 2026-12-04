@@ -1400,6 +1400,10 @@ one of the three may be stated. On `-p`, `bypass` is ungated.
 
 `--write` under a non-edit consent is refused with exit 2.
 
+In a folder no in-place job can root (the home directory, a filesystem root),
+`-p` runs with no workspace, as a session does there: the model is offered no
+file-changing or shell tool, and the task is answered from what it was given.
+
 The result object is the last ndjson line and the only stdout under `json`:
 
 ```json
