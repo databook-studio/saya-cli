@@ -18,6 +18,7 @@ use saya_store::{RedactedSession, SessionStore};
 
 use super::ops_deps::OpsDeps;
 use super::view::{RowFacts, SessionRow};
+use crate::commands::saved_sessions::folder::{FOLDER_MAX, folder_label, home_dir};
 use crate::commands::saved_sessions::list_sessions;
 use crate::interactive::session::lifecycle::resume_mid;
 use crate::interactive::session::line_chat::{record_facts, resume_decision};
@@ -53,6 +54,10 @@ fn words(record: &RedactedSession) -> RowFacts {
         title: resume_mid::title(record),
         database: record.profile.clone(),
         turns: record.turns.len(),
+        folder: record
+            .workspace_root
+            .as_deref()
+            .map(|root| folder_label(root, home_dir().as_deref(), FOLDER_MAX, "…")),
     }
 }
 

@@ -149,6 +149,17 @@ impl Prompt {
         }
     }
 
+    /// The line this prompt asks under, before a call adds anything to it.
+    pub(crate) fn line(&self) -> &str {
+        &self.line
+    }
+
+    /// Puts one call to the operator under `line` instead of this prompt's own,
+    /// for a tool that states the call's own bounds in the question.
+    pub(crate) async fn ask_as(&self, line: &str, arguments: &Value) -> bool {
+        self.operator.ask(line, arguments).await
+    }
+
     /// Puts one call to the operator under this prompt's line.
     pub(crate) async fn ask(&self, arguments: &Value) -> bool {
         self.operator.ask(&self.line, arguments).await

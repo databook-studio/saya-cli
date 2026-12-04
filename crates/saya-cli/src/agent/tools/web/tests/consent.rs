@@ -159,3 +159,33 @@ async fn a_prompt_shows_the_line_it_was_built_with() {
         Some("Fetch a web page for job job-9")
     );
 }
+
+/// The prompt states what the operator allows: the host, the most text the
+/// call returns, and the time the fetch may take.
+#[tokio::test]
+async fn the_prompt_states_its_host_bytes_and_timeout() {
+    let operator = RecordingOperator::new(true);
+    let tool = fixture::tool(
+        Arc::new(CannedNet::serving("hello")),
+        ApprovalPolicy::Ask,
+        Some(operator.clone()),
+    )
+    .unwrap();
+    assert!(tool.approve(&definition(), &call(&url("/a"))).await);
+    let mut narrowed = call(&url("/b"));
+    narrowed["max_bytes"] = serde_json::json!(8192);
+    assert!(tool.approve(&definition(), &narrowed).await);
+    let subjects = operator.subjects();
+    assert_eq!(subjects.len(), 2);
+    let timeout = saya_harness::fetch::FetchLimits::for_tool_lane().time_budget;
+    for subject in &subjects {
+        assert!(subject.starts_with("Fetch a web page"), "{subject}");
+        assert!(subject.contains(super::super::fixture::HOST), "{subject}");
+        assert!(
+            subject.contains(&format!("{}s", timeout.as_secs())),
+            "{subject}"
+        );
+    }
+    assert!(subjects[0].contains("24 KiB"), "{}", subjects[0]);
+    assert!(subjects[1].contains("8 KiB"), "{}", subjects[1]);
+}

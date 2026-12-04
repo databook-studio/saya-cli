@@ -145,3 +145,44 @@ fn a_picker_with_nothing_saved_says_so() {
         "a picker with nothing saved says so: {rows:?}"
     );
 }
+
+/// One session that recorded a folder, listed beside one that did not.
+fn with_folder() -> Picker {
+    let mut first = super::sessions_fixture::facts("fix the pricing test", None, 2);
+    first.folder = Some("~/work/pricing".to_owned());
+    let second = super::sessions_fixture::facts("an older question", None, 1);
+    let row = |id: &str, facts, ms| {
+        super::sessions_row::SessionRow::listed(
+            &super::sessions_fixture::stored(id, ms),
+            facts,
+            &super::sessions_fixture::finished(),
+            super::sessions_fixture::NOW,
+        )
+    };
+    Picker::new(vec![
+        row("a", first, super::sessions_fixture::NOW - 60_000),
+        row("b", second, super::sessions_fixture::NOW - 120_000),
+    ])
+}
+
+/// A row names the folder its session was started in, and a row with none
+/// says so rather than leaving the column ragged.
+#[test]
+fn a_row_names_the_folder_it_was_started_in() {
+    let rows = pane(&with_folder(), 100, 10);
+    assert!(rows[1].contains("~/work/pricing"), "{:?}", rows[1]);
+    assert!(!rows[2].contains("~/work"), "{:?}", rows[2]);
+    assert!(
+        rows[2].contains('—'),
+        "no folder reads as a dash: {:?}",
+        rows[2]
+    );
+}
+
+/// On a narrow pane the folder gives way before the title does.
+#[test]
+fn the_folder_gives_way_before_the_title() {
+    let rows = pane(&with_folder(), 40, 10);
+    assert!(rows[1].contains("fix the pricing test"), "{:?}", rows[1]);
+    assert!(!rows[1].contains("~/work/pricing"), "{:?}", rows[1]);
+}

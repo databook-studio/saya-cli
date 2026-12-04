@@ -21,6 +21,7 @@ fn row(id: &str, title: &str) -> SessionRow {
         title: title.to_owned(),
         database: Some("demo".to_owned()),
         turns: 2,
+        folder: String::new(),
         age: "1 minute ago".to_owned(),
         state: SessionState::Record,
         read_only: true,
