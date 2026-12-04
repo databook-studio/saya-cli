@@ -42,6 +42,8 @@ mod recall_fixture;
 #[cfg(test)]
 mod recall_tests;
 #[cfg(test)]
+mod section_connections_tests;
+#[cfg(test)]
 mod section_tests;
 #[cfg(test)]
 mod tests;

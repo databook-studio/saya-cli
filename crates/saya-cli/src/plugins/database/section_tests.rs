@@ -30,8 +30,8 @@ const CHAT: RunContext = RunContext {
 const CORE_TOOLS: [&str; 3] = ["read", "write", "shell"];
 
 /// A connector that answers nothing: the prompt only reads the dialect.
-struct DummyConnector {
-    dialect: SqlDialect,
+pub(super) struct DummyConnector {
+    pub(super) dialect: SqlDialect,
 }
 
 #[async_trait::async_trait]
@@ -81,7 +81,7 @@ fn chat_plugin_with(registry: &ConnectionRegistry, memory: MemoryMode) -> Databa
 }
 
 /// The section a chat plugin states, rendered from the same registry.
-fn section(registry: &ConnectionRegistry, memory: MemoryMode) -> String {
+pub(super) fn section(registry: &ConnectionRegistry, memory: MemoryMode) -> String {
     chat_plugin_with(registry, memory)
         .system_section(&CHAT)
         .expect("a chat run with a database states its database text")
