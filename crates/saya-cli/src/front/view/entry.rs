@@ -231,6 +231,9 @@ pub(crate) struct Step {
     /// The call's raw payload, so a step can name what it ran.
     pub(crate) arguments: Value,
     pub(crate) state: StepState,
+    /// What the call printed, as the agent bounded it for this pane: shown
+    /// under the step in full detail only, and never part of a request.
+    pub(crate) output: Option<String>,
 }
 
 /// How one step stands.

@@ -51,6 +51,7 @@ fn mixed_sequence() -> Vec<AgentEvent> {
         AgentEvent::ToolCompleted {
             name: "write".into(),
             summary: "notes.md written".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::tool_requested(
@@ -61,6 +62,7 @@ fn mixed_sequence() -> Vec<AgentEvent> {
         AgentEvent::ToolCompleted {
             name: "run_command".into(),
             summary: "failed pytest".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::assistant_text("done"),

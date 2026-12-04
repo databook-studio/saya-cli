@@ -93,6 +93,7 @@ pub(super) async fn handle(
             AgentEvent::ToolCompleted {
                 name: call.name.clone(),
                 summary: output::completion_summary(&completed.summary, completed.truncated),
+                output: None,
                 caller: None,
             },
         )

@@ -26,6 +26,7 @@ fn step(tool: &str) -> Step {
         state: StepState::Done {
             summary: "12 tables".to_owned(),
         },
+        output: None,
     }
 }
 

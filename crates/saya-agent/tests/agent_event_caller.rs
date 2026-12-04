@@ -80,6 +80,7 @@ fn agent_event_root_tool_completed_is_byte_identical() {
     let event = AgentEvent::ToolCompleted {
         name: "read".into(),
         summary: "read 12 lines".into(),
+        output: None,
         caller: None,
     };
     let before = BeforeTheField::Completed {
@@ -133,6 +134,7 @@ fn agent_event_carries_a_helpers_id_and_round_trips() {
         AgentEvent::ToolCompleted {
             name: "read".into(),
             summary: "read 12 lines".into(),
+            output: None,
             caller: Some("helper-1".into()),
         },
         AgentEvent::ToolDenied {

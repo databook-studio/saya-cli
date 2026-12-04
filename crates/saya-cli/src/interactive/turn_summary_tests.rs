@@ -14,6 +14,7 @@ fn completed(name: &str) -> AgentEvent {
     AgentEvent::ToolCompleted {
         name: name.to_owned(),
         summary: "did it".to_owned(),
+        output: None,
         caller: None,
     }
 }

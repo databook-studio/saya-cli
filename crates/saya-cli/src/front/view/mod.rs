@@ -48,6 +48,9 @@ mod reduce_fixture;
 mod reduce_blocks_tests;
 
 #[cfg(test)]
+#[path = "reduce_output_tests.rs"]
+mod reduce_output_tests;
+#[cfg(test)]
 #[path = "reduce_tests.rs"]
 mod reduce_tests;
 

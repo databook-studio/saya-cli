@@ -15,6 +15,7 @@ fn step(tool: &str, arguments: Value, summary: &str) -> Step {
         state: StepState::Done {
             summary: summary.to_owned(),
         },
+        output: None,
     }
 }
 

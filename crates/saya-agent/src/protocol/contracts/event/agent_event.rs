@@ -122,6 +122,14 @@ pub enum AgentEvent {
     ToolCompleted {
         name: String,
         summary: String,
+        /// What the call printed, for the operator's step detail only: the
+        /// redacted text of its result, cut to a few lines and bytes (head and
+        /// tail around a cut marker). Never serialized — the event stream keeps
+        /// the bytes it always had — and never sent to the model, whose tool
+        /// result is shaped separately. `None` when the call printed nothing
+        /// or the emitter has no text to show.
+        #[serde(skip)]
+        output: Option<String>,
         /// See [`Self::ToolRequested`]'s `caller`: the helper that ran the
         /// call, `None` for the root.
         #[serde(default, skip_serializing_if = "Option::is_none")]
