@@ -29,10 +29,16 @@ def add_tar(tar, name, data, mode=0o644):
     tar.addfile(info, io.BytesIO(data))
 
 
-def build_tar(path, stage, version, traversal):
+def build_tar(path, stage, version, traversal, symlink=False):
     stub = f"#!/bin/sh\necho 'saya fake {version}'\n".encode()
     with tarfile.open(path, "w:gz") as tar:
-        add_tar(tar, f"{stage}/saya", stub, 0o755)
+        if symlink:
+            link = tarfile.TarInfo(f"{stage}/saya")
+            link.type = tarfile.SYMTYPE
+            link.linkname = "/bin/sh"
+            tar.addfile(link)
+        else:
+            add_tar(tar, f"{stage}/saya", stub, 0o755)
         for doc in ("README.md", "LICENSE", "SECURITY.md"):
             add_tar(tar, f"{stage}/{doc}", b"doc\n")
         if traversal:
@@ -58,6 +64,8 @@ def main():
                         help="add an entry that escapes the extraction directory")
     parser.add_argument("--no-sums-entries", action="store_true",
                         help="write SHA256SUMS without any archive line")
+    parser.add_argument("--symlink", action="store_true",
+                        help="make the unix archives' saya entry a symlink")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -67,7 +75,10 @@ def main():
         stage = f"saya-{args.version}-{triple}"
         windows = triple in WINDOWS_TRIPLES
         path = out / (stage + (".zip" if windows else ".tar.gz"))
-        (build_zip if windows else build_tar)(path, stage, args.version, args.traversal)
+        if windows:
+            build_zip(path, stage, args.version, args.traversal)
+        else:
+            build_tar(path, stage, args.version, args.traversal, args.symlink)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         lines.append(f"{digest}  {path.name}\n")
         archives.append(path)

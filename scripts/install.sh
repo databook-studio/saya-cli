@@ -120,7 +120,12 @@ fi
 mkdir "$TMP/unpack"
 tar -xzf "$TMP/$ASSET" -C "$TMP/unpack" || die "could not unpack $ASSET"
 STAGE="${ASSET%.tar.gz}"
-[ -f "$TMP/unpack/$STAGE/saya" ] || die "$ASSET does not contain $STAGE/saya"
+# cp follows links, so a symlinked stage directory or binary could copy a file
+# from anywhere: only a regular file is installed.
+[ -e "$TMP/unpack/$STAGE/saya" ] || [ -L "$TMP/unpack/$STAGE/saya" ] || die "$ASSET does not contain $STAGE/saya"
+if [ -L "$TMP/unpack/$STAGE" ] || [ -L "$TMP/unpack/$STAGE/saya" ] || [ ! -f "$TMP/unpack/$STAGE/saya" ]; then
+    die "$STAGE/saya in $ASSET is not a regular file; nothing was installed"
+fi
 
 mkdir -p "$DEST" || die "cannot create $DEST"
 cp "$TMP/unpack/$STAGE/saya" "$DEST/.saya.new.$$" || die "cannot write to $DEST"

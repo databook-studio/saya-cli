@@ -97,6 +97,7 @@ total_max_bytes = 2048
 theme = 'dark'
 notifications = false
 notify_after_seconds = 45
+update_check = false
 ";
 
 /// Drift guard: every key in `USER_FACING` is one the merge funnels record.

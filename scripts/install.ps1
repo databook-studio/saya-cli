@@ -78,6 +78,9 @@ try {
     $stage = [IO.Path]::GetFileNameWithoutExtension($asset)
     $exe = Join-Path (Join-Path $unpack $stage) 'saya.exe'
     if (-not (Test-Path -LiteralPath $exe)) { Fail "$asset does not contain $stage\saya.exe" }
+    # A link or reparse point is not a binary this script installs.
+    $item = Get-Item -LiteralPath $exe -Force
+    if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Fail "$stage\saya.exe in $asset is not a regular file; nothing was installed" }
 
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     $staged = Join-Path $InstallDir ".saya.new.exe"

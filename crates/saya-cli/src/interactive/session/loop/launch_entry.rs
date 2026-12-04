@@ -11,8 +11,20 @@ pub fn run(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     let ctx = prepare_launch(cli)?;
     let tui_surface = ctx.terminal_probe && !ctx.plain;
     if tui_surface {
-        run_terminal(ctx)
+        // The terminal surface only: scripted, piped and `-p` launches make no
+        // request. The line is shown inside the interface.
+        let update = crate::update::startup::run_at_startup(ctx.runtime.resolved.ui_update_check);
+        run_terminal(ctx, update)
     } else {
+        // The plain line REPL on a terminal keeps stderr for the line.
+        if ctx.terminal_probe
+            && let Some(update) =
+                crate::update::startup::run_at_startup(ctx.runtime.resolved.ui_update_check)
+            && let Some(line) = &update.line
+        {
+            eprintln!("{line}");
+            update.acknowledge();
+        }
         run_headless(ctx)
     }
 }

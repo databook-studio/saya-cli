@@ -93,6 +93,16 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
             } => commands::runtime::check_node(project.clone(), *action, cli.options.format.into()),
         };
     }
+    // Like the runtime commands, an explicit operator action: it reads no
+    // config and opens no state store, and the release endpoint is the only
+    // network it touches.
+    if let Command::Update { check } = &command {
+        refuse_workspace_on_subcommand(Some(&command), cli.options.workspace.as_deref())?;
+        refuse_turn_file_on_subcommand(cli.options.turn_file.as_deref())?;
+        refuse_permission_mode_on_subcommand(cli.options.permission_mode.as_deref())?;
+        refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
+        return crate::update::run_update(*check, cli.options.format.into());
+    }
     if let Command::Completions { shell } = command {
         // Building the command tree and walking it in the shell generators
         // recurses, and the Windows main thread's stack reserve is 1 MiB —

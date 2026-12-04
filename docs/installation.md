@@ -57,6 +57,40 @@ cargo install saya-cli
 
 All of these install a single `saya` binary onto your `PATH`.
 
+## Update
+
+```bash
+saya update           # replace this binary with the latest release
+saya update --check   # only report whether a newer release exists
+```
+
+`saya update` reads the latest release's `SHA256SUMS`, downloads the archive
+for your platform, checks its SHA-256 **before** unpacking, and only then
+replaces the running binary in place (on Windows the old `saya.exe` is renamed
+to `saya.exe.old` first, because a running executable cannot be overwritten).
+A checksum mismatch, a missing manifest entry, or an archive whose `saya` entry
+is a link or unsafe path stops with the installed binary untouched. A release
+that is the same as or older than the one you run changes nothing.
+
+A copy installed by Homebrew or cargo is never replaced: `saya update` prints
+the package manager's own command (`brew upgrade saya`, or `cargo install
+saya-cli --locked --force`) instead.
+
+### The new-version line
+
+When you open the full-screen session, Saya looks for a newer release at most
+once every 24 hours, in the background, with a short timeout, and records the
+answer in its state directory (`update-check.json`). The next start prints one
+quiet line when a newer release exists, once per release. Nothing waits on the
+network, scripted and headless runs (`saya -p`, piped input, `--plain` without
+a terminal) never check, and the check adds nothing to any model request.
+
+Turn it off with `[ui] update_check = false` (see
+[configuration](configuration.md)) or `SAYA_NO_UPDATE_CHECK=1`. The only
+host contacted is the release host; `SAYA_RELEASE_BASE_URL` points both
+`saya update` and the check at another release directory (https, or a loopback
+address for testing).
+
 ## Git
 
 Jobs need Git 2.34 or newer. Ubuntu 22.04 LTS (Git 2.34.1) and Debian 12

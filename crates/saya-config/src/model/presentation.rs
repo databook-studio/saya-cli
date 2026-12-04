@@ -19,6 +19,9 @@ pub struct UiFile {
     /// How long a turn must run before its end is worth a notification.
     /// Default thirty seconds.
     pub notify_after_seconds: Option<u64>,
+    /// Whether start-up may look (at most once a day, in the background) for a
+    /// newer release and print one quiet line about it. Default on.
+    pub update_check: Option<bool>,
 }
 
 /// The `[memory]` section.
