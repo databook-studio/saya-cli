@@ -84,6 +84,7 @@ mod palette;
 mod palette_frame;
 mod palette_match;
 mod palette_rows;
+pub(crate) mod pick;
 mod result;
 mod result_table;
 mod sessions;
@@ -287,6 +288,10 @@ mod result_tests;
 
 #[cfg(test)]
 mod result_view_tests;
+
+#[cfg(test)]
+#[path = "pick_tests.rs"]
+mod pick_tests;
 
 #[cfg(test)]
 #[path = "sessions_fixture.rs"]
