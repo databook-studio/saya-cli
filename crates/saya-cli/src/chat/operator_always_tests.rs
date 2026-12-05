@@ -61,7 +61,10 @@ async fn always_saves_the_offered_prefix_and_grants_the_session() {
         json!({"command": "cargo test -p x"}),
     );
     let question = fixture.next().await;
-    assert_eq!(question.question.always.as_deref(), Some("cargo test"));
+    assert_eq!(
+        question.question.always.as_deref(),
+        Some(&["cargo test".to_owned()][..])
+    );
     question.answer(Answer::Always);
     assert_eq!(asked.await.expect("finished"), Answer::Session);
     assert_eq!(saved(&dir), vec!["cargo test".to_owned()]);

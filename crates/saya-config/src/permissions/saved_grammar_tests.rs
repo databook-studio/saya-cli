@@ -1,7 +1,7 @@
 //! The grammar table: the prefixes an approved command may be saved as, and
 //! every construct that is refused, each with its own reason.
 
-use super::{AlwaysRefusal, always_allow_prefix};
+use super::{AlwaysRefusal, always_allow_prefixes};
 use crate::{CommandRule, CommandRules};
 
 fn deny(rules: &[&str]) -> CommandRules {
@@ -15,7 +15,10 @@ fn deny(rules: &[&str]) -> CommandRules {
 }
 
 fn offer(command: &str) -> Result<String, AlwaysRefusal> {
-    always_allow_prefix(command, &CommandRules::default(), None)
+    always_allow_prefixes(command, &CommandRules::default(), None).map(|mut prefixes| {
+        assert_eq!(prefixes.len(), 1, "{command}");
+        prefixes.remove(0)
+    })
 }
 
 /// A plain program with a plain argument is offered as exactly its first two
@@ -45,8 +48,6 @@ fn every_refused_construct_is_refused_with_its_own_reason() {
     for (command, reason) in [
         ("", Empty),
         ("   ", Empty),
-        ("cargo", ProgramOnly),
-        ("ls", ProgramOnly),
         ("FOO=1 cargo test", EnvAssignment),
         ("CI=true cargo test", EnvAssignment),
         ("cargo test <<EOF\nx\nEOF", Heredoc),
@@ -57,25 +58,21 @@ fn every_refused_construct_is_refused_with_its_own_reason() {
         ("tee >(cat) x", Substitution),
         ("cargo test > out.txt", Redirection),
         ("cargo test >> out.txt", Redirection),
-        ("cargo test 2>&1", Redirection),
         ("cargo test < in.txt", Redirection),
         ("cargo test &> out", Redirection),
-        ("cargo test | sh", Compound),
-        ("cargo test | tee out", Compound),
-        ("cargo test && rm x", Compound),
-        ("cargo test || true", Compound),
-        ("cargo test; rm x", Compound),
+        ("cargo test | sh", PipeTarget),
+        ("cargo test | tee out", PipeTarget),
+        ("cargo test && rm x", Destructive),
+        ("cargo test; rm x", Destructive),
         ("cargo test &", Compound),
         ("cargo test\nrm x", Compound),
         ("cargo test\rrm x", Compound),
         ("c*rgo test", Glob),
         ("ca?go test", Glob),
         ("[c]argo test", Glob),
-        ("cd sub && cargo test", Compound),
         ("cargo 'unbalanced", NotPlain),
         ("cargo \"unbalanced", NotPlain),
         ("cargo te\\st", NotPlain),
-        ("./run.sh test", PathProgram),
         ("/bin/rm file", PathProgram),
         ("../x test", PathProgram),
         ("tools\\x test", PathProgram),
@@ -99,10 +96,8 @@ fn every_refused_construct_is_refused_with_its_own_reason() {
         ("command ls x", Launcher),
         ("exec ls x", Launcher),
         ("eval ls x", Launcher),
-        ("find . -exec rm", NotPlain),
-        ("cargo --version", FlagAfterProgram),
+        ("find . -exec rm", Guarded),
         ("git -C x push", FlagAfterProgram),
-        ("ls -la", FlagAfterProgram),
         ("cargo ..", NotPlain),
         ("cargo test 'unbalanced", NotPlain),
         ("cargo test \"unbalanced", NotPlain),
@@ -130,16 +125,16 @@ fn an_unboundable_command_is_refused() {
 fn a_denied_program_or_prefix_is_never_offered() {
     let rules = deny(&["cargo publish", "git"]);
     assert_eq!(
-        always_allow_prefix("cargo publish --dry-run", &rules, None),
+        always_allow_prefixes("cargo publish --dry-run", &rules, None),
         Err(AlwaysRefusal::Denied)
     );
     assert_eq!(
-        always_allow_prefix("git status", &rules, None),
+        always_allow_prefixes("git status", &rules, None),
         Err(AlwaysRefusal::Denied)
     );
     assert_eq!(
-        always_allow_prefix("cargo test", &rules, None),
-        Ok("cargo test".to_owned())
+        always_allow_prefixes("cargo test", &rules, None),
+        Ok(vec!["cargo test".to_owned()])
     );
 }
 
@@ -149,12 +144,12 @@ fn a_denied_program_or_prefix_is_never_offered() {
 fn a_deny_rule_longer_than_the_prefix_refuses_only_what_it_matches() {
     let rules = deny(&["cargo test -p secret"]);
     assert_eq!(
-        always_allow_prefix("cargo test -p secret", &rules, None),
+        always_allow_prefixes("cargo test -p secret", &rules, None),
         Err(AlwaysRefusal::Denied)
     );
     assert_eq!(
-        always_allow_prefix("cargo test -p other", &rules, None),
-        Ok("cargo test".to_owned())
+        always_allow_prefixes("cargo test -p other", &rules, None),
+        Ok(vec!["cargo test".to_owned()])
     );
 }
 

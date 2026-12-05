@@ -60,10 +60,11 @@ pub(crate) struct Question {
     /// The grammar token a session-wide yes records, when the call suggests
     /// one.
     pub(crate) grant: Option<String>,
-    /// The exact command prefix an "always allow" answer would save for this
-    /// project, when the call is one that may be offered it. `None` — the
-    /// default — offers no such answer.
-    pub(crate) always: Option<String>,
+    /// The exact command prefixes an "always allow" answer would save for this
+    /// project (one per command of the call that needs one), when the call is
+    /// one that may be offered it. `None` — the default — offers no such
+    /// answer.
+    pub(crate) always: Option<Vec<String>>,
     /// The change the call makes to a file, as the bounded diff rows the panel
     /// shows under the path — built from the call's own bytes before it runs, so
     /// the operator answers for what the panel paints. Empty for a call that

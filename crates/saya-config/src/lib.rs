@@ -64,8 +64,8 @@ pub use model::{
     SessionCommandsFile, ToolsFile,
 };
 pub use permissions::saved::{
-    AlwaysRefusal, LoadedRules, MAX_SAVED_RULES, SavedRule, SavedRulesError, SavedRulesStore,
-    always_allow_prefix, is_offerable_prefix,
+    AlwaysRefusal, LoadedRules, MAX_COMMANDS, MAX_SAVED_RULES, SavedRule, SavedRulesError,
+    SavedRulesStore, always_allow_prefixes, is_offerable_prefix,
 };
 pub use permissions::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,

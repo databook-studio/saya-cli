@@ -8,10 +8,7 @@ use super::scan::{Scan, tokens};
 /// the directory stays inside the workspace (or is relative with no `..`), and
 /// reports the directory it stripped: a command that changes where it runs is
 /// read against the repository it changes to.
-pub(super) fn strip_leading_cd(
-    scan: &mut Scan,
-    workspace: Option<&Path>,
-) -> Option<String> {
+pub(super) fn strip_leading_cd(scan: &mut Scan, workspace: Option<&Path>) -> Option<String> {
     if scan.segments.len() < 2 {
         return None;
     }

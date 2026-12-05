@@ -50,7 +50,9 @@ pub(crate) fn is_guarded(tokens: &[String]) -> bool {
         "find" => tokens[1..]
             .iter()
             .any(|arg| FIND_ASKS.contains(&arg.as_str()) || arg.starts_with(FIND_ASKS_PREFIX)),
-        "git" => tokens.get(1).is_some_and(|sub| sub == "config") && git_config_writes(&tokens[2..]),
+        "git" => {
+            tokens.get(1).is_some_and(|sub| sub == "config") && git_config_writes(&tokens[2..])
+        }
         _ => false,
     }
 }
@@ -58,10 +60,16 @@ pub(crate) fn is_guarded(tokens: &[String]) -> bool {
 /// `git config key value` sets, `git config key` reads: with no reading flag,
 /// two operands or any writing flag is a write.
 fn git_config_writes(args: &[String]) -> bool {
-    if args.iter().any(|arg| GIT_CONFIG_WRITES.contains(&arg.as_str())) {
+    if args
+        .iter()
+        .any(|arg| GIT_CONFIG_WRITES.contains(&arg.as_str()))
+    {
         return true;
     }
-    if args.iter().any(|arg| GIT_CONFIG_READS.contains(&arg.as_str())) {
+    if args
+        .iter()
+        .any(|arg| GIT_CONFIG_READS.contains(&arg.as_str()))
+    {
         return false;
     }
     args.iter().filter(|arg| !arg.starts_with('-')).count() >= 2
@@ -72,7 +80,8 @@ fn program_name(token: &str) -> String {
         .file_name()
         .map_or(token, |name| name.to_str().unwrap_or(token))
         .to_ascii_lowercase();
-    name.strip_suffix(".exe").map_or(name.clone(), str::to_owned)
+    name.strip_suffix(".exe")
+        .map_or(name.clone(), str::to_owned)
 }
 
 /// Whether a relative-path program (`./gradlew`, `scripts/x.sh`) still
@@ -83,7 +92,10 @@ pub(crate) fn script_inside(program: &str, workspace: Option<&Path>, cd: Option<
     if !program.contains('/') || path.has_root() || path.is_absolute() {
         return true;
     }
-    if path.components().any(|part| matches!(part, Component::ParentDir)) {
+    if path
+        .components()
+        .any(|part| matches!(part, Component::ParentDir))
+    {
         return false;
     }
     let Some(root) = workspace else {

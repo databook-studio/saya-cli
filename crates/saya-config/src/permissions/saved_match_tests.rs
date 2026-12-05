@@ -107,9 +107,18 @@ fn a_saved_rule_runs_with_nul_redirection_on_windows() {
 /// Every segment of a compound command must be allowed.
 #[test]
 fn every_segment_of_a_compound_command_must_be_allowed() {
-    assert!(runs(&["cargo test", "cargo build"], "cargo test && cargo build"));
-    assert!(runs(&["cargo test", "cargo build"], "cargo test; cargo build"));
-    assert!(runs(&["cargo test", "cargo build"], "cargo test || cargo build"));
+    assert!(runs(
+        &["cargo test", "cargo build"],
+        "cargo test && cargo build"
+    ));
+    assert!(runs(
+        &["cargo test", "cargo build"],
+        "cargo test; cargo build"
+    ));
+    assert!(runs(
+        &["cargo test", "cargo build"],
+        "cargo test || cargo build"
+    ));
     assert!(!runs(&["cargo test"], "cargo test && cargo build"));
 }
 
@@ -173,11 +182,22 @@ fn a_saved_script_runs_only_inside_the_workspace() {
     std::fs::write(outside.join("scripts/test.sh"), "#!/bin/sh\n").unwrap();
     let rules = saved(&["./scripts/test.sh", "./run.sh"]);
     let decide_in = |command: &str| decide(&rules, command, Some(&ws));
-    assert_eq!(decide_in("./scripts/test.sh --fast"), CommandDecision::Allow);
+    assert_eq!(
+        decide_in("./scripts/test.sh --fast"),
+        CommandDecision::Allow
+    );
     assert_eq!(decide_in("cd sub && ./run.sh"), CommandDecision::Allow);
-    assert_ne!(decide_in("./run.sh"), CommandDecision::Allow, "no such script");
+    assert_ne!(
+        decide_in("./run.sh"),
+        CommandDecision::Allow,
+        "no such script"
+    );
     let escaped = format!("{}/scripts/test.sh", outside.display());
-    for command in ["../x/scripts/test.sh", "scripts/../scripts/test.sh", &escaped] {
+    for command in [
+        "../x/scripts/test.sh",
+        "scripts/../scripts/test.sh",
+        &escaped,
+    ] {
         assert_ne!(decide_in(command), CommandDecision::Allow, "{command}");
     }
     let linked = scratch("linked");

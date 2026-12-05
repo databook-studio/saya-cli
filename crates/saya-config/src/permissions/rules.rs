@@ -43,6 +43,7 @@ use std::{fmt, path::Path};
 
 mod cd;
 mod cover;
+mod filters;
 mod guards;
 mod launch;
 mod plumbing;
@@ -54,13 +55,13 @@ mod scan;
 pub use read_only::ReadOnlySet;
 pub use read_only::named_paths;
 
-pub(crate) use guards::{PROGRAM_ONLY, is_guarded};
+pub(crate) use guards::{PROGRAM_ONLY, is_guarded, script_inside};
 pub(crate) use plumbing::is_output_filter;
-pub(crate) use reading::{Reading, read, words};
+pub(crate) use reading::{read, words};
 pub(crate) use scan::Sep;
 
-use resolve::mentions_program;
 use cd::strip_leading_cd;
+use resolve::mentions_program;
 use scan::{scan, tokens};
 
 /// At most this many rules per list (`allow`, `deny`).

@@ -16,7 +16,7 @@
 use std::path::{Path, PathBuf};
 
 use saya_config::{
-    CommandRule, CommandRules, SavedRule, SavedRulesStore, always_allow_prefix, named_paths,
+    CommandRule, CommandRules, SavedRule, SavedRulesStore, always_allow_prefixes, named_paths,
 };
 use serde_json::Value;
 
@@ -62,9 +62,10 @@ pub(crate) fn merge_saved_rules(rules: &mut CommandRules, store: &SavedRulesStor
 pub(crate) struct AlwaysAllow {
     store: SavedRulesStore,
     session: String,
-    /// The deny rules an offer must not cross: the configured ones and the
-    /// session's denied programs.
-    deny: CommandRules,
+    /// The deny rules an offer must not cross (the configured ones and the
+    /// session's denied programs) and the allow rules that already cover a
+    /// command.
+    rules: CommandRules,
     root: PathBuf,
 }
 
@@ -77,6 +78,7 @@ impl AlwaysAllow {
         root: &Path,
     ) -> Self {
         let mut deny = CommandRules {
+            allow: rules.allow.clone(),
             deny: rules.deny.clone(),
             ..Default::default()
         };
@@ -88,39 +90,46 @@ impl AlwaysAllow {
         Self {
             store,
             session: session.to_owned(),
-            deny,
+            rules: deny,
             root: root.to_path_buf(),
         }
     }
 
-    /// The prefix an always-allow answer would save for this call, or `None`
+    /// The prefixes an always-allow answer would save for this call, or `None`
     /// when the call is not one that may be offered it. A call that names the
     /// sandbox, or a path the read tool refuses or the git directory, is never
     /// offered: the rule would not pre-answer it, or should not.
-    pub(crate) fn offer(&self, arguments: &Value) -> Option<String> {
+    pub(crate) fn offer(&self, arguments: &Value) -> Option<Vec<String>> {
         if arguments.get("sandbox") == Some(&Value::Bool(true)) {
             return None;
         }
         let command = arguments.get("command")?.as_str()?;
-        let prefix = always_allow_prefix(command, &self.deny, Some(&self.root)).ok()?;
+        let prefixes = always_allow_prefixes(command, &self.rules, Some(&self.root)).ok()?;
         let reaches_protected = named_paths(command).iter().any(|path| {
             saya_harness::workspace::private_path(path)
                 || crate::agent::tools::git_write::targets_git_dir(Some(&self.root), path)
         });
-        (!reaches_protected).then_some(prefix)
+        (!reaches_protected).then_some(prefixes)
     }
 
-    /// Saves the prefix the user chose, with when and in which session. Whether
-    /// the rule is now in the store (newly saved, or already there).
-    pub(crate) fn save(&self, prefix: &str) -> bool {
-        let rule = SavedRule {
-            prefix: prefix.to_owned(),
-            saved_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-            session: self.session.clone(),
-        };
-        self.store.save(rule).is_ok()
+    /// Saves each prefix the user chose, with when and in which session.
+    /// Whether every rule is now in the store (newly saved, or already there).
+    pub(crate) fn save(&self, prefixes: &[String]) -> bool {
+        let saved_at = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        prefixes.iter().fold(true, |all, prefix| {
+            let rule = SavedRule {
+                prefix: prefix.clone(),
+                saved_at: saved_at.clone(),
+                session: self.session.clone(),
+            };
+            self.store.save(rule).is_ok() && all
+        })
     }
 }
+
+#[cfg(test)]
+#[path = "always_allow_offer_tests.rs"]
+mod offer_tests;
 
 #[cfg(test)]
 #[path = "always_allow_tests.rs"]

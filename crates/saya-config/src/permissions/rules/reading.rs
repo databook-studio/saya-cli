@@ -12,8 +12,8 @@ pub(crate) struct Reading {
     pub(crate) segments: Vec<String>,
     /// `seps[i]` is what follows `segments[i]`.
     pub(crate) seps: Vec<Sep>,
-    /// A command, backtick or process substitution, or a heredoc.
-    pub(crate) substitution: bool,
+    /// The directory a stripped leading `cd` named, if there was one.
+    pub(crate) cd: Option<String>,
     /// An unbalanced quote.
     pub(crate) unbalanced: bool,
     /// An output redirect to anything but an fd duplication or the null device.
@@ -23,11 +23,11 @@ pub(crate) struct Reading {
 /// Reads `command` the way [`super::decide`] does.
 pub(crate) fn read(command: &str, workspace: Option<&Path>) -> Reading {
     let mut scan = scan(command);
-    strip_leading_cd(&mut scan, workspace);
+    let cd = strip_leading_cd(&mut scan, workspace);
     Reading {
+        cd,
         segments: scan.segments,
         seps: scan.seps,
-        substitution: scan.substitution,
         unbalanced: scan.unbalanced,
         unsafe_redirect: scan.unsafe_redirect,
     }

@@ -29,8 +29,9 @@ pub(super) fn covers(
             return true;
         }
         !is_guarded(segment)
-            && rules.allow.iter().any(|rule| {
-                rule.matches(segment) && script_inside(&segment[0], workspace, cd)
-            })
+            && rules
+                .allow
+                .iter()
+                .any(|rule| rule.matches(segment) && script_inside(&segment[0], workspace, cd))
     })
 }

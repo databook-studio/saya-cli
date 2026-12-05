@@ -82,7 +82,7 @@ mod tests {
     fn question(always: Option<&str>) -> Question {
         Question {
             grant: Some("shell:cargo test".to_owned()),
-            always: always.map(str::to_owned),
+            always: always.map(|prefix| vec![prefix.to_owned()]),
             ..Default::default()
         }
     }
