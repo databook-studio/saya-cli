@@ -38,6 +38,10 @@ pub struct ResolvedDiagnostics {
     pub retry_delays_ms: Vec<u64>,
     pub context_byte_budget: usize,
     pub context_window_tokens: Option<u64>,
+    /// Declared `[ai]` prices in US dollars per million tokens.
+    pub price_input_per_mtok: Option<f64>,
+    pub price_output_per_mtok: Option<f64>,
+    pub price_cached_input_per_mtok: Option<f64>,
     pub compaction_trigger_percent: u8,
     pub show_thinking: bool,
     pub max_rows: usize,
@@ -143,6 +147,9 @@ impl ResolvedConfig {
             retry_delays_ms: self.ai.retry_delays_ms.clone(),
             context_byte_budget: self.ai.context_byte_budget,
             context_window_tokens: self.ai.context_window_tokens,
+            price_input_per_mtok: dollars(self.ai.prices.input_micros_per_mtok),
+            price_output_per_mtok: dollars(self.ai.prices.output_micros_per_mtok),
+            price_cached_input_per_mtok: dollars(self.ai.prices.cached_input_micros_per_mtok),
             compaction_trigger_percent: self.ai.compaction_trigger_percent,
             show_thinking: self.ai.show_thinking,
             max_rows: self.max_rows,
@@ -241,4 +248,9 @@ impl ResolvedConfig {
                 .collect(),
         }
     }
+}
+
+/// Micro-USD back to the dollars the user wrote.
+fn dollars(micros: Option<u64>) -> Option<f64> {
+    micros.map(|value| value as f64 / 1_000_000.0)
 }

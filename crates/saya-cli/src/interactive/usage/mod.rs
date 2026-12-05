@@ -112,6 +112,7 @@ impl SessionUsage {
     /// The one bounded `/usage` panel: this session's requests, prompt,
     /// cached and completion tokens, the reported cost (or that the provider
     /// reported none), the context share, and the ceiling in force.
+    #[cfg(test)]
     pub(crate) fn panel(&self, window_tokens: Option<u64>, ceiling_micros: Option<u64>) -> String {
         self.panel_with_estimate(window_tokens, ceiling_micros, None)
     }

@@ -138,3 +138,15 @@ fn huge_usage_saturates_instead_of_wrapping() {
     .expect("priced");
     assert!(estimate.micros > 1_000_000_000_000);
 }
+
+#[test]
+fn a_half_stated_price_is_none_not_free_output() {
+    let input_only = PriceOverrides {
+        input_micros_per_mtok: Some(1_000_000),
+        ..PriceOverrides::default()
+    };
+    assert_eq!(
+        cost("gateway-only-model", &usage(10, 10, None), &input_only),
+        None
+    );
+}
