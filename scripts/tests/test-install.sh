@@ -154,8 +154,10 @@ check "windows shell points at install.ps1" contains "$OUT" "install.ps1"
 check "windows shell writes nothing" empty_home "$HOME_DIR"
 
 # Downloader selection.
+# gzip is listed because GNU tar execs it for -z; a PATH without it cannot
+# unpack the fake release, which would mask what the wget case is testing.
 TOOLS="$WORK/tools"; mkdir -p "$TOOLS"
-for t in sh uname tar mktemp mkdir cp mv chmod rm cat sed awk grep tr head cut dirname basename sort find wc ls sha256sum shasum openssl od; do
+for t in sh uname tar mktemp mkdir cp mv chmod rm cat sed awk grep tr head cut dirname basename sort find wc ls sha256sum shasum openssl od gzip; do
     p="$(command -v "$t" 2>/dev/null)" && [ -n "$p" ] && ln -sf "$p" "$TOOLS/$t"
 done
 RUN_PATH="$TOOLS" RELEASE=good run_install nodl Linux x86_64
