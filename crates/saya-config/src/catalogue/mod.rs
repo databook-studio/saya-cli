@@ -8,6 +8,8 @@
 //! the catalogue is data compiled into the binary, and a user states anything
 //! it lacks (or disagrees with) in `[ai]`.
 
+use crate::AiProvider;
+
 mod cost;
 mod defaults;
 mod model_info;
@@ -51,4 +53,22 @@ pub fn model_info(model: &str) -> Option<&'static ModelInfo> {
 /// (see `resolve.rs`); a user-declared window always overrides the catalogue.
 pub fn context_window_tokens(model: &str) -> Option<u64> {
     model_info(model)?.context_window_tokens
+}
+
+/// The rows that apply to a wire protocol (and, for a gateway, a preset), in
+/// catalogue order. A vendor protocol lists that vendor's rows; Z.ai's preset
+/// lists its own; any other gateway can serve any model, so it lists every row.
+pub fn models_for(protocol: AiProvider, preset: Option<&str>) -> Vec<&'static ModelInfo> {
+    let gemini = |info: &&ModelInfo| info.id.starts_with("gemini");
+    match (protocol, preset) {
+        (AiProvider::Openai, _) => rows_openai::ROWS.iter().collect(),
+        (AiProvider::Anthropic, _) => rows_anthropic::ROWS.iter().collect(),
+        (AiProvider::Gemini, _) => rows_google_ollama::ROWS.iter().filter(gemini).collect(),
+        (AiProvider::Ollama, _) => rows_google_ollama::ROWS
+            .iter()
+            .filter(|info| !gemini(info))
+            .collect(),
+        (AiProvider::OpenaiCompatible, Some("zai")) => rows_zai::ROWS.iter().collect(),
+        (AiProvider::OpenaiCompatible, _) => all_models().collect(),
+    }
 }

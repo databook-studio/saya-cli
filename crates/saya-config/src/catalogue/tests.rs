@@ -1,6 +1,6 @@
 //! Table integrity: the properties every row must hold.
 
-use super::{all_models, default_model, model_info};
+use super::{all_models, default_model, model_info, models_for};
 use crate::AiProvider;
 
 #[test]
@@ -46,4 +46,45 @@ fn every_default_model_is_a_catalogue_row() {
             "{provider:?}"
         );
     }
+}
+
+#[test]
+fn a_vendor_protocol_lists_only_that_vendors_rows() {
+    let ids = |protocol, preset| {
+        models_for(protocol, preset)
+            .iter()
+            .map(|info| info.id)
+            .collect::<Vec<_>>()
+    };
+    let openai = ids(AiProvider::Openai, None);
+    assert!(openai.contains(&"gpt-4o") && !openai.iter().any(|id| id.starts_with("claude")));
+    let anthropic = ids(AiProvider::Anthropic, None);
+    assert!(anthropic.iter().all(|id| id.starts_with("claude")) && !anthropic.is_empty());
+    let gemini = ids(AiProvider::Gemini, None);
+    assert!(gemini.iter().all(|id| id.starts_with("gemini")) && !gemini.is_empty());
+    let ollama = ids(AiProvider::Ollama, None);
+    assert!(ollama.contains(&"llama3.1") && !ollama.iter().any(|id| id.starts_with("gemini")));
+    assert_eq!(
+        ids(AiProvider::OpenaiCompatible, Some("zai")),
+        vec![
+            "glm-5.3",
+            "glm-5.3-flash",
+            "glm-5.2",
+            "glm-5.1",
+            "glm-5",
+            "glm-4.7",
+            "glm-4.6",
+            "glm-4.5"
+        ]
+    );
+}
+
+#[test]
+fn a_gateway_protocol_lists_every_row_once() {
+    let all = all_models().count();
+    assert_eq!(models_for(AiProvider::OpenaiCompatible, None).len(), all);
+    assert_eq!(
+        models_for(AiProvider::OpenaiCompatible, Some("groq")).len(),
+        all
+    );
 }
