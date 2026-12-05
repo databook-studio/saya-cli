@@ -242,6 +242,10 @@ pub struct ResolvedAi {
     /// a declared value is a fact about this deployment; an undeclared one is
     /// not a fact at all.
     pub context_window_tokens: Option<u64>,
+    /// `[ai] price_*_per_mtok`, resolved to micro-USD per million tokens. Every
+    /// field is `None` unless the user declared it; a declared price wins over
+    /// the bundled list price in [`crate::cost`].
+    pub prices: crate::PriceOverrides,
     /// Show the model's chain-of-thought in the transcript. Off by default;
     /// display only — reasoning is never persisted regardless of this setting.
     pub show_thinking: bool,
@@ -255,6 +259,8 @@ pub struct ResolvedAi {
     pub compaction_trigger_percent: u8,
 }
 
+#[path = "resolve/prices.rs"]
+mod prices;
 #[path = "resolve/resolution.rs"]
 mod resolution;
 #[path = "resolve/validation.rs"]

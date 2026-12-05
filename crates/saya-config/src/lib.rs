@@ -2,8 +2,8 @@
 
 mod agents;
 mod bounds;
+mod catalogue;
 mod coding;
-mod context_window;
 mod diagnostics;
 mod endpoints;
 mod env_file;
@@ -30,8 +30,11 @@ mod values;
 mod web_search;
 
 pub use agents::{EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents, ResolvedAgents};
+pub use catalogue::{
+    CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, all_models,
+    context_window_tokens, cost, default_model, model_info,
+};
 pub use coding::{ExtensionProfile, ExtensionProtocol, ExtensionToolEffect, ResolvedCoding};
-pub use context_window::context_window_tokens;
 pub use diagnostics::{EndpointDiagnostics, RedactedDiagnostics, ResolvedDiagnostics};
 pub use endpoints::{MAX_ENDPOINT_STRING_CHARS, ORCHESTRATOR_ROLE, ResolvedEndpoint};
 pub use env_file::parse_explicit_env_file;
@@ -72,7 +75,7 @@ pub use permissions::{
     PermissionsFile, ReadOnlySet, ResolvedPermissions, decide, named_paths,
 };
 pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facing_keys};
-pub use provider_auto::{KEYS, ProviderKey, default_model, key_for_env, provider_keys_in_env};
+pub use provider_auto::{KEYS, ProviderKey, key_for_env, provider_keys_in_env};
 pub use resolve::{ResolvedAi, ResolvedConfig, resolve};
 pub use saya_types::{CodingBudgetMode, SecretRef};
 pub use secret::{MapSecretResolver, ResolvedSecret, SecretResolver};

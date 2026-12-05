@@ -3,6 +3,9 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// A declared `[ai]` price is negative or not a finite number.
+    #[error("[ai] {field} must be a finite, non-negative number of US dollars per million tokens")]
+    InvalidPrice { field: &'static str },
     #[error("job extension profile is invalid or exceeds its bounds")]
     InvalidCodingExtension,
     /// An `[agents]` entry that is not a usable helper type: a name that is not

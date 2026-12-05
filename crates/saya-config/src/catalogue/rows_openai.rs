@@ -1,0 +1,22 @@
+use super::ModelInfo;
+
+const READ: &str = "2026-12-05";
+
+// OpenAI platform model pages (platform.openai.com/docs/models/<id>) for the
+// windows. Prices: the Standard text-token table of OpenAI's pricing page
+// (developers.openai.com/api/docs/pricing), read 2026-12-05, per 1M tokens.
+// The page states no price for gpt-4.1-nano, o3-mini or o4-mini, so those stay
+// unpriced.
+pub(super) const ROWS: &[ModelInfo] = &[
+    ModelInfo::window("gpt-4o", 128_000).priced(2_500_000, Some(1_250_000), 10_000_000, READ),
+    ModelInfo::window("gpt-4o-mini", 128_000).priced(150_000, Some(75_000), 600_000, READ),
+    ModelInfo::window("gpt-4.1", 1_047_576).priced(2_000_000, Some(500_000), 8_000_000, READ),
+    ModelInfo::window("gpt-4.1-mini", 1_047_576).priced(400_000, Some(100_000), 1_600_000, READ),
+    ModelInfo::window("gpt-4.1-nano", 1_047_576),
+    ModelInfo::window("gpt-5", 400_000).priced(1_250_000, Some(125_000), 10_000_000, READ),
+    ModelInfo::window("gpt-5-mini", 400_000).priced(250_000, Some(25_000), 2_000_000, READ),
+    ModelInfo::window("gpt-5-nano", 400_000).priced(50_000, Some(5_000), 400_000, READ),
+    ModelInfo::window("o3", 200_000).priced(2_000_000, Some(500_000), 8_000_000, READ),
+    ModelInfo::window("o3-mini", 200_000),
+    ModelInfo::window("o4-mini", 200_000),
+];

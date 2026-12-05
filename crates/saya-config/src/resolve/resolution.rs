@@ -149,6 +149,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     }
     require_context_byte_budget(context_byte_budget)?;
     require_context_window_tokens(file.ai.context_window_tokens)?;
+    let prices = super::prices::resolve_prices(&file.ai)?;
     require_compaction_trigger_percent(file.ai.compaction_trigger_percent)?;
     let compaction_trigger_percent = file
         .ai
@@ -188,6 +189,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         app_attribution: file.ai.app_attribution.unwrap_or(true),
         context_byte_budget,
         context_window_tokens: file.ai.context_window_tokens,
+        prices,
         show_thinking: file.ai.show_thinking.unwrap_or(false),
         compaction: file.ai.compaction.unwrap_or_default(),
         compaction_trigger_percent,

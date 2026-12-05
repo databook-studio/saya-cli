@@ -60,3 +60,77 @@ fn a_configured_window_still_overrides_the_table_row() {
         "the stated window is the denominator:\n{panel}"
     );
 }
+
+/// With no provider-reported cost, the panel states an estimate from the
+/// catalogue's list price and says so: the figure is never mistaken for a bill.
+#[test]
+fn an_unreported_cost_is_estimated_from_the_list_price_and_labelled() {
+    let runtime = runtime_for("gpt-4o", None);
+    let mut state = SessionState::new("s", None, "gpt-4o");
+    state
+        .usage
+        .record(&saya_agent::TokenUsage::new(1_000_000, 100_000));
+    state.usage.count_request();
+
+    let panel = answer(&mut state, &runtime, UsageRequest::show());
+
+    assert!(
+        panel.contains("Cost: ~$3.5 — estimated (list price, 2026-12-05)"),
+        "{panel}"
+    );
+}
+
+/// A model with no known price stays "not reported": no estimate, no zero.
+#[test]
+fn an_unpriced_model_gets_no_estimate() {
+    let runtime = runtime_for("gateway-only-model", None);
+    let mut state = SessionState::new("s", None, "gateway-only-model");
+    state
+        .usage
+        .record(&saya_agent::TokenUsage::new(1_000_000, 100_000));
+
+    let panel = answer(&mut state, &runtime, UsageRequest::show());
+
+    assert!(
+        panel.contains("Cost: not reported by the provider"),
+        "{panel}"
+    );
+}
+
+/// A configured price prices a gateway model and the label says it is the
+/// user's own.
+#[test]
+fn a_configured_price_is_labelled_as_configured() {
+    let mut runtime = runtime_for("gateway-only-model", None);
+    runtime.resolved.ai.prices = saya_config::PriceOverrides {
+        input_micros_per_mtok: Some(1_000_000),
+        output_micros_per_mtok: Some(2_000_000),
+        cached_input_micros_per_mtok: None,
+    };
+    let mut state = SessionState::new("s", None, "gateway-only-model");
+    state
+        .usage
+        .record(&saya_agent::TokenUsage::new(1_000_000, 500_000));
+
+    let panel = answer(&mut state, &runtime, UsageRequest::show());
+
+    assert!(
+        panel.contains("Cost: ~$2 — estimated (configured price)"),
+        "{panel}"
+    );
+}
+
+/// A cost the provider reported is shown as reported, never replaced.
+#[test]
+fn a_reported_cost_is_never_replaced_by_an_estimate() {
+    let runtime = runtime_for("gpt-4o", None);
+    let mut state = SessionState::new("s", None, "gpt-4o");
+    state
+        .usage
+        .record(&saya_agent::TokenUsage::new(1_000_000, 100_000));
+    state.usage.note_request(Some(1_000_000), Some(1_500_000));
+
+    let panel = answer(&mut state, &runtime, UsageRequest::show());
+
+    assert!(panel.contains("Cost: $1.5\n"), "{panel}");
+}
