@@ -64,6 +64,9 @@ pub(crate) fn merge(
         source.clone()
     });
     apply!(ai.context_window_tokens);
+    apply!(ai.price_input_per_mtok);
+    apply!(ai.price_output_per_mtok);
+    apply!(ai.price_cached_input_per_mtok);
     apply!(ai.show_thinking);
     apply!(ai.compaction);
     apply!(ai.compaction_trigger_percent);

@@ -55,6 +55,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
                 context_window_tokens: None,
+                prices: Default::default(),
                 show_thinking: false,
                 compaction: saya_config::CompactionMode::Auto,
                 compaction_trigger_percent: 50,

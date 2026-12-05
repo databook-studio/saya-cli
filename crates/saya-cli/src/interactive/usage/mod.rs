@@ -113,6 +113,40 @@ impl SessionUsage {
     /// cached and completion tokens, the reported cost (or that the provider
     /// reported none), the context share, and the ceiling in force.
     pub(crate) fn panel(&self, window_tokens: Option<u64>, ceiling_micros: Option<u64>) -> String {
+        self.panel_with_estimate(window_tokens, ceiling_micros, None)
+    }
+
+    /// The session's cost as an estimate from the catalogue's prices, for a
+    /// session whose provider reported none. `None` when a cost was reported
+    /// (the panel states that one), when no usage was reported, or when the
+    /// model's price is unknown — an unknown price is never a zero.
+    pub(crate) fn estimated_cost(
+        &self,
+        model: &str,
+        prices: &saya_config::PriceOverrides,
+    ) -> Option<saya_config::Estimate> {
+        if self.cost_micros().is_some() || self.answering.turns == 0 {
+            return None;
+        }
+        let usage = saya_config::CostUsage {
+            input_tokens: self.answering.input_tokens,
+            output_tokens: self.answering.output_tokens,
+            cached_input_tokens: self
+                .answering
+                .reported_cached
+                .then_some(self.answering.cached_input_tokens),
+            reported_cost_micros: None,
+        };
+        saya_config::cost(model, &usage, prices)
+    }
+
+    /// [`Self::panel`] with the estimate that stands in for an unreported cost.
+    pub(crate) fn panel_with_estimate(
+        &self,
+        window_tokens: Option<u64>,
+        ceiling_micros: Option<u64>,
+        estimate: Option<&saya_config::Estimate>,
+    ) -> String {
         let requests = self.answering_requests;
         let header = if requests == 0 {
             "Session usage — no requests yet".to_owned()
@@ -143,9 +177,12 @@ impl SessionUsage {
         } else {
             not_reported()
         };
-        let cost = match self.cost_micros() {
-            Some(micros) => cost_text(micros),
-            None => not_reported(),
+        let cost = match (self.cost_micros(), estimate) {
+            (Some(micros), _) => cost_text(micros),
+            (None, Some(estimate)) => {
+                format!("~{} — {}", cost_text(estimate.micros), estimate.label())
+            }
+            (None, None) => not_reported(),
         };
         format!(
             "{header}\n\

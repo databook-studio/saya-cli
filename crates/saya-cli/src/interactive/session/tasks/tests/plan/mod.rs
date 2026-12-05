@@ -41,6 +41,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
                 context_window_tokens: None,
+                prices: Default::default(),
                 show_thinking: false,
                 retry_delays_ms: vec![250, 500, 1000],
                 compaction: saya_config::CompactionMode::Auto,
