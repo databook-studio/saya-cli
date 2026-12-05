@@ -114,7 +114,7 @@ fn setup_full_sqlite_flow_through_a_pty() {
     let db_file = root.join("team.db");
     fs::File::create(&db_file).unwrap();
 
-    let text = drive_setup_pty(&root, &["6", "1", db_file.to_str().unwrap(), "team", "y"]);
+    let text = drive_setup_pty(&root, &["17", "1", db_file.to_str().unwrap(), "team", "y"]);
     assert!(
         text.contains("database reachable"),
         "the probe label: {text}"
@@ -158,7 +158,7 @@ fn setup_full_clickhouse_flow_through_a_pty() {
     let text = drive_setup_pty(
         &root,
         &[
-            "6",
+            "17",
             "5",
             "localhost",
             "y",
