@@ -6,7 +6,8 @@
 //!
 //! Non-interactive (no TTY or `--non-interactive`) it never reads stdin: it
 //! prints guidance through the error event and exits 2. Nothing is written
-//! until the user confirms, and no prompt ever asks for a secret value.
+//! until the user confirms. A prompt asks for a key value only when the user
+//! chooses the OS keyring, reads it without echo, and stores it nowhere else.
 
 use std::io::{BufRead, IsTerminal, Write};
 
@@ -52,10 +53,10 @@ pub(crate) fn run_with(
     output: &mut dyn Write,
 ) -> Result<i32, Box<dyn std::error::Error>> {
     let format: RenderFormat = options.options.format.into();
-    let mut prompter = Prompter::new(input, output);
+    let mut prompter = Prompter::new(input, output).with_hidden_input(options.hidden_input);
     prompter.say(
         "saya setup — guided configuration.\n\
-         Secrets are stored as environment-variable names, never values; \
+         Config files hold environment-variable or keyring names, never key values; \
          nothing is written until you confirm.",
     )?;
 
@@ -68,8 +69,9 @@ pub(crate) fn run_with(
         RecoveryOutcome::NoPending => {}
     }
 
-    let provider = match collect_provider(&mut prompter) {
-        Ok(draft) => draft,
+    let (provider, pending_key) = match collect_provider(&mut prompter) {
+        Ok(Some(choice)) => (Some(choice.draft), choice.key),
+        Ok(None) => (None, None),
         Err(Cancel) => return cancelled(&mut prompter, restored),
     };
     let profile = match collect_database(&mut prompter) {
@@ -90,7 +92,13 @@ pub(crate) fn run_with(
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let failures = match run_probes(options, &draft, &mut prompter, &runtime)? {
+    let failures = match run_probes(
+        options,
+        &draft,
+        pending_key.as_ref(),
+        &mut prompter,
+        &runtime,
+    )? {
         ProbeOutcome::Done(failures) => failures,
         ProbeOutcome::Cancelled => return cancelled(&mut prompter, restored),
     };
@@ -105,7 +113,14 @@ pub(crate) fn run_with(
     ) {
         return cancelled(&mut prompter, restored);
     }
-    flow_commit::write_files(options, &mut prompter, &draft, &setup_plan, format)
+    flow_commit::write_files(
+        options,
+        &mut prompter,
+        &draft,
+        pending_key.as_ref(),
+        &setup_plan,
+        format,
+    )
 }
 
 /// A cancelled flow exits 0; the line reflects what actually changed.

@@ -20,10 +20,10 @@ fn accept_defaults(number: usize) -> (String, String) {
     let mut input = Cursor::new(script);
     let mut output = Vec::new();
     let mut prompter = Prompter::new(&mut input, &mut output);
-    let Ok(Some(draft)) = collect_provider(&mut prompter) else {
+    let Ok(Some(choice)) = collect_provider(&mut prompter) else {
         panic!("provider {number} was not collected");
     };
-    (draft.model, String::from_utf8(output).unwrap())
+    (choice.draft.model, String::from_utf8(output).unwrap())
 }
 
 #[test]
@@ -52,9 +52,10 @@ fn a_preset_is_offered_and_asks_for_its_own_key_variable() {
     let mut input = Cursor::new(script);
     let mut output = Vec::new();
     let mut prompter = Prompter::new(&mut input, &mut output);
-    let Ok(Some(draft)) = collect_provider(&mut prompter) else {
+    let Ok(Some(choice)) = collect_provider(&mut prompter) else {
         panic!("the groq preset was not collected");
     };
+    let draft = choice.draft;
     let out = String::from_utf8(output).unwrap();
     let row = saya_config::preset("groq").expect("groq row");
     assert_eq!(draft.provider.preset(), Some(row));

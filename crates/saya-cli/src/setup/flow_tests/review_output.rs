@@ -11,6 +11,7 @@ fn review_prints_notes_and_created_files() {
             model: "gpt-4o-mini".into(),
             base_url: None,
             api_key_env: Some("OPENAI_API_KEY".into()),
+            api_key_keyring: None,
         }),
         profile: None,
     };

@@ -56,7 +56,7 @@ pub use instructions::{
 pub use jobs::{ResolvedFetchJobs, ResolvedHostCommands, ResolvedJobs, ResolvedSessionDeny};
 pub use key_store::{
     BackendKeyStore, KEY_NAME_MAX, KEYRING_SERVICE, KeyStore, KeyStoreError, MemoryKeyStore,
-    os_key_store, validate_key_name,
+    os_key_store, validate_key_name, validate_new_key_name,
 };
 pub use limits::{
     BudgetLimit, ResolvedAnsweringLimits, ResolvedJobLimits, ResolvedLimits, ResolvedRunLimits,

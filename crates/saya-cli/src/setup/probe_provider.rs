@@ -63,7 +63,16 @@ fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
         preset: draft.provider.preset().map(|row| row.name),
         model: draft.model.clone(),
         base_url: draft.base_url.clone(),
-        api_key: draft.api_key_env.clone().map(|env| SecretRef::Env { env }),
+        api_key: draft
+            .api_key_env
+            .clone()
+            .map(|env| SecretRef::Env { env })
+            .or_else(|| {
+                draft
+                    .api_key_keyring
+                    .clone()
+                    .map(|keyring| SecretRef::Keyring { keyring })
+            }),
         allow_data_sharing: false,
         temperature: 0.1,
         timeout_seconds: 60,

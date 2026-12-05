@@ -3,6 +3,7 @@ pub(crate) mod doctor;
 pub(crate) mod doctor_task;
 pub(crate) mod explain;
 pub(crate) mod init;
+pub(crate) mod key;
 pub(crate) mod limits_report;
 pub(crate) mod runtime;
 pub(crate) mod scope;

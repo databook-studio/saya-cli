@@ -72,6 +72,16 @@ pub(crate) fn readiness(runtime: &RuntimeConfig, task: DoctorTask, cwd: &Path) -
     }
 }
 
+/// The `ai` readiness over an injected resolver (tests supply an in-memory
+/// key store; the command uses the OS one).
+#[cfg(test)]
+pub(crate) fn ai_readiness_with(
+    runtime: &RuntimeConfig,
+    resolver: &dyn saya_config::SecretResolver,
+) -> TaskReadiness {
+    ai::readiness_with(runtime, resolver)
+}
+
 fn check(name: &str, status: CheckStatus, detail: impl Into<String>) -> TaskCheck {
     TaskCheck {
         name: name.to_string(),

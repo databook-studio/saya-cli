@@ -48,8 +48,40 @@ are `SAYA_DB_WAREHOUSE`, `SAYA_DB_NAME`, `SAYA_DB_SCHEMA`, and `SAYA_DB_ROLE`.
 Secret environment values become `SecretRef::Env` references and are never
 placed in the resolved typed profile. Use an explicit `--env-file` or process
 environment; process environment has precedence. File SecretRef paths are
-literal and do not expand `~` or `$VARS`. `env` and `file` are supported;
-keyring references are reserved and currently unavailable.
+literal and do not expand `~` or `$VARS`. `env`, `file`, and `keyring` are
+supported; see [Keys in the OS keyring](#keys-in-the-os-keyring).
+
+### Keys in the OS keyring
+
+`api_key = { keyring = "NAME" }` reads the key from the operating system's
+credential store instead of an environment variable or a file. The service name
+is fixed (`saya`); the account is `NAME`.
+
+| Platform | Store |
+| --- | --- |
+| macOS | Keychain |
+| Windows | Credential Manager |
+| Linux | kernel keyutils (works on a headless host, no desktop service needed) |
+
+The Linux kernel keyring lives in memory, so an entry does not survive a
+reboot; store it again with `saya config key set`. Where no store is available
+the reference fails with an error that suggests `{ env = "NAME" }` or
+`{ file = "PATH" }`; Saya never falls back to either on its own.
+
+Store or remove a key only when you ask to:
+
+```bash
+saya config key set openai      # reads the key from stdin, hidden on a terminal
+saya config key delete openai
+printf '%s' "$KEY" | saya config key set openai   # scripted
+```
+
+`saya setup` offers the same choice at the API key question: answer `keyring`
+and it reads the key without echo, stores it after you confirm the write, and
+saves only `api_key = { keyring = "NAME" }` in `config.toml`. The key is never
+written to a file, printed, or logged. `saya config doctor --task ai` reports a
+keyring reference as found, missing, or store unavailable, without showing the
+value.
 
 Environment-only SQLite uses `SAYA_DB_TYPE=sqlite` and `SAYA_DB_PATH`, with optional
 `SAYA_DB_READ_ONLY` (defaults to `true`). `:memory:` is unsupported. SAYA
@@ -1164,7 +1196,8 @@ source file paths. Session JSON behavior and `SAYA_SESSION_DIR` are unchanged.
 SAYA connects to PostgreSQL, MySQL, SQLite, Snowflake, ClickHouse,
 and BigQuery. Environment and file secret
 references are resolved at runtime without serializing or logging their values;
-keyring references return an explicit unavailable error. Provider settings may
+keyring references read the OS key store, and report a typed error when no
+store is available. Provider settings may
 use either the established `SAYA_AI_PROVIDER`, `SAYA_AI_MODEL`, and
 `SAYA_AI_BASE_URL` names or the shorter `SAYA_PROVIDER`, `SAYA_MODEL`, and
 `SAYA_PROVIDER_BASE_URL` names. `SAYA_API_KEY` becomes a runtime

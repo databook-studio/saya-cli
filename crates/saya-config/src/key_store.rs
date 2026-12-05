@@ -46,6 +46,24 @@ pub fn validate_key_name(name: &str) -> Result<(), KeyStoreError> {
     Ok(())
 }
 
+/// The stricter rule for names Saya itself creates (`saya config key set`,
+/// `saya setup`): `[A-Za-z0-9_.-]{1,64}`, so the name can be written into
+/// `config.toml` without escaping.
+pub fn validate_new_key_name(name: &str) -> Result<(), KeyStoreError> {
+    let simple = !name.is_empty()
+        && name.len() <= 64
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'));
+    if simple {
+        Ok(())
+    } else {
+        Err(KeyStoreError::Failed(
+            "a key name uses letters, digits, '_', '.' or '-' (1 to 64 characters)",
+        ))
+    }
+}
+
 /// An in-process store for tests and injected seams. `unavailable()` models a
 /// host with no store.
 #[derive(Default)]

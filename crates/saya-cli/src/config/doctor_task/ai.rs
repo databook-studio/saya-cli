@@ -6,12 +6,22 @@
 
 use saya_types::SecretRef;
 
-use saya_config::{AiProvider, MapSecretResolver, SecretResolver};
+use saya_config::{AiProvider, ConfigError, MapSecretResolver, SecretResolver};
 
 use super::super::runtime::RuntimeConfig;
 use super::{CheckStatus, TaskReadiness, check, check_hint, ready, user_config_file};
 
 pub(super) fn readiness(runtime: &RuntimeConfig) -> TaskReadiness {
+    let resolver = MapSecretResolver::new(runtime.secret_values.clone());
+    readiness_with(runtime, &resolver)
+}
+
+/// The readiness checks over an injected resolver, so a test can supply an
+/// in-memory key store instead of the OS one.
+pub(super) fn readiness_with(
+    runtime: &RuntimeConfig,
+    resolver: &dyn SecretResolver,
+) -> TaskReadiness {
     let ai = &runtime.resolved.ai;
     let provider = if ai.model.is_empty() {
         check_hint(
@@ -31,13 +41,13 @@ pub(super) fn readiness(runtime: &RuntimeConfig) -> TaskReadiness {
         "ai",
         vec![
             provider,
-            credentials_check(runtime),
+            credentials_check(runtime, resolver),
             endpoint_check(runtime),
         ],
     )
 }
 
-fn credentials_check(runtime: &RuntimeConfig) -> super::TaskCheck {
+fn credentials_check(runtime: &RuntimeConfig, resolver: &dyn SecretResolver) -> super::TaskCheck {
     let ai = &runtime.resolved.ai;
     let cloud = matches!(
         ai.provider,
@@ -65,7 +75,9 @@ fn credentials_check(runtime: &RuntimeConfig) -> super::TaskCheck {
             )
         };
     };
-    let resolver = MapSecretResolver::new(runtime.secret_values.clone());
+    if let SecretRef::Keyring { keyring } = reference {
+        return keyring_check(resolver, reference, keyring);
+    }
     let (status, detail) = match resolver.resolve(reference) {
         Ok(_) => (
             CheckStatus::Ok,
@@ -79,6 +91,43 @@ fn credentials_check(runtime: &RuntimeConfig) -> super::TaskCheck {
     match (status, unresolved_export_hint(reference)) {
         (CheckStatus::Ok, _) | (_, None) => check("credentials", status, detail),
         (status, Some(hint)) => check_hint("credentials", status, detail, hint),
+    }
+}
+
+/// A keyring reference is found, missing, or its store is unavailable — the
+/// value itself is read only to know it is non-empty and is never shown.
+fn keyring_check(
+    resolver: &dyn SecretResolver,
+    reference: &SecretRef,
+    name: &str,
+) -> super::TaskCheck {
+    let label = reference.redacted_label();
+    match resolver.resolve(reference) {
+        Ok(_) => check(
+            "credentials",
+            CheckStatus::Ok,
+            format!("api key reference {label} found in the OS key store"),
+        ),
+        Err(ConfigError::KeyringUnavailable) => check_hint(
+            "credentials",
+            CheckStatus::Fail,
+            format!("{label}: OS key store unavailable on this host"),
+            format!(
+                "Use api_key = {{ env = \"NAME\" }} or {{ file = \"PATH\" }} in {} instead.",
+                user_config_file()
+            ),
+        ),
+        Err(ConfigError::MissingSecret(_)) => check_hint(
+            "credentials",
+            CheckStatus::Fail,
+            format!("api key reference {label} is missing from the OS key store"),
+            format!("Store it with `saya config key set {name}`."),
+        ),
+        Err(error) => check(
+            "credentials",
+            CheckStatus::Fail,
+            format!("{label} could not be read ({error})"),
+        ),
     }
 }
 

@@ -93,3 +93,13 @@ fn invalid_names_are_refused_before_reaching_a_store() {
     assert!(saya_config::validate_key_name("").is_err());
     assert!(saya_config::validate_key_name("openai-work").is_ok());
 }
+
+#[test]
+fn new_names_are_limited_to_a_simple_class() {
+    for good in ["openai", "work_key-2", "a.b", &"k".repeat(64)] {
+        assert!(saya_config::validate_new_key_name(good).is_ok(), "{good}");
+    }
+    for bad in ["", "has space", "quo\"te", "new\nline", &"k".repeat(65)] {
+        assert!(saya_config::validate_new_key_name(bad).is_err(), "{bad:?}");
+    }
+}

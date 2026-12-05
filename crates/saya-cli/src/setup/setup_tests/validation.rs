@@ -57,6 +57,7 @@ fn draft_validation_rejects_bad_names() {
             model: "m".into(),
             base_url: None,
             api_key_env: Some("oops".into()),
+            api_key_keyring: None,
         }),
         profile: None,
     };
@@ -126,6 +127,46 @@ fn commit_refuses_when_commit_pending() {
         fs::read(dir.join("connections.toml")).unwrap(),
         b"[profiles.c]\ntype = \"sqlite\"\npath = \"/tmp/c.db\"\nread_only = true\n",
         "the refused commit touched nothing"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_draft_cannot_carry_both_an_env_name_and_a_keyring_entry() {
+    let dir = fresh_dir("both-key-sources");
+    let mut provider = provider_draft();
+    provider.api_key_keyring = Some("openai".into());
+    let draft = SetupDraft {
+        provider: Some(provider),
+        profile: None,
+    };
+    assert!(matches!(plan(&dir, &draft), Err(SetupError::Draft(_))));
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_keyring_entry_name_is_validated_and_rendered_as_a_reference() {
+    let dir = fresh_dir("keyring-render");
+    let mut provider = provider_draft();
+    provider.api_key_env = None;
+    provider.api_key_keyring = Some("bad name".into());
+    let bad = SetupDraft {
+        provider: Some(provider.clone()),
+        profile: None,
+    };
+    assert!(matches!(plan(&dir, &bad), Err(SetupError::Draft(_))));
+    provider.api_key_keyring = Some("work.key-1".into());
+    let good = SetupDraft {
+        provider: Some(provider),
+        profile: None,
+    };
+    let planned = plan(&dir, &good).unwrap();
+    assert!(
+        planned.writes[0]
+            .content
+            .contains("api_key = { keyring = \"work.key-1\" }"),
+        "{}",
+        planned.writes[0].content
     );
     let _ = fs::remove_dir_all(dir);
 }

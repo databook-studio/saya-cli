@@ -174,3 +174,10 @@ pub(crate) fn run_config_init(
 ) -> Result<i32, Box<dyn std::error::Error>> {
     config::run_init(format, project)
 }
+
+pub(crate) fn run_config_key(
+    command: crate::cli::KeyCommand,
+    format: RenderFormat,
+) -> Result<i32, Box<dyn std::error::Error>> {
+    config::run_key(command, format)
+}
