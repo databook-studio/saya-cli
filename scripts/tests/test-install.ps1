@@ -77,4 +77,8 @@ try {
     Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Output "install.ps1 tests: $script:Passed passed, $script:Failed failed"
+# Exit explicitly. Without it the host reports the last native command's code,
+# and the final RunInstall child is the unsupported-architecture refusal, which
+# exits non-zero by design.
 if ($script:Failed -ne 0) { exit 1 }
+exit 0
