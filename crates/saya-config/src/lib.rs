@@ -12,6 +12,7 @@ mod hooks;
 mod input;
 mod instructions;
 mod jobs;
+mod key_store;
 mod layers;
 mod limits;
 mod mcp;
@@ -53,6 +54,10 @@ pub use instructions::{
     PROJECT_INSTRUCTIONS_FILE, ResolvedInstructions, personal_instructions_path,
 };
 pub use jobs::{ResolvedFetchJobs, ResolvedHostCommands, ResolvedJobs, ResolvedSessionDeny};
+pub use key_store::{
+    BackendKeyStore, KEY_NAME_MAX, KEYRING_SERVICE, KeyStore, KeyStoreError, MemoryKeyStore,
+    os_key_store, validate_key_name,
+};
 pub use limits::{
     BudgetLimit, ResolvedAnsweringLimits, ResolvedJobLimits, ResolvedLimits, ResolvedRunLimits,
 };
