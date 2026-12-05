@@ -72,7 +72,7 @@ session, and step details show what a command printed.
   lists what works there. A follow-up on a job that ran in place gives one
   clear message naming `--checkout`.
 - **The managed runtime helper** names the host it refuses (it supports arm64
-  macOS and arm64 Linux).
+  macOS and arm64 Linux), on every platform, before checking the project.
 - **The `web_fetch` approval** states the host, the byte limit and the time
   limit.
 - **Dependencies** updated, including tokio 1.54.1 and rmcp 3.12.0.

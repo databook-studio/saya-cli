@@ -203,6 +203,9 @@ mod tests;
 ))]
 #[path = "unsupported_npm_tests.rs"]
 mod unsupported_npm_tests;
+#[cfg(test)]
+#[path = "unsupported_order_tests.rs"]
+mod unsupported_order_tests;
 #[cfg(all(
     test,
     not(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux")))
