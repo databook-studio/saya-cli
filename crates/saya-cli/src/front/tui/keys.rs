@@ -102,6 +102,8 @@ pub(crate) enum Intent {
     ChangesPageDown,
     /// Close the changes pane.
     ChangesClose,
+    /// Switch the changes pane between the last turn and the whole session.
+    ChangesToggle,
     /// Close the key sheet.
     HelpClose,
     /// Scroll the key sheet's body up one row.

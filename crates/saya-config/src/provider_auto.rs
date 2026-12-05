@@ -14,6 +14,17 @@ use crate::{
     provenance::{Recorder, SettingSource},
 };
 
+/// The default model for a provider: the single table both the first-run key
+/// choice and the setup prompt read.
+pub const fn default_model(provider: AiProvider) -> &'static str {
+    match provider {
+        AiProvider::Ollama => "qwen2.5-coder:14b",
+        AiProvider::OpenaiCompatible | AiProvider::Openai => "gpt-4o-mini",
+        AiProvider::Anthropic => "claude-sonnet-4-5",
+        AiProvider::Gemini => "gemini-2.5-flash",
+    }
+}
+
 /// One provider key Saya knows, and the provider it means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProviderKey {
@@ -34,19 +45,19 @@ pub const KEYS: &[ProviderKey] = &[
     ProviderKey {
         env: "OPENAI_API_KEY",
         provider: AiProvider::Openai,
-        model: "gpt-4o-mini",
+        model: default_model(AiProvider::Openai),
         base_url: None,
     },
     ProviderKey {
         env: "ANTHROPIC_API_KEY",
         provider: AiProvider::Anthropic,
-        model: "claude-sonnet-4-5",
+        model: default_model(AiProvider::Anthropic),
         base_url: None,
     },
     ProviderKey {
         env: "GEMINI_API_KEY",
         provider: AiProvider::Gemini,
-        model: "gemini-2.5-flash",
+        model: default_model(AiProvider::Gemini),
         base_url: None,
     },
     ProviderKey {

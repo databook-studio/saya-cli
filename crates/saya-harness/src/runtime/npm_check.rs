@@ -19,6 +19,15 @@ use super::{
 const MAX_CHECK_TIME: Duration = Duration::from_secs(600);
 
 pub(super) async fn run(request: NpmCheckRequest<'_>) -> Result<NpmCheckOutcome, NpmRuntimeError> {
+    run_on(super::platform::current(), request).await
+}
+
+/// `host` is the platform verdict, injected so every host's order is testable.
+pub(super) async fn run_on(
+    host: Result<(), super::UnsupportedHost>,
+    request: NpmCheckRequest<'_>,
+) -> Result<NpmCheckOutcome, NpmRuntimeError> {
+    host.map_err(NpmRuntimeError::UnsupportedPlatform)?;
     validate_request(&request)?;
     let binding = npm_lock::bind_project_inputs(request.project)?;
     let registry = open_ready_registry(request.state_root)?;

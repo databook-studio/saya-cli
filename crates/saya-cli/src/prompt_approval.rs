@@ -1,6 +1,6 @@
 use crate::approval_facts::ApprovalFacts;
 use crate::grant_token::{TurnPrimary, grant_token, session_answers_line};
-use crate::interactive::session::permissions::{deny as session_deny, grants as session_grants};
+use crate::interactive::session::permissions::grants as session_grants;
 use crate::prompt_approval_metrics::wait_and_record;
 use saya_agent::{
     ApprovalChoice, ApprovalDecision, ApprovalPolicy, CancellationToken, SessionGrants,
@@ -186,16 +186,6 @@ pub(crate) fn terminal_choice(answer: &str, grant: Option<&str>) -> ApprovalChoi
 #[async_trait::async_trait]
 impl saya_agent::ApprovalDecider for TerminalApproval {
     async fn approve(&self, tool: &ToolDefinition, arguments: &serde_json::Value) -> bool {
-        // Deny first, at every program-named door: a denied name refuses
-        // (`false`) before grant lookup, before the prompt, before bypass —
-        // the loop then relays this decider's typed refusal (see
-        // `refusal_detail` below), and the executor's own deny check stays
-        // as the second door for any caller that executes without approving.
-        if session_deny::denied_call_program(&tool.name, arguments, &self.facts.denied_programs)
-            .is_some()
-        {
-            return false;
-        }
         let primary = self.primary.get();
         let grant = grant_token(&tool.name, arguments, primary.as_deref(), &self.facts);
         match self.policy.resolve(&tool.effect, grant.as_deref()) {
@@ -268,29 +258,11 @@ impl saya_agent::ApprovalDecider for TerminalApproval {
         if !self.can_prompt {
             return Some(false);
         }
-        if session_deny::denied_call_program(&tool.name, arguments, &self.facts.denied_programs)
-            .is_some()
-        {
-            return Some(false);
-        }
         let primary = self.primary.get();
         let grant = grant_token(&tool.name, arguments, primary.as_deref(), &self.facts);
         Some(matches!(
             self.policy.resolve(&tool.effect, grant.as_deref()),
             ApprovalDecision::Ask
         ))
-    }
-
-    fn refusal_detail(
-        &self,
-        tool: &ToolDefinition,
-        arguments: &serde_json::Value,
-    ) -> Option<String> {
-        // The loop reads this only after `approve` denied, so the same pure
-        // seam answers the wording: the typed refusal for a denied program,
-        // `None` for every denial this decider did not word (mode denials,
-        // the user's `n`), where the loop's generic denial stands.
-        session_deny::denied_call_program(&tool.name, arguments, &self.facts.denied_programs)
-            .map(|program| session_deny::denied_refusal(&program))
     }
 }

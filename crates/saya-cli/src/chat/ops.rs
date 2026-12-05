@@ -172,7 +172,7 @@ impl ChatOps {
             SlashCommand::Allow(tokens) => Op::Session(SessionOp::Allow(tokens.clone())),
             // One read-only view of the session's permissions, and the alias
             // that states the same read.
-            SlashCommand::Permissions(request) => Op::Read(ReadOp::Permissions(*request)),
+            SlashCommand::Permissions(request) => Op::Read(ReadOp::Permissions(request.clone())),
             // The one panel, and the two aliases that open one of its
             // sections: one operation, one set of facts, one rendering.
             // `/usage` is its own panel now, and its own read.

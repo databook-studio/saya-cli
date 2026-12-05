@@ -65,6 +65,10 @@ pub(crate) fn resolve_session_deny(
     Ok(ResolvedSessionDeny { programs })
 }
 
+const RETIRED_NOTE: &str = "[host_commands] is retired and has no effect: commands run through \
+    the `shell` tool. Narrow them with `--deny` or `[session_commands] deny`, and allow a program \
+    with `--allow command:<program>` or `/allow`; remove the section to silence this note.";
+
 /// Effective host-command defaults, resolved from `[host_commands]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedHostCommands {
@@ -72,6 +76,8 @@ pub struct ResolvedHostCommands {
     pub pass_env: Vec<String>,
     /// Per-call ceiling in seconds; a call may narrow it, never widen it.
     pub timeout_seconds: u64,
+    /// Whether the user layer stated a key under `[host_commands]`.
+    pub stated: bool,
 }
 
 impl Default for ResolvedHostCommands {
@@ -79,6 +85,16 @@ impl Default for ResolvedHostCommands {
         Self {
             pass_env: Vec::new(),
             timeout_seconds: HOST_COMMANDS_TIMEOUT_SECONDS,
+            stated: false,
         }
+    }
+}
+
+impl ResolvedHostCommands {
+    /// The one-line notice a stated `[host_commands]` earns, or `None`. The
+    /// section shaped the withdrawn `run_command` lane; it still parses so no
+    /// config breaks, and nothing reads it.
+    pub fn retired_note(&self) -> Option<&'static str> {
+        self.stated.then_some(RETIRED_NOTE)
     }
 }

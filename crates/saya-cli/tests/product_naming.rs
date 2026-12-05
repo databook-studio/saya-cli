@@ -41,7 +41,6 @@ fn scanned_paths(root: &Path) -> Vec<PathBuf> {
         root.join("README.md"),
         root.join("CHANGELOG.md"),
         root.join("RELEASING.md"),
-        root.join("HOST-COMMANDS-v1.md"),
     ];
     paths.retain(|path| path.exists());
     paths

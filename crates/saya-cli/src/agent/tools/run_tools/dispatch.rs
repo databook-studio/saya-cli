@@ -46,49 +46,9 @@ impl ToolExecutor for RunTools {
         if !self.admits(name) {
             return Err(ToolError::UnsupportedTool);
         }
-        // Deny first, at the program-named door: before grant lookup,
-        // before the approval prompt, before bypass's auto-allow. Deny is a
-        // structural refusal — it holds in every mode, bypass included.
-        if name == "run_command" {
-            let door = crate::interactive::session::permissions::deny::call_door(name);
-            if let Some(program) =
-                crate::interactive::session::permissions::deny::call_program(name, &arguments)
-                && self.deny.contains(&program)
-            {
-                // The deny journal line must not materialise unbounded argv
-                // either: validate the raw JSON first, then carry at most the
-                // admitted bound into the owned strings the journal redacts.
-                if let Some(serde_json::Value::Array(items)) = arguments.get("args") {
-                    validate_host_json_argv(items)?;
-                }
-                let argv: Vec<String> = arguments
-                    .get("args")
-                    .and_then(serde_json::Value::as_array)
-                    .map(|items| {
-                        items
-                            .iter()
-                            .filter_map(|item| item.as_str().map(str::to_owned))
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if let Some(journal) = self.journal.as_ref() {
-                    let _ = journal.command_denied(&program, &argv, door);
-                }
-                return Err(ToolError::Runner(
-                    crate::interactive::session::permissions::deny::denied_refusal(&program),
-                ));
-            }
-        }
         match name {
             "http_fetch" | "http_download" => match &self.fetch {
                 Some(fetch) => fetch.execute_with_context(name, arguments, context).await,
-                None => Err(ToolError::UnsupportedTool),
-            },
-            "run_command" => match &self.host {
-                Some(host) => {
-                    host.execute_with_journal(arguments, self.journal.as_deref())
-                        .await
-                }
                 None => Err(ToolError::UnsupportedTool),
             },
             // The session task list: whole-list replace against the shared

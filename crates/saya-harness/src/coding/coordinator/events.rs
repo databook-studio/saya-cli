@@ -371,10 +371,12 @@ fn stamped(event: AgentEvent, agent_id: &AgentId) -> Option<AgentEvent> {
         AgentEvent::ToolCompleted {
             name,
             summary,
+            output,
             caller: None,
         } => AgentEvent::ToolCompleted {
             name,
             summary,
+            output,
             caller: Some(caller),
         },
         AgentEvent::ToolDenied {

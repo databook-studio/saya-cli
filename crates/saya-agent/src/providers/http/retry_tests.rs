@@ -31,15 +31,14 @@ async fn scripted_server(
     let counter = Arc::clone(&seen);
     let statuses = statuses.to_vec();
     let handle = tokio::spawn(async move {
-        while let Ok((socket, _)) = listener.accept().await {
+        while let Ok((mut socket, _)) = listener.accept().await {
             let index = counter.fetch_add(1, Ordering::SeqCst);
             let status = statuses
                 .get(index)
                 .copied()
                 .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             let mut buf = [0_u8; 1024];
-            let _ = socket.readable().await;
-            let _ = socket.try_read(&mut buf);
+            let _ = tokio::io::AsyncReadExt::read(&mut socket, &mut buf).await;
             let response = format!(
                 "HTTP/1.1 {code} {reason}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                 code = status.as_u16(),

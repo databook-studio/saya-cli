@@ -15,8 +15,6 @@ use crate::{
     },
 };
 
-const DEFAULT_MODEL: &str = "qwen2.5-coder:14b";
-
 /// Default conversation byte budget: the 256 KiB the agent loop used before
 /// this setting existed (a user with no setting changes nothing).
 const DEFAULT_CONTEXT_BYTE_BUDGET: usize = 256 * 1024;
@@ -171,6 +169,9 @@ pub struct ResolvedConfig {
     /// The `[ui] notify_after_seconds` threshold: how long a turn must run
     /// before its end is worth a notification.
     pub ui_notify_after_seconds: u64,
+    /// The `[ui] update_check` switch: whether an interactive start-up may
+    /// check for a newer release.
+    pub ui_update_check: bool,
     pub memory: ResolvedMemory,
     /// The resolved `[instructions]` sources and their validated byte
     /// limits: which instruction files load and how many bytes of them may
@@ -211,6 +212,9 @@ pub struct ResolvedAi {
     /// Total deadline for one model request, including a stream that keeps
     /// delivering chunks.
     pub request_timeout_seconds: u64,
+    /// Longest the stream may go without a content-bearing event before the
+    /// request is cut as stalled and the turn retried.
+    pub stall_timeout_seconds: u64,
     /// Per-response output-token ceiling requested from the provider, or
     /// `None` when no layer stated one — the model's own default then applies.
     pub max_output_tokens: Option<u32>,
@@ -258,6 +262,7 @@ mod validation;
 
 pub use resolution::resolve;
 use validation::{
-    require_candidates, require_compaction_trigger_percent, require_context_byte_budget,
-    require_context_window_tokens, require_retry_delays,
+    DEFAULT_STALL_TIMEOUT_SECONDS, require_candidates, require_compaction_trigger_percent,
+    require_context_byte_budget, require_context_window_tokens, require_retry_delays,
+    require_stall_timeout,
 };

@@ -100,3 +100,19 @@ fn without_the_color_override_the_existing_policy_holds() {
     let origin = resolved.provenance.get("output.color").unwrap();
     assert_eq!(origin.source, SettingSource::Default);
 }
+
+/// The `[ui] update_check` switch is on by default and a file can turn it off.
+#[test]
+fn update_check_setting_resolves_with_its_documented_default() {
+    let defaults =
+        saya_config::resolve(saya_config::ResolutionInput::new(ConnectionsFile::default()))
+            .unwrap();
+    assert!(defaults.ui_update_check, "the check is on by default");
+
+    let config = ConfigFile::from_toml("[ui]\nupdate_check = false\n").unwrap();
+    let resolved = saya_config::resolve(
+        saya_config::ResolutionInput::new(ConnectionsFile::default()).with_user(config),
+    )
+    .unwrap();
+    assert!(!resolved.ui_update_check, "the switch turns the check off");
+}

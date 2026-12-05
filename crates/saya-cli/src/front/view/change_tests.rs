@@ -13,6 +13,7 @@ fn step(tool: &str, arguments: Value, state: StepState) -> Step {
         tool: tool.to_owned(),
         arguments,
         state,
+        output: None,
     }
 }
 

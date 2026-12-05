@@ -34,6 +34,7 @@ fn every_agent_event() -> Vec<AgentEvent> {
         AgentEvent::ToolCompleted {
             name: "read".to_owned(),
             summary: "ok".to_owned(),
+            output: None,
             caller: None,
         },
         AgentEvent::ToolDenied {

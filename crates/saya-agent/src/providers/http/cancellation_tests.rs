@@ -20,10 +20,9 @@ async fn cancelled_establishment_leaves_the_attempt_for_the_loop() {
     let accepted = Arc::new(AtomicBool::new(false));
     let opened = Arc::clone(&accepted);
     let server = tokio::spawn(async move {
-        if let Ok((socket, _)) = listener.accept().await {
+        if let Ok((mut socket, _)) = listener.accept().await {
             let mut buffer = [0_u8; 1024];
-            let _ = socket.readable().await;
-            let _ = socket.try_read(&mut buffer);
+            let _ = tokio::io::AsyncReadExt::read(&mut socket, &mut buffer).await;
             opened.store(true, Ordering::SeqCst);
             // Hold the response open until the test aborts this task.
             tokio::time::sleep(Duration::from_secs(60)).await;

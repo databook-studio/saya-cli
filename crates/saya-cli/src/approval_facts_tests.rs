@@ -108,15 +108,3 @@ mod property;
 
 #[path = "approval_facts_tests/host_scope.rs"]
 mod host_scope;
-
-// --- The session grant says what it covers ----------------------------------
-
-/// The facts behind a host-route `run_command` ask: the same session bundle
-/// with the route composed over the fixed root.
-fn host_facts() -> ApprovalFacts {
-    ApprovalFacts {
-        host: Some(crate::approval_facts::HostFacts::for_tests()),
-        workspace_root: Some(PathBuf::from(WORKSPACE_ROOT)),
-        ..session_facts()
-    }
-}

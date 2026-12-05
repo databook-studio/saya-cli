@@ -68,7 +68,7 @@ fn command_help_session(name: &str) -> Option<&'static str> {
         "workspace" => Some(
             "workspace — deprecated alias of /status, removed in the next release: it opens the \
              panel's Workspace section — the session's bound workspace root, the one tree every \
-             file tool and run_command child is contained to, and whether the host lane composed. \
+             file tool is contained to, and whether the host lane composed. \
              Unbound means the write-shaped tools are hidden and workspace reads refuse. \
              Example: /workspace",
         ),

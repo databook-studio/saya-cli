@@ -55,6 +55,9 @@ pub(crate) struct Facts {
     pub(crate) database: Option<String>,
     /// How many turns the record settled.
     pub(crate) turns: usize,
+    /// The folder the session was started in, already shortened by
+    /// [`crate::commands::saved_sessions::folder::folder_label`].
+    pub(crate) folder: Option<String>,
 }
 
 /// One row of the picker: the facts an operator chooses by, and what resuming
@@ -66,6 +69,9 @@ pub(crate) struct SessionRow {
     pub(crate) title: String,
     pub(crate) database: Option<String>,
     pub(crate) turns: usize,
+    /// The folder, shortened by the one formatter the CLI listing shares; empty
+    /// when the record pinned none.
+    pub(crate) folder: String,
     /// How long ago the record was written, in the words the listing uses.
     pub(crate) age: String,
     pub(crate) state: State,
@@ -89,6 +95,7 @@ impl SessionRow {
             title: facts.title,
             database: facts.database,
             turns: facts.turns,
+            folder: facts.folder.unwrap_or_default(),
             age: relative_time(now_ms.saturating_sub(stored.modified_unix_ms)),
             state,
             read_only: state.read_only(),

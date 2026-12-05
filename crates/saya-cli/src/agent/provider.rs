@@ -15,6 +15,7 @@ pub(crate) fn build(
         .with_request_timeout(std::time::Duration::from_secs(
             config.request_timeout_seconds,
         ))
+        .with_stall_timeout(std::time::Duration::from_secs(config.stall_timeout_seconds))?
         .with_max_output_tokens(config.max_output_tokens)
         .with_reasoning_effort(config.reasoning_effort.and_then(effort_for))
         .with_app_attribution(config.app_attribution)
@@ -131,5 +132,37 @@ mod tests {
                 Duration::from_millis(30000),
             ]
         );
+    }
+
+    /// The stall window a provider built from `[ai]` config hands the loop.
+    fn stall_for(config: &str) -> Duration {
+        let input = ResolutionInput::new(ConnectionsFile::default())
+            .with_user(ConfigFile::from_toml(config).unwrap());
+        let ai = saya_config::resolve(input).unwrap().ai;
+        build(&ai, &MapSecretResolver::new(Vec::new()))
+            .unwrap()
+            .stall_timeout()
+    }
+
+    #[test]
+    fn the_configured_stall_window_reaches_the_built_provider() {
+        assert_eq!(
+            stall_for("[ai]\nprovider = \"ollama\"\nstall_timeout_seconds = 300\n"),
+            Duration::from_secs(300)
+        );
+        assert_eq!(
+            stall_for("[ai]\nprovider = \"ollama\"\n"),
+            saya_agent::ProviderSettings::new("m", None).stall_timeout,
+            "unset keeps the provider's own default"
+        );
+        for edge in [30, 600] {
+            assert_eq!(
+                stall_for(&format!(
+                    "[ai]\nprovider = \"ollama\"\nstall_timeout_seconds = {edge}\n"
+                )),
+                Duration::from_secs(edge),
+                "the config bound is the provider bound"
+            );
+        }
     }
 }

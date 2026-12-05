@@ -7,7 +7,6 @@
 use crate::interactive::session::permissions::activation::{
     HOST_LANE_FACT, bypass_line, denied_segment,
 };
-use crate::interactive::session::permissions::deny as session_deny;
 
 /// The bypass activation line states the route when composed: host commands
 /// run unsandboxed — as the user, their network, their filesystem.
@@ -63,40 +62,6 @@ fn bypass_allows_every_host_ask_and_structural_refusals_still_refuse() {
         ApprovalDecision::Allow,
         "bypass allows every host ask without a grant"
     );
-    // Path-shaped names refuse at the executor's own shape rule.
-    assert!(
-        saya_harness::host::HostCommand::new("bin/npm", Vec::<String>::new()).is_err(),
-        "a path-shaped name refuses"
-    );
-    // A name not on the passed PATH refuses naming the PATH searched.
-    let config = saya_harness::host::HostConfig::new(
-        "/nonexistent-path-for-h3-red",
-        std::path::PathBuf::from("/tmp"),
-        std::time::Duration::from_secs(600),
-    )
-    .expect("the config builds");
-    assert!(
-        config.resolve("npm").is_err(),
-        "a name not on the passed PATH refuses"
-    );
-    // Timeout 0 and over-ceiling refuse.
-    assert!(config.narrow_timeout(0).is_err(), "timeout 0 refuses");
-    assert!(
-        config.narrow_timeout(3600).is_err(),
-        "a timeout over the ceiling refuses"
-    );
-    // A denied name refuses before bypass's auto-allow (the decider-level
-    // deny refusal carrying its typed wording to the model).
-    let denied = session_deny::denied_call_program(
-        "run_command",
-        &serde_json::json!({"program": "curl"}),
-        &["curl".to_owned()],
-    );
-    assert_eq!(
-        denied.as_deref(),
-        Some("curl"),
-        "a denied name refuses under bypass"
-    );
     // With the host route off, the composition gate refuses: the `/allow`
     // composition refusal names the workspace-root fact.
     let refusal = crate::interactive::allow_refusal::composition_refusal(
@@ -117,42 +82,6 @@ fn bypass_allows_every_host_ask_and_structural_refusals_still_refuse() {
             .contains("--host-commands"),
         "no deleted flag in the refusal: {refusal:?}"
     );
-}
-
-/// Property 6 — a denied name still refuses under ask and under bypass:
-/// the decider-level deny fires before the grant lookup, the prompt, and
-/// bypass's auto-allow. Kept beside the structural suite (reason: deny is
-/// the route-blind door this module must not touch).
-#[test]
-fn a_denied_name_still_refuses_under_ask_and_bypass() {
-    use saya_agent::{ApprovalDecision, ApprovalPolicy, SessionPolicy};
-    for mode in [ApprovalPolicy::Ask, ApprovalPolicy::Bypass] {
-        let denied = session_deny::denied_call_program(
-            "run_command",
-            &serde_json::json!({"program": "curl"}),
-            &["curl".to_owned()],
-        );
-        assert_eq!(
-            denied.as_deref(),
-            Some("curl"),
-            "a denied name refuses under {mode:?}"
-        );
-        let policy = SessionPolicy::new(mode);
-        let gate = session_deny::SessionDeny::from_names(vec!["curl".to_owned()])
-            .expect("a bare name builds");
-        assert!(
-            gate.contains("curl"),
-            "the deny gate fires before {mode:?}'s own decision"
-        );
-        let _ = policy;
-    }
-    let open = session_deny::denied_call_program(
-        "run_command",
-        &serde_json::json!({"program": "make"}),
-        &["curl".to_owned()],
-    );
-    assert!(open.is_none(), "a name outside the list is not refused");
-    let _ = ApprovalDecision::Ask;
 }
 
 /// Property 7 — runs still refuse `command:` permanently: policy, not

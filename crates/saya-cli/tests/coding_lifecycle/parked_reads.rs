@@ -23,15 +23,21 @@ use std::time::{Duration, Instant};
 const RUN: Duration = Duration::from_secs(60);
 
 /// How long one owner read may wait before it is a read waiting on a parked
-/// owner's connection. A free store answers a job row in microseconds; the
-/// pool's own acquisition timeout is five seconds, which is what turns one such
-/// wait into an unavailable store for the surface that made it.
-const READ_CEILING: Duration = Duration::from_millis(50);
+/// owner's connection. A read stuck behind the parked run waits out the pool's
+/// acquisition timeout (five seconds) and then fails, so the ceiling sits at
+/// half of it: far above any scheduling delay a loaded machine adds to a read
+/// that takes microseconds on a free store, and below the wait the defect
+/// causes, which no load can shorten.
+const READ_CEILING: Duration = Duration::from_millis(2500);
 
 /// How long the case samples parked instants. The scripted provider holds the
 /// final answer, and the fixture's own request timeout ends that hold after five
 /// seconds: the sampling stays inside the wait it is about.
 const SAMPLE: Duration = Duration::from_secs(3);
+
+/// How far a loaded machine may stretch the sampling to reach `MIN_PARKS`: still
+/// inside the fixture's five-second hold on the final answer.
+const SAMPLE_CAP: Duration = Duration::from_millis(4500);
 
 /// The fewest parked instants a reading is worth anything at. A machine fast
 /// enough to sample fewer has not sampled the wait.
@@ -76,7 +82,7 @@ async fn an_owner_read_never_waits_on_a_parked_runs_store_connection() {
     }
     let started = Instant::now();
     let mut parks = 0;
-    while started.elapsed() < SAMPLE {
+    while started.elapsed() < SAMPLE || (parks < MIN_PARKS && started.elapsed() < SAMPLE_CAP) {
         // One poll of the owner, then the read: from here the owner is parked
         // exactly as a surface showing something else leaves it.
         let _ = tokio::time::timeout(Duration::ZERO, &mut run).await;

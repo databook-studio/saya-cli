@@ -146,6 +146,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
                 timeout_seconds: 60,
                 idle_timeout_seconds: 90,
                 request_timeout_seconds: 180,
+                stall_timeout_seconds: 120,
                 max_output_tokens: None,
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
@@ -165,6 +166,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
             ui_theme: ThemeChoice::Auto,
             ui_notifications: true,
             ui_notify_after_seconds: 30,
+            ui_update_check: true,
             memory: ResolvedMemory {
                 mode: MemoryMode::Off,
                 max_contracts: 5,

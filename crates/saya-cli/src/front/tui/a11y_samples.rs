@@ -127,6 +127,7 @@ fn session(id: &str, title: &str, state: SessionState) -> SessionRow {
         title: title.to_owned(),
         database: Some(String::from("demo")),
         turns: 3,
+        folder: String::new(),
         age: String::from("2h"),
         state,
         read_only: state.read_only(),
@@ -193,6 +194,7 @@ pub(crate) fn conversation() -> TurnView {
             state: StepState::Done {
                 summary: String::from("1 row"),
             },
+            output: None,
         }],
         ended: true,
         folded: false,

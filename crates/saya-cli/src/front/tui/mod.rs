@@ -145,22 +145,6 @@ pub(crate) use update::update;
 pub(crate) mod changes_fixture;
 
 #[cfg(test)]
-#[path = "run_draw_changes_tests.rs"]
-mod run_draw_changes_tests;
-
-#[cfg(test)]
-#[path = "run_draw_changes_bounds_tests.rs"]
-mod run_draw_changes_bounds_tests;
-
-#[cfg(test)]
-#[path = "update_changes_tests.rs"]
-mod update_changes_tests;
-
-#[cfg(test)]
-#[path = "cards_keys_tests.rs"]
-mod cards_keys_tests;
-
-#[cfg(test)]
 #[path = "a11y_fixture.rs"]
 pub(crate) mod a11y_fixture;
 
@@ -169,93 +153,16 @@ pub(crate) mod a11y_fixture;
 mod a11y_samples;
 
 #[cfg(test)]
-#[path = "a11y_tests.rs"]
-mod a11y_tests;
-
-#[cfg(test)]
 #[path = "update_fixture.rs"]
 mod update_fixture;
-
-#[cfg(test)]
-#[path = "update_tests.rs"]
-mod update_tests;
-
-// The `@` list: what typing a mention offers, and the keys that choose from it.
-#[cfg(test)]
-#[path = "mention_keys_tests.rs"]
-mod mention_keys_tests;
 
 #[cfg(test)]
 #[path = "focus_fixture.rs"]
 mod focus_fixture;
 
 #[cfg(test)]
-#[path = "focus_tests.rs"]
-mod focus_tests;
-
-#[cfg(test)]
-#[path = "update_mode_tests.rs"]
-mod update_mode_tests;
-
-#[cfg(test)]
-#[path = "update_palette_tests.rs"]
-mod update_palette_tests;
-
-#[cfg(test)]
-#[path = "update_help_tests.rs"]
-mod update_help_tests;
-
-#[cfg(test)]
-#[path = "update_card_pane_tests.rs"]
-mod update_card_pane_tests;
-
-#[cfg(test)]
-#[path = "update_cycle_tests.rs"]
-mod update_cycle_tests;
-
-#[cfg(test)]
-#[path = "update_seat_tests.rs"]
-mod update_seat_tests;
-
-#[cfg(test)]
-#[path = "run_draw_seat_tests.rs"]
-mod run_draw_seat_tests;
-
-#[cfg(test)]
-#[path = "history_echo_tests.rs"]
-mod history_echo_tests;
-
-#[cfg(test)]
-#[path = "history_tests.rs"]
-mod history_tests;
-
-#[cfg(test)]
-#[path = "reload_tests.rs"]
-mod reload_tests;
-
-#[cfg(test)]
 #[path = "jobs_fixture.rs"]
 mod jobs_fixture;
-
-#[cfg(test)]
-#[path = "jobs_tests.rs"]
-mod jobs_tests;
-
-#[cfg(test)]
-#[path = "jobs_run_tests.rs"]
-mod jobs_run_tests;
-
-#[cfg(test)]
-#[path = "jobs_desk_tests.rs"]
-mod jobs_desk_tests;
-
-#[cfg(test)]
-#[path = "jobs_open_tests.rs"]
-mod jobs_open_tests;
-
-#[cfg(test)]
-#[path = "jobs_unbound_tests.rs"]
-mod jobs_unbound_tests;
 
 #[cfg(test)]
 #[path = "run_fixture.rs"]
@@ -266,78 +173,12 @@ pub(crate) mod run_fixture;
 pub(crate) mod run_fixture_port;
 
 #[cfg(test)]
-#[path = "run_tests.rs"]
-mod run_tests;
-
-#[cfg(test)]
-#[path = "run_mode_tests.rs"]
-mod run_mode_tests;
-
-#[cfg(test)]
-#[path = "run_draw_calm_tests.rs"]
-mod run_draw_calm_tests;
-
-#[cfg(test)]
-#[path = "run_draw_tests.rs"]
-mod run_draw_tests;
-
-#[cfg(test)]
-#[path = "status_restate_tests.rs"]
-mod status_restate_tests;
-
-#[cfg(test)]
-#[path = "run_draw_card_tests.rs"]
-mod run_draw_card_tests;
-
-#[cfg(test)]
-#[path = "update_bell_tests.rs"]
-mod update_bell_tests;
-
-#[cfg(test)]
-#[path = "update_edit_tests.rs"]
-mod update_edit_tests;
-
-#[cfg(test)]
-#[path = "run_notify_tests.rs"]
-mod run_notify_tests;
-
-#[cfg(all(test, unix))]
-#[path = "surface_rewind_tests.rs"]
-mod surface_rewind_tests;
-
-#[cfg(test)]
-#[path = "run_input_tests.rs"]
-mod run_input_tests;
-
-#[cfg(test)]
-#[path = "run_front_tests.rs"]
-mod run_front_tests;
-
-#[cfg(test)]
 #[path = "direct_fixture.rs"]
 mod direct_fixture;
 
 #[cfg(test)]
-#[path = "direct_paint_tests.rs"]
-mod direct_paint_tests;
-
-#[cfg(test)]
 #[path = "direct_tests.rs"]
 mod direct_tests;
-
-#[cfg(test)]
-#[path = "direct_trust_tests.rs"]
-mod direct_trust_tests;
-
-#[cfg(test)]
-#[path = "direct_export_tests.rs"]
-mod direct_export_tests;
-
-// The `/setup` close the old surface rendered onto its app block by block: the
-// meaning survives here, pinned against this surface's own landing.
-#[cfg(test)]
-#[path = "setup_tests.rs"]
-mod setup_tests;
 
 // The surface's command table, and the catalogue guard that says every command
 // the palette offers is answered here.
@@ -351,14 +192,6 @@ pub(crate) mod line_surface;
 
 // `/resume` on the same line: the record opened in place of the session's own.
 pub(crate) mod line_resume;
-
-#[cfg(test)]
-#[path = "ops_tests.rs"]
-mod ops_tests;
-
-#[cfg(test)]
-#[path = "ops_catalog_tests.rs"]
-mod ops_catalog_tests;
 
 // The surface's run, driven by a scripted provider: what a command does to the
 // conversation the live run replays.
@@ -378,16 +211,5 @@ pub(crate) mod surface_fixture_launch;
 #[cfg(all(test, unix))]
 #[path = "surface_fixture_resume.rs"]
 pub(crate) mod surface_fixture_resume;
-
-#[cfg(all(test, unix))]
-#[path = "surface_tests.rs"]
-mod surface_tests;
-
-// The saved-session picker and `/resume` on the live run.
-#[cfg(all(test, unix))]
-#[path = "surface_resume_tests.rs"]
-mod surface_resume_tests;
-
 #[cfg(test)]
-#[path = "update_sessions_tests.rs"]
-mod update_sessions_tests;
+mod tests;

@@ -99,6 +99,7 @@ pub(crate) mod trust;
 mod turn;
 mod turn_activity;
 mod turn_focus;
+mod turn_output;
 mod turn_rows;
 
 // This `pub(crate)` surface is the pane layer's boundary: the runtime and the
@@ -346,6 +347,10 @@ mod transcript_steps_fixture;
 #[cfg(test)]
 #[path = "transcript_detail_tests.rs"]
 mod transcript_detail_tests;
+
+#[cfg(test)]
+#[path = "transcript_output_tests.rs"]
+mod transcript_output_tests;
 
 #[cfg(test)]
 #[path = "detail_hint_tests.rs"]

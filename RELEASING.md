@@ -3,8 +3,8 @@
 SAYA CLI is distributed through several channels, all fed by one tag-triggered
 pipeline:
 
-- **GitHub Releases** — prebuilt archives for Linux x86_64, Linux arm64,
-  macOS arm64, macOS
+- **GitHub Releases** — prebuilt archives for Linux x86_64, Linux arm64
+  (glibc), Linux x86_64 and arm64 (static musl), macOS arm64, macOS
   x86_64, and Windows x86_64, each with a SHA-256 sidecar plus a `SHA256SUMS`
   manifest.
 - **crates.io** — `cargo install saya-cli` (from source) and
@@ -24,10 +24,12 @@ pipeline:
 Pushing a `vX.Y.Z` tag runs `.github/workflows/release-candidate.yml`, whose jobs
 run in order:
 
-1. **build** — a matrix over Linux x86_64 / Linux arm64 / macOS-arm64 / macOS-x86_64 / Windows builds
+1. **build** — a matrix over Linux x86_64 / Linux arm64 / Linux musl x86_64 / Linux musl arm64 / macOS-arm64 / macOS-x86_64 / Windows builds
    `saya` in release mode (Linux arm64 builds natively on `ubuntu-24.04-arm`;
    macOS x86_64 is cross-compiled on the Apple Silicon
-   runner — GitHub's Intel runners are scarce), smoke-tests the native binaries,
+   runner — GitHub's Intel runners are scarce; the musl builds use the
+   `musl-tools` C toolchain on the matching Linux runner and are run inside an
+   Alpine container by `scripts/smoke-musl-alpine.sh`), smoke-tests the native binaries,
    and packages an archive + `.sha256`. Tests and Clippy are **not** re-run here;
    the branch ruleset already gates `main` on the full suite.
 2. **checksums** — verifies every sidecar and aggregates one `SHA256SUMS`.
@@ -149,8 +151,34 @@ any channel. (crates.io / Homebrew jobs only run on real `v*` tags.)
   `CARGO_REGISTRY_TOKEN` in CI. `DRY_RUN=1` to verify only.
 - `scripts/update-homebrew-formula.sh X.Y.Z` — regenerate and push the tap
   formula from the release's `SHA256SUMS`. `DRY_RUN=1` to preview the diff.
+- `scripts/generate-package-manifests.sh X.Y.Z [OUT_DIR]` — write the winget and
+  scoop manifests from the release's `SHA256SUMS` (`SAYA_SUMS_FILE=<f>` for a
+  local copy). Nothing is submitted; see "Windows package managers" below.
+- `SAYA_TARGET=<triple> scripts/package.sh` — package another target (for
+  example `x86_64-unknown-linux-musl`) once its rustup target and C toolchain
+  are installed.
 - `scripts/check-homebrew-tap.sh X.Y.Z` — verify the public tap serves `X.Y.Z`;
   needs no token. `SAYA_TAP_FORMULA_FILE=<f>` to check a local formula.
+
+### Windows package managers (manual step)
+
+After the GitHub Release is published, generate the manifests and submit them
+yourself — the release pipeline never opens a pull request elsewhere:
+
+```bash
+scripts/generate-package-manifests.sh X.Y.Z
+```
+
+- **winget** — copy `dist/package-manifests/winget/manifests/d/DatabookStudio/Saya/X.Y.Z/`
+  into a fork of `microsoft/winget-pkgs` under the same path, validate with
+  `winget validate --manifest <dir>`, and open a pull request.
+- **scoop** — commit `dist/package-manifests/scoop/saya.json` as
+  `bucket/saya.json` in the scoop bucket (the manifest carries `checkver` and
+  `autoupdate`, so a bucket's automatic updater can follow later releases).
+
+The glibc floor in `scripts/install.sh` (`GLIBC_MIN`) is the glibc of the Linux
+runner image that builds the glibc archive; raise it when `ubuntu-latest` moves
+to a newer image.
 
 ### Recovering a partial publish
 

@@ -138,11 +138,10 @@ async fn a_program_the_list_does_not_name_still_runs_under_bypass() {
     }
 }
 
-/// 4. The launch's statement is still journaled as the deny list, and
-///    `run_command`'s deny path is unchanged by the conversion: the rule set
-///    gains the program, the door check still reads the list itself.
+/// 4. The launch's statement is still journaled as the deny list, and the
+///    conversion gains the program as one deny rule.
 #[test]
-fn the_deny_list_still_journals_and_still_refuses_run_command() {
+fn the_deny_list_still_journals_and_converts_to_a_shell_rule() {
     let deny = SessionDeny::from_names(["curl".to_owned()]).expect("a bare name builds");
     let rules = deny::shell_rules(&CommandRules::default(), &deny).expect("the list converts");
     assert_eq!(
@@ -154,16 +153,8 @@ fn the_deny_list_still_journals_and_still_refuses_run_command() {
         vec!["curl"],
         "the program is one deny rule in the trusted set"
     );
-    let run = json!({ "program": "curl", "args": ["-s"] });
-    assert_eq!(
-        deny::denied_call_program("run_command", &run, &deny.programs()),
-        Some("curl".to_owned()),
-        "run_command's own deny path reads the list as before"
-    );
-    let dir = std::path::Path::new("target").join(format!("tmp-deny-shell-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("the state directory creates");
-    let journal = saya_store::SessionJournal::open(&dir);
+    let scratch = tempfile::tempdir().expect("the state directory creates");
+    let journal = saya_store::SessionJournal::open(scratch.path());
     journal
         .deny_list(&deny.programs())
         .expect("the start event journals");
@@ -174,5 +165,4 @@ fn the_deny_list_still_journals_and_still_refuses_run_command() {
         }],
         "the launch still journals `session-deny-list` once, unchanged"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -63,12 +63,16 @@ pub use model::{
     HostCommandsFile, JobFile, JobLimitsFile, JobRootMode, JobsFile, MAX_CONFIG_FILE_BYTES,
     SessionCommandsFile, ToolsFile,
 };
+pub use permissions::saved::{
+    AlwaysRefusal, LoadedRules, MAX_COMMANDS, MAX_SAVED_RULES, SavedRule, SavedRulesError,
+    SavedRulesStore, always_allow_prefixes, is_offerable_prefix,
+};
 pub use permissions::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
     PermissionsFile, ReadOnlySet, ResolvedPermissions, decide, named_paths,
 };
 pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facing_keys};
-pub use provider_auto::{ProviderKey, key_for_env, provider_keys_in_env};
+pub use provider_auto::{KEYS, ProviderKey, default_model, key_for_env, provider_keys_in_env};
 pub use resolve::{ResolvedAi, ResolvedConfig, resolve};
 pub use saya_types::{CodingBudgetMode, SecretRef};
 pub use secret::{MapSecretResolver, ResolvedSecret, SecretResolver};

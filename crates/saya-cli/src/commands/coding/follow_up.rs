@@ -28,6 +28,10 @@ impl NativeCodingJob {
         self: &Arc<Self>,
         request: ChildFollowUpRequest,
     ) -> Result<ChildFollowUpStarted, CodingError> {
+        // One refusal for every adapter: they all reach a follow-up here.
+        if self.application.is_in_place() {
+            return Err(CodingError::FollowUpNeedsCheckout);
+        }
         let _operation = self.operation.try_lock().map_err(|_| CodingError::Busy)?;
         if self.active.lock().await.is_some() {
             return Err(CodingError::Busy);

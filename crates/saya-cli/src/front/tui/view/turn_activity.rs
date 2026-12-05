@@ -15,6 +15,7 @@ use std::time::Duration;
 use ratatui::text::{Line, Span};
 
 use super::transcript::TranscriptFacts;
+use super::turn_output;
 use super::turn_rows::{GUTTER, STEP_INDENT, clip_words, mark_wrapped_at, marked, plain, wrapped};
 use crate::front::tui::theme::{Glyph, Token, glyph, spinner, style};
 use crate::front::view::{Activity, Step, StepState, elapsed_text, folded_summary, step_fact};
@@ -163,6 +164,9 @@ fn full_rows(step: &Step, facts: &TranscriptFacts, content: usize) -> Vec<Line<'
     );
     if let Some(outcome) = outcome(step) {
         out.extend(outcome_rows(outcome, facts, content));
+    }
+    if let Some(output) = step.output.as_deref() {
+        out.extend(turn_output::rows(output, OUTCOME_INDENT, facts, content));
     }
     out
 }

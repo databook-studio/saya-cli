@@ -4,7 +4,7 @@
 //! key's value is never asked for, echoed, or stored; only its presence is
 //! reported.
 
-use saya_config::AiProvider;
+use saya_config::{AiProvider, default_model};
 
 use super::draft::ProviderDraft;
 use super::prompt::{Cancel, Prompter, env_field, text_field};
@@ -19,44 +19,31 @@ enum ProviderAsk {
     Compatible,
 }
 
-const PROVIDER_CHOICES: [(AiProvider, &str, ProviderAsk); 5] = [
+const PROVIDER_CHOICES: [(AiProvider, ProviderAsk); 5] = [
     (
         AiProvider::Ollama,
-        "qwen2.5-coder:14b",
         ProviderAsk::Local("http://localhost:11434"),
     ),
-    (
-        AiProvider::Openai,
-        "gpt-4o-mini",
-        ProviderAsk::Cloud("OPENAI_API_KEY"),
-    ),
-    (
-        AiProvider::OpenaiCompatible,
-        "gpt-4o-mini",
-        ProviderAsk::Compatible,
-    ),
+    (AiProvider::Openai, ProviderAsk::Cloud("OPENAI_API_KEY")),
+    (AiProvider::OpenaiCompatible, ProviderAsk::Compatible),
     (
         AiProvider::Anthropic,
-        "claude-sonnet-4-5",
         ProviderAsk::Cloud("ANTHROPIC_API_KEY"),
     ),
-    (
-        AiProvider::Gemini,
-        "gemini-2.5-flash",
-        ProviderAsk::Cloud("GEMINI_API_KEY"),
-    ),
+    (AiProvider::Gemini, ProviderAsk::Cloud("GEMINI_API_KEY")),
 ];
 
 pub(crate) fn collect_provider(
     prompter: &mut Prompter<'_>,
 ) -> Result<Option<ProviderDraft>, Cancel> {
-    let mut names: Vec<&str> = PROVIDER_CHOICES.iter().map(|(p, ..)| p.as_str()).collect();
+    let mut names: Vec<&str> = PROVIDER_CHOICES.iter().map(|(p, _)| p.as_str()).collect();
     names.push("skip");
     let choice = prompter.menu("Choose an AI provider:", &names, Some(0))?;
     if choice == PROVIDER_CHOICES.len() {
         return Ok(None); // skip
     }
-    let (provider, default_model, ask) = PROVIDER_CHOICES[choice];
+    let (provider, ask) = PROVIDER_CHOICES[choice];
+    let default_model = default_model(provider);
     let model = prompter.ask(&format!("Model [{default_model}]: "), |line| {
         text_field(line, Some(default_model))
     })?;

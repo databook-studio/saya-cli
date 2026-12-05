@@ -51,6 +51,7 @@ pub(crate) fn merge(
     apply!(ai.timeout_seconds);
     apply!(ai.idle_timeout_seconds);
     apply!(ai.request_timeout_seconds);
+    apply!(ai.stall_timeout_seconds);
     apply!(ai.max_output_tokens);
     apply!(ai.reasoning_effort);
     apply!(ai.app_attribution);
@@ -96,6 +97,7 @@ pub(crate) fn merge(
     apply!(ui.theme);
     apply!(ui.notifications);
     apply!(ui.notify_after_seconds);
+    apply!(ui.update_check);
     apply!(memory.mode);
     apply!(memory.max_contracts);
     apply!(memory.max_claims_per_contract);

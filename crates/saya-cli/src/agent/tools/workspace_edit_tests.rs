@@ -188,6 +188,8 @@ fn request() -> AgentRequest {
 
 include!("workspace_edit_tests/anchor_matching.rs");
 
+include!("workspace_edit_tests/crlf_anchor.rs");
+
 include!("workspace_edit_tests/digest_preconditions.rs");
 
 include!("workspace_edit_tests/read_witness.rs");

@@ -33,6 +33,17 @@ pub(super) fn completed(tool: &str, summary: &str) -> ChatEvent {
     ChatEvent::Agent(AgentEvent::ToolCompleted {
         name: tool.to_owned(),
         summary: summary.to_owned(),
+        output: None,
+        caller: None,
+    })
+}
+
+/// The outcome of the call made just before, with what it printed.
+pub(super) fn completed_with_output(tool: &str, summary: &str, output: &str) -> ChatEvent {
+    ChatEvent::Agent(AgentEvent::ToolCompleted {
+        name: tool.to_owned(),
+        summary: summary.to_owned(),
+        output: Some(output.to_owned()),
         caller: None,
     })
 }

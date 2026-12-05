@@ -107,19 +107,22 @@ impl DatabaseTools {
                 current_digest,
             });
         }
-        // The digest the commit re-verifies: the current state when the
-        // stale digest was re-anchored, the model's own observation
-        // otherwise.
+        // The digest the commit re-verifies: the current state when
+        // re-anchored, the model's own observation otherwise.
         let observed_digest = if rebased {
             current_digest.clone()
         } else {
             expected_digest.to_owned()
         };
-
         let mut replacements = Vec::with_capacity(edits.len());
         let mut bytes_replaced = 0usize;
         let mut bytes_written = 0usize;
-        for (old_text, new_text) in edits {
+        // Each entry resolves as a single replace does (as written or CRLF).
+        let resolved: Vec<_> = edits
+            .iter()
+            .map(|(o, n)| super::line_ending::resolve(current, o, n))
+            .collect();
+        for (old_text, new_text) in &resolved {
             let matches = find_overlapping_matches(current, old_text);
             if matches.is_empty() {
                 return Err(ToolError::WorkspaceEditNoMatch {

@@ -67,6 +67,12 @@ pub(crate) const ANSWER_CONTRACT: &str = "Answer the question exactly as asked. 
     - Keep every row tied at a cut-off; never drop a tie to fit a limit.\n\
     - When a period is named, enumerate that whole period, not only the rows that happen to appear in the data.";
 
+/// The one line stated when more than one connection is open: a call that
+/// omits `connection` runs on the primary one, so the model must name it, and
+/// ask when the question does not say. Never stated with one connection.
+pub(crate) const MULTI_CONNECTION_LINE: &str = "Several databases are connected: name the connection in every database tool \
+    call, and ask the user which one when the question does not say.";
+
 /// The connections a database prompt is rendered from, owned by the caller.
 ///
 /// The plugin holds one across a run, so the section it states is composed from
@@ -185,7 +191,10 @@ impl ChatPrompt {
         {
             sections.push(memory.to_string());
         }
-        let lines = self.facts.session_lines();
+        let mut lines = self.facts.session_lines();
+        if lines.len() > 1 {
+            lines.push(MULTI_CONNECTION_LINE.to_string());
+        }
         if !lines.is_empty() {
             sections.push(lines.join("\n"));
         }

@@ -34,6 +34,12 @@ jobs:
             platform: linux-x86_64
           - os: ubuntu-24.04-arm # native ARM64 -> aarch64-unknown-linux-gnu
             platform: linux-arm64
+          - os: ubuntu-latest # static musl build for minimal and older distributions
+            platform: linux-musl-x86_64
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm # native ARM64 runner, musl target
+            platform: linux-musl-arm64
+            target: aarch64-unknown-linux-musl
           - os: macos-latest # Apple Silicon -> aarch64-apple-darwin
             platform: macos-arm64
           - os: macos-latest # cross-compiled on Apple Silicon -> x86_64-apple-darwin
@@ -53,6 +59,14 @@ jobs:
       - name: Check formatting
         shell: bash
         run: cargo fmt --check
+      - name: Install the musl C toolchain
+        # rusqlite (bundled SQLite) and ring compile C code; the Rust musl
+        # target ships its own libc, musl-gcc supplies the matching headers.
+        if: endsWith(matrix.target, '-linux-musl')
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
       - name: Build release binary
         shell: bash
         run: |
@@ -60,6 +74,9 @@ jobs:
           source scripts/release-build-env.sh
           configure_saya_release_build_env "$GITHUB_WORKSPACE"
           if [ -n "${{ matrix.target }}" ]; then
+            case "${{ matrix.target }}" in
+              *-linux-musl) export "CC_$(echo "${{ matrix.target }}" | tr - _)=musl-gcc" ;;
+            esac
             rustup target add "${{ matrix.target }}"
             cargo build --release --locked -p saya-cli --target "${{ matrix.target }}"
           else
@@ -90,6 +107,11 @@ jobs:
             echo "config doctor exited $rc; expected 0 (configured) or 3 (nothing configured)" >&2
             exit 1
           fi
+      - name: Smoke test musl binary in Alpine
+        # The static binary must run where there is no glibc at all.
+        if: endsWith(matrix.target, '-linux-musl')
+        shell: bash
+        run: bash scripts/smoke-musl-alpine.sh "${CARGO_TARGET_DIR:-target}/${{ matrix.target }}/release/saya"
       - name: Smoke test binary on Windows
         if: matrix.os == 'windows-latest'
         shell: pwsh
@@ -141,7 +163,7 @@ jobs:
           $hash = (Get-FileHash "$stage.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
           $sidecar = "$hash  $stage.zip`n"
           [System.IO.File]::WriteAllText("$stage.zip.sha256", $sidecar, [System.Text.UTF8Encoding]::new($false))
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: saya-${{ matrix.platform }}
           path: |
@@ -156,7 +178,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
           pattern: saya-*
@@ -170,7 +192,7 @@ jobs:
           archives=$(find . -maxdepth 1 -type f \( -name '*.tar.gz' -o -name '*.zip' \) -print | sed 's#^./##' | LC_ALL=C sort)
           test -n "$archives"
           while IFS= read -r archive; do sha256sum -- "$archive"; done <<< "$archives" > SHA256SUMS
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: saya-checksums
           path: artifacts/SHA256SUMS
@@ -206,7 +228,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: release-assets
           pattern: saya-*

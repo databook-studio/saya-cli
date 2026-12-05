@@ -235,6 +235,14 @@ fn node_install_rejects_unusable_state_paths_before_runtime_effects() {
 
 #[path = "runtime_installation/npm_actions.rs"]
 mod npm_actions;
-#[cfg(unix)]
+// The registry binding needs a host the runtime supports; elsewhere the
+// platform refusal comes first and `unsupported_host` proves it.
+#[cfg(all(
+    unix,
+    target_arch = "aarch64",
+    any(target_os = "macos", target_os = "linux")
+))]
 #[path = "runtime_installation/registry_binding.rs"]
 mod registry_binding;
+#[path = "runtime_installation/unsupported_host.rs"]
+mod unsupported_host;

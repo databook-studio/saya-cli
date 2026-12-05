@@ -1,9 +1,56 @@
 # Installation
 
 SAYA CLI ships prebuilt binaries for macOS (Apple Silicon + Intel), Linux
-(x86_64), and Windows (x86_64) on every
+(x86_64, arm64; glibc and static musl builds), and Windows (x86_64) on every
 [release](https://github.com/databook-studio/saya-cli/releases), and is
 published on crates.io. Building from source requires Rust 1.89.0 or newer.
+
+## One-line install
+
+macOS and Linux (x86_64, arm64):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | sh
+```
+
+Windows (x86_64), in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.ps1 | iex
+```
+
+The scripts are fetched from the tagged ref, so they match the release you
+install. Each one downloads the release archive and `SHA256SUMS`, checks the
+archive's SHA-256 **before** unpacking, and stops with nothing written if the
+checksum is missing or does not match. They install `saya` into
+`$SAYA_INSTALL_DIR` (default `~/.local/bin`; `%LOCALAPPDATA%\Programs\saya` on
+Windows), never use `sudo`, and never edit a shell profile. They print every
+path they wrote and, when the directory is not on your `PATH`, the line to add.
+
+To pin a release, download the script and pass the version:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh
+sh install.sh --version 0.5.3 --dir "$HOME/bin"
+```
+
+```powershell
+.\install.ps1 -Version 0.5.3 -InstallDir "$HOME\bin"
+```
+
+On Linux the script installs the glibc build, and the static musl build when the
+machine has no glibc (Alpine) or one older than 2.39. Force a choice with
+`SAYA_LIBC=musl` or `SAYA_LIBC=gnu`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | SAYA_LIBC=musl sh
+```
+
+`saya update` keeps the build you run: a musl binary updates to the musl archive.
+
+Without a version they install the latest release. Linux needs `curl` or
+`wget`; Windows on ARM and other platforms are not covered by prebuilt
+archives, so use Cargo there.
 
 ## Install a release build
 
@@ -19,6 +66,47 @@ cargo install saya-cli
 ```
 
 All of these install a single `saya` binary onto your `PATH`.
+
+Windows package managers (once the maintainers have submitted the manifests):
+
+```powershell
+winget install DatabookStudio.Saya
+scoop install saya   # from the bucket that carries saya.json
+```
+
+## Update
+
+```bash
+saya update           # replace this binary with the latest release
+saya update --check   # only report whether a newer release exists
+```
+
+`saya update` reads the latest release's `SHA256SUMS`, downloads the archive
+for your platform, checks its SHA-256 **before** unpacking, and only then
+replaces the running binary in place (on Windows the old `saya.exe` is renamed
+to `saya.exe.old` first, because a running executable cannot be overwritten).
+A checksum mismatch, a missing manifest entry, or an archive whose `saya` entry
+is a link or unsafe path stops with the installed binary untouched. A release
+that is the same as or older than the one you run changes nothing.
+
+A copy installed by Homebrew or cargo is never replaced: `saya update` prints
+the package manager's own command (`brew upgrade saya`, or `cargo install
+saya-cli --locked --force`) instead.
+
+### The new-version line
+
+When you open the full-screen session, Saya looks for a newer release at most
+once every 24 hours, in the background, with a short timeout, and records the
+answer in its state directory (`update-check.json`). The next start prints one
+quiet line when a newer release exists, once per release. Nothing waits on the
+network, scripted and headless runs (`saya -p`, piped input, `--plain` without
+a terminal) never check, and the check adds nothing to any model request.
+
+Turn it off with `[ui] update_check = false` (see
+[configuration](configuration.md)) or `SAYA_NO_UPDATE_CHECK=1`. The only
+host contacted is the release host; `SAYA_RELEASE_BASE_URL` points both
+`saya update` and the check at another release directory (https, or a loopback
+address for testing).
 
 ## Git
 

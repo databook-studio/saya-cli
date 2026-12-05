@@ -42,7 +42,7 @@ Provider, model & privacy
   /privacy [on|off] — Enable or disable data sharing privacy
   /mode [ask|accept-edits|plan|bypass|read-only|never] — Set the session's consent mode: ask, accept-edits, plan, bypass, read-only, or never
   /allow <scopes…> — Seed pre-authorised scopes into this session's grant store
-  /permissions — One read-only view: the mode, the grant store, the deny list, the host lane and data sharing
+  /permissions — One read-only view: the mode, the grant store, the deny list, the host lane and data sharing; `saved` lists and `forget <prefix>` removes always-allow rules
 
 Query & data
   /schema [refresh] — Inspect or refresh database schema
@@ -55,6 +55,7 @@ Query & data
 
 Session
   /continue [<id> <agent>] — Continue the turn that paused: it sends the message Continue. The <id> <agent> spelling is the job control /job continue for this release
+  /diff [session|turn] — What this session changed, net per file; /diff turn is the last turn's pane
   /clear — Clear current session context
   /undo — Undo the last turn's file edits: restore the run's checkpoint taken before that turn
   /rewind [<id>] — List the run's checkpoints, newest first, or restore the one you name

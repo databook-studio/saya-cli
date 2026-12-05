@@ -11,8 +11,12 @@
 //! The rows scroll: the pane opens at the first file and `↑↓`/`PgUp`/`PgDn` walk
 //! it, keeping the top row it was asked for and never past the end.
 
+#[path = "changes_session.rs"]
+mod session_body;
+
 use super::composer::{Row, Run};
 use super::palette_frame::{MIN_WIDTH, content, frame};
+use crate::commands::recovery::SessionDiff;
 use crate::front::tui::theme::{Charset, Glyph, Token, glyph};
 use crate::front::view::{Change, last_changed};
 
@@ -32,6 +36,9 @@ pub(crate) const NOTHING: &str = "no turn of this session has changed a file";
 /// read at paint time and a turn that lands while it is open is never stale.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Changes {
+    /// The whole-session diff the pane shows (`/diff`), or `None` for the last
+    /// turn's changes, which the pane reads at paint time.
+    pub(crate) session: Option<SessionDiff>,
     /// The first body row painted.
     pub(crate) scroll: usize,
     /// Which glyph set the pane draws with, as every pane carries its own.
@@ -41,6 +48,7 @@ pub(crate) struct Changes {
 impl Default for Changes {
     fn default() -> Self {
         Self {
+            session: None,
             scroll: 0,
             charset: Charset::Utf8,
         }
@@ -60,15 +68,19 @@ pub(crate) fn rows(
         return Vec::new();
     }
     let width = width.max(MIN_WIDTH);
-    let body = body(last_changed(turns), width, charset);
+    let body = match &changes.session {
+        Some(diff) => session_body::body(diff, width, charset),
+        None => body(last_changed(turns), width, charset),
+    };
     let visible = height.saturating_sub(2);
     let start = changes.scroll.min(body.len().saturating_sub(1));
-    let mut out = vec![top(width, charset)];
+    let session = changes.session.is_some();
+    let mut out = vec![top(width, charset, session)];
     out.extend(body.into_iter().skip(start).take(visible));
     while out.len() < height - 1 {
         out.push(content(Vec::new(), width, charset));
     }
-    out.push(bottom(width, charset));
+    out.push(bottom(width, charset, session));
     out.truncate(height);
     out
 }
@@ -113,7 +125,7 @@ fn body(files: Vec<Change>, width: usize, charset: Charset) -> Vec<Row> {
 
 /// One row of a diff, in the meaning its sign states: a line the change writes,
 /// a line it takes away, where the hunk sits, or context.
-fn signed(row: String) -> Run {
+pub(super) fn signed(row: String) -> Run {
     let token = match row.chars().next() {
         Some('+') => Token::Ok,
         Some('-') => Token::Bad,
@@ -124,12 +136,16 @@ fn signed(row: String) -> Run {
 }
 
 /// The top border: the pane's title.
-fn top(width: usize, charset: Charset) -> Row {
+fn top(width: usize, charset: Charset, session: bool) -> Row {
     frame(
         Glyph::TopLeft,
         Glyph::TopRight,
         vec![Run {
-            text: String::from(TITLE),
+            text: if session {
+                format!("{TITLE} · session")
+            } else {
+                String::from(TITLE)
+            },
             token: Token::Accent,
         }],
         width,
@@ -139,13 +155,16 @@ fn top(width: usize, charset: Charset) -> Row {
 
 /// The bottom border: the keys the pane reads. `Esc` is the one key every pane
 /// closes on, so it is named here and read in `overlay_keys`.
-fn bottom(width: usize, charset: Charset) -> Row {
+fn bottom(width: usize, charset: Charset, session: bool) -> Row {
     let up = glyph(Glyph::Selected, charset);
     frame(
         Glyph::BottomLeft,
         Glyph::BottomRight,
         vec![Run {
-            text: format!("{up}{up} scroll · PgUp/PgDn page · Esc close"),
+            text: format!(
+                "{up}{up} scroll · PgUp/PgDn page · Tab {} · Esc close",
+                if session { "turn" } else { "session" }
+            ),
             token: Token::Dim,
         }],
         width,

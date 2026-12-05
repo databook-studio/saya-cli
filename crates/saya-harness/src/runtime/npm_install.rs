@@ -35,6 +35,7 @@ pub(super) async fn install(
     if consent.is_none() {
         return Err(NpmRuntimeError::ConsentRequired);
     }
+    super::platform::current().map_err(NpmRuntimeError::UnsupportedPlatform)?;
     if cancellation.is_cancelled() {
         return Err(NpmRuntimeError::Cancelled);
     }

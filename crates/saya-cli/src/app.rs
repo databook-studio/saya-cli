@@ -4,6 +4,7 @@ use crate::{
 };
 use std::{io::IsTerminal, path::Path};
 
+mod completions;
 mod dispatch;
 mod print;
 use dispatch::dispatch;

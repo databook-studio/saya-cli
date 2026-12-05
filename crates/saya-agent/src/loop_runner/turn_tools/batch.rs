@@ -182,6 +182,7 @@ pub(super) async fn run_batch(
                 AgentEvent::ToolCompleted {
                     name: call.name.clone(),
                     summary: output::completion_summary(&completed.summary, completed.truncated),
+                    output: super::super::ui_output::ui_output(&completed.result),
                     caller: None,
                 },
             )

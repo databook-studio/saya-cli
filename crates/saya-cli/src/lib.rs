@@ -1,4 +1,5 @@
 mod agent;
+mod always_allow;
 mod answering_receipts;
 mod app;
 mod approval_facts;
@@ -22,7 +23,7 @@ mod grant_token_tests;
 #[cfg(test)]
 mod host_h3_red_tests;
 #[cfg(test)]
-mod host_h4_tests;
+mod host_parity_tests;
 #[cfg(test)]
 mod host_red_tests;
 mod interactive;
@@ -58,6 +59,7 @@ mod prompt_approval_metrics;
 #[cfg(test)]
 mod prompt_approval_tests;
 mod state_path;
+mod update;
 
 use clap::Parser;
 

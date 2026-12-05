@@ -45,6 +45,9 @@ pub(super) fn read(deps: &OpsDeps, command: SlashCommand, read: ReadOp) -> Asked
         ReadOp::SessionsDelete(id) => Asked::Work(Work::SessionsDelete(id)),
         ReadOp::Preferences(request) => Asked::Work(Work::Preferences(request)),
         ReadOp::Contracts(request) => Asked::Work(Work::Contracts(request)),
+        ReadOp::Recovery(crate::commands::recovery::RecoveryCommand::SessionDiff) => {
+            Asked::Work(Work::SessionDiff)
+        }
         ReadOp::Recovery(request) => Asked::Work(Work::Recovery(request)),
         ReadOp::Doctor => Asked::Work(Work::Doctor),
         ReadOp::Permissions(request) => Asked::Work(Work::Permissions(request)),

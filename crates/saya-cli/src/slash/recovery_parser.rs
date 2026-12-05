@@ -41,3 +41,15 @@ fn parse_recovery(tail: &str) -> Result<RecoveryCommand, SlashParseError> {
         ))),
     }
 }
+
+/// Parses the `/diff` tail: bare or `session` is the whole-session view and
+/// `turn` the last turn's. Nothing else: a typo is named, never read as a view.
+fn parse_diff(tail: &str) -> Result<RecoveryCommand, SlashParseError> {
+    match tail {
+        "" | "session" => Ok(RecoveryCommand::SessionDiff),
+        "turn" => Ok(RecoveryCommand::TurnDiff),
+        other => Err(SlashParseError(format!(
+            "unknown /diff view: {other} (usage: /diff [session|turn])"
+        ))),
+    }
+}

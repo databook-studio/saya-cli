@@ -3,6 +3,13 @@ use saya_agent::{AgentError, AgentEventSink, AgentOutput, ProviderError};
 use saya_types::CodingRunFailure;
 use std::sync::Arc;
 
+/// The turn a run is driven around, boxed: a run's frame stays the size it was
+/// when `run` held the turn inline, so a deeply nested caller is not asked for
+/// more stack than it had.
+pub(super) type TurnFuture<'a> = std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<AgentOutput, CodingError>> + Send + 'a>,
+>;
+
 impl NativeCodingJob {
     /// Whether the launch scan has landed its summary yet: the fact a test
     /// waits on, and nothing a surface reads — no message is ever held for a
@@ -33,10 +40,28 @@ impl NativeCodingJob {
             .await
             .take()
             .ok_or(CodingError::Busy)?;
+        self.drive(Box::pin(self.open_root(
+            sink,
+            mailbox,
+            TurnInputs::default(),
+        )))
+        .await
+    }
+
+    /// The run around one root turn, whoever drives that turn: the run's
+    /// liveness, the durable cancel owner, the end-of-run settle and the one
+    /// finish. `run()` drives the task's turn directly; a session engine
+    /// drives it through its own prepare and turn and hands the same end
+    /// here, so a job ends the same way whichever engine ran it.
+    ///
+    /// The run is this call's, and it is closed on every exit path — the
+    /// normal one and a dropped run alike — so a message can never land on a
+    /// run that ended.
+    pub(super) async fn drive(
+        self: &Arc<Self>,
+        turn: TurnFuture<'_>,
+    ) -> Result<AgentOutput, CodingError> {
         let monitor_stop = saya_agent::CancellationToken::new();
-        // The run is this call's, and it is closed on every exit path — the
-        // normal one and a dropped run alike — so a message can never land on
-        // a run that ended.
         let _closed = self.root_run.closable();
         let mut guard = RunGuard {
             root: self.cancellation.clone(),
@@ -47,7 +72,7 @@ impl NativeCodingJob {
             self.lifecycle().enter("run_setup");
             // The run's one-time setup and its one turn; the run is closed as
             // soon as that turn ended, so a message now is a finished run.
-            let result = self.open_root(sink, mailbox, TurnInputs::default()).await;
+            let result = turn.await;
             self.root_run.close();
             // The implicit join comes FIRST: a job that delegated without
             // awaiting must still end with its children's work in the candidate,

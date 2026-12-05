@@ -18,6 +18,7 @@ fn approvals_are_untouched() {
         AgentEvent::ToolCompleted {
             name: "write".into(),
             summary: "a.md written".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::tool_requested(
@@ -28,6 +29,7 @@ fn approvals_are_untouched() {
         AgentEvent::ToolCompleted {
             name: "write".into(),
             summary: "b.md written".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::ToolDenied {
@@ -135,6 +137,7 @@ fn the_piped_text_surface_flushes_the_ask_group_before_the_question() {
         AgentEvent::ToolCompleted {
             name: "request_clarification".into(),
             summary: "question asked — the turn pauses for the user's answer".into(),
+            output: None,
             caller: None,
         },
         AgentEvent::clarification_needed("which metric?", Vec::new()),

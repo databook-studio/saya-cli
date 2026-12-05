@@ -26,24 +26,6 @@ fn http_download_without_a_budget_omits_the_budget_line() {
     );
 }
 
-/// A host-command ask states the session grant covers that program with any
-/// arguments — a different URL, a different flag set, a POST instead of a
-/// GET — not just this argv.
-#[test]
-fn a_host_command_ask_states_the_grant_covers_any_arguments() {
-    let tool = crate::interactive::session_definitions::run_command();
-    let facts = host_facts();
-    let arguments =
-        serde_json::json!({"program": "curl", "args": ["https://example.com/data.csv"]});
-    let grant = grant_token(&tool.name, &arguments, None, &facts);
-    assert_eq!(grant.as_deref(), Some("command:curl"));
-    let prompt = approval_prompt(&tool, &arguments, grant.as_deref(), &facts, None, None);
-    assert!(
-        prompt.contains("covers curl with any arguments"),
-        "the ask names what [s] widens to: {prompt}"
-    );
-}
-
 /// A fetch ask states the session grant covers that scheme and host with any
 /// path — not just this URL.
 #[test]
@@ -101,32 +83,14 @@ fn an_ask_with_no_session_grant_offers_no_scope_sentence() {
             );
         }
     }
-    // The host route shapes its sentences the same way: a run_command call
-    // whose composition offers nothing (a path, not a bare name) renders no
-    // scope sentence either.
-    let tool = crate::interactive::session_definitions::run_command();
-    let facts = host_facts();
-    let arguments = serde_json::json!({"program": "./evil", "args": []});
-    assert_eq!(grant_token(&tool.name, &arguments, None, &facts), None);
-    let prompt = approval_prompt(&tool, &arguments, None, &facts, None, None);
-    assert!(
-        !prompt.contains("covers "),
-        "no grant offered, no scope sentence — in: {prompt}"
-    );
 }
 
 /// The scope sentence is wording only: it does not change what a grant
 /// permits — the token produced for a given call is unchanged.
 #[test]
 fn the_scope_sentence_does_not_change_what_a_grant_permits() {
-    let facts = host_facts();
     let session = session_facts();
     let cases = [
-        (
-            crate::interactive::session_definitions::run_command(),
-            serde_json::json!({"program": "curl", "args": ["https://example.com/data.csv"]}),
-            Some("command:curl"),
-        ),
         (
             session_tool("http_fetch"),
             serde_json::json!({"url": "https://example.com/data.csv"}),
@@ -139,13 +103,8 @@ fn the_scope_sentence_does_not_change_what_a_grant_permits() {
         ),
     ];
     for (tool, arguments, expected) in cases {
-        let facts = if tool.name == "run_command" {
-            &facts
-        } else {
-            &session
-        };
         assert_eq!(
-            grant_token(&tool.name, &arguments, None, facts).as_deref(),
+            grant_token(&tool.name, &arguments, None, &session).as_deref(),
             expected,
             "the token for {} is unchanged",
             tool.name

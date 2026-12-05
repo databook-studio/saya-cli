@@ -6,6 +6,7 @@
 //! surfaces cannot disagree about what exists, what was deleted, or what
 //! was deliberately kept.
 
+pub(crate) mod folder;
 mod operations;
 pub(crate) mod render;
 mod run_link;
@@ -37,6 +38,8 @@ pub(crate) struct SessionRow {
     pub(crate) size_bytes: usize,
     pub(crate) status: SessionCapacityStatus,
     pub(crate) modified_unix_ms: u128,
+    /// The folder the session was started in, as the record pinned it.
+    pub(crate) folder: Option<String>,
 }
 
 /// The typed outcome of listing saved sessions.

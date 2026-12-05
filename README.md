@@ -127,10 +127,16 @@ every [release](https://github.com/databook-studio/saya-cli/releases), with
 `SHA256SUMS` to verify them.
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | sh   # macOS / Linux
+irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.ps1 | iex       # Windows (PowerShell)
 brew install databook-studio/tap/saya   # macOS / Linux
 cargo binstall saya-cli                 # prebuilt binary, no compile
 cargo install saya-cli                  # from source (takes a few minutes)
 ```
+
+The install scripts verify the archive against `SHA256SUMS` before unpacking,
+install to a user directory (`~/.local/bin`, or `%LOCALAPPDATA%\Programs\saya`
+on Windows), and never use `sudo` or edit your shell profile.
 
 Building from crates.io needs one flag for SQLite's maths functions, which the
 released binaries already carry:
@@ -319,12 +325,11 @@ saya query --sql "SELECT count(*) FROM orders"
   there is no network. With no operator to answer a host call it falls back to
   the sandbox, or refuses with a reason when none is proven.
   → [commands](docs/commands.md)
-- 🖥️ **Host commands (unsandboxed)** — the `run_command` lane composes
-  wherever a workspace root binds: PATH-resolved programs run as your user
-  with your whole filesystem and network. `run_command` claims no
-  containment — the contained lane's guarantees are the sandbox's, not
-  this one's. Under bypass, a hostile workspace file is effectively
-  arbitrary code execution as the user. `--deny <program>` (repeatable)
+- 🖥️ **Host commands (unsandboxed)** — the `shell` tool's host route runs
+  programs as your user with your whole filesystem and network; the
+  sandbox's guarantees do not apply to it. Under bypass, a hostile
+  workspace file is effectively arbitrary code execution as the user.
+  `--deny <program>` (repeatable)
   refuses named programs at every session door before every grant, prompt,
   and bypass; the deny list bounds the direct ask only — a denied `curl`
   does not stop an allowed `make` from invoking curl. → [commands](docs/commands.md)

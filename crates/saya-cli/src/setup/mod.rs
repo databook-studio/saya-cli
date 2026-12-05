@@ -40,6 +40,10 @@ mod tests;
 mod flow_tests;
 
 #[cfg(test)]
+#[path = "prompt_provider_tests.rs"]
+mod prompt_provider_tests;
+
+#[cfg(test)]
 #[path = "prompt_warehouse_tests.rs"]
 mod prompt_warehouse_tests;
 

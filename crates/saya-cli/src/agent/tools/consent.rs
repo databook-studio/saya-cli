@@ -39,6 +39,12 @@ pub(crate) enum Answer {
     /// Admitted for this call, and for the rest of the run under the grant its
     /// token names.
     Session,
+    /// Admitted for this call, for the rest of the run, and — for the one shape
+    /// that offers it — saved as a rule for the project. Only a front's answer
+    /// to a question that carried an offer produces it, and the session's
+    /// operator settles it into [`Answer::Session`] (or [`Answer::Once`]) before
+    /// any caller reads it, so no tool ever sees this variant.
+    Always,
 }
 
 /// The operator a call is put to. `subject` names who is asking, so one panel
@@ -147,6 +153,17 @@ impl Prompt {
         if let Some(grants) = &self.grants {
             grants.grant(token);
         }
+    }
+
+    /// The line this prompt asks under, before a call adds anything to it.
+    pub(crate) fn line(&self) -> &str {
+        &self.line
+    }
+
+    /// Puts one call to the operator under `line` instead of this prompt's own,
+    /// for a tool that states the call's own bounds in the question.
+    pub(crate) async fn ask_as(&self, line: &str, arguments: &Value) -> bool {
+        self.operator.ask(line, arguments).await
     }
 
     /// Puts one call to the operator under this prompt's line.

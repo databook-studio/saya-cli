@@ -17,6 +17,7 @@ const USER_FACING_DIAGNOSTICS: &[(&str, &str)] = &[
     ("timeout_seconds", "ai.timeout_seconds"),
     ("idle_timeout_seconds", "ai.idle_timeout_seconds"),
     ("request_timeout_seconds", "ai.request_timeout_seconds"),
+    ("stall_timeout_seconds", "ai.stall_timeout_seconds"),
     ("max_output_tokens", "ai.max_output_tokens"),
     ("reasoning_effort", "ai.reasoning_effort"),
     ("retry_delays_ms", "ai.retry_delays_ms"),

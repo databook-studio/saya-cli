@@ -45,10 +45,11 @@ fn apply_agent(turn: &mut TurnView, event: &AgentEvent) {
         AgentEvent::ToolCompleted {
             name,
             summary,
+            output,
             caller,
         } => match caller {
             Some(_) => {}
-            None => completed(turn, name, summary),
+            None => completed(turn, name, summary, output.as_deref()),
         },
         AgentEvent::ToolDenied {
             name,
@@ -145,11 +146,12 @@ fn requested(turn: &mut TurnView, tool: &str, arguments: &Value) {
         tool: tool.to_owned(),
         arguments: arguments.clone(),
         state: StepState::Running,
+        output: None,
     });
 }
 
 /// Settles the run of the call that just finished.
-fn completed(turn: &mut TurnView, tool: &str, summary: &str) {
+fn completed(turn: &mut TurnView, tool: &str, summary: &str, output: Option<&str>) {
     let state = if is_failure_summary(summary) {
         StepState::Failed {
             summary: summary.to_owned(),
@@ -164,7 +166,7 @@ fn completed(turn: &mut TurnView, tool: &str, summary: &str) {
     // A failed step keeps the block open for good: the reason has to stay
     // readable, so the whole turn's lines stay on screen.
     activity.failed |= failed;
-    settle(activity, tool, state);
+    settle(activity, tool, state, output.map(str::to_owned));
     // The call that launched the helpers returned, so the helpers it launched
     // have ended: their own blocks settle here, because the forwarded stream
     // carries their calls and never their completion.
@@ -181,6 +183,7 @@ fn denied(turn: &mut TurnView, tool: &str, reason: &str) {
         StepState::Denied {
             reason: reason.to_owned(),
         },
+        None,
     );
 }
 
@@ -189,17 +192,22 @@ fn denied(turn: &mut TurnView, tool: &str, reason: &str) {
 ///
 /// Pairing is FIFO per tool name: the events carry no call id, so the oldest
 /// outstanding call of that tool is the one that finished.
-fn settle(activity: &mut Activity, tool: &str, state: StepState) {
+fn settle(activity: &mut Activity, tool: &str, state: StepState, output: Option<String>) {
     let running = activity
         .steps
         .iter()
         .position(|step| step.tool == tool && step.state.is_running());
     match running {
-        Some(index) => activity.steps[index].state = state,
+        Some(index) => {
+            let step = &mut activity.steps[index];
+            step.state = state;
+            step.output = output;
+        }
         None => activity.steps.push(Step {
             tool: tool.to_owned(),
             arguments: Value::Null,
             state,
+            output,
         }),
     }
 }

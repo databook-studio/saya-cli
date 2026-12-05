@@ -19,7 +19,7 @@ use super::CodingCommand;
 /// is refused here naming the `/job` verb the session runs it as.
 pub(crate) fn session_spelling(command: &CodingCommand) -> Option<&'static str> {
     Some(match command {
-        CodingCommand::Start { .. } => "saya start <id> <task> …",
+        CodingCommand::Start { .. } => "saya start [<id>] <task> …",
         CodingCommand::FollowUp { .. } => "saya follow-up <id> <agent> …",
         CodingCommand::Approve { .. } => "/job approve <id>",
         CodingCommand::Deny { .. } => "/job deny <id>",

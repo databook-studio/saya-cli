@@ -180,6 +180,14 @@ pub enum Command {
         #[command(subcommand)]
         command: McpCommand,
     },
+    /// Replace this binary with the latest release after verifying its
+    /// published SHA-256 checksum. A Homebrew or cargo install is not
+    /// replaced: the package manager's command is printed instead.
+    Update {
+        /// Only report whether a newer release exists; change nothing.
+        #[arg(long)]
+        check: bool,
+    },
     /// Manage Saya's locally installed, managed runtimes.
     Runtime {
         #[command(subcommand)]

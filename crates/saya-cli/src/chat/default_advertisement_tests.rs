@@ -80,6 +80,10 @@ async fn a_plain_message_advertises_only_the_always_on_list() {
     let names: Vec<&str> = advertised.iter().map(|(name, _)| name.as_str()).collect();
     println!("chat default advertisement: {names:?}");
     perf_guard::assert_only_listed("chat", perf_guard::ALWAYS_ON_CHAT, &names);
+    assert!(
+        !names.contains(&"run_command"),
+        "the withdrawn second command lane is not advertised: {names:?}"
+    );
 }
 
 /// Test 2 — every tool the chat advertises carries a description within the

@@ -17,6 +17,7 @@ fn ai(model: &str, explicit_window: Option<u64>, max_output_tokens: Option<u32>)
         timeout_seconds: 60,
         idle_timeout_seconds: 90,
         request_timeout_seconds: 180,
+        stall_timeout_seconds: 120,
         max_output_tokens,
         reasoning_effort: None,
         context_byte_budget: 200_000,

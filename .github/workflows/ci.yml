@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: "perf-${{ runner.os }}"
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -94,7 +94,7 @@ jobs:
         run: bash scripts/perf-compare.sh "${{ steps.control.outputs.binary }}" target/release/saya 5
       - name: Upload the comparison
         if: always() && steps.control.outputs.binary != ''
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: perf-compare
           path: target/perf/compare.md
@@ -108,6 +108,39 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: bash scripts/check-release-workflow.sh
+      - run: bash scripts/test-generate-package-manifests.sh
+
+  # The one-line installers run against a local fake release (no network, no
+  # real download). The Linux job starts in a bare image with no curl or wget
+  # to prove the missing-downloader case fails clearly, then adds curl.
+  install-scripts-linux:
+    name: Install script (Linux)
+    runs-on: ubuntu-latest
+    container: debian:stable-slim
+    steps:
+      - name: Base tools
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Refuses clearly without curl or wget
+        run: |
+          if sh scripts/install.sh --dir "$RUNNER_TEMP/none" 2>err.txt; then echo "expected a failure" >&2; exit 1; fi
+          grep -q curl err.txt && grep -q wget err.txt
+          test ! -e "$RUNNER_TEMP/none"
+      - name: Install curl
+        run: apt-get install -y --no-install-recommends curl
+      - run: bash scripts/tests/test-install.sh
+
+  install-scripts-windows:
+    name: Install script (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: .\scripts\tests\test-install.ps1
+      - name: PowerShell 7
+        shell: pwsh
+        run: .\scripts\tests\test-install.ps1
 
   # Enforces the 250-line source file cap for the exact index contents.
   source-file-length:
@@ -116,6 +149,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: python3 -m unittest discover -s scripts/tests/file_limits -t scripts/tests/file_limits
+      - run: python3 -m unittest discover -s scripts/tests -p 'test_perf_compare_report.py'
       - run: python3 scripts/check_file_limits.py --view index
 
   msrv:
@@ -129,11 +163,129 @@ jobs:
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # 1.89.0
         with:
           toolchain: 1.89.0
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: "msrv-1.89"
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check --workspace --locked
+
+  # The workspace tests take ~20 min to run on macOS and ~27 min on Windows on
+  # top of the build, so those platforms run fmt/clippy/doctests in a lint job
+  # and the tests in shards. Every shard builds the same binaries; Windows
+  # deals the tests round-robin with nextest's `count` partition, macOS splits
+  # by test binary (see the shard filters below). The required checks keep their names: `macos-latest` and
+  # `windows-latest` are gates that pass only when that platform's lint job
+  # and every shard passed.
+  macos-lint:
+    name: macos-latest lint
+    runs-on: macos-latest
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          shared-key: "lint-${{ runner.os }}"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # nextest does not execute doctests; this pass covers them.
+      - run: cargo test --workspace --doc --locked
+
+  macos-tests:
+    name: macos-latest tests ${{ matrix.shard }}/2
+    runs-on: macos-latest
+    env:
+      # Two-way codegen, as in windows-job-e2e: bounded memory, not serialized.
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+        # The two slowest test binaries (the saya-cli unit tests and the job
+        # lifecycle tests) run together in shard 1; shard 2 is exactly the
+        # complement, so no test runs twice and none is skipped. A `count`
+        # partition dealt those binaries' slow tests unevenly.
+        include:
+          - shard: 1
+            filter: binary_id(saya-cli) or binary_id(saya-cli::coding_lifecycle)
+          - shard: 2
+            filter: not (binary_id(saya-cli) or binary_id(saya-cli::coding_lifecycle))
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          shared-key: "stable-${{ runner.os }}"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --locked --profile ci -E '${{ matrix.filter }}'
+
+  macos-gate:
+    name: macos-latest
+    needs: [macos-lint, macos-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.macos-lint.result }}" = success && test "${{ needs.macos-tests.result }}" = success
+
+  windows-lint:
+    name: windows-latest lint
+    runs-on: windows-latest
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          shared-key: "lint-${{ runner.os }}"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # nextest does not execute doctests; this pass covers them.
+      - run: cargo test --workspace --doc --locked
+
+  windows-tests:
+    name: windows-latest tests ${{ matrix.shard }}/3
+    runs-on: windows-latest
+    env:
+      # Two-way codegen, as in windows-job-e2e: bounded memory, not serialized.
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          shared-key: "stable-${{ runner.os }}"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --locked --profile ci --partition count:${{ matrix.shard }}/3
+
+  windows-gate:
+    name: windows-latest
+    needs: [windows-lint, windows-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.windows-lint.result }}" = success && test "${{ needs.windows-tests.result }}" = success
 
   verify:
     name: ${{ matrix.os }}
@@ -145,17 +297,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: "stable-${{ runner.os }}"
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@1ed6d7be6168f6c9046541087ff549b6bc581fdf # v2.87.2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest
       - run: cargo fmt --check
@@ -165,10 +317,10 @@ jobs:
       - run: cargo nextest run --workspace --locked --profile ci
       - run: cargo test --workspace --doc --locked
 
-  # Fast feedback for Windows job-harness fixes. The full verify matrix builds
-  # the whole workspace serially and takes ~40 min on windows-latest, which is
-  # far too slow to iterate against. This job builds only what the job e2e
-  # test drives and is intentionally not a required check: verify still owns
+  # Fast feedback for Windows job-harness fixes. The full Windows shards build
+  # the whole workspace before running, which is too slow to iterate against.
+  # This job builds only what the job e2e test drives and is intentionally not
+  # a required check: the windows-latest gate still owns
   # the release gate.
   windows-job-e2e:
     name: windows job e2e
@@ -181,14 +333,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: "e2e-${{ runner.os }}"
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@1ed6d7be6168f6c9046541087ff549b6bc581fdf # v2.87.2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest
-      - run: cargo nextest run -p saya-cli --locked --profile ci --test job_apply_e2e --test chat_session_line_e2e
+      - run: cargo nextest run -p saya-cli --locked --profile ci --test job_apply_e2e --test chat_session_line_e2e --test session_journey_e2e --test job_paths_e2e
 
   # Proves the default full-screen interface paints under ConPTY, on the same
   # runner as the suite. The Unix-only `tui_pty_smoke` suite cannot read what
@@ -207,11 +359,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: "tui-screen-${{ runner.os }}"
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@1ed6d7be6168f6c9046541087ff549b6bc581fdf # v2.87.2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest
       - run: cargo nextest run -p saya-cli --locked --profile ci --test tui_screen_smoke
@@ -236,7 +388,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: "stable-${{ runner.os }}"
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -287,7 +439,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-      - uses: Swatinem/rust-cache@f0d9c3887740aee45f6153b24b3a6b815192ec16 # v2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
           shared-key: "stable-${{ runner.os }}"
           save-if: ${{ github.ref == 'refs/heads/main' }}

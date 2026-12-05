@@ -19,6 +19,8 @@ const ALLOW_ONCE: &str = "Allow once";
 const DENY: &str = "Deny";
 /// How a session answer states what it covers.
 const COVERS: &str = "Allow for this session";
+/// How the saved answer states what it covers.
+const ALWAYS: &str = "Always allow in this project";
 
 /// The answers `question` offers, given the family it belongs to.
 pub(crate) fn choices(question: &Question, family: Family) -> Vec<Choice> {
@@ -34,6 +36,16 @@ pub(crate) fn choices(question: &Question, family: Family) -> Vec<Choice> {
     let mut list = vec![choice("y", ALLOW_ONCE, "allow once")];
     if let Some(token) = question.grant.as_deref() {
         list.push(choice("s", &format!("{COVERS} · {token}"), "this session"));
+    }
+    if let Some(prefixes) = question.always.as_deref() {
+        list.push(choice(
+            "p",
+            &format!(
+                "{ALWAYS} · {}",
+                crate::grant_token::always_prefixes_phrase(prefixes)
+            ),
+            "always in this project",
+        ));
     }
     list.push(choice("n", DENY, "deny"));
     list.push(choice("Esc", DENY, "deny"));

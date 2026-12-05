@@ -22,6 +22,7 @@ temperature = 0.5
 timeout_seconds = 61
 idle_timeout_seconds = 91
 request_timeout_seconds = 181
+stall_timeout_seconds = 301
 max_output_tokens = 100
 reasoning_effort = 'high'
 retry_delays_ms = [100, 200]
@@ -97,6 +98,7 @@ total_max_bytes = 2048
 theme = 'dark'
 notifications = false
 notify_after_seconds = 45
+update_check = false
 ";
 
 /// Drift guard: every key in `USER_FACING` is one the merge funnels record.

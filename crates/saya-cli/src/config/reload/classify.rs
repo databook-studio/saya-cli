@@ -112,6 +112,7 @@ pub(crate) const CLASS_TABLE: &[(&str, Class)] = &[
     ("reasoning_effort", Class::Live),
     ("request_timeout_seconds", Class::Live),
     ("retry_delays_ms", Class::Live),
+    ("stall_timeout_seconds", Class::Live),
     ("show_thinking", Class::NextSession),
     ("temperature", Class::Live),
     // The `[tools] allow` list is read when a surface composes its toolset —

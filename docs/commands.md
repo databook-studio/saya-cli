@@ -47,8 +47,8 @@ and scripted sessions; after the interactive loop ends, once the terminal is
 restored, for a TUI session. The section is fixed-vocabulary diagnostics
 only: stdout stays byte-identical, the exit code never changes, nothing is
 persisted, and no section prints without the flag.
-The host-command lane composes in the interactive session wherever a
-workspace root binds (`run_command` runs PATH-resolved programs
+The host route composes in the interactive session wherever a
+workspace root binds (the `shell` tool's host route runs programs
 unsandboxed — as your user, with your whole filesystem and network; no root,
 no lane); `--deny` states the session's deny list
 of bare program names, evaluated before every grant, every approval prompt,
@@ -183,7 +183,7 @@ sandboxed `shell` call is confined to; the session's lock lives outside it, at
 reach it. The status header's `host:` segment names the host-command lane:
 `host:unsandboxed` where the lane composed, `host:off` where it did not, plus
 `deny:<names>` where the session's deny list is non-empty. The host lane is
-the unsandboxed second lane: `run_command` runs PATH-resolved programs
+the unsandboxed route of the `shell` tool: it runs programs
 unsandboxed — as your user, with your whole filesystem and network. Its
 guarantees are not the sandbox's: the contained lane's sandbox bounds do
 not apply here. Under bypass, a hostile workspace file is effectively
@@ -259,12 +259,13 @@ is not in this table.
 | `/remember` | `<table> <kind> <value…>` | Store a confirmed contract claim | — |
 | `/forget` | `<id>` | Tombstone a contract claim so recall excludes it | — |
 | `/allow` | `<scopes…>` | Seed pre-authorised scopes into this session's grant store | — |
-| `/permissions` | — | One read-only view: the mode, the grant store, the deny list, the host lane and data sharing | `/grants` |
+| `/permissions` | — | One read-only view: the mode, the grant store, the deny list, the host lane and data sharing; `saved` lists and `forget <prefix>` removes always-allow rules | `/grants` |
 | `/doctor` | — | Diagnose config: secrets, provider endpoint | — |
 | `/status` | — | One panel: the session, the model, the workspace, the instruction sources and the limits in force. It only reads; /doctor is the command that checks | `/workspace`, `/context` |
 | `/usage` | `[--limit <usd>]` | This session's requests, prompt, cached and completion tokens, reported cost and context share; --limit <usd> sets a cost ceiling | — |
 | `/thinking` | `[on\|off]` | Toggle display of the model's chain-of-thought | — |
 | `/tasks` | `[clear]` | Show the session's task list, or clear it with /tasks clear | — |
+| `/diff` | `[session\|turn]` | What this session changed, net per file; /diff turn is the last turn's pane | — |
 | `/help` | `[command]` | Show help for slash commands | — |
 | `/exit` | — | Exit the REPL | `/quit` |
 
@@ -287,7 +288,7 @@ where editing is the reader's `Up`/`Down` recall and no key below applies.
 | `Ctrl+R` | Search the input history: type to narrow, `Ctrl+R` again steps one match older, `Enter` takes it, `Esc` closes the search |
 | `Ctrl+K`, or `/` on an empty line | Open the command palette over the catalogue below: `↑`/`↓` choose, `Enter` runs or fills the selected command, `Esc` closes. A non-empty line keeps its `/` |
 | `Ctrl+O` | Show every step of every turn in full — its whole command and the outcome it reported — or fold the transcript back to one line per step. A turn's steps are visible either way: a settled turn no longer hides what it ran |
-| `Ctrl+D` | Show the diff of every file the last turn that wrote changed: `↑`/`↓` walk the files, `PgUp`/`PgDn` a screen at a time, `Esc` closes it. With nothing changed the key does nothing |
+| `Ctrl+D` | Show the diff of every file the last turn that wrote changed: `↑`/`↓` walk the files, `PgUp`/`PgDn` a screen at a time, `Tab` switches to the whole session (what every recorded edit changed, net per file, as `/diff` prints it) and back, `Esc` closes it. With nothing changed the key does nothing |
 | `Tab` | Move the keyboard between the composer and the open approval panel: the panel answers only while it holds it |
 | `Tab`/`Enter`, `↑`/`↓`, `Esc` in the `@` list | Take the path the `@` list points at into the composer, choose among the listed paths, or close the list without taking one |
 | `?` on an empty line | Open the key sheet; `Esc` closes it |
@@ -337,7 +338,7 @@ live here.
 - `--deny <program>` (repeatable) states the session's deny list of bare
   program names: a user-stated refusal evaluated before every grant, every
   approval prompt, and bypass, at every session door that execs a program by
-  name — the `run_command` door, and the `shell` tool, whose copy of the list
+  name — the `shell` tool, whose copy of the list
   is a deny rule in the `[permissions]` set it decides first. The rule reads
   the program a command really runs, so a `command`/`builtin`/`exec` prefix,
   an `env` with options, a path (`./curl`, `/usr/bin/curl`), a launcher that
@@ -434,6 +435,32 @@ creates no checkout. `saya job reconcile` lists or records what blocks an
 interrupted job from resuming; it never refunds a charge or re-runs anything,
 and it is only for a job that is not running anywhere — a live in-flight
 effect looks the same as a crashed one.
+
+## Shell completions: `saya completions`
+
+`saya completions --shell <shell>` prints a completion script for subcommands
+and flags to stdout; `<shell>` is `bash`, `zsh`, `fish` or `powershell`. Install
+it once and restart the shell:
+
+```sh
+# bash
+saya completions --shell bash > ~/.local/share/bash-completion/completions/saya
+
+# zsh (the directory must be on $fpath, before compinit runs)
+mkdir -p ~/.zfunc && saya completions --shell zsh > ~/.zfunc/_saya
+
+# fish
+saya completions --shell fish > ~/.config/fish/completions/saya.fish
+```
+
+```powershell
+# PowerShell: load it from your profile
+saya completions --shell powershell | Out-String | Invoke-Expression
+```
+
+To make PowerShell load it in every session, add that line to the file named by
+`$PROFILE`. Regenerate the script after upgrading saya so new subcommands
+complete.
 
 ## Try it: `saya demo`
 
@@ -1161,6 +1188,12 @@ them back.
 - `/recovery list` — the recorded edits, one line each, with their
   `ck-…` ids and whether each is restorable now.
 - `/recovery diff <id>` — preview what restoring that edit would change.
+- `/diff` — what the session changed in total: one net diff per file, from the
+  first recorded version to the file as it is now, listing at most 20 files and
+  saying how many it left out. A file whose bytes are not text is named with its
+  sizes, and a file that is no longer what Saya last wrote is marked as changed
+  on disk. `/diff turn` is the last turn's pane (`Ctrl+D`). Only edits recorded
+  while recovery was on are in it.
 - `/recovery restore <id>` — undo that edit. `<id>` is the full `ck-…`
   id from `/recovery list` or a unique prefix of at least 6 characters
   after `ck-`.
@@ -1327,14 +1360,21 @@ files (`.csv`/`.json`).
 
 `saya -p "<task>"` runs one job headless in the current directory and
 exits. It is the same job `saya start` runs — one durable id, one event
-journal, the same `outcome` block and usage — with no session and no
-follow-up.
+journal, the same `outcome` block and usage — driven as a session of one turn:
+the id is a session id, the run leaves a session record, and a later `-p` or
+an interactive launch continues it with `--resume <id>`.
 
 Flags:
 
 - `-p, --print <TASK>` — the task. `-p -` reads it from stdin, bounded to
   16 KiB.
-- `--job-id <ID>` — a stated durable id; otherwise `p<unix-millis>-<pid>`.
+- `--job-id <ID>` — a stated durable id (also the session's name); otherwise
+  `p<unix-millis>-<pid>`. An id a session already holds is refused.
+- `--resume <ID>` — continue a saved session with this task: the earlier turns
+  reach the model, the linked job continues at its next epoch when it can (a
+  job of its own otherwise), and the record gains the turn. It cannot be
+  stated with `--job-id`. An unknown id is a usage error, exit `2`. A record
+  from an edit-capable run resumes asking: the consent is not carried over.
 - `--write <PATH>` — the write scope (repeatable); needs an edit-capable
   consent. With none stated, the job may edit the whole workspace (`.`).
 - `--max-turns <N>` — a backstop on logical model requests. Reaching it ends
@@ -1359,6 +1399,10 @@ one of the three may be stated. On `-p`, `bypass` is ungated.
 | `plan` | refused, exit 2 | — | — |
 
 `--write` under a non-edit consent is refused with exit 2.
+
+In a folder no in-place job can root (the home directory, a filesystem root),
+`-p` runs with no workspace, as a session does there: the model is offered no
+file-changing or shell tool, and the task is answered from what it was given.
 
 The result object is the last ndjson line and the only stdout under `json`:
 
@@ -1401,9 +1445,10 @@ The retired `saya coding` spelling was replaced by three commands. On-disk job
 state, ids, and paths are unchanged, so a job started by an earlier binary
 still lists, resumes, reviews, and applies.
 
-- `saya start <id> <task> [--write <path>]... [--database-profile <name>]...
+- `saya start [<id>] <task> [--write <path>]... [--database-profile <name>]...
   [--plan] [--in-place | --managed] [--approve] [--repository <path>]
-  [--program-dir <path>]` starts a job. `--write` is repeatable and states the
+  [--program-dir <path>]` starts a job. One positional is the task and the job
+  gets a fresh id; two positionals are an exact durable `<id> <task>`. `--write` is repeatable and states the
   repository-relative paths the job may edit (pass `.` to cover the whole
   repository); `--database-profile` selects existing bounded, non-whitespace
   profile names for read-only queries; `--plan` starts plan-first, needs an
@@ -1447,8 +1492,32 @@ a job runs there is a host command, the header reports `host:unsandboxed`,
 `saya job doctor` states that host-command confinement is not available on
 this platform, and a command runs only through the same approval policy as any
 other host command. The managed Node runtime is supported only on arm64 macOS
-and arm64 Linux; everywhere else, Windows and x86-64 hosts included, it refuses
-with a clear error.
+and arm64 Linux; everywhere else, Windows and x86-64 hosts included, `saya
+runtime install-node`, `install-deps`, and `check-node` refuse with one error
+that names the host's CPU and operating system and creates no state.
+
+### Windows session capabilities
+
+What a session does on Windows, and what is checked there. The session journey
+test drives one scripted session through the real binary (edit, command,
+helper, rewind) on every platform the CI matrix covers.
+
+| Capability | Windows | Note |
+| --- | --- | --- |
+| Read, write, edit files | works | Edits are byte-exact. A multi-line anchor written with plain newlines also matches a CRLF file and keeps its CRLF endings; a binary or non-UTF-8 file is refused. |
+| Search (`grep`, `glob`, list) | works | Paths are shown with `/` separators. |
+| Run commands | works with note | Commands run through the Windows command shell as unsandboxed host commands and go through the host-command approval policy. Write them in that shell's spelling. |
+| Rewind | works with note | `saya job rewind` restores file content the file tools wrote. A command's effects, downloads and database effects are never rewound, on any platform. |
+| Helpers | works | A helper edits the session's own folder under the root's lease. |
+| Approvals | works | The same prompts and `--approval-mode` as elsewhere. |
+| `/diff` and `job review` | works with note | Need Git 2.34 or newer on `PATH`. |
+| Start a job | works | Runs in the session's own folder, or in a separate checkout with `--checkout`; both are exercised through the real binary. |
+| List, show, events, export, notes, accept | works | Read the durable job record; nothing here depends on the platform. |
+| Cancel | works | A request is recorded durably and the live job stops itself, joining its helpers. |
+| One job per folder | works | A second job over a folder a live job holds is refused: another job is already running in this folder. The lease is released when the job ends. |
+| Job beside a session (`/start`) | works | The job runs in the session's folder under the session's lease. |
+| Follow-up on a helper | works with note | Needs the separate checkout a job makes with `--checkout`. A job that ran in place is refused with one message that points to a message in the session; `saya follow-up`, the session's `/follow-up` and the panel share it. |
+| OS sandbox for commands | not supported | Windows has no OS sandbox; see above. |
 
 Inside a session the same grammar is spelled `/start`, `/follow-up`, and
 `/job <verb>`. Ordinary work is just a message. `/start [--id <id>] <task>`
@@ -1609,7 +1678,7 @@ tool family usable instead of leaving the tools hidden:
 - `workspace-write` — `write` + `edit`
 - `fetch:<destination>` — `http_fetch` (+ `http_download` when a workspace
   is bound)
-- `command:<program>` — `run_command` (only where the host lane is composed)
+- `command:<program>` — that program through `shell` (only where the host route is composed)
 
 Available is not authorised: every call is still judged on its own
 arguments. A fetch grant for one host does not allow another host, a command
