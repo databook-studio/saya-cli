@@ -118,7 +118,23 @@ reported zero serialises as `0`. `/history` lists saved session IDs
 in recent-first order. The slash commands `/connect <profile>`, `/include <profile>`, and `/exclude <profile>` manage live database connections in interactive sessions: `/connect` sets the primary profile, `/include` adds secondary live read-only database connections (skipped if connection fails), and `/exclude` removes them. `/connect`, `/privacy`, `/model`, and
 `/provider` are per-session overrides that apply to the open conversation at
 once; supported
-providers are `ollama`, `openai`, `openai_compatible`, `anthropic`, and `gemini`.
+providers are `ollama`, `openai`, `openai_compatible`, `anthropic`, and `gemini`,
+and the named providers listed in the configuration reference (for example
+`/provider groq`, which sets that provider's endpoint, default model, and key
+variable for the session).
+
+Typed bare, `/model` and `/provider` list what can be chosen. In the full-screen
+terminal each opens a picker: type to filter, `↑`/`↓` to move, `Enter` to apply,
+`Esc` to close; `Enter` applies exactly what `/model <name>` or `/provider
+<name>` would. The model picker shows the bundled catalogue's models for the
+current provider first, with the context window and list price (or "unknown"),
+then the models the provider itself lists. That listing is requested only when
+the picker opens: an OpenAI-compatible `GET /models` or Ollama `/api/tags`, at
+most 200 entries, a 2 MiB response cap, and a 5-second limit. If it fails, the
+catalogue list is shown with a one-line reason; Anthropic and Gemini show the
+catalogue only. A name the list does not hold can still be typed and applied.
+The plain terminal front prints the same lists as numbered text (the catalogue
+rows only, up to 50).
 When attached to a terminal, each interactive prompt shows a one-line status
 header (active profile, any included databases, provider/model, approval mode,
 workspace root, host lane, and privacy/cloud data-sharing state) followed by the

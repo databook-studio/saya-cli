@@ -142,6 +142,9 @@ mod surface_tests;
 #[cfg(test)]
 #[path = "pick_open_tests.rs"]
 mod pick_open_tests;
+#[cfg(test)]
+#[path = "run_draw_pick_tests.rs"]
+mod run_draw_pick_tests;
 #[cfg(all(test, unix))]
 #[path = "surface_resume_tests.rs"]
 mod surface_resume_tests;

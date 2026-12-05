@@ -19,6 +19,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
   configs resolve as before, `saya setup` offers the providers, and
   `saya config doctor` shows the provider name with its protocol.
 
+- **Pick a model or provider from a list.** Typed bare, `/model` and `/provider`
+  open a picker in the full-screen terminal (type to filter, `Enter` applies
+  it like the typed command). The model picker shows catalogue models for the
+  current provider with their context window and list price, then the models
+  the provider lists, requested only when the picker opens and bounded in
+  entries, bytes, and time. `/provider` now also takes a named provider such as
+  `groq`. The plain terminal front prints the same lists as numbered text.
+
 ## 0.5.3 — 2026-12-04
 
 Saya installs in one line, keeps itself current, and works the same on Windows
