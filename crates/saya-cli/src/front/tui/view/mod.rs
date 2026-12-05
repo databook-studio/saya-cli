@@ -85,6 +85,7 @@ mod palette_frame;
 mod palette_match;
 mod palette_rows;
 pub(crate) mod pick;
+mod pick_rows;
 mod result;
 mod result_table;
 mod sessions;
@@ -148,6 +149,8 @@ pub(crate) use mode_picker::{ModePicker, ROWS as MODE_PICKER_ROWS, rows as mode_
 pub(crate) use palette::{Palette, ROWS as PALETTE_ROWS};
 #[allow(unused_imports)]
 pub(crate) use palette_rows::rows as palette_rows;
+#[allow(unused_imports)]
+pub(crate) use pick_rows::{ROWS as PICK_ROWS, rows as pick_rows};
 #[allow(unused_imports)]
 pub(crate) use result::refusal as refusal_words;
 #[allow(unused_imports)]
@@ -292,6 +295,10 @@ mod result_view_tests;
 #[cfg(test)]
 #[path = "pick_tests.rs"]
 mod pick_tests;
+
+#[cfg(test)]
+#[path = "pick_rows_tests.rs"]
+mod pick_rows_tests;
 
 #[cfg(test)]
 #[path = "sessions_fixture.rs"]

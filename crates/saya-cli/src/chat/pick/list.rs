@@ -135,10 +135,7 @@ pub(crate) fn providers(provider: &str, endpoint: Option<&str>) -> PickList {
         .map(|(name, words)| row_with(name, (*words).to_owned(), current))
         .collect();
     for preset in PRESETS {
-        let detail = format!(
-            "{} · {} · key {}",
-            preset.display, preset.base_url, preset.key_env
-        );
+        let detail = format!("{} · key {}", preset.display, preset.key_env);
         entries.push(row_with(preset.name, detail, current));
     }
     PickList {
