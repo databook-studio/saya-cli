@@ -200,14 +200,23 @@ fn a_saved_script_runs_only_inside_the_workspace() {
     ] {
         assert_ne!(decide_in(command), CommandDecision::Allow, "{command}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_saved_script_behind_a_link_out_of_the_workspace_asks() {
+    let outside = scratch("outside-link");
+    std::fs::create_dir_all(outside.join("scripts")).unwrap();
+    std::fs::write(outside.join("scripts/test.sh"), "#!/bin/sh\n").unwrap();
     let linked = scratch("linked");
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::symlink(outside.join("scripts"), linked.join("scripts")).unwrap();
-        assert_ne!(
-            decide(&rules, "./scripts/test.sh", Some(&linked)),
-            CommandDecision::Allow,
-            "a symlink out of the workspace"
-        );
-    }
+    std::os::unix::fs::symlink(outside.join("scripts"), linked.join("scripts")).unwrap();
+    assert_ne!(
+        decide(
+            &saved(&["./scripts/test.sh"]),
+            "./scripts/test.sh",
+            Some(&linked)
+        ),
+        CommandDecision::Allow,
+        "a symlink out of the workspace"
+    );
 }
