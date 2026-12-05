@@ -4,7 +4,7 @@
 //! ([`ProviderDraft::api_key_env`]); the type has no field that could hold a
 //! key value, so a value cannot reach the rendered config by construction.
 
-use saya_config::AiProvider;
+use saya_config::ProviderName;
 use saya_types::DatabaseProfile;
 
 use super::SetupError;
@@ -24,7 +24,8 @@ pub struct SetupDraft {
 /// name, never a key value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderDraft {
-    pub provider: AiProvider,
+    /// A wire protocol or a preset name; the preset fills the base URL.
+    pub provider: ProviderName,
     pub model: String,
     pub base_url: Option<String>,
     pub api_key_env: Option<String>,

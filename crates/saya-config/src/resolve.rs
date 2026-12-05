@@ -197,6 +197,17 @@ pub struct ResolvedConfig {
     pub provenance: SettingProvenance,
 }
 
+impl ResolvedAi {
+    /// The provider as diagnostics name it: `groq (openai_compatible)` for a
+    /// preset, the bare protocol name otherwise.
+    pub fn provider_label(&self) -> String {
+        match self.preset {
+            Some(name) => format!("{name} ({})", self.provider.as_str()),
+            None => self.provider.as_str().to_owned(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedAi {
     /// The wire protocol requests are sent with.

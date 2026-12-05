@@ -30,7 +30,7 @@ fn fresh_dir(label: &str) -> PathBuf {
 
 fn provider_draft() -> ProviderDraft {
     ProviderDraft {
-        provider: AiProvider::Openai,
+        provider: AiProvider::Openai.into(),
         model: "gpt-4o-mini".into(),
         base_url: Some("https://api.example.com/v1".into()),
         api_key_env: Some("OPENAI_API_KEY".into()),

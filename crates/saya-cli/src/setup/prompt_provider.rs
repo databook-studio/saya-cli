@@ -4,7 +4,7 @@
 //! key's value is never asked for, echoed, or stored; only its presence is
 //! reported.
 
-use saya_config::{AiProvider, default_model};
+use saya_config::{AiProvider, PRESETS, ProviderName, default_model};
 
 use super::draft::ProviderDraft;
 use super::prompt::{Cancel, Prompter, env_field, text_field};
@@ -19,31 +19,51 @@ enum ProviderAsk {
     Compatible,
 }
 
-const PROVIDER_CHOICES: [(AiProvider, ProviderAsk); 5] = [
-    (
-        AiProvider::Ollama,
-        ProviderAsk::Local("http://localhost:11434"),
-    ),
-    (AiProvider::Openai, ProviderAsk::Cloud("OPENAI_API_KEY")),
-    (AiProvider::OpenaiCompatible, ProviderAsk::Compatible),
-    (
-        AiProvider::Anthropic,
-        ProviderAsk::Cloud("ANTHROPIC_API_KEY"),
-    ),
-    (AiProvider::Gemini, ProviderAsk::Cloud("GEMINI_API_KEY")),
-];
+/// The five protocol choices keep their numbers; every other preset follows,
+/// each asking for the key variable the preset names. The presets come from
+/// the one table in `saya-config`, so the prompt cannot drift from resolution.
+fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
+    let mut choices = vec![
+        (
+            AiProvider::Ollama.into(),
+            ProviderAsk::Local("http://localhost:11434"),
+        ),
+        (
+            AiProvider::Openai.into(),
+            ProviderAsk::Cloud("OPENAI_API_KEY"),
+        ),
+        (AiProvider::OpenaiCompatible.into(), ProviderAsk::Compatible),
+        (
+            AiProvider::Anthropic.into(),
+            ProviderAsk::Cloud("ANTHROPIC_API_KEY"),
+        ),
+        (
+            AiProvider::Gemini.into(),
+            ProviderAsk::Cloud("GEMINI_API_KEY"),
+        ),
+    ];
+    choices.extend(PRESETS.iter().filter_map(|row| {
+        let name = ProviderName::parse(row.name)?;
+        name.preset()
+            .map(|_| (name, ProviderAsk::Cloud(row.key_env)))
+    }));
+    choices
+}
 
 pub(crate) fn collect_provider(
     prompter: &mut Prompter<'_>,
 ) -> Result<Option<ProviderDraft>, Cancel> {
-    let mut names: Vec<&str> = PROVIDER_CHOICES.iter().map(|(p, _)| p.as_str()).collect();
+    let choices = provider_choices();
+    let mut names: Vec<&str> = choices.iter().map(|(p, _)| p.as_str()).collect();
     names.push("skip");
     let choice = prompter.menu("Choose an AI provider:", &names, Some(0))?;
-    if choice == PROVIDER_CHOICES.len() {
+    if choice == choices.len() {
         return Ok(None); // skip
     }
-    let (provider, ask) = PROVIDER_CHOICES[choice];
-    let default_model = default_model(provider);
+    let (provider, ask) = choices[choice];
+    let default_model = provider
+        .preset()
+        .map_or_else(|| default_model(provider.protocol()), |row| row.model);
     let model = prompter.ask(&format!("Model [{default_model}]: "), |line| {
         text_field(line, Some(default_model))
     })?;

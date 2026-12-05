@@ -134,7 +134,7 @@ fn validate_config_content(
             SetupError::InvalidResult(format!("planned config.toml does not resolve: {error}"))
         })?;
     if let Some(provider) = provider
-        && resolved.ai.provider != provider.provider
+        && resolved.ai.provider != provider.provider.protocol()
     {
         return Err(SetupError::InvalidResult(
             "planned config.toml lost the provider".into(),
