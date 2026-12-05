@@ -7,15 +7,9 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha2::{Digest as _, Sha512};
 
-use crate::{
-    fetch::{FetchBody, FetchRequest, FetchTransport, FetchTransportError, WireResponse},
-    runtime::{
-        NpmCheckAction, NpmCheckRequest, NpmCheckSource, NpmInstallConsent, NpmRuntimeError,
-        install_npm_inputs, run_npm_check,
-    },
-};
+use crate::fetch::{FetchBody, FetchRequest, FetchTransport, FetchTransportError, WireResponse};
 
-use super::{integrity, package_lock, package_manifest, private_root, project, write_project};
+use super::{integrity, package_lock, package_manifest, private_root, write_project};
 
 fn project_for_tarball(
     tarball: &[u8],
@@ -59,6 +53,7 @@ impl CountingTransport {
         }
     }
 
+    #[cfg(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux")))]
     fn calls(&self) -> usize {
         self.calls.load(Ordering::Relaxed)
     }
@@ -104,66 +99,14 @@ impl FetchTransport for CountingTransport {
     }
 }
 
-#[tokio::test]
-async fn npm_input_install_refuses_missing_runtime_before_fetching() {
-    let (root, workspace) = project(
-        "react-dashboard",
-        "1.0.0",
-        3,
-        "https://registry.npmjs.org/saya-offline-probe/-/saya-offline-probe-1.0.0.tgz",
-        &integrity(21),
-    );
-    let state_root = root.join("state");
-    let transport = CountingTransport::default();
-
-    let result = install_npm_inputs(
-        &state_root,
-        &workspace,
-        Some(NpmInstallConsent::Granted),
-        &transport,
-        &saya_agent::CancellationToken::new(),
-    )
-    .await;
-
-    assert_eq!(result, Err(NpmRuntimeError::NodeRuntimeNotReady));
-    assert_eq!(transport.calls(), 0);
-    drop(workspace);
-    std::fs::remove_dir_all(root).unwrap();
-}
-
 #[path = "npm_effect_tests.rs"]
 mod effects;
 
+#[cfg(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux")))]
+#[path = "npm_missing_runtime_tests.rs"]
+mod missing_runtime;
 #[path = "npm_process_tests.rs"]
 mod process;
+#[cfg(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux")))]
 #[path = "npm_state_tests.rs"]
 mod state;
-
-#[tokio::test]
-async fn native_check_refuses_missing_runtime_before_check_execution() {
-    let (root, workspace) = project(
-        "react-dashboard",
-        "1.0.0",
-        3,
-        "https://registry.npmjs.org/saya-offline-probe/-/saya-offline-probe-1.0.0.tgz",
-        &integrity(22),
-    );
-    let state_root = root.join("state");
-    let cancellation = saya_agent::CancellationToken::new();
-    let source_sha256 = "a".repeat(64);
-
-    let result = run_npm_check(NpmCheckRequest {
-        state_root: &state_root,
-        project: &workspace,
-        source_sha256: &source_sha256,
-        source: NpmCheckSource::OperatorProject,
-        action: NpmCheckAction::TestCi,
-        timeout: std::time::Duration::from_secs(30),
-        cancellation: &cancellation,
-    })
-    .await;
-
-    assert_eq!(result, Err(NpmRuntimeError::NodeRuntimeNotReady));
-    drop(workspace);
-    std::fs::remove_dir_all(root).unwrap();
-}

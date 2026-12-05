@@ -198,6 +198,13 @@ fn operation_error(
 mod tests;
 #[cfg(all(
     test,
+    not(windows),
+    not(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux")))
+))]
+#[path = "unsupported_npm_tests.rs"]
+mod unsupported_npm_tests;
+#[cfg(all(
+    test,
     not(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux")))
 ))]
 #[path = "unsupported_tests.rs"]
