@@ -98,7 +98,7 @@ fn run_flow(dir: &Path, script: &str, probes: FlowProbes) -> (i32, String) {
 }
 
 /// Skips the provider (6), picks sqlite (1), gives path and name, confirms (y).
-const SQLITE_SCRIPT: &str = "6\n1\n/tmp/saya-flow-test.db\nteam\ny\n";
+const SQLITE_SCRIPT: &str = "17\n1\n/tmp/saya-flow-test.db\nteam\ny\n";
 
 /// The crash state an interrupted commit leaves (mirrors the engine tests).
 fn stage_interrupted(dir: &Path, original: &str, rewritten: &str) {

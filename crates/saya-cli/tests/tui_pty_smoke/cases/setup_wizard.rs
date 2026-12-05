@@ -31,7 +31,7 @@ fn setup_handoff_full_wizard_writes_config_and_returns() {
     tui.send("\r").expect("submit /setup");
     tui.wait_for(FIRST_PROMPT, INTERACTIVE)
         .expect("the wizard took the terminal");
-    tui.send_line("6").expect("skip the provider");
+    tui.send_line("17").expect("skip the provider");
     tui.wait_for("Choose a database:", INTERACTIVE)
         .expect("the database menu");
     tui.send_line("1").expect("sqlite");

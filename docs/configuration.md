@@ -306,6 +306,45 @@ runs never check. See [Installation](installation.md#update).
 
 The `[ai]` table tunes the provider request the agent loop assembles.
 
+### Naming a provider
+
+`[ai] provider` (and `provider` in an `[[ai.endpoints]]` entry, `--provider`,
+and `SAYA_PROVIDER`) takes either a wire protocol — `ollama`,
+`openai_compatible`, `openai`, `anthropic`, `gemini` — or the name of a hosted
+provider. A provider name picks the protocol, base URL, API-key variable, and
+default model for you:
+
+```toml
+[ai]
+provider = "groq"   # reads GROQ_API_KEY, sends to Groq's OpenAI-compatible endpoint
+```
+
+| `provider` | name | protocol | base URL | key variable | default model |
+| --- | --- | --- | --- | --- | --- |
+| `openai` | OpenAI | `openai` | `https://api.openai.com/v1` | `OPENAI_API_KEY` | `gpt-4o-mini` |
+| `anthropic` | Anthropic | `anthropic` | `https://api.anthropic.com/v1` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |
+| `gemini` | Gemini | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_API_KEY` | `gemini-2.5-flash` |
+| `openrouter` | OpenRouter | `openai_compatible` | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` |
+| `deepseek` | DeepSeek | `openai_compatible` | `https://api.deepseek.com/v1` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| `groq` | Groq | `openai_compatible` | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
+| `mistral` | Mistral | `openai_compatible` | `https://api.mistral.ai/v1` | `MISTRAL_API_KEY` | `mistral-large-latest` |
+| `xai` | xAI | `openai_compatible` | `https://api.x.ai/v1` | `XAI_API_KEY` | `grok-4` |
+| `together` | Together | `openai_compatible` | `https://api.together.xyz/v1` | `TOGETHER_API_KEY` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` |
+| `fireworks` | Fireworks | `openai_compatible` | `https://api.fireworks.ai/inference/v1` | `FIREWORKS_API_KEY` | `accounts/fireworks/models/llama-v3p3-70b-instruct` |
+| `cerebras` | Cerebras | `openai_compatible` | `https://api.cerebras.ai/v1` | `CEREBRAS_API_KEY` | `llama-3.3-70b` |
+| `zai` | Z.ai | `openai_compatible` | `https://api.z.ai/api/paas/v4` | `ZAI_API_KEY` | `glm-4.6` |
+| `moonshot` | Moonshot | `openai_compatible` | `https://api.moonshot.ai/v1` | `MOONSHOT_API_KEY` | `kimi-k2-0905-preview` |
+| `huggingface` | Hugging Face | `openai_compatible` | `https://router.huggingface.co/v1` | `HF_TOKEN` | `meta-llama/Llama-3.3-70B-Instruct` |
+
+A value you state wins: `base_url`, `model`, and `api_key` override the
+provider's. Only the unset ones are filled in, and the key is the environment
+reference `{ env = "<key variable>" }` — never a value. An endpoint that names
+a provider takes that provider's values, not `[ai]`'s. `openai`, `anthropic`,
+and `gemini` are protocol names first: they resolve exactly as they always did,
+with no key or model filled in. An unknown name is refused with this list of
+accepted names. `saya config doctor` shows both the provider name and its
+protocol, and `saya setup` offers every provider in its provider question.
+
 ### Choosing a provider from the environment
 
 With no provider stated in any layer — no `[ai] provider`, no `--provider`, no

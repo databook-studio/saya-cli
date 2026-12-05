@@ -19,9 +19,11 @@ mod memory;
 mod model;
 mod permissions;
 mod postgres_env;
+mod presets;
 mod profile_env;
 mod provenance;
 mod provider_auto;
+mod provider_name;
 mod resolve;
 mod secret;
 mod sensitive;
@@ -74,8 +76,10 @@ pub use permissions::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
     PermissionsFile, ReadOnlySet, ResolvedPermissions, decide, named_paths,
 };
+pub use presets::{PRESETS, ProviderPreset, preset};
 pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facing_keys};
 pub use provider_auto::{KEYS, ProviderKey, key_for_env, provider_keys_in_env};
+pub use provider_name::{ProviderName, accepted_names};
 pub use resolve::{ResolvedAi, ResolvedConfig, resolve};
 pub use saya_types::{CodingBudgetMode, SecretRef};
 pub use secret::{MapSecretResolver, ResolvedSecret, SecretResolver};

@@ -166,3 +166,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "provider_preset_tests.rs"]
+mod preset_tests;

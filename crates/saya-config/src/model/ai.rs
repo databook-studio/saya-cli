@@ -3,7 +3,8 @@ use super::*;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiFile {
-    pub provider: Option<AiProvider>,
+    /// A wire protocol name or a provider preset name.
+    pub provider: Option<ProviderName>,
     /// Provider model name. Endpoint resolution bounds this value, including
     /// when an endpoint inherits it from `[ai]`.
     pub model: Option<String>,
@@ -95,7 +96,8 @@ pub struct EndpointFile {
     /// The run-scoped endpoint name. The same shape the run contracts use,
     /// validated at resolution against `saya_types::is_name_shaped`.
     pub name: String,
-    pub provider: Option<AiProvider>,
+    /// A wire protocol name or a provider preset name.
+    pub provider: Option<ProviderName>,
     /// Provider model override; bounded at endpoint resolution.
     pub model: Option<String>,
     /// Provider base URL override; bounded at endpoint resolution.

@@ -9,6 +9,7 @@ fn ai(model: &str, explicit_window: Option<u64>, max_output_tokens: Option<u32>)
     ResolvedAi {
         app_attribution: true,
         provider: AiProvider::Ollama,
+        preset: None,
         model: model.into(),
         base_url: None,
         api_key: None,

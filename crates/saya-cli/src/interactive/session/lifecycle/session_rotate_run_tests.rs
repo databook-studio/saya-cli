@@ -62,6 +62,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::Ollama,
+                preset: None,
                 model: "test-model".into(),
                 base_url: None,
                 api_key: None,

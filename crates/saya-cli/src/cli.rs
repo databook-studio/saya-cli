@@ -99,7 +99,7 @@ pub struct GlobalOptions {
     /// Override the configured AI model for this invocation.
     #[arg(long, global = true)]
     pub model: Option<String>,
-    /// Override the configured provider (ollama|openai|openai_compatible|anthropic|gemini).
+    /// Override the configured provider (a protocol such as openai_compatible, or a preset such as groq).
     #[arg(long, global = true)]
     pub provider: Option<String>,
     /// Limit a job to this many helper children at once.

@@ -5,7 +5,7 @@
 #[test]
 fn clickhouse_flow_writes_the_expected_profile() {
     let dir = temp_dir("flow-clickhouse");
-    let script = "6\n5\nlocalhost\ny\n\n\n\nSAYA_CH_PASSWORD\nch\ny\n";
+    let script = "17\n5\nlocalhost\ny\n\n\n\nSAYA_CH_PASSWORD\nch\ny\n";
     let (code, out) = run_flow(
         &dir,
         script,
@@ -37,7 +37,7 @@ fn clickhouse_flow_writes_the_expected_profile() {
 #[test]
 fn bigquery_flow_writes_the_expected_profile() {
     let dir = temp_dir("flow-bigquery");
-    let script = "6\n6\nmy-project\n\n\n\n/keys/sa.json\nbq\ny\n";
+    let script = "17\n6\nmy-project\n\n\n\n/keys/sa.json\nbq\ny\n";
     let (code, out) = run_flow(
         &dir,
         script,
@@ -69,7 +69,7 @@ fn bigquery_flow_writes_the_expected_profile() {
 fn snowflake_sso_probe_declined_skips_and_labels_not_probed() {
     let dir = temp_dir("sso-declined");
     let calls = Arc::new(Mutex::new(Vec::new()));
-    let script = "6\n4\nacct\njane\n2\n\n\n\n\n\nn\ny\n";
+    let script = "17\n4\nacct\njane\n2\n\n\n\n\n\nn\ny\n";
     let (code, out) = run_flow(&dir, script, instant_probes(&calls, true, true));
     assert_eq!(code, 0, "{out}");
     assert!(out.contains("not probed"), "the skip is labelled: {out}");
@@ -108,7 +108,7 @@ fn snowflake_sso_probe_declined_skips_and_labels_not_probed() {
 fn snowflake_sso_probe_consented_runs_with_the_120s_window() {
     let dir = temp_dir("sso-consented");
     let calls = Arc::new(Mutex::new(Vec::new()));
-    let script = "6\n4\nacct\njane\n2\n\n\n\n\n\ny\ny\n";
+    let script = "17\n4\nacct\njane\n2\n\n\n\n\n\ny\ny\n";
     let (code, out) = run_flow(&dir, script, instant_probes(&calls, true, true));
     assert_eq!(code, 0, "{out}");
     let recorded = calls.lock().unwrap().clone();

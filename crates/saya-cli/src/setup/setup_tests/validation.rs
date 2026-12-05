@@ -53,7 +53,7 @@ fn draft_validation_rejects_bad_names() {
     let dir = fresh_dir("bad-draft");
     let draft = SetupDraft {
         provider: Some(ProviderDraft {
-            provider: AiProvider::Openai,
+            provider: AiProvider::Openai.into(),
             model: "m".into(),
             base_url: None,
             api_key_env: Some("oops".into()),

@@ -38,6 +38,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::Ollama,
+                preset: None,
                 model: "test-model".into(),
                 base_url: None,
                 api_key: None,
@@ -102,6 +103,7 @@ pub(super) fn state_orchestrator_endpoint(runtime: &mut RuntimeConfig) {
         saya_config::ResolvedEndpoint {
             name: saya_config::ORCHESTRATOR_ROLE.to_string(),
             provider: ai.provider,
+            preset: None,
             model: ai.model.clone(),
             base_url: ai.base_url.clone(),
             api_key: ai.api_key.clone(),

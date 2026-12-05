@@ -59,7 +59,8 @@ pub(crate) fn ping_request(model: &str) -> saya_agent::ChatRequest {
 fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
     ResolvedAi {
         app_attribution: true,
-        provider: draft.provider,
+        provider: draft.provider.protocol(),
+        preset: draft.provider.preset().map(|row| row.name),
         model: draft.model.clone(),
         base_url: draft.base_url.clone(),
         api_key: draft.api_key_env.clone().map(|env| SecretRef::Env { env }),

@@ -24,7 +24,7 @@ pub(super) fn readiness(runtime: &RuntimeConfig) -> TaskReadiness {
         check(
             "provider",
             CheckStatus::Ok,
-            format!("{}, model {}", ai.provider.as_str(), ai.model),
+            format!("{}, model {}", ai.provider_label(), ai.model),
         )
     };
     ready(

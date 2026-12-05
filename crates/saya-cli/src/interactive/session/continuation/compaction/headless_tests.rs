@@ -34,6 +34,7 @@ fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeCo
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::Ollama,
+                preset: None,
                 model: "test-model".into(),
                 base_url: None,
                 api_key: None,

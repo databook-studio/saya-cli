@@ -12,6 +12,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   provider. `/usage` shows an estimated cost, labelled with its price date, when
   the provider reports none; `[ai] price_input_per_mtok`,
   `price_output_per_mtok` and `price_cached_input_per_mtok` set your own prices.
+- **Name a provider instead of a protocol.** `provider = "groq"` (also
+  OpenRouter, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Z.ai,
+  Moonshot, and Hugging Face) fills in the protocol, base URL, API-key
+  variable, and a default model. Values you set still win, existing
+  configs resolve as before, `saya setup` offers the providers, and
+  `saya config doctor` shows the provider name with its protocol.
 
 ## 0.5.3 — 2026-12-04
 

@@ -115,3 +115,37 @@ fn an_unparseable_base_url_warns_the_endpoint_check() {
     // The raw base_url is never echoed: it may carry userinfo.
     assert!(!endpoint.detail.contains("not a url"));
 }
+
+#[test]
+fn a_preset_provider_shows_its_name_and_its_protocol() {
+    let runtime = runtime_from(
+        "[ai]\nprovider = \"groq\"\n",
+        "",
+        BTreeMap::from([("GROQ_API_KEY".to_string(), "unused-value".to_string())]),
+    );
+    let readiness = readiness(&runtime, DoctorTask::Ai, Path::new("/"));
+    let provider = check_named(&readiness, "provider");
+    assert!(
+        provider.detail.starts_with("groq (openai_compatible), model "),
+        "{provider:?}"
+    );
+    let credentials = check_named(&readiness, "credentials");
+    assert_eq!(credentials.status, CheckStatus::Ok, "{credentials:?}");
+    assert!(
+        credentials.detail.contains("env:GROQ_API_KEY"),
+        "{credentials:?}"
+    );
+}
+
+#[test]
+fn doctor_report_names_the_preset_and_the_protocol() {
+    let runtime = runtime_from("[ai]\nprovider = \"zai\"\n", "", BTreeMap::new());
+    let lines = crate::config::doctor::report(&runtime).lines;
+    assert!(
+        lines.iter().any(|line| line == "ai preset: zai (openai_compatible)"),
+        "{lines:?}"
+    );
+    let plain = runtime_from("[ai]\nprovider = \"openai\"\n", "", BTreeMap::new());
+    let lines = crate::config::doctor::report(&plain).lines;
+    assert!(!lines.iter().any(|line| line.starts_with("ai preset")), "{lines:?}");
+}

@@ -81,7 +81,7 @@ fn skipping_everything_changes_nothing() {
     let dir = temp_dir("skip-all");
     let (code, out) = run_flow(
         &dir,
-        "6\n7\n\n",
+        "17\n7\n\n",
         instant_probes(&Arc::new(Mutex::new(Vec::new())), true, true),
     );
     assert_eq!(code, 0, "{out}");
