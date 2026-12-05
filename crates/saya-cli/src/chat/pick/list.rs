@@ -1,0 +1,204 @@
+//! The picker's lists: what is offered, what each row says, what is current.
+//!
+//! Pure data in, pure data out — the provider's listing arrives as a
+//! [`Listing`], already fetched (or not) by the caller — so every rule here is
+//! asserted without a socket.
+
+use saya_config::{AiProvider, ModelInfo, PRESETS, models_for};
+
+use crate::slash::SlashCommand;
+
+/// The most entries a list holds. A provider that lists more is cut at this
+/// many and the list says so.
+pub(crate) const MAX_ENTRIES: usize = 200;
+
+/// The five wire-protocol names, in the order the list offers them first.
+const PROTOCOLS: [(&str, &str); 2] = [
+    ("ollama", "local models · no key"),
+    (
+        "openai_compatible",
+        "any OpenAI-compatible endpoint · set base_url",
+    ),
+];
+
+/// Which command a list belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PickKind {
+    Model,
+    Provider,
+}
+
+impl PickKind {
+    /// The typed command choosing `value` stands for: a pick is exactly this
+    /// command, never a second way to change the model or the provider.
+    pub(crate) fn command(self, value: &str) -> SlashCommand {
+        let value = Some(value.to_owned());
+        match self {
+            PickKind::Model => SlashCommand::Model(value),
+            PickKind::Provider => SlashCommand::Provider(value),
+        }
+    }
+
+    /// The heading the text form and the pane carry.
+    pub(crate) const fn title(self) -> &'static str {
+        match self {
+            PickKind::Model => "Models",
+            PickKind::Provider => "Providers",
+        }
+    }
+}
+
+/// One row: the value the typed command takes, what the row says about it, and
+/// whether it is what the session is on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PickEntry {
+    pub(crate) value: String,
+    pub(crate) detail: String,
+    pub(crate) current: bool,
+}
+
+/// What a picker offers, and the one line (if any) it owes about the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PickList {
+    pub(crate) kind: PickKind,
+    pub(crate) entries: Vec<PickEntry>,
+    pub(crate) note: Option<String>,
+}
+
+/// What the provider's own listing answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Listing {
+    /// The identifiers it serves, in its order.
+    Listed(Vec<String>),
+    /// This protocol has no listing the session can ask: the catalogue is all
+    /// there is, which is not a failure.
+    Unsupported,
+    /// The listing could not be had; the reason is one line.
+    Failed(String),
+}
+
+/// What decides which catalogue rows apply, and which one is current.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ModelSource {
+    pub(crate) protocol: AiProvider,
+    pub(crate) preset: Option<&'static str>,
+    pub(crate) current: String,
+}
+
+/// The model list: the catalogue rows for the protocol or preset first, then
+/// whatever the provider listed beyond them, cut at [`MAX_ENTRIES`].
+pub(crate) fn models(source: &ModelSource, listing: Listing) -> PickList {
+    let mut entries: Vec<PickEntry> = models_for(source.protocol, source.preset)
+        .into_iter()
+        .map(|info| row_with(info.id, catalogue_detail(Some(info)), &source.current))
+        .collect();
+    let mut note = None;
+    match listing {
+        Listing::Listed(ids) => {
+            for id in ids {
+                if !entries.iter().any(|entry| entry.value == id) {
+                    entries.push(row_with(&id, catalogue_detail(None), &source.current));
+                }
+            }
+        }
+        Listing::Unsupported => {
+            note = Some(format!(
+                "{} has no model listing here; showing the catalogue",
+                source.preset.unwrap_or(source.protocol.as_str())
+            ));
+        }
+        Listing::Failed(reason) => {
+            note = Some(format!(
+                "could not list the provider's models ({reason}); showing the catalogue"
+            ));
+        }
+    }
+    if entries.len() > MAX_ENTRIES {
+        entries.truncate(MAX_ENTRIES);
+        note = Some(format!(
+            "more than {MAX_ENTRIES} models; showing the first {MAX_ENTRIES}"
+        ));
+    }
+    PickList {
+        kind: PickKind::Model,
+        entries,
+        note,
+    }
+}
+
+/// The provider list: the two protocol names no preset covers, then every
+/// preset row (which carries the other three), the one the session is on marked.
+pub(crate) fn providers(provider: &str, endpoint: Option<&str>) -> PickList {
+    let current = current_provider(provider, endpoint);
+    let mut entries: Vec<PickEntry> = PROTOCOLS
+        .iter()
+        .map(|(name, words)| row_with(name, (*words).to_owned(), current))
+        .collect();
+    for preset in PRESETS {
+        let detail = format!(
+            "{} · {} · key {}",
+            preset.display, preset.base_url, preset.key_env
+        );
+        entries.push(row_with(preset.name, detail, current));
+    }
+    PickList {
+        kind: PickKind::Provider,
+        entries,
+        note: None,
+    }
+}
+
+/// The name the session's provider goes by: a named preset when the session
+/// sits on that preset's endpoint, the protocol name otherwise.
+fn current_provider<'a>(provider: &'a str, endpoint: Option<&str>) -> &'a str {
+    PRESETS
+        .iter()
+        .filter(|preset| AiProvider::parse(preset.name).is_none())
+        .find(|preset| preset.protocol.as_str() == provider && Some(preset.base_url) == endpoint)
+        .map_or(provider, |preset| preset.name)
+}
+
+fn row_with(value: &str, detail: String, current: &str) -> PickEntry {
+    PickEntry {
+        value: value.to_owned(),
+        detail,
+        current: value == current,
+    }
+}
+
+/// `128K ctx · $2.50/$10.00 per 1M`, each half `unknown` when the catalogue
+/// does not state it.
+fn catalogue_detail(info: Option<&ModelInfo>) -> String {
+    let window = info
+        .and_then(|info| info.context_window_tokens)
+        .map_or_else(
+            || "window unknown".to_owned(),
+            |tokens| format!("{} ctx", short(tokens)),
+        );
+    let price = info.and_then(|info| info.price).map_or_else(
+        || "price unknown".to_owned(),
+        |price| {
+            format!(
+                "{}/{} per 1M",
+                dollars(price.input_micros_per_mtok),
+                dollars(price.output_micros_per_mtok)
+            )
+        },
+    );
+    format!("{window} · {price}")
+}
+
+/// A token count as `128K` or `1.0M`.
+fn short(tokens: u64) -> String {
+    if tokens >= 1_000_000 {
+        format!("{:.1}M", tokens as f64 / 1_048_576.0)
+    } else {
+        format!("{}K", tokens / 1000)
+    }
+}
+
+/// Micro-USD as `$2.50`.
+fn dollars(micros: u64) -> String {
+    let cents = micros / 10_000;
+    format!("${}.{:02}", cents / 100, cents % 100)
+}

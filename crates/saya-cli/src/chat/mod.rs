@@ -28,6 +28,7 @@ pub(crate) mod ops_status;
 mod ops_status_facts;
 mod ops_status_notes;
 mod ops_usage;
+pub(crate) mod pick;
 mod port;
 mod queue;
 mod rollover;
