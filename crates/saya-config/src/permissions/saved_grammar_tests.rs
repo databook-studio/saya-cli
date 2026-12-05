@@ -168,14 +168,9 @@ fn destructive_programs_are_never_offered() {
             &[
                 "rm x",
                 "rmdir x",
-                "mv a b",
-                "cp a b",
                 "dd if=a",
                 "truncate x",
                 "shred x",
-                "ln a b",
-                "install a b",
-                "tee x",
                 "RM x",
                 "rm.exe x",
             ][..],
@@ -201,13 +196,10 @@ fn destructive_programs_are_never_offered() {
                 "git push origin",
                 "git reset x",
                 "git clean x",
-                "git checkout x",
-                "git restore x",
                 "git rebase x",
                 "git filter-branch x",
                 "git gc x",
                 "git update-ref x",
-                "git config x",
                 "GIT push x",
             ][..],
         ),
@@ -223,6 +215,25 @@ fn destructive_programs_are_never_offered() {
     }
 }
 
+/// The narrowed table: copy, move, link, install, `tee` as a program, and the
+/// git subcommands that only change the working tree or configuration, are
+/// offered like any other program.
+#[test]
+fn the_narrowed_destructive_table_offers_copy_move_link_install_and_local_git() {
+    for (command, prefix) in [
+        ("cp a b", "cp a"),
+        ("mv a b", "mv a"),
+        ("ln a b", "ln a"),
+        ("install a b", "install a"),
+        ("tee x", "tee x"),
+        ("git checkout main", "git checkout"),
+        ("git restore x", "git restore"),
+        ("git config user.name", "git config"),
+    ] {
+        assert_eq!(offer(command), Ok(prefix.to_owned()), "{command}");
+    }
+}
+
 #[test]
 fn read_only_git_and_other_tools_are_still_offered() {
     for command in ["git status", "git diff --stat", "git log -5", "cargo build"] {
@@ -235,5 +246,7 @@ fn a_stored_destructive_prefix_is_not_offerable() {
     for prefix in ["rm x", "git push origin", "curl x", "chmod x y"] {
         assert!(!super::is_offerable_prefix(prefix), "{prefix}");
     }
-    assert!(super::is_offerable_prefix("git status"));
+    for prefix in ["git status", "cp a", "git checkout", "git config"] {
+        assert!(super::is_offerable_prefix(prefix), "{prefix}");
+    }
 }
