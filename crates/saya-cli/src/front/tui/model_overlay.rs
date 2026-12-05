@@ -19,6 +19,7 @@ use super::view::Palette;
 use super::view::Picker;
 use super::view::changes::Changes;
 use super::view::mode_words;
+use super::view::pick::PickPane;
 
 /// A pane that owns the screen and the keyboard until it closes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +45,9 @@ pub(crate) enum Overlay {
     /// The saved sessions (`/sessions`, bare `/resume`): the records this
     /// process can open, newest first, and the `↵` that resumes one.
     Sessions(Picker),
+    /// `/model` or `/provider` typed bare: the choices, a filter over them, and
+    /// the `↵` that applies the typed command.
+    Pick(PickPane),
 }
 
 impl Model {
@@ -190,6 +194,28 @@ impl Model {
     pub(crate) fn sessions_picker_mut(&mut self) -> Option<&mut Picker> {
         match self.overlay.as_mut()? {
             Overlay::Sessions(picker) => Some(picker),
+            _ => None,
+        }
+    }
+
+    /// Opens the model or provider picker over `list`.
+    pub(crate) fn open_pick(&mut self, list: crate::chat::pick::PickList) {
+        self.overlay = Some(Overlay::Pick(PickPane::new(list)));
+    }
+
+    /// The model or provider picker, while it is the pane that is open.
+    pub(crate) fn pick_pane(&self) -> Option<&PickPane> {
+        match self.overlay.as_ref()? {
+            Overlay::Pick(pane) => Some(pane),
+            _ => None,
+        }
+    }
+
+    /// The model or provider picker, while it is the pane that is open, to be
+    /// walked.
+    pub(crate) fn pick_pane_mut(&mut self) -> Option<&mut PickPane> {
+        match self.overlay.as_mut()? {
+            Overlay::Pick(pane) => Some(pane),
             _ => None,
         }
     }

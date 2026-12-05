@@ -143,5 +143,8 @@ mod surface_tests;
 #[path = "surface_resume_tests.rs"]
 mod surface_resume_tests;
 #[cfg(test)]
+#[path = "update_pick_tests.rs"]
+mod update_pick_tests;
+#[cfg(test)]
 #[path = "update_sessions_tests.rs"]
 mod update_sessions_tests;

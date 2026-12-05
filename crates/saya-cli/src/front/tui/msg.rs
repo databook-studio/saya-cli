@@ -84,6 +84,10 @@ pub(crate) enum Msg {
     /// first, as the store and their records listed them. The answer arrives on
     /// the queue like every other one, so a slow store never holds a frame.
     Sessions(Vec<super::view::SessionRow>),
+    /// The choices `/model` or `/provider` typed bare offers, built off the
+    /// loop's thread (the model list may wait on the provider's own listing):
+    /// the picker opens on them.
+    Pick(crate::chat::pick::PickList),
     /// The whole-session diff `/diff` asked for: the changes pane opens on it.
     SessionDiff(crate::commands::recovery::SessionDiff),
     /// The session a `/resume` opened in place of this one: the words the surface

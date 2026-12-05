@@ -23,6 +23,7 @@ use super::keys::{Intent, intent};
 use super::model::Model;
 use super::msg::{Cmd, Msg};
 use super::overlay_press;
+use super::pick_keys;
 use super::sessions_keys;
 use super::update_answer::{answer_at, answer_card};
 use super::update_keys;
@@ -89,6 +90,9 @@ pub(crate) fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
         // The saved sessions the command asked for: the pane opens on them, and
         // `↵` is the resume it states.
         Msg::Sessions(rows) => model.open_sessions(rows),
+        // The choices a bare `/model` or `/provider` offers: the picker opens on
+        // them, and `↵` is the typed command.
+        Msg::Pick(list) => model.open_pick(list),
         // The whole-session diff the command asked for: the changes pane opens
         // on it.
         Msg::SessionDiff(diff) => model.open_session_diff(diff),
@@ -218,6 +222,9 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
         // The saved-session picker's own keys: walking it, the filter, `↵` to
         // resume the row and Esc to close it (`02` §10).
         Some(Intent::Sessions(action)) => sessions_keys::press(model, action, cmds),
+        // The model and provider picker's keys: the filter, the selection, `↵`
+        // to apply the typed command and Esc to close it.
+        Some(Intent::Pick(action)) => pick_keys::press(model, action, cmds),
         // The drawer's own keys: walking it, opening a job's call on the card,
         // asking before a cancel, and closing it (`02` §8).
         Some(

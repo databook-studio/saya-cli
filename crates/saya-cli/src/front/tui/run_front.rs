@@ -153,6 +153,12 @@ impl Forward {
         let _ = self.msgs.send(Msg::Sessions(rows));
     }
 
+    /// The choices a bare `/model` or `/provider` offers: the picker opens on
+    /// them, read (and for a model, fetched) off the loop's thread.
+    pub(crate) fn pick(&self, list: crate::chat::pick::PickList) {
+        let _ = self.msgs.send(Msg::Pick(list));
+    }
+
     /// The whole-session diff `/diff` read off the loop's thread: the changes
     /// pane opens on it.
     pub(crate) fn session_diff(&self, diff: crate::commands::recovery::SessionDiff) {
