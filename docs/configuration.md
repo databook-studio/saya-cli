@@ -492,6 +492,36 @@ context_window_tokens = 1048576
 
 A declared value of `0` is rejected as a typo. There is no upper bound.
 
+**The model catalogue.** The built-in table is one catalogue of facts per model
+id, matched exactly (never by prefix or case): context window, max output
+tokens, image input, tool calls, reasoning-effort control, and the vendor's list
+price per million input, output and cached-input tokens, with the date the price
+was read from the vendor's own pricing page. A fact the vendor's page does not
+state is unknown, never guessed and never zero; today the list prices cover the
+GLM, GPT and Claude rows the vendors publish a flat price for. The catalogue is
+compiled into the binary: Saya never fetches it, and the default model for each
+provider comes from it too.
+
+`/usage` shows a **provider-reported** cost as it is. When the provider reports
+none, it shows an **estimate** from the catalogue: `Cost: ~$0.0125 — estimated
+(list price, 2026-12-05)`. "Estimated" means token counts times the list price
+on that date; it ignores discounts, batch pricing and cache-write charges, so it
+is a guide, not a bill. A model with no known price shows no estimate. To price
+a gateway model, or to state what you are actually charged, set your own prices
+in US dollars per million tokens; each one wins over the list price:
+
+```toml
+[ai]
+model = "my-gateway-model"
+price_input_per_mtok = 1.40
+price_output_per_mtok = 4.40
+price_cached_input_per_mtok = 0.26   # optional
+```
+
+An estimate needs both the input and output price; cached tokens need the cached
+price. A negative or non-numeric price is rejected; `0` is allowed for a free
+local gateway. The label then reads `estimated (configured price)`.
+
 A turn's database work, and the one-shot `ask` surface, resolve four budget
 ceilings from `[limits.database]`: `requests` (24), `tool_calls` (64),
 `elapsed_seconds` (300), and `known_tokens` (250,000). `[limits.ask]` may state
