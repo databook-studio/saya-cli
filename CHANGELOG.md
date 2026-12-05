@@ -32,14 +32,26 @@ session, and step details show what a command printed.
   on the libc it was built for.
 - **winget and scoop manifests.** `scripts/generate-package-manifests.sh X.Y.Z`
   writes both from the release's `SHA256SUMS`, ready to submit.
-- **"Always allow" saves a command prefix.** On a command approval, `p` saves
-  the program and its first argument as a rule for this project, kept in Saya's
-  state folder rather than in project files. Commands with redirection,
-  substitution, heredocs, shells or interpreters, launchers, and programs that
-  delete, move, overwrite, change permissions, stop processes, reach the network
-  or rewrite git history are never offered. Deny rules and read-only SQL safety
-  still win. `/permissions saved` lists the rules and `/permissions forget
-  <prefix>` removes one.
+- **"Always allow" saves command prefixes.** On a command approval, `p` saves
+  the rules the call needs for this project, kept in Saya's state folder rather
+  than in project files, and the approval lists every prefix it will save. A
+  program and its first argument (`cargo test`), or the program alone when a
+  flag comes first or there is no argument (`ls -la`, `make`), is offered, and
+  so are `2>&1`, `>/dev/null` and pipes into `head`, `tail`, `grep`, `wc`,
+  `sort`, `uniq`, `cut` and `tr`; a chain of up to four commands with `&&`,
+  `;` or `||` (or a leading `cd` inside the workspace) saves one rule per
+  command; `python -m <module>`, `bun test`, `bun run <script>`, `deno test`,
+  `deno task <name>`, `node --test`; relative scripts such as `./gradlew build`;
+  `find`; and `cp`, `mv`, `ln`, `install`, `tee`, `git checkout`, `git restore`
+  and `git config`. A saved rule never lets a chained or substituted command
+  through: any other redirect, a pipe into anything else, `tee`, substitution
+  and heredocs still ask, as do `find -exec`/`-delete`, `git config` writes, and
+  a script that resolves outside the workspace. Shells, bare interpreters and
+  inline code, launchers (`npx` included), absolute and `..` paths, and programs
+  that delete, change permissions, stop processes, reach the network or rewrite
+  git history are never offered. Deny rules and read-only SQL safety still win.
+  `/permissions saved` lists the rules and `/permissions forget <prefix>`
+  removes one.
 - **Whole-session `/diff`.** `/diff session` shows each file's net change since
   the session started (bounded to 20 files and 32 KiB) and `/diff turn` the last
   turn; Tab switches between them in the Ctrl+D pane.

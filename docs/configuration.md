@@ -695,7 +695,17 @@ entry is a configuration diagnostic, not a startup failure.
 - A compound command (`&&`, `||`, `;`, `|`, `|&`, a single `&` for a
   background job, a newline or carriage return) is allowed only when *every*
   segment matches an allow rule; a trailing separator leaves an empty segment
-  that matches nothing.
+  that matches nothing. The one exception is a pipe into a pure output filter:
+  `head`, `tail` (not `-f`/`-F`), `wc`, `uniq`, `cut`, `tr`, `sort` (not `-o`),
+  and `grep`/`rg` with one pattern (not `-f`, `-r`, `--pre`, `-z`). A filter
+  takes only the flags listed for it and no file operand, so
+  `cargo test 2>&1 | tail -20` runs under a `cargo test` rule while
+  `| tee x`, `| less`, `| sh` and `| tail -f` still ask.
+- `find` and `git config` are *guarded*: an allow rule for them never covers
+  `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint*` or `-fls`, or
+  a `git config` that sets, adds, unsets or edits a value. A rule whose program
+  is a relative path (`./scripts/test.sh`) covers it only while it resolves
+  inside the workspace.
 - Output redirection is not covered by a prefix rule (`git diff > ~/.zshrc`,
   `cargo test > out.txt`, `&>`, `>>`, `>|`, `2>`), except a redirect to
   `/dev/null` and an fd duplication such as `2>&1` or `>&2`. Input
@@ -709,6 +719,40 @@ entry is a configuration diagnostic, not a startup failure.
   be inside it, so the `cd` segment must match a rule itself. A leading
   `FOO=bar` assignment is stripped for the deny side only: on the allow side
   it makes the segment match nothing.
+
+#### Saved rules ("always allow")
+
+On a command approval, `p` saves what the call needs as rules for this project,
+in Saya's state folder (never in project files). `/permissions saved` lists
+them and `/permissions forget <prefix>` removes one. The approval shows every
+prefix that will be saved. What is offered:
+
+- A program and its first plain argument (`cargo test`, `npm run`), or the
+  program alone when the first argument is a flag or there is none (`ls -la`
+  saves `ls`, `make` saves `make`, `find` saves `find`). `git` always needs a
+  plain subcommand, since a flag can hide `push`. `cargo +nightly test` saves
+  `cargo +nightly test`.
+- Output plumbing does not stop the offer: a trailing `2>&1`, `>&2`,
+  `>/dev/null` (`NUL` on Windows), and pipes into the output filters above.
+- Compound commands (`&&`, `;`, `||`, and a leading `cd` inside the workspace)
+  save one rule per segment that no rule already allows, at most four commands.
+  If any segment cannot be offered, nothing is offered.
+- Interpreters only in their named forms: `python -m <module>`
+  (`python3`, `python3.12`), `bun test`, `bun run <script>`, `deno test`,
+  `deno task <name>`, `node --test`.
+- A relative script inside the workspace keeps its path (`./gradlew build`,
+  `./scripts/test.sh`).
+- `cp`, `mv`, `ln`, `install`, `tee`, and `git checkout`, `restore`, `config`.
+
+What always asks: any other redirect (`>`, `>>`, `2>`, `<`), a pipe into
+anything but the filters above, substitution, heredocs, shells, bare
+interpreters and inline code (`python x.py`, `node -e`), launchers (`env`,
+`sudo`, `xargs`, `npx`, `timeout`, …), absolute and `..` paths, and the programs
+that delete, overwrite, change ownership or permissions, stop processes, reach
+the network, or rewrite or publish git history (`rm`, `dd`, `chmod`, `kill`,
+`curl`, `scp`, `git push`, `reset`, `clean`, `rebase`, …). A deny rule or the
+read-only SQL safety layer still decides first, and a saved rule is checked
+again when it is loaded: one that the offer would not make today is refused.
 
 `--allow-command <prefix>` and `--deny-command <prefix>` state the same rules
 at launch, repeatably, on `saya start`, `saya run` and the interactive
