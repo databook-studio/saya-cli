@@ -141,10 +141,16 @@ fn a_workspace_relative_script_is_offered_with_its_path() {
             "{command}"
         );
     }
+    // A Windows workspace canonicalises to `\\?\C:\...`, whose `?` is refused as
+    // a glob before the path check; either refusal keeps the absolute path out.
     let absolute = format!("{}/scripts/test.sh", ws.display());
-    assert_eq!(
-        always_allow_prefixes(&absolute, &rules, Some(&ws)),
-        Err(AlwaysRefusal::PathProgram)
+    let refused = always_allow_prefixes(&absolute, &rules, Some(&ws));
+    assert!(
+        matches!(
+            refused,
+            Err(AlwaysRefusal::PathProgram | AlwaysRefusal::Glob)
+        ),
+        "{refused:?}"
     );
 }
 
