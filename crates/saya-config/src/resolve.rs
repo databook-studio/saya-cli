@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use saya_types::DatabaseProfile;
 
 use crate::{
-    AiProvider, ColorChoice, ConfigError, ConfigFile, OutputFormat, ResolutionInput, ThemeChoice,
+    AiProvider, ColorChoice, ConfigError, ConfigFile, OutputFormat, ProviderName, ResolutionInput,
+    ThemeChoice,
     endpoints::{ResolvedEndpoint, require_unique_endpoints, resolve_endpoints},
     jobs::ResolvedJobs,
     layers::{apply_cli, apply_env, merge, revert_untrusted, snapshot_protected},
@@ -198,7 +199,10 @@ pub struct ResolvedConfig {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedAi {
+    /// The wire protocol requests are sent with.
     pub provider: AiProvider,
+    /// The provider preset the config named, `None` for a plain protocol name.
+    pub preset: Option<&'static str>,
     pub model: String,
     pub base_url: Option<String>,
     pub api_key: Option<saya_types::SecretRef>,

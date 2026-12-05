@@ -124,7 +124,7 @@ pub(crate) fn apply(
     let from_key = || SettingSource::AutoEnv {
         var: key.env.to_owned(),
     };
-    file.ai.provider = Some(key.provider);
+    file.ai.provider = Some(key.provider.into());
     recorder.record(
         "ai.provider",
         match prompted {

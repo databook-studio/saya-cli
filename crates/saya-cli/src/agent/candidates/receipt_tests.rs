@@ -178,6 +178,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::OpenaiCompatible,
+                preset: None,
                 model: "candidate-receipt-test".into(),
                 base_url: Some(base_url),
                 api_key: None,
@@ -222,6 +223,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                 saya_config::ResolvedEndpoint {
                     name: saya_config::ORCHESTRATOR_ROLE.to_owned(),
                     provider: AiProvider::OpenaiCompatible,
+                    preset: None,
                     model: "candidate-receipt-test".into(),
                     base_url: None,
                     api_key: None,

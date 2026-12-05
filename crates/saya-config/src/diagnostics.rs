@@ -224,6 +224,7 @@ impl RedactedDiagnostics {
                         EndpointDiagnostics {
                             name: endpoint.name.clone(),
                             provider: endpoint.provider.map(|value| value.as_str().into()),
+                            preset: None,
                             model: endpoint.model.clone(),
                             base_url: endpoint.base_url.as_deref().map(redact_endpoint),
                             api_key_reference: endpoint

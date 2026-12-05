@@ -30,14 +30,12 @@ pub(crate) fn apply_env(
         recorder,
         source,
     );
-    apply_parsed(
+    apply_provider(
         &mut file.ai.provider,
         env,
         "SAYA_AI_PROVIDER",
-        "ai.provider",
         recorder,
         source,
-        AiProvider::parse,
     )?;
     apply_string(
         &mut file.ai.model,
@@ -63,14 +61,12 @@ pub(crate) fn apply_env(
         recorder,
         source,
     );
-    apply_parsed(
+    apply_provider(
         &mut file.ai.provider,
         env,
         "SAYA_PROVIDER",
-        "ai.provider",
         recorder,
         source,
-        AiProvider::parse,
     )?;
     apply_parsed(
         &mut file.ai.allow_data_sharing,

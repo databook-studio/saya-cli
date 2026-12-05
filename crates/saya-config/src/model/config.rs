@@ -100,6 +100,7 @@ impl ConfigFile {
             super::retired::removed_key_hint(value)
                 .map(ConfigError::Parse)
                 .or_else(|| super::job_keys::misplaced_job_key(value))
+                .or_else(|| crate::provider_name::unknown_provider_in(value))
                 .or_else(|| agents_table_error(value))
                 .or_else(|| inline_secret_hint(value).map(ConfigError::Parse))
                 .or_else(|| mcp_env_secret_hint(value).map(ConfigError::Parse))

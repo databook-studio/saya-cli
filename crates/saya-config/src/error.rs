@@ -49,6 +49,10 @@ pub enum ConfigError {
     /// different fix and the reason carries the whole of it.
     #[error("invalid [mcp_servers]: {reason}")]
     InvalidMcpServers { reason: String },
+    /// A `provider` that is neither a wire protocol nor a preset. The message
+    /// lists every accepted name so the fix is in the error.
+    #[error("unknown provider {name:?}; expected one of: {accepted}")]
+    UnknownProvider { name: String, accepted: String },
     #[error("invalid TOML: {0}")]
     Parse(String),
     #[error("config file has {bytes} bytes; maximum is {max_bytes}")]

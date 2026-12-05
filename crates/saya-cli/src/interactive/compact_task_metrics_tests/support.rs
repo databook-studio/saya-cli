@@ -121,6 +121,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::Ollama,
+                preset: None,
                 model: "test-model".into(),
                 base_url: None,
                 api_key: None,
@@ -178,6 +179,7 @@ fn runtime_for_source(base_url: String, context_window_tokens: Option<u64>) -> R
     runtime.resolved.ai = ResolvedAi {
         app_attribution: true,
         provider: AiProvider::OpenaiCompatible,
+        preset: None,
         model: "metrics-test".into(),
         base_url: Some(base_url),
         api_key: None,

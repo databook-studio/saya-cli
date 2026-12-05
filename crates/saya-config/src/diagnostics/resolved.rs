@@ -20,7 +20,11 @@ use crate::{
 pub struct ResolvedDiagnostics {
     pub profile_name: Option<String>,
     pub profile_dialect: Option<String>,
+    /// The wire protocol.
     pub provider: String,
+    /// The provider preset the config named, when it named one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
     pub model: String,
     pub base_url: Option<String>,
     pub api_key_reference: Option<String>,
@@ -128,6 +132,7 @@ impl ResolvedConfig {
                 .as_ref()
                 .map(|value| value.dialect().as_str().into()),
             provider: self.ai.provider.as_str().into(),
+            preset: self.ai.preset.map(Into::into),
             model: self.ai.model.clone(),
             base_url: self.ai.base_url.as_deref().map(redact_endpoint),
             api_key_reference: self.ai.api_key.as_ref().map(|value| value.redacted_label()),
@@ -229,6 +234,7 @@ impl ResolvedConfig {
                         EndpointDiagnostics {
                             name: endpoint.name.clone(),
                             provider: Some(endpoint.provider.as_str().into()),
+                            preset: endpoint.preset.map(Into::into),
                             model: Some(endpoint.model.clone()),
                             base_url: endpoint.base_url.as_deref().map(redact_endpoint),
                             api_key_reference: endpoint

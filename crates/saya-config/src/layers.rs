@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    AiProvider, CliOverrides, CompactionMode, ConfigError, ConfigFile, OutputFormat,
+    CliOverrides, CompactionMode, ConfigError, ConfigFile, OutputFormat, ProviderName,
     provenance::{Recorder, SettingSource, record_endpoint_fields},
 };
 use saya_types::SecretRef;
@@ -79,6 +79,22 @@ fn apply_parsed<T: Copy>(
             reason: "invalid value".into(),
         })?);
         recorder.record(key, source(var));
+    }
+    Ok(())
+}
+
+/// The provider variable: a protocol or preset name, with a typed error that
+/// lists the accepted names when it is neither.
+fn apply_provider(
+    target: &mut Option<ProviderName>,
+    env: &BTreeMap<String, String>,
+    var: &str,
+    recorder: &mut Recorder,
+    source: &dyn Fn(&str) -> SettingSource,
+) -> Result<(), ConfigError> {
+    if let Some(value) = env.get(var) {
+        *target = Some(ProviderName::parse_checked(value)?);
+        recorder.record("ai.provider", source(var));
     }
     Ok(())
 }

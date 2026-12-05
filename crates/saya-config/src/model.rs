@@ -4,7 +4,7 @@ use saya_types::{DatabaseProfile, SecretRef};
 use serde::Deserialize;
 
 use crate::{
-    AiProvider, ColorChoice, ConfigError, MemoryMode, OutputFormat, RedactedDiagnostics,
+    ColorChoice, ConfigError, MemoryMode, OutputFormat, ProviderName, RedactedDiagnostics,
     ThemeChoice,
 };
 

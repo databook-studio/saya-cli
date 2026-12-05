@@ -122,10 +122,15 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     // The model is needed before the budget: an unset budget derives from the
     // model's window, whether the user declared it or the built-in table knows
     // the model. A layer-stated budget always wins.
+    let provider = file
+        .ai
+        .provider
+        .unwrap_or(ProviderName::from(AiProvider::Ollama));
     let model = file
         .ai
         .model
         .clone()
+        .or_else(|| provider.preset_model().map(str::to_owned))
         .unwrap_or_else(|| crate::default_model(crate::AiProvider::Ollama).into());
     let known_window = file
         .ai
@@ -171,12 +176,21 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     let host_commands = crate::jobs::resolve_host_commands(file.host_commands.clone())?;
     let session_deny = crate::jobs::resolve_session_deny(file.session_commands.clone())?;
     let ai = ResolvedAi {
-        provider: file.ai.provider.unwrap_or(AiProvider::Ollama),
+        provider: provider.protocol(),
+        preset: provider.preset().map(|row| row.name),
         model,
         // Cloned, not moved: the endpoint map inherits these same fields as
         // its fallback, and the file is read again by `resolve_endpoints`.
-        base_url: file.ai.base_url.clone(),
-        api_key: file.ai.api_key.clone(),
+        base_url: file
+            .ai
+            .base_url
+            .clone()
+            .or_else(|| provider.preset_base_url().map(str::to_owned)),
+        api_key: file
+            .ai
+            .api_key
+            .clone()
+            .or_else(|| provider.preset_api_key()),
         allow_data_sharing: file.ai.allow_data_sharing.unwrap_or(false),
         temperature: file.ai.temperature.unwrap_or(0.1),
         timeout_seconds: file.ai.timeout_seconds.unwrap_or(60),
