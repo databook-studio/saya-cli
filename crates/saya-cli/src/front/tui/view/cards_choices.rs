@@ -37,10 +37,13 @@ pub(crate) fn choices(question: &Question, family: Family) -> Vec<Choice> {
     if let Some(token) = question.grant.as_deref() {
         list.push(choice("s", &format!("{COVERS} · {token}"), "this session"));
     }
-    if let Some(prefix) = question.always.as_deref() {
+    if let Some(prefixes) = question.always.as_deref() {
         list.push(choice(
             "p",
-            &format!("{ALWAYS} · {prefix}"),
+            &format!(
+                "{ALWAYS} · {}",
+                crate::grant_token::always_prefixes_phrase(prefixes)
+            ),
             "always in this project",
         ));
     }

@@ -1,23 +1,37 @@
 //! The "always allow" grammar: which approved commands may be offered as a
-//! saved rule, and the exact prefix the rule would state.
+//! saved rule, and the exact prefixes the rule would state.
 //!
-//! The offer is deliberately narrower than the matcher's own allow rules. A
-//! saved rule is a consent that outlives the session, so it is offered only
-//! for a command that is one plain segment, whose first two words are a bare
-//! program and a plain argument — the prefix the user read is then the prefix
-//! that is stored, and the words that run are the words the rule names.
-//! Everything else keeps asking every time. Each refusal has its own
-//! [`AlwaysRefusal`] so a test (and a message) can say which construct stopped
-//! the offer.
+//! A saved rule is a consent that outlives the session, so the offer is
+//! narrower than the matcher's own allow rules, and it is built from the
+//! matcher's own reading of the command ([`read`]) so the offer and the match
+//! cannot disagree about where one command ends:
 //!
-//! Interpreters, shells and launchers are refused whole rather than by flag:
-//! their meaning is in what they are handed, which a two-word prefix cannot
-//! pin. A deny rule keeps the offer from being made at all.
+//! - A command is one or more segments joined by `&&`, `;`, `||` or a
+//!   leading `cd <dir inside the workspace> &&`; each segment that no rule
+//!   already allows is offered one prefix, at most [`MAX_COMMANDS`] in all. If
+//!   any segment cannot be offered, none is.
+//! - A pipe into a pure output filter, and `2>&1`, `>&2`, `>/dev/null`, are
+//!   plumbing: the offer is made for the main command. Any other redirect,
+//!   pipe target, heredoc or substitution refuses the offer.
+//! - A segment's prefix is its program alone when the first argument is a
+//!   flag (or the program is `find`), its program and first plain argument
+//!   otherwise, `cargo +toolchain sub` for a toolchain, and the named form for
+//!   an interpreter (`python -m mod`, `bun run script`, `node --test`).
+//!   `git` needs a plain subcommand, since a flag can hide `push`.
+//! - A workspace-relative script (`./gradlew build`) keeps its path.
+//! - Shells, launchers, bare interpreters, the destructive table and the
+//!   guarded forms ([`super::super::rules::is_guarded`]) are refused, each
+//!   with its own [`AlwaysRefusal`]. A deny rule keeps the offer from being
+//!   made at all.
+//!
+//! Every offer is then re-run through the matcher: a prefix set that would not
+//! let the very command through is never offered.
 
 use std::path::Path;
 
-use super::destructive::is_destructive;
+use super::segment::prefix_of;
 
+use super::super::rules::{Sep, is_output_filter, read};
 use super::super::{CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, decide};
 
 /// Why a command is not offered as a saved rule.
@@ -58,6 +72,14 @@ pub enum AlwaysRefusal {
     Denied,
     /// A program (or git subcommand) whose longer forms destroy or exfiltrate.
     Destructive,
+    /// A pipe into a program that is not a pure output filter.
+    PipeTarget,
+    /// More commands than one offer covers.
+    TooManyCommands,
+    /// A form that asks whatever rule is saved (`find -delete`).
+    Guarded,
+    /// Every command in it is already allowed by a rule.
+    AlreadyAllowed,
 }
 
 impl AlwaysRefusal {
@@ -80,58 +102,26 @@ impl AlwaysRefusal {
             Self::FlagAfterProgram => "a flag follows the program",
             Self::Denied => "a deny rule covers it",
             Self::Destructive => "its longer forms can destroy or send data",
+            Self::PipeTarget => "it pipes into a program that is not an output filter",
+            Self::TooManyCommands => "it chains more commands than one rule offer covers",
+            Self::Guarded => "this form always asks, whatever rule is saved",
+            Self::AlreadyAllowed => "an existing rule already allows it",
         }
     }
 }
 
-/// The programs that read their meaning from what they are handed, or that run
-/// a later program: refused whole.
-const LAUNCHERS: &[&str] = &[
-    "env", "sudo", "doas", "su", "xargs", "timeout", "nice", "nohup", "stdbuf", "time", "command",
-    "builtin", "exec", "eval", "find", "watch", "parallel", "ssh", "setsid", "chroot", "unshare",
-    "nsenter", "strace", "ltrace", "taskset", "ionice", "chrt", "flock", "busybox", "script",
-];
+/// The most commands one offer covers. Plumbing does not count.
+pub const MAX_COMMANDS: usize = 4;
 
-const INTERPRETERS: &[&str] = &[
-    "sh",
-    "bash",
-    "zsh",
-    "dash",
-    "fish",
-    "ksh",
-    "csh",
-    "tcsh",
-    "ash",
-    "pwsh",
-    "powershell",
-    "cmd",
-    "ruby",
-    "irb",
-    "node",
-    "nodejs",
-    "perl",
-    "php",
-    "lua",
-    "luajit",
-    "deno",
-    "bun",
-    "tclsh",
-    "osascript",
-    "awk",
-    "gawk",
-    "mawk",
-    "nawk",
-    "jshell",
-];
-
-/// The prefix a saved rule for `command` would state: its first two words.
-/// `rules` supplies the deny rules the offer must not cross; `workspace` is the
-/// root the matcher reads a leading `cd` against.
-pub fn always_allow_prefix(
+/// The prefixes a saved rule for `command` would state, one per command that
+/// needs one. `rules` supplies the deny rules the offer must not cross and the
+/// allow rules that already cover a segment; `workspace` is the root the
+/// matcher reads a leading `cd` and a relative script against.
+pub fn always_allow_prefixes(
     command: &str,
     rules: &CommandRules,
     workspace: Option<&Path>,
-) -> Result<String, AlwaysRefusal> {
+) -> Result<Vec<String>, AlwaysRefusal> {
     use AlwaysRefusal as R;
     if command.trim().is_empty() {
         return Err(R::Empty);
@@ -139,62 +129,69 @@ pub fn always_allow_prefix(
     if command.len() > MAX_COMMAND_RULE_BYTES {
         return Err(R::TooLong);
     }
-    let first = command.split_whitespace().next().unwrap_or_default();
-    if first.contains('=') {
-        return Err(R::EnvAssignment);
-    }
     if command.contains("<<") {
         return Err(R::Heredoc);
     }
     if command.contains(['`']) || ["$(", "<(", ">("].iter().any(|s| command.contains(s)) {
         return Err(R::Substitution);
     }
-    if command.contains(['<', '>']) {
+    if command.contains('<') {
         return Err(R::Redirection);
     }
-    if command.contains(['&', '|', ';', '\n', '\r']) {
+    let reading = read(command, workspace);
+    if reading.unbalanced {
+        return Err(R::NotPlain);
+    }
+    if reading.unsafe_redirect {
+        return Err(R::Redirection);
+    }
+    if reading
+        .seps
+        .iter()
+        .any(|sep| matches!(sep, Sep::Background | Sep::Line))
+    {
         return Err(R::Compound);
     }
-    if first.contains(['*', '?', '[', ']']) {
-        return Err(R::Glob);
-    }
-    if first.contains(['/', '\\']) {
-        return Err(R::PathProgram);
-    }
-    let whole = CommandRule::parse(command).map_err(|_| R::NotPlain)?;
-    let probe = CommandRules {
-        allow: vec![whole],
+    let allowed = CommandRules {
+        allow: rules.allow.clone(),
         ..Default::default()
     };
+    let mut prefixes: Vec<String> = Vec::new();
+    let mut commands = 0;
+    for (index, text) in reading.segments.iter().enumerate() {
+        if index > 0 && reading.seps[index - 1] == Sep::Pipe {
+            if is_output_filter(text) {
+                continue;
+            }
+            return Err(R::PipeTarget);
+        }
+        commands += 1;
+        if commands > MAX_COMMANDS {
+            return Err(R::TooManyCommands);
+        }
+        let prefix = prefix_of(text, workspace, reading.cd.as_deref())?;
+        if decide(&allowed, text, workspace) != CommandDecision::Allow
+            && !prefixes.contains(&prefix)
+        {
+            prefixes.push(prefix);
+        }
+    }
+    if prefixes.is_empty() {
+        return Err(R::AlreadyAllowed);
+    }
+    for prefix in &prefixes {
+        denied_nowhere(rules, command, prefix, workspace)?;
+    }
+    let mut probe = allowed;
+    for prefix in &prefixes {
+        probe
+            .allow
+            .push(CommandRule::parse_saved(prefix).map_err(|_| R::NotPlain)?);
+    }
     if decide(&probe, command, workspace) != CommandDecision::Allow {
         return Err(R::NotPlain);
     }
-    let mut words = command.split_whitespace();
-    let program = words.next().unwrap_or_default();
-    let folded = program.to_ascii_lowercase();
-    let folded = folded.strip_suffix(".exe").unwrap_or(&folded);
-    if LAUNCHERS.contains(&folded) {
-        return Err(R::Launcher);
-    }
-    if INTERPRETERS.contains(&folded) || folded.starts_with("python") || folded.starts_with("pypy")
-    {
-        return Err(R::Interpreter);
-    }
-    let Some(argument) = words.next() else {
-        return Err(R::ProgramOnly);
-    };
-    if argument.starts_with('-') {
-        return Err(R::FlagAfterProgram);
-    }
-    if is_destructive(folded, argument) {
-        return Err(R::Destructive);
-    }
-    if !is_plain_word(program) || !is_plain_word(argument) {
-        return Err(R::NotPlain);
-    }
-    let prefix = format!("{program} {argument}");
-    denied_nowhere(rules, command, &prefix, workspace)?;
-    Ok(prefix)
+    Ok(prefixes)
 }
 
 /// Whether a deny rule would refuse the command or the stated prefix.
@@ -219,20 +216,9 @@ fn denied_nowhere(
     Ok(())
 }
 
-/// Letters, digits and the punctuation a program, subcommand or relative
-/// script name is made of: never a quote, expansion, glob, brace, escape or a
-/// traversal.
-fn is_plain_word(word: &str) -> bool {
-    !word.is_empty()
-        && !word.split('/').any(|part| part == "..")
-        && word.chars().all(|c| {
-            c.is_ascii_alphanumeric()
-                || matches!(c, '-' | '_' | '.' | '/' | ':' | '=' | '+' | '@' | ',')
-        })
-}
-
-/// Whether a stored prefix is still one this grammar would have offered: the
-/// check a loaded rule passes before it is trusted.
+/// Whether a stored prefix is still one this grammar would have offered, as
+/// itself and alone: the check a loaded rule passes before it is trusted.
 pub fn is_offerable_prefix(prefix: &str) -> bool {
-    always_allow_prefix(prefix, &CommandRules::default(), None).as_deref() == Ok(prefix)
+    always_allow_prefixes(prefix, &CommandRules::default(), None)
+        .is_ok_and(|offered| offered == [prefix])
 }

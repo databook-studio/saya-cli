@@ -56,7 +56,7 @@ fn the_offer_names_the_two_word_prefix_of_a_plain_command() {
     let always = always(&dir, &[]);
     assert_eq!(
         always.offer(&json!({"command": "cargo test -p saya-cli"})),
-        Some("cargo test".to_owned())
+        Some(vec!["cargo test".to_owned()])
     );
     for refused in [
         json!({"command": "cargo test | sh"}),
@@ -82,7 +82,7 @@ fn a_session_denied_program_is_never_offered() {
 fn saving_records_the_prefix_with_its_provenance() {
     let dir = scratch("save");
     let always = always(&dir, &[]);
-    assert!(always.save("cargo test"));
+    assert!(always.save(&["cargo test".to_owned()]));
     let loaded = SavedRulesStore::for_project(&dir, &dir).load();
     assert_eq!(loaded.rules.len(), 1);
     assert_eq!(loaded.rules[0].prefix, "cargo test");
@@ -92,7 +92,10 @@ fn saving_records_the_prefix_with_its_provenance() {
         "{:?}",
         loaded.rules[0]
     );
-    assert!(!always.save("sh -c"), "a refused prefix is not saved");
+    assert!(
+        !always.save(&["sh -c".to_owned()]),
+        "a refused prefix is not saved"
+    );
 }
 
 fn policy(rules: CommandRules) -> ShellPolicy {
@@ -201,6 +204,6 @@ fn a_configured_deny_rule_is_never_offered() {
     assert_eq!(always.offer(&json!({"command": "cargo test"})), None);
     assert_eq!(
         always.offer(&json!({"command": "cargo build"})),
-        Some("cargo build".to_owned())
+        Some(vec!["cargo build".to_owned()])
     );
 }

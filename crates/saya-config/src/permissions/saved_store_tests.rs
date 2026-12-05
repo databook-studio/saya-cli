@@ -73,10 +73,10 @@ fn a_refused_prefix_is_never_written() {
     let store = store(&dir, "/work/a");
     for prefix in [
         "sh -c",
-        "cargo",
+        "git",
         "cargo test && rm x",
         "env cargo",
-        "./x test",
+        "../x test",
     ] {
         assert_eq!(
             store.save(rule(prefix)),

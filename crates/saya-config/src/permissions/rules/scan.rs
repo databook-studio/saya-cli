@@ -1,18 +1,17 @@
-//! Reading a shell command string: segmentation, tokens, substitutions, and
-//! the leading `cd` the matcher strips before it compares prefixes.
+//! Reading a shell command string: segmentation, tokens and substitutions.
 //!
 //! The scanner is deliberately textual. It expands nothing; it records the
 //! facts that make a stated prefix untrue (a substitution, an unsafe redirect,
 //! unbalanced quotes) and splits the command at the separators a shell would
 //! honour.
 
-use std::path::{Component, Path};
-
 /// A command split into segments, and the facts that make a prefix claim
 /// untrue: a substitution, an unsafe output redirect, an expansion, or
 /// unbalanced quotes.
 pub(super) struct Scan {
     pub(super) segments: Vec<String>,
+    /// What ended each segment but the last: `seps[i]` follows `segments[i]`.
+    pub(super) seps: Vec<Sep>,
     pub(super) substitution: bool,
     pub(super) unsafe_redirect: bool,
     /// A `$` or `~` the shell would expand: what the command reads is then not
@@ -24,8 +23,26 @@ pub(super) struct Scan {
     pub(super) unbalanced: bool,
 }
 
+/// The separator that ends a segment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Sep {
+    /// `|` or `|&`: the next segment reads this one's output.
+    Pipe,
+    /// `&&`.
+    And,
+    /// `||`.
+    Or,
+    /// `;`.
+    Semi,
+    /// A lone `&`: the segment runs in the background.
+    Background,
+    /// A line break.
+    Line,
+}
+
 pub(super) fn scan(command: &str) -> Scan {
     let mut segments = Vec::new();
+    let mut seps = Vec::new();
     let mut current = String::new();
     let mut chars = command.chars().peekable();
     let (mut single, mut double) = (false, false);
@@ -104,16 +121,29 @@ pub(super) fn scan(command: &str) -> Scan {
                 Some('&') => {
                     chars.next();
                     segments.push(std::mem::take(&mut current));
+                    seps.push(Sep::And);
                 }
                 // `&>` is a redirect form, not a background operator.
                 Some('>') => current.push(c),
-                _ => segments.push(std::mem::take(&mut current)),
+                _ => {
+                    segments.push(std::mem::take(&mut current));
+                    seps.push(Sep::Background);
+                }
             },
             '|' if !single && !double => {
-                if matches!(chars.peek(), Some('|') | Some('&')) {
-                    chars.next();
+                let mut sep = Sep::Pipe;
+                match chars.peek() {
+                    Some('|') => {
+                        chars.next();
+                        sep = Sep::Or;
+                    }
+                    Some('&') => {
+                        chars.next();
+                    }
+                    _ => {}
                 }
                 segments.push(std::mem::take(&mut current));
+                seps.push(sep);
             }
             ';' | '\n' | '\r' if !single && !double => {
                 // CRLF is one separator, not two.
@@ -121,6 +151,7 @@ pub(super) fn scan(command: &str) -> Scan {
                     chars.next();
                 }
                 segments.push(std::mem::take(&mut current));
+                seps.push(if c == ';' { Sep::Semi } else { Sep::Line });
             }
             _ => current.push(c),
         }
@@ -128,6 +159,7 @@ pub(super) fn scan(command: &str) -> Scan {
     segments.push(current);
     Scan {
         segments,
+        seps,
         substitution,
         unsafe_redirect,
         expansion,
@@ -137,7 +169,7 @@ pub(super) fn scan(command: &str) -> Scan {
 }
 
 /// Consumes the word after an output redirect and reports whether the allow
-/// side may cover it: `/dev/null` and an fd duplication (`>&2`) are safe,
+/// side may cover it: `/dev/null` (`NUL` on Windows) and an fd duplication (`>&2`) are safe,
 /// every other target is not.
 fn consume_redirect_target(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> bool {
     while matches!(chars.peek(), Some(' ') | Some('\t')) {
@@ -166,7 +198,8 @@ fn consume_redirect_target(chars: &mut std::iter::Peekable<std::str::Chars<'_>>)
         }
         word.push(chars.next().expect("peeked"));
     }
-    word.trim_matches(|c| c == '\'' || c == '"') == "/dev/null"
+    let word = word.trim_matches(|c| c == '\'' || c == '"');
+    word == "/dev/null" || (cfg!(windows) && word.eq_ignore_ascii_case("nul"))
 }
 
 /// Splits a segment into tokens. Whitespace separates; a matching pair of
@@ -179,54 +212,4 @@ pub(super) fn tokens(text: &str) -> Vec<String> {
             token.to_owned()
         })
         .collect()
-}
-
-/// Strips one leading `cd <dir>` segment when it is the first of several and
-/// the directory stays inside the workspace (or is relative with no `..`), and
-/// reports the directory it stripped: a command that changes where it runs is
-/// read against the repository it changes to.
-pub(super) fn strip_leading_cd(
-    segments: &mut Vec<String>,
-    workspace: Option<&Path>,
-) -> Option<String> {
-    if segments.len() < 2 {
-        return None;
-    }
-    let first = tokens(&segments[0]);
-    if first.len() == 2 && first[0] == "cd" && cd_within(&first[1], workspace) {
-        segments.remove(0);
-        return Some(first[1].clone());
-    }
-    None
-}
-
-fn cd_within(dir: &str, workspace: Option<&Path>) -> bool {
-    // `cd -`, `cd ~`, and a shell expansion are not known to stay inside the
-    // workspace, so the segment is not stripped and must match a rule itself.
-    if dir == "-" || dir.contains('$') || dir.contains('~') {
-        return false;
-    }
-    let path = Path::new(dir);
-    if path
-        .components()
-        .any(|component| matches!(component, Component::ParentDir))
-    {
-        return false;
-    }
-    // Rooted is not the same as absolute: `/tmp` has no drive letter and so is
-    // not absolute on Windows, but it is still anchored, never a relative
-    // directory the workspace contains.
-    let rooted = path
-        .components()
-        .any(|component| matches!(component, Component::Prefix(_) | Component::RootDir));
-    if rooted {
-        let Some(root) = workspace else {
-            return false;
-        };
-        return path
-            .canonicalize()
-            .map(|path| path.starts_with(root))
-            .unwrap_or(false);
-    }
-    true
 }

@@ -36,12 +36,26 @@ pub(crate) fn session_answers_line(grant: Option<&str>) -> String {
     }
 }
 
-/// The answers line's suffix for an offered always-allow: the exact prefix the
-/// rule would state, verbatim, and where it is kept. Empty when nothing is
-/// offered, so a prompt without the offer reads exactly as it always has.
-pub(crate) fn always_answer_suffix(prefix: Option<&str>) -> String {
-    match prefix {
-        Some(prefix) => format!("   [p] always allow commands starting `{prefix}` in this project"),
+/// The offered prefixes as one phrase: each exactly as the rule would state it,
+/// in backticks, joined by commas.
+pub(crate) fn always_prefixes_phrase(prefixes: &[String]) -> String {
+    prefixes
+        .iter()
+        .map(|prefix| format!("`{prefix}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The answers line's suffix for an offered always-allow: the exact prefixes
+/// the rules would state, verbatim, and where they are kept. Empty when
+/// nothing is offered, so a prompt without the offer reads exactly as it
+/// always has.
+pub(crate) fn always_answer_suffix(prefixes: Option<&[String]>) -> String {
+    match prefixes {
+        Some(prefixes) => format!(
+            "   [p] always allow commands starting {} in this project",
+            always_prefixes_phrase(prefixes)
+        ),
         None => String::new(),
     }
 }

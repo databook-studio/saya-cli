@@ -3,28 +3,25 @@
 //! which. Shells, interpreters and launchers (including `sudo`, `doas`, `su`,
 //! `ssh`) are refused by their own, earlier, reasons in the grammar.
 
-/// Programs that remove, move, overwrite or link files.
-const FILES: &[&str] = &[
-    "rm", "rmdir", "mv", "cp", "dd", "truncate", "shred", "ln", "install", "tee",
-];
+/// Programs that remove or irrecoverably overwrite files. Copy, move, link and
+/// install are offered like any program: they change what a command names and
+/// leave the rest to the approval that precedes every first run.
+const FILES: &[&str] = &["rm", "rmdir", "dd", "truncate", "shred"];
 /// Programs that change permissions or ownership.
 const OWNERSHIP: &[&str] = &["chmod", "chown", "chgrp"];
 /// Programs that signal or end processes.
 const PROCESS: &[&str] = &["kill", "pkill", "killall"];
 /// Network clients that can send local data out or fetch and write remote data.
 const NETWORK: &[&str] = &["curl", "wget", "nc", "ncat", "scp", "rsync", "ftp", "sftp"];
-/// `git` subcommands that rewrite history or the working tree, or publish.
+/// `git` subcommands that rewrite history, discard untracked work, or publish.
 const GIT_REWRITE: &[&str] = &[
     "push",
     "reset",
     "clean",
-    "checkout",
-    "restore",
     "rebase",
     "filter-branch",
     "gc",
     "update-ref",
-    "config",
 ];
 
 /// Whether `program` (case-folded, without `.exe`) followed by `argument` is

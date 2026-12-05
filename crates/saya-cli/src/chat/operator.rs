@@ -102,10 +102,10 @@ impl SessionOperator {
     /// An answer to a question that offered nothing is one call's yes and
     /// nothing more: no front can mint a rule the operator did not offer.
     fn settle_always(&self, question: &Question) -> Answer {
-        let (Some(prefix), Some(always)) = (question.always.as_deref(), self.always.get()) else {
+        let (Some(prefixes), Some(always)) = (question.always.as_deref(), self.always.get()) else {
             return Answer::Once;
         };
-        always.save(prefix);
+        always.save(prefixes);
         Answer::Session
     }
 

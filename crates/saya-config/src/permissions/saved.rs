@@ -4,14 +4,28 @@
 
 mod destructive;
 mod grammar;
+mod programs;
+mod segment;
 mod store;
 
-pub use grammar::{AlwaysRefusal, always_allow_prefix, is_offerable_prefix};
+pub use grammar::{AlwaysRefusal, MAX_COMMANDS, always_allow_prefixes, is_offerable_prefix};
 pub use store::{LoadedRules, MAX_SAVED_RULES, SavedRule, SavedRulesError, SavedRulesStore};
 
 #[cfg(test)]
 #[path = "saved_grammar_tests.rs"]
 mod grammar_tests;
+
+#[cfg(test)]
+#[path = "saved_offer_tests.rs"]
+mod offer_tests;
+
+#[cfg(test)]
+#[path = "saved_offer_forms_tests.rs"]
+mod offer_forms_tests;
+
+#[cfg(test)]
+#[path = "saved_match_tests.rs"]
+mod match_tests;
 
 #[cfg(test)]
 #[path = "saved_store_tests.rs"]
