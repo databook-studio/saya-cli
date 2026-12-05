@@ -166,3 +166,20 @@ fn accepted_names_list_every_protocol_and_preset_once() {
     }
     assert_eq!(names.len(), 5 + PRESETS.len() - 3);
 }
+
+/// The first-run key table and the preset table describe the same providers;
+/// a hosted key's endpoint and model must not drift between them.
+#[test]
+fn the_first_run_key_table_agrees_with_the_preset_table() {
+    for key in saya_config::KEYS {
+        let row = PRESETS
+            .iter()
+            .find(|row| row.key_env == key.env)
+            .unwrap_or_else(|| panic!("{} has a preset row", key.env));
+        assert_eq!(row.protocol, key.provider, "{}", key.env);
+        assert_eq!(row.model, key.model, "{}", key.env);
+        if let Some(base_url) = key.base_url {
+            assert_eq!(row.base_url, base_url, "{}", key.env);
+        }
+    }
+}
