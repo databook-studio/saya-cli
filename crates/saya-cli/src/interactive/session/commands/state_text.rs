@@ -66,25 +66,3 @@ pub(crate) fn section_answer(
     .render_section(section);
     SessionAction::Message(crate::chat::ops_status::with_note(state, note, text))
 }
-
-fn available_providers() -> &'static [&'static str] {
-    &[
-        "ollama",
-        "openai",
-        "openai_compatible",
-        "anthropic",
-        "gemini",
-    ]
-}
-
-/// Curated suggestions for models per provider (convenience suggestions, not an exhaustive or validated list).
-fn known_models(provider: &str) -> &'static [&'static str] {
-    match provider.to_ascii_lowercase().as_str() {
-        "ollama" => &["qwen2.5-coder:14b", "llama3.1", "mistral"],
-        "openai" => &["gpt-4o", "gpt-4o-mini", "o3-mini"],
-        "anthropic" => &["claude-sonnet-4", "claude-opus-4", "claude-3-5-haiku"],
-        "gemini" => &["gemini-2.0-flash", "gemini-1.5-pro"],
-        "openai_compatible" => &[],
-        _ => &[],
-    }
-}

@@ -28,3 +28,4 @@ include!("tests/usage_history.rs");
 include!("tests/mode_run.rs");
 include!("tests/session_actions.rs");
 include!("tests/session_store.rs");
+include!("tests/pick_actions.rs");
