@@ -159,10 +159,8 @@ impl SessionPort {
             // The saved sessions (`/sessions`, bare `/resume`): the store's
             // listing, read off the loop's thread, opens the picker.
             Asked::Sessions => self.list_sessions(),
-            // `/model` or `/provider` typed bare: the list is built off the loop's
-            // thread (the provider's own listing is waited for there) and the
-            // picker opens on it.
-            Asked::Pick(kind) => self.open_pick(kind),
+            // `/model` or `/provider` typed bare: built off the loop's thread.
+            Asked::Pick(kind) => super::pick_open::open(&self.deps, &self.front, kind),
             // `/resume <id>`: the one operation both surfaces share, performed on
             // the line's thread, so it waits behind a turn in flight rather than
             // swapping the run under one.
@@ -201,18 +199,6 @@ impl SessionPort {
                     ..Worker::default()
                 }),
             }
-        });
-    }
-
-    /// The choices `/model` or `/provider` offers, built where the session's
-    /// state and configuration are read and handed to the surface as the pane's
-    /// own data. The provider's listing is asked for now and never before.
-    fn open_pick(&self, kind: crate::chat::pick::PickKind) {
-        let deps = Arc::clone(&self.deps);
-        let front = Arc::clone(&self.front);
-        tokio::spawn(async move {
-            let list = super::pick_open::build(&deps, kind, super::pick_open::LIST_TIMEOUT).await;
-            front.pick(list);
         });
     }
 

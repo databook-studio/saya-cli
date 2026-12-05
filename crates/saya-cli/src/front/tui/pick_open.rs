@@ -1,8 +1,10 @@
 //! Builds the list a bare `/model` or `/provider` opens its picker on.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::ops_deps::OpsDeps;
+use super::run_front::Forward;
 use crate::agent::turn_config::effective_ai;
 use crate::chat::pick::{FetchSpec, PickKind, PickList, fetch_models, models, providers};
 use crate::interactive::session::commands::pick_apply::model_source;
@@ -46,4 +48,15 @@ pub(crate) async fn build(deps: &OpsDeps, kind: PickKind, timeout: Duration) -> 
             models(&source, listing)
         }
     }
+}
+
+/// Builds the list for `kind` off the loop's thread, where the session's state
+/// and configuration are read, and hands it to the surface as the pane's own
+/// data. The provider's listing is asked for now and never before.
+pub(crate) fn open(deps: &Arc<OpsDeps>, front: &Arc<Forward>, kind: PickKind) {
+    let deps = Arc::clone(deps);
+    let front = Arc::clone(front);
+    tokio::spawn(async move {
+        front.pick(build(&deps, kind, LIST_TIMEOUT).await);
+    });
 }

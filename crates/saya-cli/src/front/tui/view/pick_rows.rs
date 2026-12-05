@@ -176,7 +176,7 @@ fn note(pane: &PickPane, room: usize) -> Vec<Run> {
 fn ascii_if(text: &str, charset: Charset) -> String {
     match charset {
         Charset::Utf8 => text.to_owned(),
-        Charset::Ascii => text.replace('·', "-").replace('—', "-"),
+        Charset::Ascii => text.replace(['·', '—'], "-"),
     }
 }
 
