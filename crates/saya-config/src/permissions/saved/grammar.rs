@@ -186,7 +186,7 @@ pub fn always_allow_prefixes(
     for prefix in &prefixes {
         probe
             .allow
-            .push(CommandRule::parse(prefix).map_err(|_| R::NotPlain)?);
+            .push(CommandRule::parse_saved(prefix).map_err(|_| R::NotPlain)?);
     }
     if decide(&probe, command, workspace) != CommandDecision::Allow {
         return Err(R::NotPlain);

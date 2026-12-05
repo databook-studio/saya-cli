@@ -75,6 +75,9 @@ pub const MAX_COMMAND_RULE_BYTES: usize = 256;
 pub struct CommandRule {
     text: String,
     tokens: Vec<String>,
+    /// Saved through the always-allow offer rather than stated by the user:
+    /// only these rules are held to the guards (see [`guards`]).
+    saved: bool,
 }
 
 impl CommandRule {
@@ -100,6 +103,17 @@ impl CommandRule {
         Ok(Self {
             text: raw.to_owned(),
             tokens,
+            saved: false,
+        })
+    }
+
+    /// A rule saved through the always-allow offer. It matches exactly like a
+    /// stated one, but the guarded forms (`find -delete`, a `git config`
+    /// write, a script outside the workspace) still ask under it.
+    pub fn parse_saved(raw: &str) -> Result<Self, RuleError> {
+        Self::parse(raw).map(|rule| Self {
+            saved: true,
+            ..rule
         })
     }
 

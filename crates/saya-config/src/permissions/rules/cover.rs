@@ -13,9 +13,10 @@ use super::scan::{Scan, Sep};
 /// backgrounded command) is covered by nothing, and nothing is filtered out:
 /// dropping it would silently widen the command.
 ///
-/// A segment is covered when an allow rule names it and it is not a guarded
-/// form ([`is_guarded`]) and, for a relative-path program, it still resolves
-/// inside the workspace; or when it is a pure output filter fed by a pipe.
+/// A segment is covered when an allow rule names it; a *saved* rule also
+/// requires that it is not a guarded form ([`is_guarded`]) and, for a
+/// relative-path program, that it still resolves inside the workspace. A pure
+/// output filter fed by a pipe is covered too, for every rule.
 pub(super) fn covers(
     rules: &CommandRules,
     scan: &Scan,
@@ -28,10 +29,12 @@ pub(super) fn covers(
         if piped && is_output_filter(&scan.segments[index]) {
             return true;
         }
-        !is_guarded(segment)
-            && rules
-                .allow
-                .iter()
-                .any(|rule| rule.matches(segment) && script_inside(&segment[0], workspace, cd))
+        // A rule the user stated covers what it names, as it always did; only
+        // a saved rule is held to the guards.
+        rules.allow.iter().any(|rule| {
+            rule.matches(segment)
+                && (!rule.saved
+                    || (!is_guarded(segment) && script_inside(&segment[0], workspace, cd)))
+        })
     })
 }

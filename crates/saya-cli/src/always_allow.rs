@@ -52,7 +52,7 @@ pub(crate) fn merge_saved_rules(rules: &mut CommandRules, store: &SavedRulesStor
         if rules.allow.iter().any(|rule| rule.text() == saved.prefix) {
             continue;
         }
-        if let Ok(rule) = CommandRule::parse(&saved.prefix) {
+        if let Ok(rule) = CommandRule::parse_saved(&saved.prefix) {
             rules.allow.push(rule);
         }
     }

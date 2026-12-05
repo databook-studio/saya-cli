@@ -10,8 +10,15 @@ fn saved(prefixes: &[&str]) -> CommandRules {
     CommandRules {
         allow: prefixes
             .iter()
-            .map(|prefix| CommandRule::parse(prefix).expect("a valid test rule"))
+            .map(|prefix| CommandRule::parse_saved(prefix).expect("a valid test rule"))
             .collect(),
+        ..Default::default()
+    }
+}
+
+fn stated(prefix: &str) -> CommandRules {
+    CommandRules {
+        allow: vec![CommandRule::parse(prefix).expect("a valid test rule")],
         ..Default::default()
     }
 }
@@ -218,5 +225,33 @@ fn a_saved_script_behind_a_link_out_of_the_workspace_asks() {
         ),
         CommandDecision::Allow,
         "a symlink out of the workspace"
+    );
+}
+
+/// A rule the user wrote in configuration behaves as it always did: the guards
+/// belong to saved rules only, and plumbing is a loosening for every rule.
+#[test]
+fn a_user_stated_rule_is_not_guarded() {
+    let ws = scratch("user");
+    std::fs::create_dir_all(ws.join("scripts")).unwrap();
+    std::fs::write(ws.join("scripts/test.sh"), "#!/bin/sh\n").unwrap();
+    for (rule, command) in [
+        ("find", "find . -delete"),
+        ("find", "find . -name x -exec rm {} \\;"),
+        ("git config", "git config user.name evil"),
+        ("git config", "git config --add a b"),
+        ("./scripts/test.sh", "./scripts/test.sh"),
+        ("./missing.sh", "./missing.sh"),
+    ] {
+        let rules = stated(rule);
+        assert_eq!(
+            decide(&rules, command, Some(&ws)),
+            CommandDecision::Allow,
+            "{command}"
+        );
+    }
+    assert!(
+        runs(&["cargo test"], "cargo test 2>&1 | tail -3"),
+        "plumbing is for every rule"
     );
 }

@@ -701,11 +701,12 @@ entry is a configuration diagnostic, not a startup failure.
   takes only the flags listed for it and no file operand, so
   `cargo test 2>&1 | tail -20` runs under a `cargo test` rule while
   `| tee x`, `| less`, `| sh` and `| tail -f` still ask.
-- `find` and `git config` are *guarded*: an allow rule for them never covers
-  `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint*` or `-fls`, or
-  a `git config` that sets, adds, unsets or edits a value. A rule whose program
-  is a relative path (`./scripts/test.sh`) covers it only while it resolves
-  inside the workspace.
+- A rule *saved* through "always allow" (below) is guarded: a saved `find`
+  never covers `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint*`
+  or `-fls`, a saved `git config` never covers a write (set, add, unset, edit),
+  and a saved relative-path script (`./scripts/test.sh`) covers it only while it
+  resolves inside the workspace. A rule you state in `allow` is not guarded: it
+  covers exactly what it names, as it always did.
 - Output redirection is not covered by a prefix rule (`git diff > ~/.zshrc`,
   `cargo test > out.txt`, `&>`, `>>`, `>|`, `2>`), except a redirect to
   `/dev/null` and an fd duplication such as `2>&1` or `>&2`. Input

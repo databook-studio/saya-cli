@@ -45,8 +45,10 @@ session, and step details show what a command printed.
   `find`; and `cp`, `mv`, `ln`, `install`, `tee`, `git checkout`, `git restore`
   and `git config`. A saved rule never lets a chained or substituted command
   through: any other redirect, a pipe into anything else, `tee`, substitution
-  and heredocs still ask, as do `find -exec`/`-delete`, `git config` writes, and
-  a script that resolves outside the workspace. Shells, bare interpreters and
+  and heredocs still ask, and a saved rule still asks for `find -exec`/`-delete`,
+  `git config` writes, and a script that resolves outside the workspace. Rules
+  you write in `[permissions] allow` are not guarded and behave as before; the
+  `2>&1`/`/dev/null` and output-filter allowance applies to every allow rule. Shells, bare interpreters and
   inline code, launchers (`npx` included), absolute and `..` paths, and programs
   that delete, change permissions, stop processes, reach the network or rewrite
   git history are never offered. Deny rules and read-only SQL safety still win.
