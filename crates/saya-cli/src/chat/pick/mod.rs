@@ -14,6 +14,8 @@ mod list;
 mod text;
 
 #[cfg(test)]
+pub(crate) mod fake_endpoint;
+#[cfg(test)]
 mod fetch_tests;
 #[cfg(test)]
 mod list_tests;

@@ -68,6 +68,10 @@ pub(crate) enum Asked {
     /// Open the saved sessions in the picker (`/sessions`, bare `/resume`): the
     /// port lists them off the loop's thread and the pane opens on the answer.
     Sessions,
+    /// Open the picker `/model` or `/provider` typed bare offers: the port
+    /// builds the list off the loop's thread (a model list may wait on the
+    /// provider's own listing) and the pane opens on the answer.
+    Pick(crate::chat::pick::PickKind),
     /// Resume the saved session this id names: `/resume <id>`, performed on the
     /// live session the way `/clear` is — behind the turn in flight, never under
     /// it. An empty id opens the picker instead.

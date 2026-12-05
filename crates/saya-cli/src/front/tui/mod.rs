@@ -53,6 +53,7 @@ pub(crate) mod ops_work_io;
 pub(crate) mod overlay_keys;
 pub(crate) mod overlay_press;
 pub(crate) mod pick_keys;
+pub(crate) mod pick_open;
 pub(crate) mod reload;
 pub(crate) mod run;
 pub(crate) mod run_clock;
