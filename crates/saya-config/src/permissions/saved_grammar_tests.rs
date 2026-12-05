@@ -99,7 +99,7 @@ fn every_refused_construct_is_refused_with_its_own_reason() {
         ("command ls x", Launcher),
         ("exec ls x", Launcher),
         ("eval ls x", Launcher),
-        ("find . -exec rm", Launcher),
+        ("find . -exec rm", NotPlain),
         ("cargo --version", FlagAfterProgram),
         ("git -C x push", FlagAfterProgram),
         ("ls -la", FlagAfterProgram),

@@ -41,16 +41,27 @@
 
 use std::{fmt, path::Path};
 
+mod cd;
+mod cover;
+mod guards;
 mod launch;
+mod plumbing;
 mod read_only;
+mod reading;
 mod resolve;
 mod scan;
 
 pub use read_only::ReadOnlySet;
 pub use read_only::named_paths;
 
+pub(crate) use guards::{PROGRAM_ONLY, is_guarded};
+pub(crate) use plumbing::is_output_filter;
+pub(crate) use reading::{Reading, read, words};
+pub(crate) use scan::Sep;
+
 use resolve::mentions_program;
-use scan::{scan, strip_leading_cd, tokens};
+use cd::strip_leading_cd;
+use scan::{scan, tokens};
 
 /// At most this many rules per list (`allow`, `deny`).
 pub const MAX_COMMAND_RULES: usize = 64;
@@ -192,7 +203,7 @@ pub fn decide<'a>(
     let mut scan = scan(command);
     // The directory a leading `cd` states is part of where the command reads:
     // a vetted `git` is decided over the repository it would reach.
-    let cd = strip_leading_cd(&mut scan.segments, workspace);
+    let cd = strip_leading_cd(&mut scan, workspace);
     // The two sides read the segment differently. Deny resolves the program a
     // command really runs (wrappers, options, assignments, a shell's script);
     // allow reads the tokens as written, because an assignment or a wrapper can
@@ -228,10 +239,7 @@ pub fn decide<'a>(
     // An empty segment (a trailing separator, a backgrounded command) matches
     // no rule, so it is not covered. Nothing is filtered: dropping it would
     // silently widen the command.
-    if raw
-        .iter()
-        .all(|segment| rules.allow.iter().any(|rule| rule.matches(segment)))
-    {
+    if cover::covers(rules, &scan, &raw, workspace, cd.as_deref()) {
         return CommandDecision::Allow;
     }
     // A command whose every part only reads is the built-in answer, after the

@@ -14,5 +14,9 @@ pub use store::{LoadedRules, MAX_SAVED_RULES, SavedRule, SavedRulesError, SavedR
 mod grammar_tests;
 
 #[cfg(test)]
+#[path = "saved_match_tests.rs"]
+mod match_tests;
+
+#[cfg(test)]
 #[path = "saved_store_tests.rs"]
 mod store_tests;
