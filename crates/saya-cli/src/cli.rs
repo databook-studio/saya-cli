@@ -24,7 +24,7 @@ mod value_args;
 
 pub use command::Command;
 pub use connection::{ConnectionCommand, ContractsCommand};
-pub use foundation::{ConfigCommand, McpCommand, PreferencesCommand, SessionsCommand};
+pub use foundation::{ConfigCommand, KeyCommand, McpCommand, PreferencesCommand, SessionsCommand};
 pub use investigation::InvestigationCommand;
 pub use retired::RetiredCoding;
 pub use run::RunCommand;

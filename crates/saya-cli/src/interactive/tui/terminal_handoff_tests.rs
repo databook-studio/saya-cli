@@ -125,6 +125,8 @@ fn flow_options(dir: &Path, probes: FlowProbes) -> FlowOptions {
         env: BTreeMap::new(),
         reload: None,
         probes,
+        keys: Arc::new(saya_config::MemoryKeyStore::new()),
+        hidden_input: false,
     }
 }
 

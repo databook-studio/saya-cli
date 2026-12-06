@@ -127,8 +127,8 @@ auth_type = "externalbrowser"
 
 Secret values must not be inline in TOML or committed. File SecretRef paths
 are literal; `~` and `$VARS` are not expanded. `env` and `file` references are
-supported. A `{ keyring = "..." }` reference is reserved but currently
-unavailable in this runtime. For explicit env files, set `SAYA_DB_TYPE`,
+supported. A `{ keyring = "..." }` reference reads the OS key store (see
+[Keys in the OS keyring](configuration.md#keys-in-the-os-keyring)). For explicit env files, set `SAYA_DB_TYPE`,
 `SAYA_DB_ACCOUNT`, `SAYA_DB_USER`, and `SAYA_DB_AUTH_TYPE`, plus
 `SAYA_DB_PRIVATE_KEY` for keypair or `SAYA_DB_PASSWORD` for userpass. These
 environment values become `SecretRef::Env` references and are not retained in

@@ -1,4 +1,4 @@
-use crate::cli::{ConfigCommand, DoctorTaskArg};
+use crate::cli::{ConfigCommand, DoctorTaskArg, KeyCommand};
 use crate::config;
 use crate::config::doctor_task::{DoctorTask, TaskReadiness, readiness};
 use crate::config::runtime::RuntimeConfig;
@@ -13,6 +13,9 @@ pub(super) fn run(
 ) -> Result<i32, Box<dyn std::error::Error>> {
     match command {
         ConfigCommand::Init { project } => run_init(format, project),
+        // Dispatched before any configuration is loaded: a key command needs
+        // no runtime, and must work before a config exists.
+        ConfigCommand::Key { .. } => unreachable!("handled in dispatch"),
         ConfigCommand::Doctor { task } => run_doctor(runtime, format, task),
         ConfigCommand::Show { explain } => {
             let output = if explain {
@@ -112,4 +115,30 @@ fn notice_existing_project_config(mut message: String, cwd: &std::path::Path) ->
         );
     }
     message
+}
+
+/// `saya config key set|delete`: the OS key store and (for `set`) stdin, with
+/// echo off when stdin is a terminal.
+pub(super) fn run_key(
+    command: KeyCommand,
+    format: RenderFormat,
+) -> Result<i32, Box<dyn std::error::Error>> {
+    let keys = saya_config::os_key_store();
+    let outcome = match command {
+        KeyCommand::Set { name } => {
+            let hidden = crate::secret_input::stdin_is_terminal();
+            config::key::set(
+                &*keys,
+                &name,
+                &mut std::io::stdin().lock(),
+                hidden,
+                &mut std::io::stderr(),
+            )
+        }
+        KeyCommand::Delete { name } => config::key::delete(&*keys, &name),
+    };
+    match outcome {
+        Ok(message) => result(message, format),
+        Err(message) => failure_message(2, message, format),
+    }
 }

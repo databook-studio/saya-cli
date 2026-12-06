@@ -80,8 +80,16 @@ pub enum ConfigError {
     UnsupportedDatabaseType(String),
     #[error("secret reference {0} could not be resolved")]
     MissingSecret(String),
-    #[error("keyring secret references are unavailable in this runtime")]
+    /// No OS key store here (headless host, no service). Never a fallback: the
+    /// message names the two references that work without one.
+    #[error(
+        "no OS key store is available on this host; use api_key = {{ env = \"NAME\" }} \
+         or {{ file = \"PATH\" }} instead"
+    )]
     KeyringUnavailable,
+    /// The OS key store answered but failed; the reason is a fixed phrase.
+    #[error("keyring secret could not be read: {0}")]
+    KeyringFailed(&'static str),
     #[error("could not read secret file: {0}")]
     SecretFile(String),
     #[error("memory setting {field} = {value} must be within {min}..={max}")]

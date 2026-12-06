@@ -14,8 +14,18 @@ workspace = true
 saya-types = { path = "../saya-types", version = "0.5.3" }
 serde.workspace = true
 serde_json.workspace = true
+keyring-core.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+linux-keyutils-keyring-store.workspace = true
 
 [dev-dependencies]
 # The `[limits]` raw tables carry `toml::Value` until resolution, so a test

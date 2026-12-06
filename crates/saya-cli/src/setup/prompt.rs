@@ -7,6 +7,7 @@ use std::io::{BufRead, Write};
 
 use super::SetupError;
 use super::draft::validate_env_name;
+use crate::secret_input::{SecretInputError, read_secret};
 
 /// Invalid answers one prompt tolerates before the section cancels.
 pub(crate) const MAX_INVALID_ANSWERS: usize = 3;
@@ -22,11 +23,44 @@ pub(crate) type Step<T> = Result<T, Cancel>;
 pub(crate) struct Prompter<'a> {
     input: &'a mut dyn BufRead,
     output: &'a mut dyn Write,
+    hidden_input: bool,
 }
 
 impl<'a> Prompter<'a> {
     pub(crate) fn new(input: &'a mut dyn BufRead, output: &'a mut dyn Write) -> Self {
-        Self { input, output }
+        Self {
+            input,
+            output,
+            hidden_input: false,
+        }
+    }
+
+    /// Reads secrets from the terminal with echo off (the real flow). Scripted
+    /// input leaves this off and reads a plain line.
+    #[must_use]
+    pub(crate) fn with_hidden_input(mut self, hidden: bool) -> Self {
+        self.hidden_input = hidden;
+        self
+    }
+
+    /// Asks for a secret value: bounded like every prompt, never echoed, and
+    /// never repeated back. EOF or a lost terminal cancels the section.
+    pub(crate) fn secret(&mut self, prompt: &str) -> Step<String> {
+        for _ in 0..MAX_INVALID_ANSWERS {
+            self.write(prompt).map_err(|_| Cancel)?;
+            let read = read_secret(self.input, self.hidden_input);
+            if self.hidden_input {
+                self.write("\n").map_err(|_| Cancel)?;
+            }
+            match read {
+                Ok(value) => return Ok(value),
+                Err(SecretInputError::Cancelled | SecretInputError::Terminal) => {
+                    return Err(Cancel);
+                }
+                Err(reason) => self.say(&reason.to_string()).map_err(|_| Cancel)?,
+            }
+        }
+        Err(Cancel)
     }
 
     /// Writes one line and flushes, so it is visible before the next read.

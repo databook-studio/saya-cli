@@ -5,6 +5,7 @@
 
 use super::draft::{ProviderDraft, SetupDraft};
 use super::flow_options::FlowOptions;
+use super::pending_key::PendingKey;
 use super::probe_database::{SSO_CONSENT_PROMPT, needs_sso_consent, probe_window_label};
 use super::prompt::{Cancel, Prompter};
 
@@ -19,6 +20,7 @@ pub(crate) enum ProbeOutcome {
 pub(crate) fn run_probes(
     options: &FlowOptions,
     draft: &SetupDraft,
+    pending_key: Option<&PendingKey>,
     prompter: &mut Prompter<'_>,
     runtime: &tokio::runtime::Runtime,
 ) -> Result<ProbeOutcome, Box<dyn std::error::Error>> {
@@ -48,7 +50,16 @@ pub(crate) fn run_probes(
             failures += usize::from(!result.ok);
         }
     }
-    if let Some(provider_draft) = &draft.provider {
+    if let (Some(provider_draft), Some(key)) = (&draft.provider, pending_key) {
+        // The key is stored only after the write is confirmed, so the provider
+        // cannot be reached with it yet; nothing is sent.
+        let _ = provider_draft;
+        prompter.say(&format!(
+            "Provider probe skipped: the key is stored as \"{}\" only after you confirm. \
+             Check it afterwards with `saya config doctor --task ai`.",
+            key.name()
+        ))?;
+    } else if let Some(provider_draft) = &draft.provider {
         let consented = match prompter.confirm(&provider_consent(provider_draft), false) {
             Ok(true) => true,
             Ok(false) => {

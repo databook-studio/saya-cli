@@ -21,6 +21,7 @@ mod flow_commit;
 pub(crate) mod flow_options;
 mod flow_probe;
 mod flow_recover;
+mod pending_key;
 pub(crate) mod probe;
 mod probe_database;
 mod probe_provider;

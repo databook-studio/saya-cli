@@ -68,6 +68,23 @@ pub enum PreferencesCommand {
 }
 
 #[derive(Debug, Clone, Subcommand)]
+pub enum KeyCommand {
+    /// Read an API key from stdin (hidden on a terminal) and store it under
+    /// NAME in the OS key store, replacing any existing entry.
+    Set {
+        /// The entry name that `{ keyring = "NAME" }` refers to.
+        #[arg(value_name = "NAME")]
+        name: String,
+    },
+    /// Remove the entry stored under NAME from the OS key store.
+    Delete {
+        /// The entry name to remove.
+        #[arg(value_name = "NAME")]
+        name: String,
+    },
+}
+
+#[derive(Debug, Clone, Subcommand)]
 pub enum ConfigCommand {
     /// Write starter config.toml and connections.toml templates to your user
     /// config directory (the trusted layer), so a following command does not
@@ -89,6 +106,13 @@ pub enum ConfigCommand {
         /// coding (an AI provider plus a project directory). No network calls.
         #[arg(long, value_enum)]
         task: Option<DoctorTaskArg>,
+    },
+    /// Store or remove an API key in the OS key store, for use as
+    /// `api_key = { keyring = "<name>" }`. The key is read from stdin without
+    /// echo and is never printed.
+    Key {
+        #[command(subcommand)]
+        command: KeyCommand,
     },
     /// Print the effective (redacted) configuration as JSON.
     Show {

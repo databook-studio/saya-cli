@@ -8,6 +8,7 @@ use crate::render::RenderFormat;
 use super::commit;
 use super::draft::SetupDraft;
 use super::flow_options::{FlowOptions, Reload};
+use super::pending_key::PendingKey;
 use super::plan::SetupPlan;
 use super::prompt::Prompter;
 
@@ -18,9 +19,15 @@ pub(crate) fn write_files(
     options: &mut FlowOptions,
     prompter: &mut Prompter<'_>,
     draft: &SetupDraft,
+    pending_key: Option<&PendingKey>,
     setup_plan: &SetupPlan,
     format: RenderFormat,
 ) -> Result<i32, Box<dyn std::error::Error>> {
+    if let Some(key) = pending_key
+        && let Err(error) = options.keys.set(key.name(), key.value())
+    {
+        return crate::commands::failure_message(2, key_store_failure(error), format);
+    }
     let reload = build_reload(options, draft);
     let report = match commit(&options.user_dir, setup_plan, reload) {
         Ok(report) => report,
@@ -43,6 +50,18 @@ pub(crate) fn write_files(
         prompter.say("A job needs no database. Select installed MCP/LSP profiles in this trusted user configuration, then run `saya job doctor --probe` from the project. Jobs still require explicit write scopes and fresh approval.")?;
     }
     Ok(0)
+}
+
+/// Fixed phrases only: neither the key nor store-supplied text is shown.
+fn key_store_failure(error: saya_config::KeyStoreError) -> String {
+    let reason = match error {
+        saya_config::KeyStoreError::Unavailable => {
+            saya_config::ConfigError::KeyringUnavailable.to_string()
+        }
+        saya_config::KeyStoreError::Failed(reason) => reason.to_owned(),
+        saya_config::KeyStoreError::Missing => "the OS key store has no such entry".to_owned(),
+    };
+    format!("the key was not stored and no files were written: {reason}")
 }
 
 /// The reload check: the real one loads the written configuration the way a

@@ -2,11 +2,12 @@ use std::{
     collections::BTreeMap,
     fs::{self, File},
     io::Read,
+    sync::Arc,
 };
 
 use saya_types::SecretRef;
 
-use crate::ConfigError;
+use crate::{ConfigError, KeyStore, KeyStoreError, os_key_store};
 
 const SECRET_FILE_BYTE_LIMIT: usize = 1024 * 1024;
 
@@ -26,13 +27,23 @@ pub trait SecretResolver: Send + Sync {
 /// Runtime-independent resolver seam used by tests and later CLI environment wiring.
 pub struct MapSecretResolver {
     values: BTreeMap<String, String>,
+    keys: Arc<dyn KeyStore>,
 }
 
 impl MapSecretResolver {
     pub fn new(values: impl IntoIterator<Item = (String, String)>) -> Self {
         Self {
             values: values.into_iter().collect(),
+            keys: os_key_store(),
         }
+    }
+
+    /// Resolves `{ keyring = ... }` references through `keys` instead of the
+    /// OS store; tests inject an in-memory store here.
+    #[must_use]
+    pub fn with_key_store(mut self, keys: Arc<dyn KeyStore>) -> Self {
+        self.keys = keys;
+        self
     }
 }
 
@@ -46,8 +57,26 @@ impl SecretResolver for MapSecretResolver {
                 .map(ResolvedSecret)
                 .ok_or_else(|| ConfigError::MissingSecret(reference.redacted_label())),
             SecretRef::File { file } => resolve_file_secret(file),
-            SecretRef::Keyring { .. } => Err(ConfigError::KeyringUnavailable),
+            SecretRef::Keyring { keyring } => resolve_keyring_secret(&*self.keys, keyring),
         }
+    }
+}
+
+/// The key comes from the OS store only. A missing entry or an empty value is
+/// a missing secret; an absent store is its own error — never a fallback.
+fn resolve_keyring_secret(keys: &dyn KeyStore, name: &str) -> Result<ResolvedSecret, ConfigError> {
+    let label = || {
+        SecretRef::Keyring {
+            keyring: name.into(),
+        }
+        .redacted_label()
+    };
+    match keys.get(name) {
+        Ok(value) if value.trim().is_empty() => Err(ConfigError::MissingSecret(label())),
+        Ok(value) => Ok(ResolvedSecret(value.trim_end().into())),
+        Err(KeyStoreError::Missing) => Err(ConfigError::MissingSecret(label())),
+        Err(KeyStoreError::Unavailable) => Err(ConfigError::KeyringUnavailable),
+        Err(KeyStoreError::Failed(reason)) => Err(ConfigError::KeyringFailed(reason)),
     }
 }
 

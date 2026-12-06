@@ -19,6 +19,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   configs resolve as before, `saya setup` offers the providers, and
   `saya config doctor` shows the provider name with its protocol.
 
+- **API keys in the OS keyring.** `api_key = { keyring = "NAME" }` now reads the
+  macOS Keychain, Windows Credential Manager, or Linux kernel keyring, with a
+  clear error and no silent fallback where no store exists. `saya setup` can
+  store the key there (hidden input; only the name goes in the config),
+  `saya config key set|delete NAME` manages entries, and
+  `saya config doctor --task ai` reports found, missing, or store unavailable.
+
 ## 0.5.3 — 2026-12-04
 
 Saya installs in one line, keeps itself current, and works the same on Windows

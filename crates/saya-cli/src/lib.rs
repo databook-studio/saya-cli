@@ -44,6 +44,7 @@ mod render;
 pub mod render_run;
 mod render_usage;
 mod runtime_profile;
+mod secret_input;
 mod setup;
 mod slash;
 mod stream_render;
