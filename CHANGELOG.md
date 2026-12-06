@@ -3,44 +3,25 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## 0.5.4 — 2026-12-06
+
+Name a provider instead of looking up its URL, pick a model from a list, see
+what a session costs as you work, find models running on this machine, and keep
+API keys in the OS keyring.
 
 ### Added
 
-- **Find local models.** `saya setup` adds a "use a local model" provider choice and
-  `saya config doctor --task ai --discover-local` lists the Ollama, LM Studio,
-  llama.cpp and vLLM runtimes answering on this machine's loopback ports, with
-  their models. It runs only when asked, never at start-up or in a headless
-  run, warns about a model that cannot call tools, and does not widen what
-  counts as a local endpoint: database values still reach only Ollama on
-  loopback unless `allow_data_sharing = true`.
-- **Provider quirks in one table.** Provider- and route-specific request
-  behaviour (reasoning replay and effort spelling, thinking and temperature
-  rules, OpenRouter attribution headers) now lives in one table with a reason
-  per row, and `saya config doctor --task ai` lists the rows that apply to your
-  provider and model. Requests are unchanged.
-- **Usage in the status line.** The full-screen status line shows the session's
-  tokens, the share of the context window the last request used, and the cost
-  (`~` when estimated), the same figures `/usage` shows. It narrows on small
-  terminals and `[ui] status_cost = false` hides it.
-- **Model catalogue.** One bundled table now holds each known model's context
-  window, list prices (with the date they were read) and the default model per
-  provider. `/usage` shows an estimated cost, labelled with its price date, when
-  the provider reports none; `[ai] price_input_per_mtok`,
-  `price_output_per_mtok` and `price_cached_input_per_mtok` set your own prices.
 - **Name a provider instead of a protocol.** `provider = "groq"` (also
   OpenRouter, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Z.ai,
   Moonshot, and Hugging Face) fills in the protocol, base URL, API-key
   variable, and a default model. Values you set still win, existing
   configs resolve as before, `saya setup` offers the providers, and
   `saya config doctor` shows the provider name with its protocol.
-
-- **API keys in the OS keyring.** `api_key = { keyring = "NAME" }` now reads the
-  macOS Keychain, Windows Credential Manager, or Linux kernel keyring, with a
-  clear error and no silent fallback where no store exists. `saya setup` can
-  store the key there (hidden input; only the name goes in the config),
-  `saya config key set|delete NAME` manages entries, and
-  `saya config doctor --task ai` reports found, missing, or store unavailable.
+- **Model catalogue.** One bundled table now holds each known model's context
+  window, list prices (with the date they were read) and the default model per
+  provider. `/usage` shows an estimated cost, labelled with its price date, when
+  the provider reports none; `[ai] price_input_per_mtok`,
+  `price_output_per_mtok` and `price_cached_input_per_mtok` set your own prices.
 - **Pick a model or provider from a list.** Typed bare, `/model` and `/provider`
   open a picker in the full-screen terminal (type to filter, `Enter` applies
   it like the typed command). The model picker shows catalogue models for the
@@ -48,6 +29,28 @@ All notable changes to SAYA CLI are recorded here. This project follows
   the provider lists, requested only when the picker opens and bounded in
   entries, bytes, and time. `/provider` now also takes a named provider such as
   `groq`. The plain terminal front prints the same lists as numbered text.
+- **Usage in the status line.** The full-screen status line shows the session's
+  tokens, the share of the context window the last request used, and the cost
+  (`~` when estimated), the same figures `/usage` shows. It narrows on small
+  terminals and `[ui] status_cost = false` hides it.
+- **Find local models.** `saya setup` adds a "use a local model" provider choice and
+  `saya config doctor --task ai --discover-local` lists the Ollama, LM Studio,
+  llama.cpp and vLLM runtimes answering on this machine's loopback ports, with
+  their models. It runs only when asked, never at start-up or in a headless
+  run, warns about a model that cannot call tools, and does not widen what
+  counts as a local endpoint: database values still reach only Ollama on
+  loopback unless `allow_data_sharing = true`.
+- **API keys in the OS keyring.** `api_key = { keyring = "NAME" }` now reads the
+  macOS Keychain, Windows Credential Manager, or Linux kernel keyring, with a
+  clear error and no silent fallback where no store exists. `saya setup` can
+  store the key there (hidden input; only the name goes in the config),
+  `saya config key set|delete NAME` manages entries, and
+  `saya config doctor --task ai` reports found, missing, or store unavailable.
+- **Provider quirks in one table.** Provider- and route-specific request
+  behaviour (reasoning replay and effort spelling, thinking and temperature
+  rules, OpenRouter attribution headers) now lives in one table with a reason
+  per row, and `saya config doctor --task ai` lists the rows that apply to your
+  provider and model. Requests are unchanged.
 
 ## 0.5.3 — 2026-12-04
 

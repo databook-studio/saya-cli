@@ -2852,7 +2852,7 @@ dependencies = [
 
 [[package]]
 name = "saya-agent"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2867,7 +2867,7 @@ dependencies = [
 
 [[package]]
 name = "saya-cli"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2906,7 +2906,7 @@ dependencies = [
 
 [[package]]
 name = "saya-config"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",
@@ -2921,7 +2921,7 @@ dependencies = [
 
 [[package]]
 name = "saya-connectors"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2946,7 +2946,7 @@ dependencies = [
 
 [[package]]
 name = "saya-harness"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2977,7 +2977,7 @@ dependencies = [
 
 [[package]]
 name = "saya-store"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "async-trait",
  "saya-types",
@@ -2991,7 +2991,7 @@ dependencies = [
 
 [[package]]
 name = "saya-types"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "proptest",
  "serde",
