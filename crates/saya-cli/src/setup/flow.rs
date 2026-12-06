@@ -20,7 +20,7 @@ use super::flow_probe::{ProbeOutcome, run_probes};
 use super::flow_recover::{RecoveryOutcome, check_interrupted};
 use super::prompt::{Cancel, Prompter};
 use super::prompt_database::collect_database;
-use super::prompt_provider::collect_provider;
+use super::prompt_provider::collect_provider_with;
 use super::review;
 use super::{SetupDraft, plan};
 
@@ -69,7 +69,8 @@ pub(crate) fn run_with(
         RecoveryOutcome::NoPending => {}
     }
 
-    let (provider, pending_key) = match collect_provider(&mut prompter) {
+    let chosen = collect_provider_with(&mut prompter, options.discover.as_ref());
+    let (provider, pending_key) = match chosen {
         Ok(Some(choice)) => (Some(choice.draft), choice.key),
         Ok(None) => (None, None),
         Err(Cancel) => return cancelled(&mut prompter, restored),

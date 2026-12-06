@@ -4,6 +4,11 @@
 //! details name redacted reference labels, never values.
 
 mod ai;
+mod local;
+
+pub(crate) use local::add_local_checks;
+#[cfg(test)]
+pub(crate) use local::local_checks;
 
 use std::path::Path;
 

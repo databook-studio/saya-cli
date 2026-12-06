@@ -11,6 +11,10 @@ use saya_config::{AiProvider, PRESETS, ProviderName, default_model};
 use super::draft::ProviderDraft;
 use super::pending_key::PendingKey;
 use super::prompt::{Cancel, Prompter, env_field, text_field};
+use super::prompt_local::{Discover, offer_local};
+
+/// The menu entry that looks for local runtimes (after `skip`).
+const LOCAL_CHOICE: &str = "use a local model";
 
 /// What the provider questions produced: the draft (names only) and, when the
 /// user chose the OS keyring, the key to store once the write is confirmed.
@@ -82,13 +86,36 @@ fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
     choices
 }
 
+#[cfg(test)]
 pub(crate) fn collect_provider(
     prompter: &mut Prompter<'_>,
+) -> Result<Option<ProviderChoice>, Cancel> {
+    collect_provider_with(prompter, None)
+}
+
+/// The provider questions, with "use a local model" appended after `skip` when
+/// a discovery is given, so every existing choice keeps its number. Choosing it
+/// is the request to look; a search that offers nothing returns to the menu.
+pub(crate) fn collect_provider_with(
+    prompter: &mut Prompter<'_>,
+    local: Option<&Discover>,
 ) -> Result<Option<ProviderChoice>, Cancel> {
     let choices = provider_choices();
     let mut names: Vec<&str> = choices.iter().map(|(p, _)| p.as_str()).collect();
     names.push("skip");
-    let choice = prompter.menu("Choose an AI provider:", &names, Some(0))?;
+    if local.is_some() {
+        names.push(LOCAL_CHOICE);
+    }
+    let choice = loop {
+        let choice = prompter.menu("Choose an AI provider:", &names, Some(0))?;
+        if choice != choices.len() + 1 {
+            break choice;
+        }
+        if let Some(found) = local.and_then(|discover| offer_local(discover, prompter).transpose())
+        {
+            return found.map(Some);
+        }
+    };
     if choice == choices.len() {
         return Ok(None); // skip
     }

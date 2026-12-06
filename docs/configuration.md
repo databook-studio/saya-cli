@@ -388,6 +388,46 @@ with no key or model filled in. An unknown name is refused with this list of
 accepted names. `saya config doctor` shows both the provider name and its
 protocol, and `saya setup` offers every provider in its provider question.
 
+### Local models
+
+Saya can look for model runtimes already running on your machine, but only
+when you ask. It never looks at start-up or in a headless (`-p`) run. Two
+commands ask:
+
+- `saya setup` ends its provider menu with "use a local model" (after `skip`, so
+  every other number is unchanged). Choosing it looks, then lists what it
+  found; picking one writes the same `[ai]` block you would get by typing the
+  provider, model and base URL.
+- `saya config doctor --task ai --discover-local` (also `--task coding`) adds
+  the runtimes found and their models to the report.
+
+The search is loopback only (`127.0.0.1`) and ignores any proxy setting in
+the environment, so a probe never leaves the machine. It sends one probe per runtime on its default
+port, and each runtime is recognised by an answer only it gives, so another
+service on the same port is not mistaken for it:
+
+| Runtime | Port | Recognised by | Config it writes |
+| --- | --- | --- | --- |
+| Ollama | 11434 | its tag list | `provider = "ollama"`, `base_url = "http://127.0.0.1:11434"` |
+| LM Studio | 1234 | its `/api/v0/models` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:1234/v1"` |
+| llama.cpp server | 8080 | its `/props` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:8080/v1"` |
+| vLLM | 8000 | the `vllm` owner on `/v1/models` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:8000/v1"` |
+
+The search is bounded: 300 ms to connect and 1.5 s per request, four probes at
+once, a 2 MiB cap on each answer, and at most 200 models per runtime. A runtime
+on another port or host is configured by hand with `base_url`.
+
+Ollama reports whether each model can call tools. A model that cannot gets a
+one-line warning, because the agent needs tool calls; where a runtime does not
+say, Saya shows "tool calls not confirmed" and claims nothing.
+
+Database values reach a provider only when `allow_data_sharing = true` or the
+endpoint is Ollama on loopback. A loopback port can also be a gateway or a
+tunnel to a hosted service, so the other three runtimes do not count as local:
+setup and the doctor say plainly that values are not sent to them unless you
+set `allow_data_sharing = true`, and that is your call. The `/model` and
+`/provider` pickers do not search for local runtimes.
+
 ### Choosing a provider from the environment
 
 With no provider stated in any layer — no `[ai] provider`, no `--provider`, no

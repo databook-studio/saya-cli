@@ -317,3 +317,20 @@ fn print_refuses_a_blank_stated_task() {
     let error = super::print::task_text("   \n\t").expect_err("a whitespace-only task must refuse");
     assert!(error.contains("needs a task"), "{error}");
 }
+
+/// Discovery is asked for explicitly, and only beside a task that uses a model.
+#[test]
+fn doctor_discover_local_needs_a_task() {
+    assert!(Cli::try_parse_from(["saya", "config", "doctor", "--discover-local"]).is_err());
+    assert!(
+        Cli::try_parse_from([
+            "saya",
+            "config",
+            "doctor",
+            "--task",
+            "ai",
+            "--discover-local"
+        ])
+        .is_ok()
+    );
+}

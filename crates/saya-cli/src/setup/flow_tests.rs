@@ -46,6 +46,7 @@ fn options(dir: &Path) -> FlowOptions {
         probes: instant_probes(&Arc::new(Mutex::new(Vec::new())), true, true),
         keys: Arc::new(saya_config::MemoryKeyStore::new()),
         hidden_input: false,
+        discover: None,
     }
 }
 
@@ -146,3 +147,4 @@ include!("flow_tests/review_output.rs");
 include!("flow_tests/provider_suggestions.rs");
 include!("flow_tests/key_safety.rs");
 include!("flow_tests/keyring_choice.rs");
+include!("flow_tests/local_models.rs");
