@@ -71,6 +71,8 @@ include!("doctor_task_tests/query_readiness.rs");
 
 include!("doctor_task_tests/ai_readiness.rs");
 
+include!("doctor_task_tests/ai_quirks.rs");
+
 // --- coding: ai checks plus workspace; the database is not consulted ---
 
 fn inside_a_worktree(start: &Path) -> bool {

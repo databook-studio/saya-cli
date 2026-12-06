@@ -161,7 +161,7 @@ impl GeminiProvider {
         let key = self.api_key.as_deref();
 
         let build = || {
-            let r = attribution::apply(client.post(&url).json(&body), &self.settings);
+            let r = attribution::apply(client.post(&url).json(&body), &self.settings, "gemini");
             if let Some(k) = key {
                 r.header("x-goog-api-key", k)
             } else {

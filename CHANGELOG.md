@@ -7,6 +7,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Provider quirks in one table.** Provider- and route-specific request
+  behaviour (reasoning replay and effort spelling, thinking and temperature
+  rules, OpenRouter attribution headers) now lives in one table with a reason
+  per row, and `saya config doctor --task ai` lists the rows that apply to your
+  provider and model. Requests are unchanged.
 - **Model catalogue.** One bundled table now holds each known model's context
   window, list prices (with the date they were read) and the default model per
   provider. `/usage` shows an estimated cost, labelled with its price date, when

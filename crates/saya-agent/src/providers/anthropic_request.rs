@@ -1,3 +1,4 @@
+use super::quirks::Quirks;
 use crate::{ChatRequest, ReasoningEffort};
 use serde_json::{Value, json};
 
@@ -22,16 +23,19 @@ pub(super) enum EffortSource {
 /// temperature and carries `output_config.effort` instead of a budget.
 ///
 /// `High` and the policy's `Low` have used the adaptive control since base.
-/// The policy's new `Medium` tier does too, but only on the OpenRouter route:
-/// the native route keeps the base behaviour of a fixed budget for `Medium`.
+/// The policy's new `Medium` tier does too, but only where the quirk table
+/// says so (the OpenRouter route): the native route keeps the base behaviour
+/// of a fixed budget for `Medium`.
 pub(super) fn uses_adaptive(
     effort: ReasoningEffort,
     source: EffortSource,
-    openrouter: bool,
+    quirks: &Quirks,
 ) -> bool {
     matches!(effort, ReasoningEffort::High)
         || (effort == ReasoningEffort::Low && source == EffortSource::Policy)
-        || (effort == ReasoningEffort::Medium && source == EffortSource::Policy && openrouter)
+        || (effort == ReasoningEffort::Medium
+            && source == EffortSource::Policy
+            && quirks.adaptive_medium_policy)
 }
 
 /// The `output_config.effort` spelling of a request's effort.
@@ -59,7 +63,7 @@ pub(super) fn build_body(
     max_tokens: u32,
     temperature: Option<f32>,
     source: EffortSource,
-    openrouter: bool,
+    quirks: &Quirks,
 ) -> Value {
     let mut system_prompts = Vec::new();
     let mut messages = Vec::new();
@@ -187,7 +191,7 @@ pub(super) fn build_body(
 
     // Thinking rejects a modified temperature, so temperature goes out only
     // when no thinking control does.
-    let adaptive = uses_adaptive(request.reasoning_effort, source, openrouter);
+    let adaptive = uses_adaptive(request.reasoning_effort, source, quirks);
     let budget_tokens = if adaptive {
         None
     } else {
@@ -200,7 +204,9 @@ pub(super) fn build_body(
             .map(|asked| asked.min(max_tokens.saturating_sub(1)))
             .filter(|budget| *budget >= MIN_THINKING_BUDGET)
     };
-    if !adaptive && let Some(temperature) = temperature {
+    if !(adaptive && quirks.no_temperature_with_adaptive)
+        && let Some(temperature) = temperature
+    {
         body["temperature"] = json!(temperature);
     }
 

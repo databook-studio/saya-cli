@@ -131,9 +131,8 @@ impl AnthropicProvider {
         request.reasoning_effort = self
             .settings
             .effective_reasoning_effort(request.reasoning_effort);
-        let openrouter = self.settings.is_openrouter();
-        let adaptive =
-            anthropic_request::uses_adaptive(request.reasoning_effort, source, openrouter);
+        let quirks = self.settings.quirks("anthropic");
+        let adaptive = anthropic_request::uses_adaptive(request.reasoning_effort, source, &quirks);
         let max_output_tokens = self
             .settings
             .max_output_tokens
@@ -143,7 +142,7 @@ impl AnthropicProvider {
             max_output_tokens,
             Some(self.settings.temperature),
             source,
-            openrouter,
+            &quirks,
         );
         let url = endpoint(
             self.settings.base_url.as_deref(),
@@ -165,7 +164,8 @@ impl AnthropicProvider {
         let client = &self.client;
         let key = self.api_key.as_deref();
         let build = || {
-            let request = attribution::apply(client.post(&url).json(&body), &self.settings);
+            let request =
+                attribution::apply(client.post(&url).json(&body), &self.settings, "anthropic");
             let request = request.header("anthropic-version", "2023-06-01");
             let request = if adaptive {
                 request.header("anthropic-beta", "effort-2025-11-24")

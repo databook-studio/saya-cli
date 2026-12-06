@@ -1,0 +1,68 @@
+use super::{Behaviour, ModelMatch, Quirk, ReplayShape, Route};
+
+/// The table. Add a provider's special case as one row with its reason.
+pub(super) const ROWS: &[Quirk] = &[
+    Quirk {
+        id: "openai-native-no-reasoning-replay",
+        protocol: Some("openai"),
+        routes: &[Route::Native],
+        model: ModelMatch::Any,
+        behaviour: Behaviour::Replay(ReplayShape::None),
+        summary: "earlier reasoning is not sent back",
+        reason: "the OpenAI chat endpoint rejects a `reasoning_content` field (OpenAI API reference)",
+    },
+    Quirk {
+        id: "openai-o-series-no-reasoning-replay",
+        protocol: Some("openai"),
+        routes: &[Route::Compatible],
+        model: ModelMatch::Family(&["o1", "o3", "o4"]),
+        behaviour: Behaviour::Replay(ReplayShape::None),
+        summary: "earlier reasoning is not sent back",
+        reason: "o-series models reason natively and take no replayed reasoning (family prefix rule)",
+    },
+    Quirk {
+        id: "openrouter-reasoning-replay",
+        protocol: Some("openai"),
+        routes: &[Route::OpenRouter],
+        model: ModelMatch::Any,
+        behaviour: Behaviour::Replay(ReplayShape::OpenRouter),
+        summary: "earlier reasoning is sent as `reasoning` plus `reasoning_details`",
+        reason: "OpenRouter's own two-field reasoning shape (OpenRouter reasoning-tokens guide)",
+    },
+    Quirk {
+        id: "openrouter-nested-reasoning-effort",
+        protocol: Some("openai"),
+        routes: &[Route::OpenRouter],
+        model: ModelMatch::Any,
+        behaviour: Behaviour::NestedReasoningEffort,
+        summary: "reasoning effort is sent as a `reasoning` object",
+        reason: "OpenRouter rejects the flat `reasoning_effort` field (OpenRouter reasoning-tokens guide)",
+    },
+    Quirk {
+        id: "anthropic-no-temperature-with-adaptive-thinking",
+        protocol: Some("anthropic"),
+        routes: &[],
+        model: ModelMatch::Any,
+        behaviour: Behaviour::NoTemperatureWithAdaptive,
+        summary: "temperature is left out when adaptive thinking is on",
+        reason: "thinking rejects a modified temperature (Anthropic extended-thinking guide)",
+    },
+    Quirk {
+        id: "openrouter-anthropic-adaptive-medium",
+        protocol: Some("anthropic"),
+        routes: &[Route::OpenRouter],
+        model: ModelMatch::Any,
+        behaviour: Behaviour::AdaptiveMediumPolicy,
+        summary: "the routine medium effort uses adaptive thinking",
+        reason: "Saya policy: OpenRouter's Anthropic route takes the adaptive control for medium",
+    },
+    Quirk {
+        id: "openrouter-attribution-headers",
+        protocol: None,
+        routes: &[Route::OpenRouter],
+        model: ModelMatch::Any,
+        behaviour: Behaviour::AttributionHeaders,
+        summary: "app-attribution headers are sent unless `app_attribution` is off",
+        reason: "OpenRouter attributes apps from `HTTP-Referer` and `X-Title` (OpenRouter app attribution docs)",
+    },
+];
