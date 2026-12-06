@@ -208,3 +208,28 @@ fn a_save_with_no_query_keeps_todays_words() {
         "nothing was bound by a save"
     );
 }
+
+/// A state change whose run could not be prepared says why once, through the
+/// worker path: no message was sent, so none is held to resend.
+#[test]
+fn a_failed_state_change_lands_as_an_error_with_no_held_message() {
+    let fixture = Fixture::new("restate-error");
+    let mut model = fixture.model();
+    let words = "no API key for groq: set GROQ_API_KEY".to_owned();
+    update(
+        &mut model,
+        Msg::Worker(Worker {
+            direct: Some(super::direct::DirectOutcome::Error(words.clone())),
+            ..Worker::default()
+        }),
+    );
+    let landed = entries(&model)
+        .into_iter()
+        .find_map(|entry| match entry {
+            Entry::Error(error) => Some(error.clone()),
+            _ => None,
+        })
+        .expect("the failure is a line of its own");
+    assert_eq!(landed.message, words);
+    assert!(!landed.kept, "no message was sent, so none is kept");
+}

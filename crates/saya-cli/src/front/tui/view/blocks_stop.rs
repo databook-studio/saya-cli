@@ -34,7 +34,8 @@ const PAUSED_ONWARD: &str = "Enter continue · type to redirect · /status for d
 /// The cancel's one sentence (`02` §3.8).
 const CANCELLED: &str = "Stopped by you. Nothing after this point ran.";
 
-/// An error: its reason, then what the operator can still do (`02` §3.7).
+/// An error: its reason, then — when a sent message is held — what the operator
+/// can still do (`02` §3.7).
 pub(super) fn error_rows(
     error: &Error,
     facts: &TranscriptFacts,
@@ -47,7 +48,9 @@ pub(super) fn error_rows(
         facts,
         content,
     );
-    out.push(plain(STEP_INDENT, KEPT, Token::Dim, facts, content));
+    if error.kept {
+        out.push(plain(STEP_INDENT, KEPT, Token::Dim, facts, content));
+    }
     out
 }
 

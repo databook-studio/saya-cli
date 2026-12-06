@@ -80,11 +80,55 @@ fn a_vendor_protocol_lists_only_that_vendors_rows() {
 }
 
 #[test]
-fn a_gateway_protocol_lists_every_row_once() {
+fn a_gateway_without_a_preset_lists_every_row_once() {
     let all = all_models().count();
     assert_eq!(models_for(AiProvider::OpenaiCompatible, None).len(), all);
     assert_eq!(
-        models_for(AiProvider::OpenaiCompatible, Some("groq")).len(),
-        all
+        models_for(AiProvider::OpenaiCompatible, Some("my-own-gateway")).len(),
+        all,
+        "a name that is no preset is any endpoint"
     );
+}
+
+fn preset_ids(preset: &str) -> Vec<&'static str> {
+    models_for(AiProvider::OpenaiCompatible, Some(preset))
+        .iter()
+        .map(|info| info.id)
+        .collect()
+}
+
+#[test]
+fn a_preset_lists_its_default_and_none_of_another_vendors_rows() {
+    let groq = preset_ids("groq");
+    assert!(groq.contains(&"llama-3.3-70b-versatile"), "{groq:?}");
+    assert!(
+        groq.iter()
+            .all(|id| !id.starts_with("glm-") && !id.starts_with("gpt") && !id.contains(':')),
+        "no row another vendor serves: {groq:?}"
+    );
+    assert_eq!(groq, vec!["llama-3.3-70b-versatile"]);
+}
+
+#[test]
+fn every_gateway_preset_lists_its_own_default() {
+    for row in crate::PRESETS
+        .iter()
+        .filter(|row| row.protocol == AiProvider::OpenaiCompatible)
+    {
+        assert!(
+            preset_ids(row.name).contains(&row.model),
+            "{} lacks its default {}",
+            row.name,
+            row.model
+        );
+    }
+}
+
+#[test]
+fn a_default_the_catalogue_lacks_states_nothing_it_does_not_know() {
+    let rows = models_for(AiProvider::OpenaiCompatible, Some("openrouter"));
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].id, "openai/gpt-4o-mini");
+    assert_eq!(rows[0].context_window_tokens, None);
+    assert_eq!(rows[0].price, None);
 }

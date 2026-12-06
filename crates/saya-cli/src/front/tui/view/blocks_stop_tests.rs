@@ -30,6 +30,20 @@ fn the_error_block_reads_as_02_section_3_7() {
     );
 }
 
+/// An error no sent message is behind (a state change whose run could not be
+/// prepared) is its reason alone: nothing is held, so nothing is offered back.
+#[test]
+fn an_error_with_no_held_message_offers_no_resend() {
+    let error = crate::front::view::Error {
+        message: "no API key for groq: set GROQ_API_KEY".to_owned(),
+        kept: false,
+    };
+    assert_eq!(
+        fixture::painted(Entry::Error(error), 100),
+        vec!["  ✗ no API key for groq: set GROQ_API_KEY"]
+    );
+}
+
 /// The budget stop of `02` §3.8 at 100 columns: the stop's name, the partial
 /// wording and the limit that bound the turn.
 #[test]
@@ -109,6 +123,7 @@ fn a_long_error_reason_wraps_instead_of_being_cut() {
         message: "Provider error — the provider refused the request after three retries, so \
                   this turn stopped before it could answer."
             .to_owned(),
+        kept: true,
     };
     let rows = fixture::painted(Entry::Error(long), 60);
     assert!(rows.len() > 2, "the reason wraps: {rows:?}");

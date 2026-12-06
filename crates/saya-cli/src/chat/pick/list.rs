@@ -90,7 +90,7 @@ pub(crate) struct ModelSource {
 pub(crate) fn models(source: &ModelSource, listing: Listing) -> PickList {
     let mut entries: Vec<PickEntry> = models_for(source.protocol, source.preset)
         .into_iter()
-        .map(|info| row_with(info.id, catalogue_detail(Some(info)), &source.current))
+        .map(|info| row_with(info.id, catalogue_detail(Some(&info)), &source.current))
         .collect();
     let mut note = None;
     match listing {

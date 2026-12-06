@@ -236,6 +236,7 @@ pub(crate) fn blocks() -> TurnView {
     }));
     turn.push(Entry::Error(Error {
         message: String::from("Provider error — rate limited (429)."),
+        kept: true,
     }));
     turn.push(Entry::Stop(Stop::Paused {
         message: String::from("no progress in 8 turns."),

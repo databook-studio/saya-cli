@@ -118,3 +118,17 @@ fn choosing_an_entry_is_the_typed_command() {
         SlashCommand::Model(Some("x".into()))
     );
 }
+
+#[test]
+fn a_failed_listing_for_a_preset_offers_only_what_that_preset_serves() {
+    let src = source(
+        AiProvider::OpenaiCompatible,
+        Some("groq"),
+        "llama-3.3-70b-versatile",
+    );
+    let list = models(&src, Listing::Failed("HTTP 401".into()));
+    assert_eq!(values(&list), vec!["llama-3.3-70b-versatile"]);
+    assert_eq!(list.entries[0].detail, "window unknown · price unknown");
+    assert!(list.entries[0].current);
+    assert!(list.note.expect("the reason").contains("HTTP 401"));
+}
