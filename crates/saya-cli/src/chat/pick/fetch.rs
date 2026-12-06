@@ -92,6 +92,7 @@ async fn get(spec: &FetchSpec, url: &str) -> Result<Vec<String>, String> {
         url,
         timeout: spec.timeout,
         connect_timeout: None,
+        no_proxy: false,
         bearer,
         json_body: None,
     })
@@ -106,6 +107,10 @@ pub(crate) struct Fetch<'a> {
     pub(crate) timeout: Duration,
     /// A shorter window for the connect alone, when the caller has one.
     pub(crate) connect_timeout: Option<Duration>,
+    /// Ignore proxy settings in the environment: a loopback probe must not
+    /// leave the machine. Provider listings leave this off and keep honouring
+    /// the proxy.
+    pub(crate) no_proxy: bool,
     pub(crate) bearer: Option<&'a str>,
     /// A JSON body turns the request into a POST.
     pub(crate) json_body: Option<String>,
@@ -118,6 +123,9 @@ pub(crate) async fn fetch_bytes(fetch: &Fetch<'_>) -> Result<Vec<u8>, String> {
     let mut builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(fetch.timeout);
+    if fetch.no_proxy {
+        builder = builder.no_proxy();
+    }
     if let Some(connect) = fetch.connect_timeout {
         builder = builder.connect_timeout(connect);
     }

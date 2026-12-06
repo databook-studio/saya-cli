@@ -191,3 +191,44 @@ async fn each_model_costs_one_capability_lookup_and_nothing_else() {
     // One tag list, then one lookup for each of the three models.
     assert_eq!(fake.hits(), 4);
 }
+
+/// The child half of the proxy test: it runs only when the parent set the
+/// marker, with a proxy variable pointing at an unused loopback port.
+#[tokio::test]
+async fn proxy_child_discovery_reaches_the_runtime() {
+    if std::env::var_os("SAYA_PROXY_TEST_CHILD").is_none() {
+        return;
+    }
+    let fake = ollama();
+    let found = discover_with(&[target(Runtime::Ollama, fake.port)], limits()).await;
+    assert_eq!(found.len(), 1, "the probe must not go through the proxy");
+}
+
+/// A proxy variable must never carry a loopback probe off the machine. The
+/// environment is set on a child process, never on this one.
+#[test]
+fn a_proxy_variable_does_not_divert_a_discovery_probe() {
+    let dead = closed_port();
+    let proxy = format!("http://127.0.0.1:{dead}");
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "local_models::discover_tests::proxy_child_discovery_reaches_the_runtime",
+            "--nocapture",
+        ])
+        .env("SAYA_PROXY_TEST_CHILD", "1")
+        .env("ALL_PROXY", &proxy)
+        .env("HTTP_PROXY", &proxy)
+        .env("http_proxy", &proxy)
+        .env("all_proxy", &proxy)
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy")
+        .output()
+        .expect("the test binary re-runs");
+    assert!(
+        output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

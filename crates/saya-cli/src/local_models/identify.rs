@@ -25,6 +25,18 @@ pub(crate) struct Window {
     pub(crate) total: Duration,
 }
 
+/// The one request shape every probe uses.
+pub(super) fn probe_fetch(url: &str, json_body: Option<String>, window: Window) -> Fetch<'_> {
+    Fetch {
+        url,
+        timeout: window.total,
+        connect_timeout: Some(window.connect),
+        no_proxy: true,
+        bearer: None,
+        json_body,
+    }
+}
+
 async fn get(target: &Target, path: &str, window: Window) -> Option<Value> {
     request(target, path, None, window).await
 }
@@ -36,15 +48,9 @@ async fn request(
     window: Window,
 ) -> Option<Value> {
     let url = format!("{}{path}", target.origin());
-    let body = fetch_bytes(&Fetch {
-        url: &url,
-        timeout: window.total,
-        connect_timeout: Some(window.connect),
-        bearer: None,
-        json_body,
-    })
-    .await
-    .ok()?;
+    let body = fetch_bytes(&probe_fetch(&url, json_body, window))
+        .await
+        .ok()?;
     serde_json::from_slice(&body).ok()
 }
 

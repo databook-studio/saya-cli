@@ -40,3 +40,12 @@ fn only_the_tools_capability_means_tools() {
         ToolSupport::Unknown
     );
 }
+
+#[test]
+fn a_discovery_request_is_built_without_a_proxy() {
+    let window = super::identify::Window {
+        connect: std::time::Duration::from_millis(1),
+        total: std::time::Duration::from_millis(1),
+    };
+    assert!(super::identify::probe_fetch("http://127.0.0.1:1/x", None, window).no_proxy);
+}
