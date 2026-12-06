@@ -1,6 +1,7 @@
 //! Fitting the status line into the columns a terminal gives it.
 //!
-//! The row's drop order, first dropped first: the meter, the extra database
+//! The row's drop order, first dropped first: the meter narrowing (tokens, then
+//! window share, leaving the cost) and then leaving whole, the extra database
 //! count, the right side's hint, and the sharing caveat's detail. The mode chip,
 //! the model and the database have no step at all — a narrow terminal is not a
 //! reason to forget which model is answering or what it is talking to, and the
@@ -21,6 +22,9 @@ pub(crate) const GAP: usize = 2;
 /// One step of the drop order, cheapest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
+    /// The meter's next narrower form: the token count first, then the window
+    /// share, so the cost is the last part to go.
+    Narrow,
     /// The context and cost meter: the row's newest and least urgent fact, so
     /// the first one a narrow row gives up.
     Meters,
@@ -36,7 +40,9 @@ pub(crate) enum Step {
 }
 
 /// The order the row gives way in.
-pub(crate) const ORDER: [Step; 5] = [
+pub(crate) const ORDER: [Step; 7] = [
+    Step::Narrow,
+    Step::Narrow,
     Step::Meters,
     Step::Database,
     Step::Hint,
@@ -51,6 +57,8 @@ pub(crate) struct Segment {
     pub(crate) text: String,
     /// The shorter form it takes instead of leaving the row.
     pub(crate) short: Option<String>,
+    /// Narrower forms, widest first, that [`Step::Narrow`] takes one at a time.
+    pub(crate) tiers: Vec<String>,
     /// The style it paints — the token's form for the active scheme.
     pub(crate) paint: Style,
     /// The step that removes it, or `None` for a segment that never goes.
@@ -63,6 +71,7 @@ impl Segment {
         Self {
             text: text.into(),
             short: None,
+            tiers: Vec::new(),
             paint,
             step,
         }
@@ -143,6 +152,16 @@ fn apply(step: Step, segments: &mut Vec<Segment>, right: &mut Right) {
     match step {
         // The meter is one fact too many on a short row, so it leaves whole:
         // there is no shorter way to say "40% of the window".
+        Step::Narrow => {
+            let found = segments
+                .iter_mut()
+                .find(|segment| segment.step == Some(Step::Meters));
+            if let Some(segment) = found
+                && !segment.tiers.is_empty()
+            {
+                segment.text = segment.tiers.remove(0);
+            }
+        }
         Step::Meters => segments.retain(|segment| segment.step != Some(Step::Meters)),
         Step::Hint => {
             if let Right::State { hint, .. } = right {

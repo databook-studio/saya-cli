@@ -173,6 +173,9 @@ pub struct ResolvedConfig {
     /// The `[ui] update_check` switch: whether an interactive start-up may
     /// check for a newer release.
     pub ui_update_check: bool,
+    /// The `[ui] status_cost` switch: whether the status line shows tokens,
+    /// window share and cost.
+    pub ui_status_cost: bool,
     pub memory: ResolvedMemory,
     /// The resolved `[instructions]` sources and their validated byte
     /// limits: which instruction files load and how many bytes of them may

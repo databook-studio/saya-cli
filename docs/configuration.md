@@ -308,6 +308,7 @@ theme = "auto"            # dark | light | auto
 notifications = true      # default: on
 notify_after_seconds = 30 # default: 30
 update_check = true       # default: on
+status_cost = true        # default: on
 ```
 
 `theme` selects the palette the full-screen TUI paints with. `auto` (the
@@ -329,6 +330,16 @@ sequence. A long turn's end notifies only while the terminal window is
 unfocused, when the terminal reports focus changes at all — otherwise it is
 always news. Set `notifications = false` to turn the bell and the desktop
 notification off entirely.
+
+`status_cost` shows one short segment on the status line once a request has
+settled: the session's tokens, the share of the model's context window the last
+request used, and the cost, for example `41k tok · 23% ctx · ~$0.12`. They are
+the same figures `/usage` states. A `~` marks a cost estimated from list or
+configured prices; a cost the provider reported has none. A part that is not
+known (an unknown window or price) is left out, never shown as zero. On a narrow
+terminal the token count goes first, then the window share, then the whole
+segment; the mode, model and database never move. Set `status_cost = false` to
+hide it.
 
 `update_check` lets the full-screen session look for a newer release at most
 once every 24 hours, in the background, and print one quiet line when it finds

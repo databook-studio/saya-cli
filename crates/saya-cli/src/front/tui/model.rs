@@ -192,7 +192,11 @@ impl Model {
     /// next frame on. A turn that reported nothing leaves the last ones stated,
     /// because an unreported figure is not a measurement of zero.
     pub(crate) fn metered(&mut self, meters: Meters) {
-        if meters.input_tokens.is_some() || meters.cost_micros.is_some() {
+        if meters.input_tokens.is_some()
+            || meters.cost_micros.is_some()
+            || meters.session_tokens.is_some()
+            || meters.estimated_micros.is_some()
+        {
             self.meters = meters;
         }
     }

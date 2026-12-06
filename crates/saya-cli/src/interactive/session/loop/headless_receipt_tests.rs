@@ -69,6 +69,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
             ui_notifications: true,
             ui_notify_after_seconds: 30,
             ui_update_check: true,
+            ui_status_cost: true,
             memory: ResolvedMemory {
                 mode: MemoryMode::Off,
                 max_contracts: 5,

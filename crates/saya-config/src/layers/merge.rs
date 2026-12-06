@@ -101,6 +101,7 @@ pub(crate) fn merge(
     apply!(ui.notifications);
     apply!(ui.notify_after_seconds);
     apply!(ui.update_check);
+    apply!(ui.status_cost);
     apply!(memory.mode);
     apply!(memory.max_contracts);
     apply!(memory.max_claims_per_contract);

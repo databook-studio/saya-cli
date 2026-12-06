@@ -241,6 +241,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         ui_notifications: file.ui.notifications.unwrap_or(true),
         ui_notify_after_seconds: file.ui.notify_after_seconds.unwrap_or(30),
         ui_update_check: file.ui.update_check.unwrap_or(true),
+        ui_status_cost: file.ui.status_cost.unwrap_or(true),
         memory,
         instructions,
         ignored_project_overrides,

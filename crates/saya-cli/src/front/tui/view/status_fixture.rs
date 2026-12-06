@@ -31,6 +31,8 @@ pub(crate) fn metered() -> StatusFacts {
             input_tokens: Some(51_200),
             window_tokens: Some(128_000),
             cost_micros: Some(31_200),
+            session_tokens: Some(41_200),
+            ..Meters::default()
         },
         ..full()
     }

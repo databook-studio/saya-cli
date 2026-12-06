@@ -74,6 +74,9 @@ mod run_draw_calm_tests;
 #[path = "run_draw_card_tests.rs"]
 mod run_draw_card_tests;
 #[cfg(test)]
+#[path = "run_draw_meter_tests.rs"]
+mod run_draw_meter_tests;
+#[cfg(test)]
 #[path = "run_draw_seat_tests.rs"]
 mod run_draw_seat_tests;
 #[cfg(test)]

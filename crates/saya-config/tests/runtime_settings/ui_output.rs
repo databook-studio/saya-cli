@@ -116,3 +116,21 @@ fn update_check_setting_resolves_with_its_documented_default() {
     .unwrap();
     assert!(!resolved.ui_update_check, "the switch turns the check off");
 }
+
+/// The `[ui] status_cost` switch is on by default and a file can turn it off.
+#[test]
+fn status_cost_setting_resolves_with_its_documented_default() {
+    let defaults =
+        saya_config::resolve(saya_config::ResolutionInput::new(ConnectionsFile::default()))
+            .unwrap();
+    assert!(defaults.ui_status_cost, "the segment is on by default");
+
+    let config = ConfigFile::from_toml("[ui]\nstatus_cost = false\n").unwrap();
+    let resolved = saya_config::resolve(
+        saya_config::ResolutionInput::new(ConnectionsFile::default()).with_user(config),
+    )
+    .unwrap();
+    assert!(!resolved.ui_status_cost, "the switch hides the segment");
+    let origin = resolved.provenance.get("ui.status_cost").unwrap();
+    assert_eq!(origin.source, SettingSource::UserFile);
+}
