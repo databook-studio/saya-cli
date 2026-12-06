@@ -30,7 +30,30 @@ impl Line {
     /// A command that states what the session already holds says nothing and moves
     /// nothing. A change that cannot be prepared leaves the run the session is on
     /// exactly as it was, and says why.
+    ///
+    /// A change that could not be prepared is remembered as the state the session
+    /// states (the status row shows it): the next message tries it again before
+    /// it runs ([`Line::unblocked`]), so what is shown and what a message is
+    /// composed from cannot differ. Stating the state the run holds withdraws it.
     pub(crate) async fn restate(&mut self, overrides: PromptOverrides) -> Said {
+        let said = self.restate_now(overrides.clone()).await;
+        self.blocked = matches!(said, Said::Error(_)).then_some(overrides);
+        said
+    }
+
+    /// Tries a change a command stated that could not be prepared again, before
+    /// a message runs; the reason it still cannot is the message's own failure.
+    pub(super) async fn unblocked(&mut self) -> Result<(), String> {
+        let Some(overrides) = self.blocked.clone() else {
+            return Ok(());
+        };
+        match self.restate(overrides).await {
+            Said::Error(words) => Err(words),
+            Said::Nothing | Said::Message(_) => Ok(()),
+        }
+    }
+
+    async fn restate_now(&mut self, overrides: PromptOverrides) -> Said {
         if self.parts.overrides == overrides {
             return Said::Nothing;
         }

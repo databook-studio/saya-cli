@@ -47,6 +47,15 @@ pub(crate) fn checkpoints(&self) -> Option<crate::chat::RunCheckpoints> {
 /// boundary that follows it: the turn's own report is what the surface's front
 /// read from it, never a second read of the engine.
 pub(crate) async fn turn(&mut self, message: String, front: &crate::front::tui::run_front::Forward) -> Said {
+    // A state change the run could not be prepared for fails this message the
+    // same way: a turn that ended in failure, with the message held.
+    if let Err(words) = self.unblocked().await {
+        front.emit(crate::chat::ChatEvent::TurnEnded(ChatOutcome::Failed {
+            message: words,
+        }));
+        let _ = front.take_settled();
+        return Said::Nothing;
+    }
     let message = self.composed(message);
     let Some(session) = self.chat() else {
         return Said::Error(ENDED.to_owned());

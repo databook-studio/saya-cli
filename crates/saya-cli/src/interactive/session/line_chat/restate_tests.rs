@@ -79,6 +79,64 @@ fn session(base: &Path) -> LineSession {
     }
 }
 
+/// The overrides `/provider groq` states.
+fn onto_groq() -> PromptOverrides {
+    let groq = saya_config::preset("groq").expect("the groq preset");
+    PromptOverrides {
+        provider: Some(groq.protocol),
+        endpoint: Some(groq.base_url.to_owned()),
+        endpoint_bound: true,
+        ..PromptOverrides::default()
+    }
+}
+
+/// The status row already shows the provider the command stated, so the next
+/// message must be composed from it too: it fails on the same missing key, in
+/// the same words, never on the endpoint the session left.
+#[test]
+fn a_message_after_a_failed_no_key_change_says_the_key_is_missing() {
+    let base = case("message");
+    let chat = match LineChat::begin(session(&base), RedactedSession::default()) {
+        Ok(Begun::Open { chat, .. }) => chat,
+        Ok(Begun::Refused { sentence }) => panic!("refused: {sentence}"),
+        Err(error) => panic!("not composed: {error}"),
+    };
+    assert!(matches!(chat.restate(onto_groq()), Said::Error(_)));
+    let sent = chat.send("how many orders?".to_owned());
+    let Err(words) = sent else {
+        panic!("the message cannot run without the stated provider's key");
+    };
+    assert!(
+        words.starts_with("no API key for groq: set GROQ_API_KEY"),
+        "{words}"
+    );
+    assert!(!words.contains("could not reach"), "{words}");
+    chat.end_prepared_run();
+    drop(chat);
+    let _ = fs::remove_dir_all(&base);
+}
+
+/// Stating the state the run is already on again withdraws the unfinished
+/// change: the message then runs on the run the session holds.
+#[test]
+fn stating_the_held_state_again_withdraws_the_failed_change() {
+    let base = case("withdrawn");
+    let chat = match LineChat::begin(session(&base), RedactedSession::default()) {
+        Ok(Begun::Open { chat, .. }) => chat,
+        Ok(Begun::Refused { sentence }) => panic!("refused: {sentence}"),
+        Err(error) => panic!("not composed: {error}"),
+    };
+    assert!(matches!(chat.restate(onto_groq()), Said::Error(_)));
+    assert_eq!(chat.restate(PromptOverrides::default()), Said::Nothing);
+    let sent = chat.send("how many orders?".to_owned());
+    if let Err(words) = &sent {
+        assert!(!words.contains("no API key"), "{words}");
+    }
+    chat.end_prepared_run();
+    drop(chat);
+    let _ = fs::remove_dir_all(&base);
+}
+
 /// Moving onto a preset whose key is not set says which variable to set, once,
 /// and leaves the run the session is on as it was.
 #[test]
