@@ -120,3 +120,20 @@ async fn protocols_without_a_listing_send_nothing() {
         assert_eq!(listing, Listing::Unsupported);
     }
 }
+
+#[tokio::test]
+async fn a_refused_preset_listing_leaves_only_that_presets_models_and_the_reason() {
+    let (base, _server) = serve(json("401 Unauthorized", r#"{"error":"no key"}"#), false);
+    let listing = fetch_models(&spec(AiProvider::OpenaiCompatible, base)).await;
+    let list = super::list::models(
+        &super::list::ModelSource {
+            protocol: AiProvider::OpenaiCompatible,
+            preset: Some("groq"),
+            current: "llama-3.3-70b-versatile".into(),
+        },
+        listing,
+    );
+    let names: Vec<&str> = list.entries.iter().map(|e| e.value.as_str()).collect();
+    assert_eq!(names, vec!["llama-3.3-70b-versatile"]);
+    assert!(list.note.expect("the reason").contains("HTTP 401"));
+}

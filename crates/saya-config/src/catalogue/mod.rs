@@ -55,20 +55,52 @@ pub fn context_window_tokens(model: &str) -> Option<u64> {
     model_info(model)?.context_window_tokens
 }
 
+/// The catalogue rows each gateway preset serves, by preset name. A preset
+/// absent here serves no catalogued row: it lists only its own default model,
+/// because the catalogue holds no fact about what else it hosts.
+const PRESET_ROWS: &[(&str, &[ModelInfo])] = &[("zai", rows_zai::ROWS)];
+
 /// The rows that apply to a wire protocol (and, for a gateway, a preset), in
-/// catalogue order. A vendor protocol lists that vendor's rows; Z.ai's preset
-/// lists its own; any other gateway can serve any model, so it lists every row.
-pub fn models_for(protocol: AiProvider, preset: Option<&str>) -> Vec<&'static ModelInfo> {
+/// catalogue order. A vendor protocol lists that vendor's rows; a named preset
+/// lists the rows it serves plus its own default model (unknown window and
+/// price when the catalogue has no row for it); a gateway with no preset can
+/// serve any model, so it lists every row.
+pub fn models_for(protocol: AiProvider, preset: Option<&str>) -> Vec<ModelInfo> {
     let gemini = |info: &&ModelInfo| info.id.starts_with("gemini");
     match (protocol, preset) {
-        (AiProvider::Openai, _) => rows_openai::ROWS.iter().collect(),
-        (AiProvider::Anthropic, _) => rows_anthropic::ROWS.iter().collect(),
-        (AiProvider::Gemini, _) => rows_google_ollama::ROWS.iter().filter(gemini).collect(),
+        (AiProvider::Openai, _) => rows_openai::ROWS.to_vec(),
+        (AiProvider::Anthropic, _) => rows_anthropic::ROWS.to_vec(),
+        (AiProvider::Gemini, _) => rows_google_ollama::ROWS
+            .iter()
+            .filter(gemini)
+            .copied()
+            .collect(),
         (AiProvider::Ollama, _) => rows_google_ollama::ROWS
             .iter()
             .filter(|info| !gemini(info))
+            .copied()
             .collect(),
-        (AiProvider::OpenaiCompatible, Some("zai")) => rows_zai::ROWS.iter().collect(),
-        (AiProvider::OpenaiCompatible, _) => all_models().collect(),
+        (AiProvider::OpenaiCompatible, Some(name)) => match crate::preset(name) {
+            Some(row) => preset_models(name, row.model),
+            None => all_models().copied().collect(),
+        },
+        (AiProvider::OpenaiCompatible, None) => all_models().copied().collect(),
     }
+}
+
+/// A preset's served rows, then its default when they do not already include it.
+fn preset_models(name: &str, default: &'static str) -> Vec<ModelInfo> {
+    let mut rows: Vec<ModelInfo> = PRESET_ROWS
+        .iter()
+        .filter(|(preset, _)| *preset == name)
+        .flat_map(|(_, rows)| rows.iter().copied())
+        .collect();
+    if !rows.iter().any(|info| info.id == default) {
+        rows.push(
+            model_info(default)
+                .copied()
+                .unwrap_or(ModelInfo::unknown(default)),
+        );
+    }
+    rows
 }

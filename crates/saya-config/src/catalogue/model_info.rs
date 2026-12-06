@@ -28,6 +28,19 @@ pub struct ModelInfo {
 }
 
 impl ModelInfo {
+    /// A row naming a model and nothing else: every fact unknown.
+    pub(crate) const fn unknown(id: &'static str) -> Self {
+        Self {
+            id,
+            context_window_tokens: None,
+            max_output_tokens: None,
+            accepts_images: None,
+            tool_calls: None,
+            reasoning_effort: None,
+            price: None,
+        }
+    }
+
     /// A row stating only the context window; every other fact unknown.
     pub(crate) const fn window(id: &'static str, tokens: u64) -> Self {
         Self {
