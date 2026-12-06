@@ -7,6 +7,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Find local models.** `saya setup` offers "Use a local model" and
+  `saya config doctor --task ai --discover-local` lists the Ollama, LM Studio,
+  llama.cpp and vLLM runtimes answering on this machine's loopback ports, with
+  their models. It runs only when asked, never at start-up or in a headless
+  run, warns about a model that cannot call tools, and does not widen what
+  counts as a local endpoint: database values still reach only Ollama on
+  loopback unless `allow_data_sharing = true`.
 - **Provider quirks in one table.** Provider- and route-specific request
   behaviour (reasoning replay and effort spelling, thinking and temperature
   rules, OpenRouter attribution headers) now lives in one table with a reason

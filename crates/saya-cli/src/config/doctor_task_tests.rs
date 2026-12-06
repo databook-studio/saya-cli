@@ -114,3 +114,5 @@ fn user_config_file() -> String {
 }
 
 include!("doctor_task_tests/hints.rs");
+
+include!("doctor_task_tests/local_models.rs");

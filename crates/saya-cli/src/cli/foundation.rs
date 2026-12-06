@@ -106,6 +106,12 @@ pub enum ConfigCommand {
         /// coding (an AI provider plus a project directory). No network calls.
         #[arg(long, value_enum)]
         task: Option<DoctorTaskArg>,
+        /// With `--task ai` or `--task coding`, also look for local model
+        /// runtimes (Ollama, LM Studio, llama.cpp, vLLM) on this machine's
+        /// loopback default ports and list their models. The only network
+        /// access the doctor ever makes, and only when asked for here.
+        #[arg(long, requires = "task")]
+        discover_local: bool,
     },
     /// Store or remove an API key in the OS key store, for use as
     /// `api_key = { keyring = "<name>" }`. The key is read from stdin without
