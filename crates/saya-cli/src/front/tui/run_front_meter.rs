@@ -29,16 +29,61 @@ impl Forward {
         *self.window.lock().unwrap_or_else(PoisonError::into_inner) = window;
     }
 
+    /// States the price overrides and the `[ui] status_cost` switch in force:
+    /// what turns the session's usage into the row's cost, and whether the
+    /// segment shows at all.
+    pub(crate) fn set_cost_policy(&self, prices: saya_config::PriceOverrides, show: bool) {
+        *self.prices.lock().unwrap_or_else(PoisonError::into_inner) = (prices, show);
+    }
+
+    /// The price overrides and switch last stated.
+    fn cost_policy(&self) -> (saya_config::PriceOverrides, bool) {
+        self.prices
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
     /// The session's books, when the launch handed them over.
     pub(super) fn book(&self) -> MutexGuard<'_, Option<Arc<Mutex<SessionState>>>> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
+/// The row's meters for a session's books. The token total and the cost come
+/// from the same usage `/usage` reads — the estimate is the panel's own
+/// [`crate::interactive::usage::SessionUsage::estimated_cost`] — so the two can
+/// never state different figures. `show` is `[ui] status_cost`: off, nothing.
+pub(super) fn meters_of(
+    state: &SessionState,
+    window: Option<u64>,
+    prices: &saya_config::PriceOverrides,
+    show: bool,
+) -> Meters {
+    if !show {
+        return Meters::default();
+    }
+    Meters {
+        input_tokens: state.usage.last_input_tokens(),
+        window_tokens: window,
+        cost_micros: state.usage.cost_micros(),
+        session_tokens: state.usage.total_tokens(),
+        estimated_micros: state
+            .usage
+            .estimated_cost(&state.model, prices)
+            .map(|estimate| estimate.micros),
+    }
+}
+
 /// Folds the turn into the session's books and hands the row its meters.
 pub(super) fn note(front: &Forward, outcome: &ChatOutcome, record: &TurnRecord) {
     let books = front.book().clone();
-    let (input, cost) = match books {
+    let window = *front
+        .window
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (prices, show) = front.cost_policy();
+    let meters = match books {
         Some(books) => {
             let mut state = books
                 .lock()
@@ -46,25 +91,23 @@ pub(super) fn note(front: &Forward, outcome: &ChatOutcome, record: &TurnRecord) 
             record.totals.fold_into(&mut state.usage, outcome);
             let sent = record.totals.latest.map(|usage| usage.input_tokens);
             state.usage.note_request(sent, record.totals.cost_micros);
-            (state.usage.last_input_tokens(), state.usage.cost_micros())
+            meters_of(&state, window, &prices, show)
         }
         // No books were handed over — a front built without a session — so the
         // turn's own report is all there is to state.
-        None => (
-            record.totals.latest.map(|usage| usage.input_tokens),
-            record.totals.cost_micros,
-        ),
-    };
-    let window = *front
-        .window
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let meters = Meters {
-        input_tokens: input,
-        window_tokens: window,
-        cost_micros: cost,
+        None if show => Meters {
+            input_tokens: record.totals.latest.map(|usage| usage.input_tokens),
+            window_tokens: window,
+            cost_micros: record.totals.cost_micros,
+            ..Meters::default()
+        },
+        None => Meters::default(),
     };
     if meters != Meters::default() {
         let _ = front.msgs.send(super::msg::Msg::Meters(meters));
     }
 }
+
+#[cfg(test)]
+#[path = "run_front_meter_tests.rs"]
+mod tests;

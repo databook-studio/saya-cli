@@ -84,6 +84,10 @@ pub(super) fn run_surface(launch: SurfaceLaunch) -> Result<(), Box<dyn std::erro
     // second — an unknown window shows no meter at all.
     let window = crate::front::tui::live::context_window(&live.current(), &live.current().resolved.ai.model);
     front.watch(Arc::clone(&state), window);
+    front.set_cost_policy(
+        live.current().resolved.ai.prices,
+        live.current().resolved.ui_status_cost,
+    );
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;

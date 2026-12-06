@@ -218,6 +218,14 @@ impl SessionUsage {
         self.answering.last_input_tokens
     }
 
+    /// Prompt plus completion tokens the answering calls reported, the figure
+    /// the status row states beside `/usage`'s two lines. `None` until a call
+    /// reported tokens.
+    pub(crate) fn total_tokens(&self) -> Option<u64> {
+        (self.answering.turns > 0)
+            .then(|| self.answering.input_tokens + self.answering.output_tokens)
+    }
+
     /// What the provider reported this session has cost so far, in micro-USD.
     /// `None` until a call reports a cost — a reported zero is `Some(0)`.
     pub(crate) fn cost_micros(&self) -> Option<u64> {

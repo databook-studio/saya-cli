@@ -88,13 +88,14 @@ fn the_meter_paints_wide_and_goes_first_narrow() {
             input_tokens: Some(51_200),
             window_tokens: Some(128_000),
             cost_micros: Some(31_200),
+            ..Meters::default()
         }),
     );
 
     let wide = painted(&model, &facts, 100, 30);
     assert!(
         status(&wide).contains("ask │ deepseek-v4.1-flash │ demo")
-            && status(&wide).contains("ctx 40% · $0.0312"),
+            && status(&wide).contains("40% ctx · $0.0312"),
         "the meter joins the row's left group: {:?}",
         status(&wide)
     );

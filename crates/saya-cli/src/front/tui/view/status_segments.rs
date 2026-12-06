@@ -8,6 +8,7 @@
 
 use saya_agent::PermissionMode;
 
+use super::meters::tiers;
 use super::status::StatusFacts;
 use super::status_fit::{Segment, Step};
 use crate::front::tui::theme::{BYPASS_CHIP, Charset, Token, bypass_chip, style};
@@ -48,15 +49,13 @@ pub(super) fn segments(facts: &StatusFacts) -> Vec<Segment> {
             .shortening(format!("{mark} sharing")),
         );
     }
-    // The meter is one short segment — `ctx 42% · $0.03` — and it is the first
+    // The meter is one short segment — `41k tok · 42% ctx · ~$0.03` — and it is the first
     // thing the row gives up: the mode, the model and the database are what the
     // row exists for, and this is the newest, least urgent fact it can carry.
     if let Some(text) = facts.meters.segment() {
-        segments.push(Segment::new(
-            text,
-            style(Token::Dim, facts.scheme),
-            Some(Step::Meters),
-        ));
+        let mut segment = Segment::new(text, style(Token::Dim, facts.scheme), Some(Step::Meters));
+        segment.tiers = tiers(facts.meters);
+        segments.push(segment);
     }
     segments
 }

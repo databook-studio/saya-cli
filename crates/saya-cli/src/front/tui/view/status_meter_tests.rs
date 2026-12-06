@@ -11,12 +11,12 @@ use super::status_fixture::{assert_row, full, metered, row};
 /// session has cost so far.
 #[test]
 fn a_known_window_and_a_reported_cost_are_one_segment() {
-    let line = status_line(&metered(), 100);
+    let line = status_line(&metered(), 110);
 
     assert_row(
         &line,
-        100,
-        "ask │ deepseek-v4.1-flash │ demo +1 │ ⚠ data sharing on │ ctx 40% · $0.0312",
+        110,
+        "ask │ deepseek-v4.1-flash │ demo +1 │ ⚠ data sharing on │ 41k tok · 40% ctx · $0.0312",
         "● working 6s · Esc stop",
     );
 }
@@ -36,7 +36,7 @@ fn no_reported_cost_shows_no_money() {
     let line = status_line(&facts, 100);
     let text = row(&line);
 
-    assert!(text.contains("│ ctx 50%"), "the share is there: {text:?}");
+    assert!(text.contains("│ 50% ctx"), "the share is there: {text:?}");
     assert!(!text.contains('$'), "no money without a report: {text:?}");
 }
 
@@ -95,4 +95,34 @@ fn nothing_reported_leaves_the_row_untouched() {
         "no meter is invented: {:?}",
         row(&line)
     );
+}
+
+/// The meter narrows before it leaves: at 100 columns the token count is gone
+/// and the share and cost stay; at 90 only the cost stays; at 89 the whole
+/// segment is gone and the row is the calm row.
+#[test]
+fn the_meter_narrows_tokens_then_share_then_leaves() {
+    let left = "ask │ deepseek-v4.1-flash │ demo +1 │ ⚠ data sharing on";
+    let right = "● working 6s · Esc stop";
+    for (width, tail) in [(100, " │ 40% ctx · $0.0312"), (90, " │ $0.0312"), (89, "")] {
+        let line = status_line(&metered(), width);
+        assert_row(&line, width, &format!("{left}{tail}"), right);
+    }
+}
+
+/// An estimate shows with its `~` all the way down the tiers.
+#[test]
+fn an_estimate_keeps_its_tilde_when_narrowed() {
+    let facts = StatusFacts {
+        meters: Meters {
+            estimated_micros: Some(120_000),
+            cost_micros: None,
+            ..metered().meters
+        },
+        ..metered()
+    };
+    let text = row(&status_line(&facts, 90));
+    assert!(text.contains("│ ~$0.12"), "{text:?}");
+    assert!(!text.contains("$0.0312"), "{text:?}");
+    assert!(!text.contains("│ $0.12"), "{text:?}");
 }
