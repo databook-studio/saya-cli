@@ -41,17 +41,16 @@ fn a_status_read_lands_as_the_panel() {
     }
 }
 
-/// A bare context read answers with the value in force, in the session-command
-/// layer's own words — the same sentence the line front prints.
+/// A bare `/provider` opens the picker over the shared list, and `/privacy`
+/// (not a choice) still answers with the value in force in words.
 #[test]
-fn a_bare_provider_read_answers_with_the_provider_in_force() {
+fn a_bare_provider_read_opens_the_picker_and_a_privacy_read_answers_in_words() {
     let fixture = Fixture::new("provider");
-    let in_force = fixture.state().provider.clone();
-    let text = answer(&fixture, "/provider");
-    assert!(
-        text.contains(&format!("Provider: {in_force}")),
-        "the read names the provider in force: {text}"
+    assert_eq!(
+        perform(&fixture.deps, command("/provider")),
+        Asked::Pick(crate::chat::pick::PickKind::Provider)
     );
+    assert!(answer(&fixture, "/privacy").contains("Cloud data sharing"));
 }
 
 /// `/doctor` is a read of the configuration in force, through the one summary

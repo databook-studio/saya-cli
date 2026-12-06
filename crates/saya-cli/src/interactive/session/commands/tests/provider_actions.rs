@@ -3,7 +3,7 @@ fn test_provider_none_lists_available() {
     let mut state = SessionState::new("test", None, "gpt-4o");
     let action = state.apply(SlashCommand::Provider(None), &[]);
     if let SessionAction::Message(msg) = action {
-        assert!(msg.contains("available:"));
+        assert!(msg.contains("Providers:"));
         assert!(msg.contains("anthropic"));
     } else {
         panic!("Expected SessionAction::Message");
@@ -29,7 +29,7 @@ fn test_provider_some_sets_provider_without_available() {
     assert_eq!(state.provider, "openai");
     if let SessionAction::Message(msg) = action {
         assert_eq!(msg, "Provider: openai");
-        assert!(!msg.contains("available:"));
+        assert!(!msg.contains("Providers:"));
     } else {
         panic!("Expected SessionAction::Message");
     }

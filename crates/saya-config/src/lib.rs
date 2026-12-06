@@ -35,7 +35,7 @@ mod web_search;
 pub use agents::{EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents, ResolvedAgents};
 pub use catalogue::{
     CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, all_models,
-    context_window_tokens, cost, default_model, model_info,
+    context_window_tokens, cost, default_model, model_info, models_for,
 };
 pub use coding::{ExtensionProfile, ExtensionProtocol, ExtensionToolEffect, ResolvedCoding};
 pub use diagnostics::{EndpointDiagnostics, RedactedDiagnostics, ResolvedDiagnostics};

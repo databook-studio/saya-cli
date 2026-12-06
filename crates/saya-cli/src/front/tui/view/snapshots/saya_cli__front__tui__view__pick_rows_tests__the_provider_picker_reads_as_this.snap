@@ -1,0 +1,18 @@
+---
+source: crates/saya-cli/src/front/tui/view/pick_rows_tests.rs
+expression: "text(&pane, 100, 14).join(\"\\n\")"
+---
+╭ Providers ─ type to filter ──────────────────────────────────────────────────────────────────────╮
+│     ollama             local models · no key                                                     │
+│ ▸ ● openai_compatible  any OpenAI-compatible endpoint · set base_url                             │
+│     openai             OpenAI · key OPENAI_API_KEY                                               │
+│     anthropic          Anthropic · key ANTHROPIC_API_KEY                                         │
+│     gemini             Gemini · key GEMINI_API_KEY                                               │
+│     openrouter         OpenRouter · key OPENROUTER_API_KEY                                       │
+│     deepseek           DeepSeek · key DEEPSEEK_API_KEY                                           │
+│     groq               Groq · key GROQ_API_KEY                                                   │
+│     mistral            Mistral · key MISTRAL_API_KEY                                             │
+│     xai                xAI · key XAI_API_KEY                                                     │
+│     together           Together · key TOGETHER_API_KEY                                           │
+│                                                                                                  │
+╰ ↵ choose · Esc close ────────────────────────────────────────────────────────────────────────────╯

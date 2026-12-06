@@ -13,9 +13,9 @@ fn command_help_connection_provider(name: &str) -> Option<&'static str> {
             Some("exclude <profile> — exclude a database profile. Example: /exclude staging")
         }
         "provider" => {
-            Some("provider [name] — view or set the AI provider. Example: /provider anthropic")
+            Some("provider [name] — set the AI provider, or list the choices (a picker in the full-screen terminal). Example: /provider groq")
         }
-        "model" => Some("model [name] — view or set the AI model. Example: /model gpt-4o"),
+        "model" => Some("model [name] — set the AI model, or list the choices (a picker in the full-screen terminal). Example: /model gpt-4o"),
         "privacy" => {
             Some("privacy [on|off] — view or toggle cloud data sharing. Example: /privacy off")
         }

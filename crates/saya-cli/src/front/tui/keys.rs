@@ -22,6 +22,7 @@ use super::cards_keys::{self, CardIntent};
 use super::history_keys::{self, HistoryIntent};
 use super::model::Model;
 use super::overlay_keys;
+use super::pick_keys;
 use super::sessions_keys;
 use crate::agent::tools::consent::Answer;
 
@@ -151,6 +152,9 @@ pub(crate) enum Intent {
     /// `/resume`): the picker's own keys, read by
     /// [`super::sessions_keys`].
     Sessions(sessions_keys::SessionsIntent),
+    /// Walk, filter, choose or leave the `/model` and `/provider` picker: its
+    /// own keys, read by [`super::pick_keys`].
+    Pick(pick_keys::PickIntent),
     /// Say this instead of doing anything: the state the press met refuses it.
     Refused(&'static str),
     /// Open the background jobs drawer (`02` §8's `Ctrl+J`).
