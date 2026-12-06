@@ -84,15 +84,54 @@ fn url(spec: &FetchSpec) -> Option<String> {
 }
 
 async fn get(spec: &FetchSpec, url: &str) -> Result<Vec<String>, String> {
-    let client = reqwest::Client::builder()
+    let bearer = match (&spec.key, spec.protocol) {
+        (Some(key), AiProvider::Openai | AiProvider::OpenaiCompatible) => Some(key.as_str()),
+        _ => None,
+    };
+    let body = fetch_bytes(&Fetch {
+        url,
+        timeout: spec.timeout,
+        connect_timeout: None,
+        bearer,
+        json_body: None,
+    })
+    .await?;
+    parse(spec.protocol, &body)
+}
+
+/// One bounded request: where, how long, and what rides along.
+pub(crate) struct Fetch<'a> {
+    pub(crate) url: &'a str,
+    /// The total window, connect and body read included.
+    pub(crate) timeout: Duration,
+    /// A shorter window for the connect alone, when the caller has one.
+    pub(crate) connect_timeout: Option<Duration>,
+    pub(crate) bearer: Option<&'a str>,
+    /// A JSON body turns the request into a POST.
+    pub(crate) json_body: Option<String>,
+}
+
+/// The one bounded fetcher every listing uses: no redirects, a total timeout,
+/// a byte cap that refuses rather than truncates, and failure sentences that
+/// never carry the response body or the key.
+pub(crate) async fn fetch_bytes(fetch: &Fetch<'_>) -> Result<Vec<u8>, String> {
+    let mut builder = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(spec.timeout)
+        .timeout(fetch.timeout);
+    if let Some(connect) = fetch.connect_timeout {
+        builder = builder.connect_timeout(connect);
+    }
+    let client = builder
         .build()
         .map_err(|_| "HTTP client unavailable".to_owned())?;
-    let mut request = client.get(url);
-    if let (Some(key), AiProvider::Openai | AiProvider::OpenaiCompatible) =
-        (&spec.key, spec.protocol)
-    {
+    let mut request = match &fetch.json_body {
+        Some(body) => client
+            .post(fetch.url)
+            .header("content-type", "application/json")
+            .body(body.clone()),
+        None => client.get(fetch.url),
+    };
+    if let Some(key) = fetch.bearer {
         request = request.bearer_auth(key);
     }
     let mut response = request.send().await.map_err(|error| {
@@ -106,17 +145,20 @@ async fn get(spec: &FetchSpec, url: &str) -> Result<Vec<String>, String> {
         return Err(format!("HTTP {}", response.status().as_u16()));
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "read failed".to_owned())?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        if error.is_timeout() {
+            "timed out"
+        } else {
+            "read failed"
+        }
+        .to_owned()
+    })? {
         if body.len().saturating_add(chunk.len()) > MAX_BODY_BYTES {
             return Err("response too large".to_owned());
         }
         body.extend_from_slice(&chunk);
     }
-    parse(spec.protocol, &body)
+    Ok(body)
 }
 
 fn parse(protocol: AiProvider, body: &[u8]) -> Result<Vec<String>, String> {

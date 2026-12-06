@@ -23,7 +23,7 @@ mod list_tests;
 mod text_tests;
 
 #[allow(unused_imports)]
-pub(crate) use fetch::{FetchSpec, fetch_models};
+pub(crate) use fetch::{Fetch, FetchSpec, MAX_BODY_BYTES, fetch_bytes, fetch_models};
 #[allow(unused_imports)]
 pub(crate) use list::{
     Listing, MAX_ENTRIES, ModelSource, PickEntry, PickKind, PickList, models, providers,

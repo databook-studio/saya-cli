@@ -57,3 +57,33 @@ fn an_endpoint_no_preset_names_leaves_the_key_alone() {
     assert_eq!(ai.api_key, env("OPENAI_API_KEY"));
     assert_eq!(ai.preset, None);
 }
+
+/// A loopback port can be a gateway or a tunnel to a hosted service, so only
+/// Ollama on loopback counts as local. Finding an OpenAI-compatible runtime on
+/// loopback does not change that: sharing stays the user's explicit call.
+#[test]
+fn an_openai_compatible_loopback_endpoint_is_still_not_local() {
+    use super::{is_local_endpoint, query_data_allowed_for_endpoint};
+    for url in [
+        "http://127.0.0.1:1234/v1",
+        "http://localhost:8080/v1",
+        "http://[::1]:8000/v1",
+    ] {
+        assert!(
+            !is_local_endpoint(AiProvider::OpenaiCompatible, Some(url)),
+            "{url}"
+        );
+        assert!(
+            !query_data_allowed_for_endpoint(AiProvider::OpenaiCompatible, Some(url), false),
+            "{url}"
+        );
+        assert!(
+            query_data_allowed_for_endpoint(AiProvider::OpenaiCompatible, Some(url), true),
+            "{url}"
+        );
+    }
+    assert!(is_local_endpoint(
+        AiProvider::Ollama,
+        Some("http://127.0.0.1:11434")
+    ));
+}
