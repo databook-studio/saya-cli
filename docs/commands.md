@@ -834,6 +834,12 @@ task ai: NOT ready
    fix: Set [ai] api_key = { env = "NAME" } in /home/me/.config/saya/config.toml (or export SAYA_AI_API_KEY).
 ```
 
+For `--task ai`, one extra `quirk` line appears for each provider-specific
+request behaviour that applies to the configured provider, endpoint and model
+(for example, how OpenRouter takes reasoning effort), each with its reason. At
+most eight are shown, and nothing is printed when none apply. The behaviours
+come from one table in `saya-agent` that the request builders also read.
+
 With `--format json` or `--format ndjson` the readiness is one `doctor_task`
 event on stdout:
 

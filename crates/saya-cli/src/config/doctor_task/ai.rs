@@ -6,6 +6,7 @@
 
 use saya_types::SecretRef;
 
+use saya_agent::provider_quirk_notes;
 use saya_config::{AiProvider, ConfigError, MapSecretResolver, SecretResolver};
 
 use super::super::runtime::RuntimeConfig;
@@ -37,14 +38,34 @@ pub(super) fn readiness_with(
             format!("{}, model {}", ai.provider_label(), ai.model),
         )
     };
-    ready(
-        "ai",
-        vec![
-            provider,
-            credentials_check(runtime, resolver),
-            endpoint_check(runtime),
-        ],
-    )
+    let mut checks = vec![
+        provider,
+        credentials_check(runtime, resolver),
+        endpoint_check(runtime),
+    ];
+    checks.extend(quirk_checks(runtime));
+    ready("ai", checks)
+}
+
+/// One informational `quirk` line per table row that applies to the
+/// configured provider, endpoint and model; none when no row applies.
+fn quirk_checks(runtime: &RuntimeConfig) -> Vec<super::TaskCheck> {
+    let ai = &runtime.resolved.ai;
+    // Both OpenAI-style providers go out on the one OpenAI wire protocol.
+    let protocol = match ai.provider {
+        AiProvider::Openai | AiProvider::OpenaiCompatible => "openai",
+        other => other.as_str(),
+    };
+    provider_quirk_notes(protocol, ai.base_url.as_deref(), &ai.model)
+        .into_iter()
+        .map(|note| {
+            check(
+                "quirk",
+                CheckStatus::Ok,
+                format!("{}: {} ({})", note.id, note.summary, note.reason),
+            )
+        })
+        .collect()
 }
 
 fn credentials_check(runtime: &RuntimeConfig, resolver: &dyn SecretResolver) -> super::TaskCheck {

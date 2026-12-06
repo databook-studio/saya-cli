@@ -1,4 +1,4 @@
-use super::wire::ReplayShape;
+use super::quirks::Quirks;
 use crate::{ProviderError, ReasoningEffort};
 use std::time::Duration;
 
@@ -120,22 +120,10 @@ impl ProviderSettings {
         }
     }
 
-    /// How this route accepts the previous assistant turn's reasoning.
-    ///
-    /// OpenRouter has its own two-field shape. The native OpenAI endpoint
-    /// rejects `reasoning_content` (and o-series models reason already), so a
-    /// route with no configured base URL, or an o-series model, sends nothing.
-    /// Every other OpenAI-compatible endpoint — DeepSeek, a gateway —
-    /// takes the DeepSeek spelling. This is the "where supported" check: a
-    /// provider that cannot carry the field simply never receives it.
-    pub(crate) fn reasoning_replay(&self) -> ReplayShape {
-        if self.is_openrouter() {
-            return ReplayShape::OpenRouter;
-        }
-        if self.base_url.is_none() || is_openai_reasoning_model(&self.model) {
-            return ReplayShape::None;
-        }
-        ReplayShape::ReasoningContent
+    /// The quirk-table rows that apply to this route and model for a wire
+    /// protocol. Request builders read their provider-specific behaviour here.
+    pub(crate) fn quirks(&self, protocol: &str) -> Quirks {
+        Quirks::resolve(protocol, self.base_url.as_deref(), &self.model)
     }
 
     pub fn with_retry_delays(mut self, retry_delays: Vec<Duration>) -> Self {
@@ -191,19 +179,10 @@ impl ProviderSettings {
     }
 
     /// Whether this request may carry OpenRouter's app-attribution headers:
-    /// the operator left attribution on and the endpoint's host is exactly
-    /// `openrouter.ai`.
-    pub(crate) fn app_attribution_applies(&self) -> bool {
-        self.app_attribution && self.is_openrouter()
-    }
-
-    /// Whether the configured base URL's host is exactly `openrouter.ai`.
-    /// Its routes take their own request shapes, so the providers check it.
-    pub(crate) fn is_openrouter(&self) -> bool {
-        self.base_url
-            .as_deref()
-            .and_then(host)
-            .is_some_and(|host| host == "openrouter.ai")
+    /// the operator left attribution on and the quirk table allows them for
+    /// the configured route.
+    pub(crate) fn app_attribution_applies(&self, protocol: &str) -> bool {
+        self.app_attribution && self.quirks(protocol).attribution_headers
     }
 
     pub(super) fn validate_retries(&self) -> Result<(), ProviderError> {
@@ -224,19 +203,6 @@ impl ProviderSettings {
 pub(super) fn endpoint(base: Option<&str>, default: &str, suffix: &str) -> String {
     let root = base.unwrap_or(default).trim_end_matches('/');
     format!("{root}/{suffix}")
-}
-
-fn host(url: &str) -> Option<String> {
-    reqwest::Url::parse(url).ok()?.host_str().map(str::to_owned)
-}
-
-/// OpenAI's o-series reasons natively and does not take a replayed
-/// `reasoning_content` field. Matched by the published family prefix.
-fn is_openai_reasoning_model(model: &str) -> bool {
-    let model = model.trim().to_ascii_lowercase();
-    ["o1", "o3", "o4"]
-        .iter()
-        .any(|prefix| model.starts_with(prefix))
 }
 
 #[cfg(test)]
@@ -286,25 +252,6 @@ mod tests {
             configured.effective_reasoning_effort(ReasoningEffort::Low),
             ReasoningEffort::Low
         );
-    }
-
-    #[test]
-    fn reasoning_replay_follows_the_route() {
-        let openrouter = ProviderSettings::new(
-            "deepseek/deepseek-chat",
-            Some("https://openrouter.ai/api/v1".into()),
-        );
-        assert_eq!(openrouter.reasoning_replay(), ReplayShape::OpenRouter);
-
-        let compatible =
-            ProviderSettings::new("deepseek-chat", Some("https://api.deepseek.com/v1".into()));
-        assert_eq!(compatible.reasoning_replay(), ReplayShape::ReasoningContent);
-
-        let native = ProviderSettings::new("gpt-5", None);
-        assert_eq!(native.reasoning_replay(), ReplayShape::None);
-
-        let o_series = ProviderSettings::new("o3-mini", Some("https://proxy.example/v1".into()));
-        assert_eq!(o_series.reasoning_replay(), ReplayShape::None);
     }
 
     #[test]
