@@ -93,6 +93,10 @@ mod workspace_tests;
 #[path = "prepared_close_tests.rs"]
 mod prepared_close_tests;
 
+#[cfg(all(test, unix))]
+#[path = "restate_tests.rs"]
+mod restate_tests;
+
 #[cfg(test)]
 #[path = "open_tests.rs"]
 mod open_tests;

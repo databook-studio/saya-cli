@@ -9,6 +9,7 @@ pub(crate) mod hooks;
 pub(crate) mod knowledge_event;
 pub(crate) mod learning;
 pub(crate) mod limits;
+pub(crate) mod missing_key;
 pub(crate) mod preflight_config;
 pub(crate) mod profile;
 pub(crate) mod provider;

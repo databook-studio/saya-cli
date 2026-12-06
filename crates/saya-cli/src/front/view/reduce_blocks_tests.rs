@@ -117,7 +117,7 @@ fn a_failed_turn_keeps_its_reason_in_an_error_block() {
     assert!(
         entries.iter().any(|entry| matches!(
             entry,
-            Entry::Error(Error { message: held }) if held == message
+            Entry::Error(Error { message: held, kept: true }) if held == message
         )),
         "the error keeps its reason visible: {entries:?}"
     );

@@ -42,6 +42,13 @@ impl Line {
         let mut parts = self.parts.clone();
         let mut config = (*parts.runtime).clone();
         config.resolved.ai = crate::agent::turn_config::effective_ai(&config.resolved.ai, &overrides);
+        // A key the new provider needs but the session does not hold is said in
+        // its own words, before anything is given up: the next message retries.
+        if let Some(words) =
+            crate::agent::missing_key::unavailable(&config.resolved.ai, &config.secret_resolver())
+        {
+            return Said::Error(words);
+        }
         parts.runtime = Arc::new(config);
         parts.overrides = overrides;
         if self.settled == 0 {
