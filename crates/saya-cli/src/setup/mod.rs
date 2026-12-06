@@ -27,6 +27,7 @@ mod probe_database;
 mod probe_provider;
 mod prompt;
 mod prompt_database;
+mod prompt_local;
 mod prompt_provider;
 mod prompt_snowflake;
 mod prompt_warehouse;
@@ -39,6 +40,10 @@ mod tests;
 #[cfg(test)]
 #[path = "flow_tests.rs"]
 mod flow_tests;
+
+#[cfg(test)]
+#[path = "prompt_local_tests.rs"]
+mod prompt_local_tests;
 
 #[cfg(test)]
 #[path = "prompt_provider_tests.rs"]
