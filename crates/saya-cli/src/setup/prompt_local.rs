@@ -1,4 +1,4 @@
-//! "Use a local model": asked for before the provider questions, answered from
+//! "Use a local model": a provider-menu entry that looks on request, answered from
 //! what discovery found on loopback, and turned into the same draft the typed
 //! answers would have produced.
 
@@ -12,20 +12,15 @@ use crate::local_models::{DATA_SHARING_NOTE, Found, LocalModel, ToolSupport, too
 /// Looks for local runtimes. Injected so tests never touch a real port.
 pub(crate) type Discover = std::sync::Arc<dyn Fn() -> Vec<Found> + Send + Sync>;
 
-/// Offers a discovered local model. `Ok(None)` means the user declined, found
-/// nothing, or chose none of them, and the ordinary questions follow.
+/// Looks for local runtimes and offers what it finds. `Ok(None)` means nothing
+/// was found or the user chose none of them; the caller asks again.
 pub(crate) fn offer_local(
-    discover: Option<&Discover>,
+    discover: &Discover,
     prompter: &mut Prompter<'_>,
 ) -> Result<Option<ProviderChoice>, Cancel> {
-    let Some(discover) = discover else {
-        return Ok(None);
-    };
-    let prompt = "Use a local model? Look for Ollama, LM Studio, llama.cpp and vLLM on this \
-                  machine (loopback only) [y/N] ";
-    if !prompter.confirm(prompt, false)? {
-        return Ok(None);
-    }
+    prompter
+        .say("Looking for Ollama, LM Studio, llama.cpp and vLLM on this machine (loopback only).")
+        .map_err(|_| Cancel)?;
     let found = discover();
     let rows: Vec<(&Found, &LocalModel)> = found
         .iter()

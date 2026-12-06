@@ -394,13 +394,15 @@ Saya can look for model runtimes already running on your machine, but only
 when you ask. It never looks at start-up or in a headless (`-p`) run. Two
 commands ask:
 
-- `saya setup` offers "Use a local model". Answer `y` and it lists what it found;
-  choosing one writes the same `[ai]` block you would get by typing the
+- `saya setup` ends its provider menu with "use a local model" (after `skip`, so
+  every other number is unchanged). Choosing it looks, then lists what it
+  found; picking one writes the same `[ai]` block you would get by typing the
   provider, model and base URL.
 - `saya config doctor --task ai --discover-local` (also `--task coding`) adds
   the runtimes found and their models to the report.
 
-The search is loopback only (`127.0.0.1`), one probe per runtime on its default
+The search is loopback only (`127.0.0.1`) and ignores any proxy setting in
+the environment, so a probe never leaves the machine. It sends one probe per runtime on its default
 port, and each runtime is recognised by an answer only it gives, so another
 service on the same port is not mistaken for it:
 

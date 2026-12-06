@@ -7,7 +7,7 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
-- **Find local models.** `saya setup` offers "Use a local model" and
+- **Find local models.** `saya setup` adds a "use a local model" provider choice and
   `saya config doctor --task ai --discover-local` lists the Ollama, LM Studio,
   llama.cpp and vLLM runtimes answering on this machine's loopback ports, with
   their models. It runs only when asked, never at start-up or in a headless
