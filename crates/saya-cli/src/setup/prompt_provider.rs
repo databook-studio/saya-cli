@@ -86,6 +86,7 @@ fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
     choices
 }
 
+#[cfg(test)]
 pub(crate) fn collect_provider(
     prompter: &mut Prompter<'_>,
 ) -> Result<Option<ProviderChoice>, Cancel> {
