@@ -7,6 +7,10 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Usage in the status line.** The full-screen status line shows the session's
+  tokens, the share of the context window the last request used, and the cost
+  (`~` when estimated), the same figures `/usage` shows. It narrows on small
+  terminals and `[ui] status_cost = false` hides it.
 - **Model catalogue.** One bundled table now holds each known model's context
   window, list prices (with the date they were read) and the default model per
   provider. `/usage` shows an estimated cost, labelled with its price date, when
