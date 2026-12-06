@@ -38,10 +38,7 @@ impl Forward {
 
     /// The price overrides and switch last stated.
     fn cost_policy(&self) -> (saya_config::PriceOverrides, bool) {
-        self.prices
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        *self.prices.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The session's books, when the launch handed them over.
