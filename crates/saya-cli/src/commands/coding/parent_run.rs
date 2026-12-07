@@ -32,6 +32,8 @@ pub(crate) struct RootRun {
     /// The limits a surface set for this run's turns, how the turn that ended
     /// most recently ended, and the stop signal of the turn running now.
     inputs: TurnState,
+    /// The images staged for the messages this run is about to take.
+    pub(super) images: super::parent_images::StagedImages,
 }
 
 impl RootRun {
@@ -42,6 +44,7 @@ impl RootRun {
             turns: AtomicU64::new(0),
             session: Mutex::new(None),
             inputs: TurnState::default(),
+            images: super::parent_images::StagedImages::default(),
         }
     }
 

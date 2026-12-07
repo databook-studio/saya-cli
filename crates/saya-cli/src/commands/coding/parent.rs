@@ -193,6 +193,8 @@ mod parent_tests;
 mod parent_arming;
 #[path = "parent_control.rs"]
 mod parent_control;
+#[path = "parent_images.rs"]
+mod parent_images;
 #[path = "parent_loop.rs"]
 mod parent_loop;
 #[path = "parent_plugins.rs"]

@@ -50,7 +50,9 @@ pub(crate) fn mentioned(message: &str) -> Vec<String> {
 /// exactly the words that were typed — and so is one whose run has no
 /// workspace: there is no file a run without one is allowed to read.
 pub(crate) fn attach(message: &str, workspace: Option<&Workspace>) -> String {
-    let paths = mentioned(message);
+    // An image is attached as an image (`image_attach`), never inlined as text.
+    let mut paths = mentioned(message);
+    paths.retain(|path| !super::image_paths::is_image_name(path));
     if paths.is_empty() {
         return message.to_owned();
     }

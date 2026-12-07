@@ -9,7 +9,7 @@ impl Line {
     /// stated for this turn, never an earlier one.
     pub(super) async fn send(&mut self, message: String) -> Result<Option<Sent>, String> {
         self.unblocked().await?;
-        let message = self.composed(message);
+        let message = self.composed(message)?;
         let Some(run) = self.run.as_ref() else {
             return Err(ENDED.to_owned());
         };
@@ -93,9 +93,37 @@ impl Line {
     /// The commands the user ran with `!` since their last message ride ahead of
     /// it, after the mentions are read: command output is data, and a path in it
     /// is never a mention.
-    fn composed(&mut self, message: String) -> String {
+    ///
+    /// The images the message names (`chat::image_attach`) are read from the
+    /// operator's own text, before the mentions and notes are added to it, so a
+    /// path in a file or in command output is never an image. They are staged for
+    /// the turn that runs the composed text and shown as one transcript line each.
+    /// A model known not to take images refuses the message here, in one line,
+    /// before anything is sent.
+    fn composed(&mut self, message: String) -> Result<String, String> {
+        let folder = match self.shape.workspace() {
+            crate::chat::Workspace::None => None,
+            _ => self.parts.folder.as_deref(),
+        };
+        let attached = crate::chat::image_attach::attach(&message, folder);
+        if !attached.images.is_empty() {
+            let ai = &self.parts.runtime.resolved.ai;
+            if let Some(refusal) =
+                crate::chat::image_attach::model_refusal(&ai.model, ai.model_accepts_images())
+            {
+                return Err(refusal);
+            }
+        }
+        for line in attached.lines {
+            self.front
+                .emit(crate::chat::ChatEvent::Notice { message: line });
+        }
         let message = self.mentioned(message);
-        self.notes.attach(message)
+        let message = self.notes.attach(message);
+        if let Some(run) = self.run.as_ref() {
+            run.job().stage_images(&message, attached.images);
+        }
+        Ok(message)
     }
 
     /// The message with the files its `@path` mentions name attached.

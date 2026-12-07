@@ -614,6 +614,21 @@ context_window_tokens = 1048576
 
 A declared value of `0` is rejected as a typo. There is no upper bound.
 
+`accepts_images` states whether the model takes images in a message. The
+built-in table records it only for rows whose vendor page says so (`gpt-4o`,
+`claude-sonnet-5`, `glm-5`, `llama3.1`, ...); every other model is **unknown**,
+and a message that names an image is sent and the provider answers. Set
+`accepts_images = true` for a gateway or local model that takes images, or
+`false` to refuse them for one that does not; a declared value wins over the
+table. A model known not to take images refuses the message in one line, before
+anything is sent.
+
+```toml
+[ai]
+model = "my-local-vlm"
+accepts_images = true
+```
+
 **The model catalogue.** The built-in table is one catalogue of facts per model
 id, matched exactly (never by prefix or case): context window, max output
 tokens, image input, tool calls, reasoning-effort control, and the vendor's list

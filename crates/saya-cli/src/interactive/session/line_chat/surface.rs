@@ -62,7 +62,10 @@ pub(crate) async fn turn(&mut self, message: String, front: &crate::front::tui::
         let _ = front.take_settled();
         return Said::Nothing;
     }
-    let message = self.composed(message);
+    let message = match self.composed(message) {
+        Ok(message) => message,
+        Err(words) => return Said::Error(words),
+    };
     let Some(session) = self.chat() else {
         return Said::Error(ENDED.to_owned());
     };

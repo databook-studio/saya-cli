@@ -71,7 +71,12 @@ impl NativeCodingJob {
             &progress,
             &root_budget,
         )?;
-        let control = turn_control.control.with_deferred_budget(arming.scope());
+        // The images the operator's message carries ride this turn's user
+        // message; a turn whose message named none sends the request it always did.
+        let control = turn_control
+            .control
+            .with_deferred_budget(arming.scope())
+            .with_user_images(self.root_run.images.take(&prompt));
         let turn_budget = turn_control.budget;
         let deadline = turn_control.deadline;
         // The prompt as it was sent: the prompt half of the pair a later turn

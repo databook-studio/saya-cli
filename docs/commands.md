@@ -296,6 +296,23 @@ approval answers only while a card asks, the mode cycle only while the line is
 yours. `--plain` (or `SAYA_PLAIN=1`) runs the line REPL on a terminal instead,
 where editing is the reader's `Up`/`Down` recall and no key below applies. The line REPL has no `@` list: `@path` there is typed by hand, and a mentioned file is attached on send the same way.
 
+**Images.** A message that names a `png`, `jpg`/`jpeg`, `gif` or `webp` file
+sends the image itself, not its bytes as text: an `@path` mention, or a path the
+terminal inserts when you drop or paste a file (quoted, with backslash-escaped
+spaces, or as a `file://` URL; absolute or relative to the workspace). Each
+attached image shows as `image attached: name (W×H, size)`. The bounds are the
+`read` tool's: at most 4 images per message and 3 MiB each, refused whole when
+larger; a private path is refused with the `read` tool's sentence; a relative
+path stays inside the workspace. An absolute path outside the workspace is read
+only because it is in the text you typed or dropped — a path inside a file, a `!`
+command's output or a tool result is never an image. A refused or extra image
+stays in the message as text, with one line saying why; a name that does not
+exist is plain text. The image rides that message only. A message with no image
+sends exactly the request it always did. Where the model is known not to take
+images (`[ai] accepts_images`), the message is refused in one line and nothing
+is sent; where it is unknown, the provider answers. The line REPL (`--plain`)
+reads the same paths typed in the line.
+
 | Key | What it does |
 | --- | --- |
 | `Enter` | Send the line; with a turn running, queue it behind that turn |

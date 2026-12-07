@@ -7,6 +7,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Put an image in a message.** Name a `png`, `jpg`, `gif` or `webp` file in a
+  message — `@path`, or a path your terminal inserts when you drop or paste a
+  file — and the image is sent with that message, shown as `image attached:
+  name (W×H, size)`. It uses the `read` tool's bounds (3 MiB each, at most 4,
+  private paths refused, relative paths kept inside the workspace). All four
+  provider interfaces carry it; a message with no image sends exactly the
+  request it did before. The model catalogue now records which models take
+  images where the vendor says so, and `[ai] accepts_images = true|false` states
+  it for a gateway or local model; a model known not to take images refuses the
+  message in one line before anything is sent.
 - **`!command` runs a command yourself.** A line that starts with `!` — `!git
   status`, `!cargo test` — runs in the session's folder through the same `shell`
   and policy the model uses (deny rules still refuse it; under `ask` typing it is

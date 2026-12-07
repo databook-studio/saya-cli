@@ -29,7 +29,7 @@ pub(super) fn is_candidate(path: &str) -> bool {
 /// The media type of `bytes`, from the file's own signature. The notebook read
 /// sends an output as an image only when its bytes pass this same check, so
 /// both paths agree on what an image is.
-pub(in crate::agent::tools) fn media_type(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn media_type(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Some("image/png");
     }

@@ -1,0 +1,2 @@
+{"run_id":"03476eb8-5b0b-4e77-a08d-e7cad1e3b02f","line":55,"new":{"module_name":"saya_cli__chat__image_attach__tests","snapshot_name":"a_workspace_relative_image_is_attached_with_its_chip","metadata":{"source":"crates/saya-cli/src/chat/image_attach_tests.rs","assertion_line":55,"expression":"got.lines.join(\"\\n\")"},"snapshot":"image attached: a.png (2×3, 40 B)"},"old":{"module_name":"saya_cli__chat__image_attach__tests","metadata":{},"snapshot":"image attached: a.png (2×3, 45 B)"}}
+{"run_id":"9d5aea38-f4d0-4f39-9353-580e792e760f","line":55,"new":null,"old":null}
