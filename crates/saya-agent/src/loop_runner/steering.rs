@@ -119,7 +119,7 @@ impl AgentMailbox {
         token: &CancellationToken,
         messages: &mut Vec<ChatMessage>,
         tools: &dyn ToolExecutor,
-    ) -> Result<(), AgentError> {
+    ) -> Result<u32, AgentError> {
         loop {
             super::check_cancelled(token)?;
             let requested = *self.pause.borrow_and_update();
@@ -146,12 +146,14 @@ impl AgentMailbox {
         }
         self.acknowledged.send_replace(0);
         // A bounded snapshot prevents a producer from keeping this loop busy forever.
+        let mut delivered = 0;
         for _ in 0..MAX_STEERING_MESSAGES {
             let Ok(text) = self.receiver.try_recv() else {
                 break;
             };
             messages.push(ChatMessage::text("user", text));
+            delivered += 1;
         }
-        Ok(())
+        Ok(delivered)
     }
 }
