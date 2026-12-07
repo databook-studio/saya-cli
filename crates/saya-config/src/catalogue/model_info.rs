@@ -54,6 +54,12 @@ impl ModelInfo {
         }
     }
 
+    /// The same row with the vendor's statement on image input.
+    pub(crate) const fn images(mut self, accepts: bool) -> Self {
+        self.accepts_images = Some(accepts);
+        self
+    }
+
     /// The same row with a list price read from the vendor's pricing page.
     pub(crate) const fn priced(
         mut self,

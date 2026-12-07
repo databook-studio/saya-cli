@@ -64,6 +64,7 @@ pub(crate) fn merge(
         source.clone()
     });
     apply!(ai.context_window_tokens);
+    apply!(ai.accepts_images);
     apply!(ai.price_input_per_mtok);
     apply!(ai.price_output_per_mtok);
     apply!(ai.price_cached_input_per_mtok);
