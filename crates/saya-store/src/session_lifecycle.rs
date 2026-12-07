@@ -25,7 +25,7 @@ use crate::bounded::BoundedWriter;
 use crate::filesystem::FsSessionStore;
 use crate::private_file::io_error;
 use crate::redaction::redact;
-use crate::{MAX_SESSION_BYTES, RedactedSession, StoreError};
+use crate::{MAX_SESSION_BYTES, RedactedSession, RedactedTurn, StoreError};
 use std::{fs, io::ErrorKind};
 
 /// The warning threshold: a record emitting at or above this many bytes
@@ -68,6 +68,7 @@ pub(crate) fn prepare_session_for_persist(session: &mut RedactedSession) -> Resu
         message.content = redact(&message.content);
     }
     for turn in &mut session.turns {
+        prepare_steers(turn);
         turn.user = redact(&turn.user);
         turn.assistant = redact(&turn.assistant);
     }
@@ -75,6 +76,32 @@ pub(crate) fn prepare_session_for_persist(session: &mut RedactedSession) -> Resu
         continuation.prepare_for_persist()?;
     }
     Ok(())
+}
+
+/// The most steers one turn's record keeps, and the widest one is kept: the
+/// loop already bounds a steer at its own cap, so a larger one is a hand-edited
+/// file, and it is cut like any other untrusted text.
+const STEERS_PER_TURN_MAX: usize = 16;
+const STEER_TEXT_MAX_BYTES: usize = 2_048;
+
+/// Bounds and redacts a turn's steers. Each offset is moved to where the same
+/// prefix of the answer ends once the answer is redacted, so a steer still
+/// sits where it arrived after a secret changed the text's length.
+fn prepare_steers(turn: &mut RedactedTurn) {
+    turn.steers.truncate(STEERS_PER_TURN_MAX);
+    for steer in &mut turn.steers {
+        let mut at = steer.after.min(turn.assistant.len());
+        while !turn.assistant.is_char_boundary(at) {
+            at -= 1;
+        }
+        steer.after = redact(&turn.assistant[..at]).len();
+        let mut end = steer.text.len().min(STEER_TEXT_MAX_BYTES);
+        while !steer.text.is_char_boundary(end) {
+            end -= 1;
+        }
+        steer.text.truncate(end);
+        steer.text = redact(&steer.text);
+    }
 }
 
 /// Classify an emitted byte count against the crate thresholds.

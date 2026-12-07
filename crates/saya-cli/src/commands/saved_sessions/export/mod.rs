@@ -13,6 +13,8 @@ mod tests_render;
 #[cfg(test)]
 mod tests_scrub;
 #[cfg(test)]
+mod tests_steer;
+#[cfg(test)]
 mod tests_write;
 
 use super::folder::home_dir;

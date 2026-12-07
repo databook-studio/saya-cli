@@ -120,6 +120,7 @@ fn transcript() -> Transcript {
         assistant: String::from("an answer"),
         database_derived: false,
         tools: Vec::new(),
+        ..Default::default()
     };
     Transcript::from_record(saya_store::RedactedSession {
         turns: vec![turn("the first note"), turn("the second note")],

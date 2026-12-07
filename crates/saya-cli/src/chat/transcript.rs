@@ -144,6 +144,7 @@ impl Transcript {
             assistant: answer.to_owned(),
             database_derived: false,
             tools: Vec::new(),
+            ..Default::default()
         });
         true
     }

@@ -77,6 +77,7 @@ pub(crate) fn source_digest(turns: &[RedactedTurn]) -> String {
             assistant: redact(&turn.assistant),
             database_derived: turn.database_derived,
             tools: turn.tools.clone(),
+            steers: turn.steers.clone(),
         })
         .collect();
     hex_sha256(&serde_json::to_vec(&redacted).unwrap_or_default())

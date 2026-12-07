@@ -15,6 +15,11 @@ pub struct SessionState {
     pub profile: Option<String>,
     pub included_profiles: Vec<String>,
     pub provider: String,
+    /// The provider preset named by the `provider` setting, when one is in
+    /// force: `provider` stays the wire protocol, and this is what a person
+    /// reading the record is told. Additive `#[serde(default)]`.
+    #[serde(default)]
+    pub provider_preset: Option<String>,
     pub model: String,
     /// The provider endpoint selected for this session. Persisting it keeps
     /// resumed sessions under the same privacy classification as the session

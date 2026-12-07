@@ -29,9 +29,11 @@ pub(super) fn set_provider(state: &mut SessionState, value: String) -> SessionAc
             state.provider_endpoint_bound = true;
         }
         state.provider = value;
+        state.provider_preset = None;
         return SessionAction::Message(format!("Provider: {}", state.provider));
     };
     state.provider = row.protocol.as_str().to_owned();
+    state.provider_preset = Some(row.name.to_owned());
     state.provider_endpoint = Some(row.base_url.to_owned());
     state.provider_endpoint_bound = true;
     state.model = row.model.to_owned();

@@ -65,8 +65,8 @@ pub use runs::{
     RunStore, RunSummary, RunUsage,
 };
 pub use session::{
-    ParentLink, RedactedMessage, RedactedSession, RedactedToolMetadata, RedactedToolResultShape,
-    RedactedTurn, RunLink, SESSION_VERSION,
+    ParentLink, RedactedMessage, RedactedSession, RedactedSteer, RedactedToolMetadata,
+    RedactedToolResultShape, RedactedTurn, RunLink, SESSION_VERSION,
 };
 pub use session_journal::{
     BypassSource, GrantSource, JournalEvent, MAX_JOURNAL_BYTES, SessionJournal,

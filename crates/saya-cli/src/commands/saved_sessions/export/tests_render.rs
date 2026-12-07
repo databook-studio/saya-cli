@@ -21,6 +21,7 @@ pub(super) fn turn(user: &str, assistant: &str, tools: Vec<RedactedToolMetadata>
         assistant: assistant.into(),
         database_derived: false,
         tools,
+        ..Default::default()
     }
 }
 

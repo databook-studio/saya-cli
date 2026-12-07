@@ -58,3 +58,5 @@ mod history;
 mod run_link;
 #[path = "sessions/session_storage.rs"]
 mod session_storage;
+#[path = "sessions/steers.rs"]
+mod steers;

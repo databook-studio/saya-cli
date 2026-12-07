@@ -28,6 +28,7 @@ fn saved_turn(prompt: &str, answer: &str) -> RedactedTurn {
         assistant: answer.to_owned(),
         database_derived: false,
         tools: Vec::new(),
+        ..Default::default()
     }
 }
 
