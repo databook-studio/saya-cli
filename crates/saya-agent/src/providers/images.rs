@@ -33,6 +33,13 @@ pub(super) fn text_with_note(content: &str, images: &[ImageBlock]) -> String {
     format!("{content}{}", unavailable_note(images))
 }
 
+/// Whether a message of `role` carries its images on its own wire shape. A user
+/// turn does on every adapter; a tool or assistant turn only where its own
+/// branch says so.
+pub(super) fn rides_user_turn(role: &str, images: &[ImageBlock]) -> bool {
+    role == "user" && !images.is_empty()
+}
+
 /// The data URL the OpenAI-compatible wire carries an image as.
 pub(super) fn data_url(image: &ImageBlock) -> String {
     format!("data:{};base64,{}", image.media_type, image.data_base64)

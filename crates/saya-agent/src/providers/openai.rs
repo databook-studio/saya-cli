@@ -63,6 +63,9 @@ impl ChatProvider for OpenAiCompatibleProvider {
     fn name(&self) -> &str {
         "openai-compatible"
     }
+    fn carries_user_images(&self) -> bool {
+        true
+    }
     fn retry_delays(&self) -> Vec<std::time::Duration> {
         self.settings.retry_delays.clone()
     }

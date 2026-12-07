@@ -47,6 +47,9 @@ pub(crate) struct OllamaMessage {
     pub content: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tool_calls: Vec<OllamaToolCall>,
+    /// A user turn's images, base64 with no prefix; absent when it has none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -99,13 +102,29 @@ impl OllamaRequest {
 fn messages(values: Vec<ChatMessage>) -> Vec<OllamaMessage> {
     values
         .into_iter()
-        .map(|message| OllamaMessage {
-            role: message.role,
-            // Ollama's message content is a string on this wire: an image
-            // cannot ride it, and the text says so rather than dropping it
-            // silently.
-            content: super::images::text_with_note(&message.content, &message.images),
-            tool_calls: message.tool_calls.into_iter().map(tool_call).collect(),
+        .map(|message| {
+            // A user turn's images ride the message's `images` field. Any other
+            // role's content is a string on this wire: an image cannot ride it,
+            // and the text says so rather than dropping it silently.
+            let own = super::images::rides_user_turn(&message.role, &message.images);
+            OllamaMessage {
+                content: if own {
+                    message.content
+                } else {
+                    super::images::text_with_note(&message.content, &message.images)
+                },
+                images: if own {
+                    message
+                        .images
+                        .into_iter()
+                        .map(|image| image.data_base64)
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+                role: message.role,
+                tool_calls: message.tool_calls.into_iter().map(tool_call).collect(),
+            }
         })
         .collect()
 }
