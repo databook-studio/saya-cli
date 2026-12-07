@@ -97,9 +97,24 @@ pub(crate) fn messages(values: Vec<ChatMessage>, replay: ReplayShape) -> Vec<Wir
     for message in values {
         let (reasoning_content, reasoning, reasoning_details) =
             replay_fields(replay, &message.role, message.reasoning);
+        // A user turn carries its images as `image_url` parts of its own
+        // message; no following message is needed.
+        let content = if super::images::rides_user_turn(&message.role, &message.images) {
+            let mut parts = vec![serde_json::json!({"type": "text", "text": message.content})];
+            parts.extend(message.images.iter().map(|image| {
+                serde_json::json!({
+                    "type": "image_url",
+                    "image_url": {"url": super::images::data_url(image)}
+                })
+            }));
+            WireContent::Parts(parts)
+        } else {
+            WireContent::Text(message.content)
+        };
+        let follows = message.role != "user" && !message.images.is_empty();
         wire.push(WireMessage {
             role: message.role,
-            content: WireContent::Text(message.content),
+            content,
             tool_calls: message.tool_calls.into_iter().map(tool_call).collect(),
             tool_call_id: message.tool_call_id,
             reasoning_content,
@@ -110,7 +125,7 @@ pub(crate) fn messages(values: Vec<ChatMessage>, replay: ReplayShape) -> Vec<Wir
         // image cannot ride the message it belongs to. It rides a following
         // `user` message — the shape that accepts an image part — instead of
         // being dropped, and the message it came from keeps its text.
-        if !message.images.is_empty() {
+        if follows {
             let mut parts = vec![serde_json::json!({
                 "type": "text",
                 "text": "[saya: the image from the tool result above]"

@@ -66,9 +66,15 @@ pub(super) fn build_body(
             continue;
         }
 
+        let mut parts = vec![json!({ "text": msg.content })];
+        if super::images::rides_user_turn(&msg.role, &msg.images) {
+            parts.extend(msg.images.iter().map(|image| {
+                json!({"inline_data": {"mime_type": image.media_type, "data": image.data_base64}})
+            }));
+        }
         contents.push(json!({
             "role": "user",
-            "parts": [{ "text": msg.content }]
+            "parts": parts
         }));
     }
 

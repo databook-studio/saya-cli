@@ -28,6 +28,7 @@ pub(crate) const USER_FACING: &[&str] = &[
     "ai.retry_delays_ms",
     "ai.context_byte_budget",
     "ai.context_window_tokens",
+    "ai.accepts_images",
     "ai.price_input_per_mtok",
     "ai.price_output_per_mtok",
     "ai.price_cached_input_per_mtok",

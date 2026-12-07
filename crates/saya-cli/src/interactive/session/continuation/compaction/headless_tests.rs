@@ -48,6 +48,7 @@ fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeCo
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
                 context_window_tokens: window,
+                accepts_images: None,
                 prices: Default::default(),
                 show_thinking: false,
                 compaction: CompactionMode::Auto,

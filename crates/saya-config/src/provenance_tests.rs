@@ -28,6 +28,7 @@ reasoning_effort = 'high'
 retry_delays_ms = [100, 200]
 context_byte_budget = 4096
 context_window_tokens = 8192
+accepts_images = true
 price_input_per_mtok = 1.5
 price_output_per_mtok = 4.5
 price_cached_input_per_mtok = 0.25

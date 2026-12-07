@@ -30,6 +30,16 @@ Gemini requests are treated as cloud; with data sharing disabled, schema metadat
 may be available but SQL tools and rows are blocked. Provider failures return exit
 code 5.
 
+**Images in a message.** A message that names an image file sends the image on
+all four interfaces, in each provider's own shape for a user turn: Anthropic
+`image` content blocks with a base64 source, OpenAI-compatible `image_url` parts
+holding a data URL, Gemini `inline_data` parts, and Ollama's `images` field. An
+interface that could not carry one refuses the turn before any request, in one
+line naming the provider. Whether a *model* takes images is the model
+catalogue's `accepts_images` (stated only where the vendor's page says so) or
+your `[ai] accepts_images`; see [configuration](configuration.md). A tool result's
+image (from `read`) still rides the result where the interface allows it.
+
 Each agent tool carries typed capability flags (`ToolEffect { database_data,
 external_side_effect, requires_approval }`). Data sharing being disabled for a
 cloud provider filters out every tool with `database_data` (the bounded-SQL

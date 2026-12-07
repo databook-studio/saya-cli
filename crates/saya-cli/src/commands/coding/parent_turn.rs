@@ -214,6 +214,12 @@ impl NativeCodingJob {
         self.run_turn(&session, sink, prompt.to_owned()).await
     }
 
+    /// Holds the images a message carries for the turn that runs `prompt`, the
+    /// exact text the surface then sends.
+    pub(crate) fn stage_images(&self, prompt: &str, images: Vec<saya_agent::ImageBlock>) {
+        self.root_run.images.stage(prompt, images);
+    }
+
     /// Sets the limits every turn of this run applies, or clears them.
     ///
     /// An explicit input a surface states before the turn it applies to:

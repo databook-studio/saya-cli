@@ -9,7 +9,7 @@ mod execute;
 // The signature check is one rule for the whole workspace read surface: a file
 // read and a notebook's image output both send an image only when its bytes
 // carry the image its media type claims.
-pub(in crate::agent::tools) use execute::image::media_type;
+pub(crate) use execute::image::media_type;
 
 /// The file bytes one `read` retains per call. The model-facing result is
 /// still bisected to the loop's message cap, so this bounds the read, not

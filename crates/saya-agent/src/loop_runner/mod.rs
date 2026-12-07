@@ -137,6 +137,7 @@ pub async fn run_agent_with_sink(
         context_preamble: crate::ContextPreamble::Database,
         progress_report: None,
         background_wait: None,
+        user_images: Vec::new(),
     })
     .await
 }
@@ -168,6 +169,7 @@ pub fn run_agent_with_control<'a>(
         context_preamble: control.context_preamble,
         progress_report: control.progress_report,
         background_wait: control.background_wait,
+        user_images: control.user_images,
     })
 }
 

@@ -34,4 +34,7 @@ pub(super) struct AgentRunInvocation<'a> {
     pub(super) context_preamble: ContextPreamble,
     pub(super) progress_report: Option<ProgressHandle>,
     pub(super) background_wait: Option<std::time::Duration>,
+    /// The images attached to the turn's user message; empty for a turn that
+    /// carries none.
+    pub(super) user_images: Vec<crate::ImageBlock>,
 }

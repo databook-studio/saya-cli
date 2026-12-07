@@ -70,11 +70,22 @@ async fn run_agent_loop(
         context_preamble,
         progress_report,
         background_wait,
+        user_images,
     } = invocation;
     let controlled = answering.is_some();
     admission.initialize(sink).await;
     if controlled {
         admission.check(&cancellation)?;
+    }
+    // An image the provider's adapter cannot send is refused here, before the
+    // first request and in one line naming the provider — never dropped.
+    if !user_images.is_empty() && !provider.carries_user_images() {
+        return Err(AgentError::Provider(crate::ProviderError::Request(
+            format!(
+                "{} cannot send images in a message; nothing was sent",
+                provider.name()
+            ),
+        )));
     }
     let assembly_started = std::time::Instant::now();
     let assembled = crate::history::build_messages_with_history_count(
@@ -95,7 +106,12 @@ async fn run_agent_loop(
         },
     })
     .await;
-    let (messages, ordinary_history_pairs, protected_prefix_len) = assembled?;
+    let (mut messages, ordinary_history_pairs, protected_prefix_len) = assembled?;
+    // The operator's images ride the turn's own user message, the last of the
+    // protected prefix; nothing else carries them.
+    if let Some(current) = messages.get_mut(protected_prefix_len - 1) {
+        current.images = user_images;
+    }
     let progress = limits.progress.map(ProgressClassifier::new);
     let mut state = RunState {
         progress,

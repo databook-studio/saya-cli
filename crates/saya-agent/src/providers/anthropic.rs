@@ -67,6 +67,9 @@ impl ChatProvider for AnthropicProvider {
     fn name(&self) -> &str {
         "anthropic"
     }
+    fn carries_user_images(&self) -> bool {
+        true
+    }
     fn retry_delays(&self) -> Vec<std::time::Duration> {
         self.settings.retry_delays.clone()
     }
