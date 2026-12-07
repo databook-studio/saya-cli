@@ -89,9 +89,9 @@ browsing and `/sql` need no provider. Full walkthrough:
 
 | | |
 | --- | --- |
-| ![Code](docs/media/clip-code.gif)<br>Fix a bug from one prompt, tests included | ![Approvals](docs/media/clip-approvals.gif)<br>Approve a command, then review `/diff` |
-| ![Database](docs/media/clip-database.gif)<br>Ask a question, see the SQL, get an answer | ![Analysis](docs/media/clip-analysis.gif)<br>Analyse a data file and chart it |
-| ![Jobs](docs/media/clip-jobs.gif)<br>Run a long task as a background job | ![Sessions](docs/media/clip-sessions.gif)<br>Resume a session and export results |
+| ![Coding](docs/media/clip-coding.gif)<br>Fix a bug, approve the edit, review the diff | ![Shell](docs/media/clip-shell.gif)<br>Run a command yourself with `!` and share its output |
+| ![Database](docs/media/clip-database.gif)<br>Ask a question, see the SQL, chart the answer | ![Models](docs/media/clip-models.gif)<br>Pick a provider and model; tokens and cost in the status line |
+| ![Jobs](docs/media/clip-jobs.gif)<br>Hand a task to a job with its own approvals | ![Sessions](docs/media/clip-sessions.gif)<br>Resume a session, save an investigation, export |
 
 ## Safety
 
