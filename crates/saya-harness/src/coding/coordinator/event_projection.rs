@@ -15,6 +15,8 @@ pub(super) fn progress(event: AgentEvent) -> Result<Option<ChildProgress>, ()> {
         AgentEvent::ReasoningText { .. } => return Ok(None),
         AgentEvent::TurnReset => ChildProgress::TurnReset,
         AgentEvent::TurnStarted => ChildProgress::TurnStarted,
+        // A steering delivery is the sender's own fact; the child channel carries none.
+        AgentEvent::Steered { .. } => return Ok(None),
         AgentEvent::ProviderRecovery {
             phase,
             reason,
@@ -174,4 +176,14 @@ fn attempt_name(outcome: AgentAttemptOutcome) -> Option<&'static str> {
         AgentAttemptOutcome::Cancelled => "cancelled",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_steering_delivery_is_not_child_progress_and_not_a_failure() {
+        assert_eq!(progress(AgentEvent::Steered { count: 2 }), Ok(None));
+    }
 }
