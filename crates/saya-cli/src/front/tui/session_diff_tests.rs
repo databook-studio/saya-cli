@@ -201,3 +201,28 @@ fn the_pane_op_and_the_slash_text_say_the_same_words() {
     assert_eq!(pane, text);
     assert!(pane.len() > "Notice(\"\")".len(), "{pane}");
 }
+
+#[test]
+fn no_recorded_edit_opens_the_last_turns_pane_when_a_turn_changed_files() {
+    let mut model = model_with_edits();
+    update(
+        &mut model,
+        Msg::NoSessionEdits(String::from("nothing recorded")),
+    );
+    let pane = model
+        .changes()
+        .expect("the turn's changes need no recovery");
+    assert_eq!(pane.session, None, "it is the last turn's view");
+}
+
+#[test]
+fn no_recorded_edit_and_no_changed_turn_says_the_words() {
+    let mut model = Model::default();
+    update(
+        &mut model,
+        Msg::NoSessionEdits(String::from("nothing recorded")),
+    );
+    assert!(model.changes().is_none(), "there is nothing to open");
+    let shown = format!("{:?}", model.transcript);
+    assert!(shown.contains("nothing recorded"), "{shown}");
+}

@@ -118,6 +118,9 @@ impl Fixture {
                     }
                     // A resume says one line, and it is the surface's own.
                     Msg::Resumed(view) => view.notice,
+                    // `/diff` with nothing recorded and recovery off: the
+                    // surface decides between the turn pane and these words.
+                    Msg::NoSessionEdits(words) => format!("no recorded edits: {words}"),
                     _ => String::new(),
                 };
                 if !said.is_empty() {

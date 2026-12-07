@@ -88,3 +88,33 @@ async fn the_picker_row_of_a_saved_session_carries_its_command_count() {
         .expect("listed");
     assert_eq!((row.turns, row.commands), (0, 2), "{rows:#?}");
 }
+
+#[tokio::test]
+async fn diff_with_recovery_off_hands_the_decision_to_the_surface_with_exact_words() {
+    let fixture = surface("diff-off").await;
+    fixture.op("/diff").await;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let said = loop {
+        let said = fixture.words.lock().unwrap().clone();
+        if !said.is_empty() || Instant::now() > deadline {
+            break said;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    };
+    let words = said
+        .iter()
+        .find_map(|line| line.strip_prefix("no recorded edits: "))
+        .unwrap_or_else(|| panic!("the surface was handed the words: {said:?}"));
+    assert!(
+        words.contains("/diff session"),
+        "names the form that needs recovery: {words}"
+    );
+    assert!(
+        words.contains("/recovery on"),
+        "and how to enable it: {words}"
+    );
+    assert!(
+        words.contains("Ctrl+D"),
+        "and the form that needs none: {words}"
+    );
+}
