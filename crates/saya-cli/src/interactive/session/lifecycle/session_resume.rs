@@ -52,6 +52,7 @@ pub(crate) fn state_from_redacted(
     state.provider = if value.version < saya_store::SESSION_VERSION || value.provider.is_empty() {
         defaults.provider.clone()
     } else {
+        state.provider_preset = value.provider_preset;
         value.provider
     };
     state.allow_data_sharing = if value.version < saya_store::SESSION_VERSION {
@@ -168,6 +169,7 @@ fn legacy_turns(messages: &[SessionLine]) -> Vec<saya_store::RedactedTurn> {
             assistant: pair[1].content.clone(),
             database_derived: false,
             tools: Vec::new(),
+            ..Default::default()
         })
         .collect()
 }

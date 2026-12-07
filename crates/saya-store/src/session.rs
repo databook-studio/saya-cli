@@ -56,6 +56,11 @@ pub struct RedactedSession {
     pub included_profiles: Vec<String>,
     #[serde(default)]
     pub provider: String,
+    /// The provider preset in force (`openrouter`, `groq`, ...), when the
+    /// session's `provider` setting named one: `provider` stays the wire
+    /// protocol. Additive `#[serde(default)]`, absent from older records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_preset: Option<String>,
     #[serde(default)]
     pub model: String,
     /// The provider endpoint selected for the session, when known. Kept as a
@@ -142,6 +147,7 @@ impl Default for RedactedSession {
             profile: None,
             included_profiles: Vec::new(),
             provider: String::new(),
+            provider_preset: None,
             model: String::new(),
             provider_endpoint: None,
             provider_endpoint_bound: false,
@@ -170,7 +176,7 @@ fn legacy_session_version() -> u32 {
     1
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct RedactedTurn {
     pub user: String,
     pub assistant: String,
@@ -178,6 +184,23 @@ pub struct RedactedTurn {
     pub database_derived: bool,
     #[serde(default)]
     pub tools: Vec<RedactedToolMetadata>,
+    /// The messages the operator steered into the turn while it ran, oldest
+    /// first. Additive `#[serde(default)]` and absent when empty: a record
+    /// written before steering existed loads with none and re-serializes
+    /// without the key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steers: Vec<RedactedSteer>,
+}
+
+/// One message steered into a turn, with where in the turn's answer it arrived.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct RedactedSteer {
+    /// The operator's words, bounded and redacted like every message.
+    pub text: String,
+    /// The byte offset in the turn's `assistant` text where the steer arrived:
+    /// what came before it answered the turn so far. Read clamped to the text.
+    #[serde(default)]
+    pub after: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]

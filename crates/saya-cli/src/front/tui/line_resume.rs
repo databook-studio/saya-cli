@@ -96,6 +96,60 @@ fn tail(record: &saya_store::RedactedSession) -> Vec<(String, String)> {
     let from = turns.len().saturating_sub(RESUMED_TAIL);
     turns[from..]
         .iter()
-        .map(|turn| (turn.user.clone(), turn.assistant.clone()))
+        .map(|turn| (turn.user.clone(), shown_answer(turn)))
         .collect()
+}
+
+/// The turn's answer as the transcript shows it: a steer sits between the text
+/// before it and the text after it, as the `↳ steered:` line the turn showed
+/// live.
+fn shown_answer(turn: &saya_store::RedactedTurn) -> String {
+    let mut out = String::new();
+    let mut from = 0;
+    for steer in &turn.steers {
+        let mut at = steer.after.min(turn.assistant.len()).max(from);
+        while !turn.assistant.is_char_boundary(at) {
+            at -= 1;
+        }
+        out.push_str(turn.assistant[from..at].trim());
+        out.push_str(&format!("\n\n↳ steered: {}\n\n", steer.text.trim()));
+        from = at;
+    }
+    out.push_str(turn.assistant[from..].trim());
+    if turn.steers.is_empty() {
+        turn.assistant.clone()
+    } else {
+        out.trim().to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use saya_store::{RedactedSteer, RedactedTurn};
+
+    #[test]
+    fn a_resumed_turn_shows_its_steer_between_the_two_answers() {
+        let turn = RedactedTurn {
+            user: "q".into(),
+            assistant: "It passes.\n\nIl passe.".into(),
+            steers: vec![RedactedSteer {
+                text: "Also answer in French.".into(),
+                after: "It passes.".len(),
+            }],
+            ..Default::default()
+        };
+        assert_eq!(
+            super::shown_answer(&turn),
+            "It passes.\n\n↳ steered: Also answer in French.\n\nIl passe."
+        );
+    }
+
+    #[test]
+    fn a_resumed_turn_without_steers_shows_its_answer_unchanged() {
+        let turn = RedactedTurn {
+            assistant: "  one\n\ntwo ".into(),
+            ..Default::default()
+        };
+        assert_eq!(super::shown_answer(&turn), "  one\n\ntwo ");
+    }
 }

@@ -6,6 +6,7 @@ impl SessionState {
             profile: self.profile.clone(),
             included_profiles: self.included_profiles.clone(),
             provider: self.provider.clone(),
+            provider_preset: self.provider_preset.clone(),
             model: self.model.clone(),
             provider_endpoint: self.provider_endpoint.clone(),
             provider_endpoint_bound: self.provider_endpoint_bound,

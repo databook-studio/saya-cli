@@ -18,3 +18,7 @@ pub(crate) use turn::{SettledTurn, StreamSink, TurnRecord, TurnStream, TurnTotal
 #[cfg(test)]
 #[path = "front_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "turn_steer_tests.rs"]
+mod steer_tests;

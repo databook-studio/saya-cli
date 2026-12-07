@@ -20,6 +20,7 @@ fn filesystem_store_round_trips_redacted_sessions_and_recovers_corruption() {
                 status: "completed".into(),
                 ..Default::default()
             }],
+            ..Default::default()
         }],
         ..Default::default()
     };
@@ -108,6 +109,7 @@ fn filesystem_store_drops_tool_payload_metadata() {
                     columns: vec!["secret".into()],
                 }),
             }],
+            ..Default::default()
         }],
         ..Default::default()
     }))

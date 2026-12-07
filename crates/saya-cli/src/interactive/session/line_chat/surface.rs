@@ -163,7 +163,7 @@ pub(crate) async fn settled(
 ) -> Said {
     self.settled += 1;
     let output = self.run.as_ref().and_then(Run::take_output);
-    self.boundary(&settled.outcome, output, prompt, &settled.record.answer)
+    self.boundary(&settled.outcome, output, prompt, &settled.record)
         .await
 }
 

@@ -50,7 +50,7 @@ pub(super) fn delivered(model: &mut Model, event: &AgentEvent) {
         model
             .transcript
             .current()
-            .push(Entry::Notice(Notice { message }));
+            .push(Entry::Steered(Notice { message }));
     }
 }
 

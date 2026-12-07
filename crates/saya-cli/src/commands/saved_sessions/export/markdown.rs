@@ -81,7 +81,13 @@ fn header(record: &RedactedSession, ctx: &ExportContext) -> String {
     if let Some(updated) = ctx.updated_unix_ms.map(|ms| utc_stamp((ms / 1000) as u64)) {
         out.push_str(&format!("- Updated: {updated}\n"));
     }
-    out.push_str(&format!("- Provider: {}\n", clean(&record.provider)));
+    // The preset a person chose, when one is in force; the wire protocol is the
+    // fallback, since `provider` records only that.
+    let provider = record
+        .provider_preset
+        .as_deref()
+        .unwrap_or(&record.provider);
+    out.push_str(&format!("- Provider: {}\n", clean(provider)));
     out.push_str(&format!("- Model: {}\n", clean(&record.model)));
     let names: Vec<String> = record
         .profile_names
@@ -111,8 +117,7 @@ fn turn_block(number: usize, turn: &RedactedTurn, clean: &dyn Fn(&str) -> String
         out.push_str(&format!("> {line}\n"));
     }
     out.push_str("\n**Assistant**\n\n");
-    out.push_str(clean(&turn.assistant).trim_end());
-    out.push_str("\n\n");
+    out.push_str(&answer_with_steers(turn, clean));
     if !turn.tools.is_empty() {
         out.push_str("**Steps**\n\n");
         for tool in &turn.tools {
@@ -121,6 +126,39 @@ fn turn_block(number: usize, turn: &RedactedTurn, clean: &dyn Fn(&str) -> String
         out.push('\n');
     }
     out
+}
+
+/// The answer, with each steer the operator sent into the turn quoted where it
+/// arrived: what came before it, the steer, then what followed. A steer's offset
+/// is read clamped to the text and to a character boundary.
+fn answer_with_steers(turn: &RedactedTurn, clean: &dyn Fn(&str) -> String) -> String {
+    let answer = clean(&turn.assistant);
+    let mut out = String::new();
+    let mut from = 0;
+    for steer in &turn.steers {
+        let mut at = steer.after.min(answer.len()).max(from);
+        while !answer.is_char_boundary(at) {
+            at -= 1;
+        }
+        let part = answer[from..at].trim();
+        if !part.is_empty() {
+            out.push_str(part);
+            out.push_str("\n\n");
+        }
+        from = at;
+        let mut lines = clean(&steer.text)
+            .lines()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        lines.retain(|line| !line.is_empty());
+        for (index, line) in lines.iter().enumerate() {
+            let lead = if index == 0 { "↳ steered: " } else { "" };
+            out.push_str(&format!("> {lead}{line}\n"));
+        }
+        out.push('\n');
+    }
+    out.push_str(answer[from..].trim());
+    format!("{}\n\n", out.trim_end())
 }
 
 /// One tool step: the TUI's own step line for the tool, the tool name, and

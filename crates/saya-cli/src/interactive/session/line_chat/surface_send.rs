@@ -81,7 +81,7 @@ impl Line {
         let record = front.take_record();
         let output = self.run.as_ref().and_then(Run::take_output);
         let said = self
-            .boundary(&outcome, output.clone(), &message, &record.answer)
+            .boundary(&outcome, output.clone(), &message, &record)
             .await;
         self.settled += 1;
         Ok(Some(Sent {

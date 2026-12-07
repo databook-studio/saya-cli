@@ -9,6 +9,7 @@ fn turn(user: &str) -> RedactedTurn {
         assistant: String::from("an answer"),
         database_derived: false,
         tools: Vec::new(),
+        ..Default::default()
     }
 }
 
