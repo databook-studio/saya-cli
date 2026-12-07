@@ -87,7 +87,7 @@ impl Card {
             rows.extend(plain(&cards_body::wrap(&self.details, room)));
             return rows;
         }
-        capped(rows, self.cap)
+        capped(rows, self.cap, cards_body::wrap(&self.target, room).len())
     }
 
     /// How many rows the card holds back, so `v` knows whether it has anything
@@ -128,17 +128,35 @@ fn change_rows(change: &[String], room: usize) -> Vec<Row> {
 /// `rows` cut to the card's `cap`, with one row after them saying how many the
 /// cut left out.
 ///
-/// The cap states whole rows an operator reads — the same rows the panel showed
-/// before the count existed — and the count comes on top of them, so the cut is
-/// never silent and never costs a row the operator was reading. At the tightest
-/// frame the frame's own budget is what gives way, and the count is the first to
-/// go: the answers, and the rows above them, never do.
-fn capped(mut rows: Vec<Row>, cap: usize) -> Vec<Row> {
+/// The first `lead` rows are the call's own words and are never the ones given
+/// up. What goes first is the context around the change — the last context rows
+/// before the first — so a small change shows the lines it adds and takes away
+/// whole, and only a change longer than the cap is cut from its end. The count
+/// comes on top of the rows kept, so the cut is never silent.
+fn capped(rows: Vec<Row>, cap: usize, lead: usize) -> Vec<Row> {
     if rows.len() <= cap {
         return rows;
     }
-    let withheld = rows.len() - cap;
-    rows.truncate(cap.max(1));
-    rows.push(Row::withheld(withheld));
-    rows
+    let total = rows.len();
+    let mut drop = vec![false; total];
+    let mut excess = total - cap;
+    let context: Vec<usize> = (lead.min(total)..total)
+        .filter(|&index| rows[index].ink == Ink::Plain)
+        .collect();
+    for index in context.into_iter().rev() {
+        if excess == 0 {
+            break;
+        }
+        drop[index] = true;
+        excess -= 1;
+    }
+    let mut kept: Vec<Row> = rows
+        .into_iter()
+        .zip(drop)
+        .filter_map(|(row, gone)| (!gone).then_some(row))
+        .collect();
+    kept.truncate(cap.max(1));
+    let withheld = total - kept.len();
+    kept.push(Row::withheld(withheld));
+    kept
 }

@@ -192,3 +192,18 @@ fn helper_id() -> AgentId {
 fn job_id() -> JobId {
     JobId::parse("job-a").expect("the fixture's job id parses")
 }
+
+/// A job's write: the path is absolute, so it wraps on a narrow panel, and the
+/// one line it changes sits among its context lines.
+pub(crate) fn job_change_question() -> Question {
+    let path = "/Users/someone/work/jobs/fix-temperature-conversion/src/convert.py";
+    Question {
+        facts: format!("path: {path}"),
+        change: change_rows(serde_json::json!({
+            "path": path,
+            "old_text": "def c_to_f(c):\n    # convert\n    return c * 9 / 5\n    # done\n\nprint(1)",
+            "new_text": "def c_to_f(c):\n    # convert\n    return c * 9 / 5 + 32\n    # done\n\nprint(1)",
+        })),
+        ..write_question()
+    }
+}
