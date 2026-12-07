@@ -75,6 +75,9 @@ const TABLE: &[(&str, Fate)] = &[
     // spelling is the job control's one-release alias.
     ("/continue", Fate::Session),
     ("/continue 7 a", Fate::Session),
+    // `/init` states a turn too: a session op the adapter sends.
+    ("/init", Fate::Session),
+    ("/init focus on tests", Fate::Session),
     ("/exit", Fate::Session),
 ];
 
@@ -99,7 +102,7 @@ fn every_slash_command_maps_to_exactly_one_fate() {
     );
     assert_eq!(
         TABLE.len(),
-        58,
+        60,
         "the table names every spelling this unit pins"
     );
 }
@@ -129,6 +132,21 @@ fn bare_continue_is_the_one_session_op_that_states_a_turn() {
                 crate::slash::JobAlias::Continue,
             )
         ))
+    );
+}
+
+/// `/init` is one session op carrying the user's words as stated; the prompt
+/// itself is the shared operation's, never this table's.
+#[test]
+fn init_is_a_session_op_carrying_the_users_words() {
+    let harness = harness(ApprovalPolicy::Ask, false);
+    assert_eq!(
+        harness.ops.operation(&command("/init")),
+        Op::Session(crate::chat::SessionOp::Init(String::new()))
+    );
+    assert_eq!(
+        harness.ops.operation(&command("/init focus on tests")),
+        Op::Session(crate::chat::SessionOp::Init("focus on tests".into()))
     );
 }
 

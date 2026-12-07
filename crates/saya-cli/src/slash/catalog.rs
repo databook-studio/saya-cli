@@ -304,6 +304,8 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/diff [session|turn]", 23))),
     hidden_cmd("recovery", Session, BOTH, "Record file edits so you can undo them; list, preview and restore",
         Some(("/recovery [on|off|list|diff <id>|restore <id>]", 50))),
+    cmd("init", Session, BOTH, "Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals",
+        Some(("/init [guidance]", 9))),
     cmd("help", Session, BOTH, "Show help for slash commands",
         Some(("/help [command]", 42))),
     aliased("exit", Session, BOTH, "Exit the REPL",

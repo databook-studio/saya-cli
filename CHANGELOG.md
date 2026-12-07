@@ -14,6 +14,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   as a command block in the transcript, and rides your next message to the model
   as a note. No model turn starts by itself. `!` alone hints, `\!` sends a
   literal message, and `saya -p` does not read `!`.
+- **`/init` drafts your project's `AGENTS.md`.** The model looks at the folder's
+  layout, manifests and conventions with its normal read tools and writes a
+  concise `AGENTS.md` at the workspace root. Words after `/init` are added as
+  guidance; an existing file is improved in place, not replaced. The write goes
+  through the usual edit approvals, the prompt is sent only when you type
+  `/init`, and a session with no workspace refuses in one line.
 
 ### Fixed
 

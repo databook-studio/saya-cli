@@ -193,6 +193,7 @@ impl ChatOps {
             // Continue a paused turn: a session op that states the one message,
             // sent by the adapter through the typed line's own path.
             SlashCommand::ContinueTurn => Op::Session(SessionOp::ContinueTurn),
+            SlashCommand::Init(extra) => Op::Session(SessionOp::Init(extra.clone())),
             SlashCommand::Setup => Op::Session(SessionOp::Setup),
             SlashCommand::Reload => Op::Session(SessionOp::Reload),
             SlashCommand::Columns(names) => Op::Session(SessionOp::Columns(names.clone())),

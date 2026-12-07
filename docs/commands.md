@@ -282,6 +282,7 @@ is not in this table.
 | `/thinking` | `[on\|off]` | Toggle display of the model's chain-of-thought | — |
 | `/tasks` | `[clear]` | Show the session's task list, or clear it with /tasks clear | — |
 | `/diff` | `[session\|turn]` | What this session changed, net per file; /diff turn is the last turn's pane | — |
+| `/init` | `[guidance]` | Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals | — |
 | `/help` | `[command]` | Show help for slash commands | — |
 | `/exit` | — | Exit the REPL | `/quit` |
 
@@ -1031,6 +1032,28 @@ saved with the session: they come back on `/resume <id>` and are carried by
 session (`/sessions delete <id>`). They are separate from project
 preferences (`/preferences`, per worktree) and from typed database knowledge
 (`/remember`), and are never a model-callable tool.
+
+## Drafting the project instructions: `/init`
+
+`/init` asks the model to write the workspace's first `AGENTS.md` — the
+project instructions file saya already reads into every request. It starts an
+ordinary model turn with a short built-in prompt: the model looks at the
+folder's layout, its manifests and CI files, and the conventions in a few
+sources and tests, with the same read tools it always has, then writes a
+concise `AGENTS.md` at the workspace root.
+
+- `/init <words>` adds your words to the prompt as extra guidance, for example
+  `/init focus on how to run the tests`.
+- If `AGENTS.md` already exists the prompt says so: the model proposes
+  improvements and edits the file in place instead of replacing it wholesale.
+- The write is an ordinary file edit, so it asks for approval exactly as any
+  edit does in your current permission mode (`/mode`). `/init` bypasses
+  nothing.
+- The prompt is sent only when you type `/init`; no other request carries it,
+  and it adds no tool.
+- A session with no bound workspace refuses in one line, because there is no
+  root to write to. The full-screen terminal and the piped session behave the
+  same way.
 
 ## Your own slash commands: `commands/*.md`
 

@@ -308,6 +308,7 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
                 _ => SlashCommand::Permissions(PermissionsRequest::permissions()),
             }
         }
+        "init" => SlashCommand::Init(arg),
         "help" => SlashCommand::Help((!arg.is_empty()).then_some(arg)),
         "tasks" => match arg.as_str() {
             "" => SlashCommand::Tasks(None),

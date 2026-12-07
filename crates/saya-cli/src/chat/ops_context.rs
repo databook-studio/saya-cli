@@ -154,6 +154,10 @@ pub(crate) enum SessionOp {
     /// (`chat::ops_continue`, `ChatSession::continue_turn`), and it refuses
     /// while a turn runs.
     ContinueTurn,
+    /// `/init [<guidance>]`: the built-in prompt that drafts `AGENTS.md`, sent
+    /// as an ordinary turn by the adapter that owns the session
+    /// (`slash::init::request` states the prompt or the refusal).
+    Init(String),
     /// `/exit`, `/quit`.
     Exit,
 }

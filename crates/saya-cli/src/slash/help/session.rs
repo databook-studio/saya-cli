@@ -1,5 +1,15 @@
 fn command_help_session(name: &str) -> Option<&'static str> {
     match name {
+        "init" => Some(
+            "init [guidance] — draft this workspace's AGENTS.md, the project instructions file \
+             saya reads. It starts an ordinary model turn with a short built-in prompt: the \
+             model looks at the layout, the manifests and the conventions with its normal \
+             read tools and writes a concise AGENTS.md at the workspace root. If one already \
+             exists the model proposes improvements and edits it in place, never replacing it \
+             wholesale. The write asks for approval like any edit in your current mode. Words \
+             after /init are added to the prompt as extra guidance. Refused when the session \
+             has no workspace. Example: /init   or   /init focus on the test commands",
+        ),
         "clear" => Some("clear — clear the conversation and context. Example: /clear"),
         "compact" => Some(
             "compact [--new-session] — summarise the older turns into a short summary the model \

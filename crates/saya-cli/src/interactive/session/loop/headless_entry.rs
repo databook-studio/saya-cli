@@ -24,7 +24,7 @@ fn handle_line_verbatim(
     // as a slash command: a command file — the project's is untrusted input —
     // can only ever produce a user message, never a config, tool, or
     // permission change. A refused file says why and ends the turn errored.
-    let user_prompt = match state.user_commands.route(line) {
+    let mut user_prompt = match state.user_commands.route(line) {
         crate::slash::user_commands::UserLine::Builtin => None,
         crate::slash::user_commands::UserLine::Prompt(prompt) => Some(prompt),
         crate::slash::user_commands::UserLine::Refused(message) => {
@@ -37,7 +37,7 @@ fn handle_line_verbatim(
     };
     // A malformed or unknown slash command must not tear down the whole session:
     // surface the parse error (which may carry a "did you mean" hint) and keep looping.
-    let parsed = match user_prompt {
+    let mut parsed = match user_prompt {
         Some(_) => None,
         None => match parse_slash_command(line) {
             Ok(parsed) => parsed,
@@ -55,6 +55,24 @@ fn handle_line_verbatim(
             }
         },
     };
+    // `/init` is a turn with a built-in prompt, not a state change: the one
+    // shared operation words the prompt (or the refusal for a session with no
+    // workspace) and the turn below sends it like a user command's expansion.
+    if let Some(crate::slash::SlashCommand::Init(extra)) = &parsed {
+        match crate::slash::init::request(session.root(), extra) {
+            Ok(prompt) => {
+                user_prompt = Some(prompt);
+                parsed = None;
+            }
+            Err(refusal) => {
+                session_emit::emit_action(SessionAction::Error(refusal), format, state, store)?;
+                if let Some(outcome) = persist(state, store, format, save_refused)? {
+                    return Ok(outcome);
+                }
+                return Ok(TurnOutcome::Errored);
+            }
+        }
+    }
     let action = match parsed {
         Some(command) => {
             // A slash command may change the facts a run is composed from — the
