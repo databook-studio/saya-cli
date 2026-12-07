@@ -158,6 +158,7 @@ fn coloured(token: Token, scheme: Scheme) -> Form {
     let modifiers = match token {
         Token::User | Token::Accent => Modifier::BOLD,
         Token::Focus => Modifier::BOLD | Modifier::UNDERLINED,
+        Token::Dim | Token::Border if scheme == Scheme::Ansi => Modifier::DIM,
         _ => Modifier::empty(),
     };
     let hue = hue_of(token, scheme);

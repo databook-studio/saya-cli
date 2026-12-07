@@ -5,7 +5,7 @@ use crate::front::tui::theme::{
     FLOOR_BORDER, FLOOR_DIM, FLOOR_ON_SURFACE, FLOOR_TEXT, GROUND_DARK, GROUND_LIGHT, Scheme,
     Token, contrast_ratio, form, style,
 };
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier};
 
 const COLOURED: [Scheme; 5] = [
     Scheme::Dark,
@@ -126,7 +126,13 @@ fn the_ansi_theme_uses_named_colours_only() {
     assert_eq!(colour(Token::Ok, Scheme::Ansi), Color::Green);
     assert_eq!(colour(Token::Bad, Scheme::Ansi), Color::Red);
     assert_eq!(colour(Token::Warn, Scheme::Ansi), Color::Yellow);
-    assert_eq!(colour(Token::Dim, Scheme::Ansi), Color::DarkGray);
+    // Bright black is the ground itself in some terminal themes, so a dimmed
+    // caption or rule is the terminal's own text colour, faint.
+    for token in [Token::Dim, Token::Border] {
+        let f = form(token, Scheme::Ansi);
+        assert_eq!(f.fg, Some(Color::Reset), "{}", token.name());
+        assert!(f.modifiers.contains(Modifier::DIM), "{}", token.name());
+    }
     assert!(
         form(Token::Surface, Scheme::Ansi).bg.is_none(),
         "the ansi theme paints no ground of its own"

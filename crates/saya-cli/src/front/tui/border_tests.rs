@@ -55,12 +55,13 @@ fn the_composer_frame_is_border_grey() {
 }
 
 #[test]
-fn colour_off_dims_the_border_and_ansi_names_a_terminal_grey() {
+fn colour_off_and_ansi_dim_the_border() {
     let buffer = paint(&Model::default(), Scheme::NoColour);
     let (x, y) = find(&buffer, "╭");
     assert_eq!(buffer[(x, y)].fg, Color::Reset);
     assert!(buffer[(x, y)].modifier.contains(Modifier::DIM));
     let buffer = paint(&Model::default(), Scheme::Ansi);
     let (x, y) = find(&buffer, "╭");
-    assert_eq!(buffer[(x, y)].fg, Color::DarkGray);
+    assert_eq!(buffer[(x, y)].fg, Color::Reset);
+    assert!(buffer[(x, y)].modifier.contains(Modifier::DIM));
 }

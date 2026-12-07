@@ -69,8 +69,9 @@ pub(super) fn hue_of(token: Token, scheme: Scheme) -> Option<Color> {
 /// ok/bad foreground carry an added or removed line.
 fn ansi(token: Token) -> Option<Color> {
     match token {
-        Token::Fg | Token::User => Some(Color::Reset),
-        Token::Dim | Token::Border => Some(Color::DarkGray),
+        // Bright black is the ground itself in some terminal themes, so dimmed
+        // text is the terminal's own colour with the faint modifier instead.
+        Token::Fg | Token::User | Token::Dim | Token::Border => Some(Color::Reset),
         Token::Accent | Token::Focus => Some(Color::Magenta),
         Token::Info => Some(Color::Blue),
         Token::Ok => Some(Color::Green),
