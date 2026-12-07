@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::{Step, StepState, step_line};
+use super::{Step, StepState, step_fact, step_line};
 
 /// A step as the reducer holds one: the tool the model called, its raw
 /// arguments, and the state it stands in.
@@ -166,4 +166,32 @@ fn a_cd_into_another_directory_is_part_of_the_command() {
         "Run cd /tmp/x/other && python3 -m unittest",
         "only the workspace root's own cd is stripped"
     );
+}
+
+/// A multi-line call reads as one line: every newline, return and tab becomes a
+/// space, so no two words run together.
+#[test]
+fn a_multi_line_call_reads_with_spaces_where_the_lines_broke() {
+    let sql = "SELECT customer_name, COUNT(order_id) AS orders_count\nFROM orders\r\nGROUP BY customer_name\n\tORDER BY orders_count DESC\nLIMIT 5";
+    let flat = "Query demo: SELECT customer_name, COUNT(order_id) AS orders_count FROM orders GROUP BY customer_name ORDER BY orders_count DESC LIMIT 5";
+    let query = step(
+        "bounded_sql_query",
+        json!({"connection": "demo", "sql": sql}),
+        StepState::Running,
+    );
+    assert_eq!(step_fact(&query, None), flat);
+    let shell = step(
+        "shell",
+        json!({"command": "cargo fmt\ncargo test"}),
+        StepState::Running,
+    );
+    assert_eq!(step_fact(&shell, None), "Run cargo fmt cargo test");
+    let check = step(
+        "result_shape",
+        json!({"sql": "SELECT a\nFROM t"}),
+        StepState::Running,
+    );
+    assert_eq!(step_fact(&check, None), "Check SELECT a FROM t");
+    let line = step_line(&query, None);
+    assert!(!line.contains(['\n', '\r', '\t']), "{line:?}");
 }
