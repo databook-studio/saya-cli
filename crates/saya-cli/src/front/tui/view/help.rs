@@ -167,7 +167,7 @@ fn frame(left: Glyph, right: Glyph, label: Vec<Run>, width: usize, charset: Char
     let rule = glyph(Glyph::Rule, charset);
     let mut runs = vec![Run {
         text: format!("{} ", glyph(left, charset)),
-        token: Token::Dim,
+        token: Token::Border,
     }];
     runs.extend(label);
     runs.push(Run {
@@ -176,7 +176,7 @@ fn frame(left: Glyph, right: Glyph, label: Vec<Run>, width: usize, charset: Char
             rule.repeat(room.saturating_sub(used)),
             glyph(right, charset)
         ),
-        token: Token::Dim,
+        token: Token::Border,
     });
     Row { runs }
 }

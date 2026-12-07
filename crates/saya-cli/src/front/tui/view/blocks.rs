@@ -9,6 +9,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 
 use super::transcript::TranscriptFacts;
@@ -84,10 +85,12 @@ fn diff_row(
     facts: &TranscriptFacts,
     content: usize,
 ) -> Line<'static> {
-    let (sign, token) = match line.kind {
-        DiffKind::Context => (" ", Token::Fg),
-        DiffKind::Added => ("+", Token::Ok),
-        DiffKind::Removed => ("-", Token::Bad),
+    // The sign's hue, and the line's: a written or removed line sits on a ground
+    // that the whole row paints.
+    let (sign, sign_token, token) = match line.kind {
+        DiffKind::Context => (" ", Token::Fg, Token::Fg),
+        DiffKind::Added => ("+", Token::Ok, Token::DiffAdd),
+        DiffKind::Removed => ("-", Token::Bad, Token::DiffRemove),
     };
     let number = match line.number {
         Some(number) => format!("{number:>numbers$}"),
@@ -102,9 +105,13 @@ fn diff_row(
             glyph(Glyph::Edge, facts.charset).to_owned(),
             style(Token::Dim, facts.scheme),
         ),
-        Span::styled(sign.to_owned(), style(token, facts.scheme)),
+        Span::styled(sign.to_owned(), style(sign_token, facts.scheme)),
         Span::styled(truncate_cells(&line.text, room), style(token, facts.scheme)),
     ])
+    .style(match token {
+        Token::DiffAdd | Token::DiffRemove => style(token, facts.scheme),
+        _ => Style::default(),
+    })
 }
 
 /// A command the turn ran: `$ the command`, and its ending and duration

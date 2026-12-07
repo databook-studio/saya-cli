@@ -206,12 +206,12 @@ fn framed(left: Glyph, right: Glyph, runs: &[Run], width: usize, charset: Charse
     });
     let mut row = vec![Run {
         text: format!("{} ", glyph(left, charset)),
-        token: Token::Dim,
+        token: Token::Border,
     }];
     row.extend(cut);
     row.push(Run {
         text: format!(" {}", glyph(right, charset)),
-        token: Token::Dim,
+        token: Token::Border,
     });
     Row { runs: row }
 }

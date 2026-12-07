@@ -84,7 +84,7 @@ pub(super) fn content(runs: Vec<Run>, width: usize, charset: Charset) -> Row {
     let edge = glyph(Glyph::Edge, charset);
     let mut out = vec![Run {
         text: format!("{edge} "),
-        token: Token::Dim,
+        token: Token::Border,
     }];
     out.extend(runs);
     out.push(Run {
@@ -156,7 +156,7 @@ pub(super) fn frame(
     let rule = glyph(Glyph::Rule, charset);
     let mut runs = vec![Run {
         text: format!("{} ", glyph(left, charset)),
-        token: Token::Dim,
+        token: Token::Border,
     }];
     runs.extend(label);
     runs.push(Run {
@@ -165,7 +165,7 @@ pub(super) fn frame(
             rule.repeat(room.saturating_sub(used)),
             glyph(right, charset)
         ),
-        token: Token::Dim,
+        token: Token::Border,
     });
     Row { runs }
 }
