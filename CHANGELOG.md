@@ -9,7 +9,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 - **Ctrl+T steers a running turn.** While a turn works, `Ctrl+T` sends the text
   you composed into it: the model reads it before its next request (after the
-  current tool results), and the transcript marks it `↳ steered`. Enter still
+  current tool results), and the transcript marks it `↳ steered` between the answer before it and the
+  answer after it (the saved session keeps it too). Enter still
   queues a line for the turn after. At most four steers wait, a text that ends
   up undelivered because the turn finished first is sent as the next turn once,
   ahead of any queued line, and `Esc` still stops the turn. The line REPL does
@@ -44,7 +45,7 @@ All notable changes to SAYA CLI are recorded here. This project follows
   Private paths (`.env*`, keys, private dot-directories) are never listed.
 - **`saya sessions export <id>` and `/sessions export` write a session as
   Markdown.** The file has a header (session id, folder as `~/…`, times,
-  provider and model, connection names), each turn with its tool steps as
+  provider (the preset when one is set) and model, connection names), each turn with its tool steps as
   one-line summaries, and a count of direct commands not replayed. Every string
   is redacted, no database rows or connection strings are included, and it is
   capped at 500 turns and 2 MiB with a footer when cut. It is written privately
