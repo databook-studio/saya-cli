@@ -22,7 +22,7 @@ fn notices(model: &Model) -> Vec<String> {
         .iter()
         .flat_map(|turn| turn.entries())
         .filter_map(|entry| match entry {
-            Entry::Notice(notice) => Some(notice.message.clone()),
+            Entry::Notice(notice) | Entry::Steered(notice) => Some(notice.message.clone()),
             _ => None,
         })
         .collect()

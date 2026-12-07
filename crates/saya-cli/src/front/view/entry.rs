@@ -92,9 +92,21 @@ impl TurnView {
         self.entries.iter_mut().find_map(Entry::activity_mut)
     }
 
-    /// The turn's answer, once the model has streamed text.
+    /// The turn's answer being streamed, once the model has streamed text: the
+    /// last answer block, unless a steer arrived after it — what the model says
+    /// next answers the steer and opens a block of its own.
     pub(crate) fn answer_mut(&mut self) -> Option<&mut Answer> {
-        self.entries.iter_mut().find_map(Entry::answer_mut)
+        let last = self
+            .entries
+            .iter()
+            .rposition(|entry| matches!(entry, Entry::Answer(_)))?;
+        if self.entries[last..]
+            .iter()
+            .any(|entry| matches!(entry, Entry::Steered(_)))
+        {
+            return None;
+        }
+        self.entries[last].answer_mut()
     }
 
     /// The block at `index`, to be changed.
@@ -150,6 +162,9 @@ pub(crate) enum Entry {
     Stop(Stop),
     /// The model's clarifying question (`02` §3.9).
     Question(Clarification),
+    /// A message the operator steered into the turn, where it arrived: a block
+    /// between the answer before it and the answer after it.
+    Steered(Notice),
 }
 
 impl Entry {
@@ -159,7 +174,7 @@ impl Entry {
         match self {
             Self::UserMessage(_) => 0,
             Self::Activity(_) | Self::Edit(_) | Self::Command(_) | Self::Helper(_) => 1,
-            Self::Answer(_) => 2,
+            Self::Answer(_) | Self::Steered(_) => 2,
             Self::ResultPreview(_) => 3,
             Self::Notice(_) | Self::Error(_) | Self::Stop(_) | Self::Question(_) => 4,
         }

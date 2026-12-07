@@ -63,7 +63,7 @@ async fn a_steer_sent_while_a_turn_runs_is_in_its_next_request() {
         update(&mut model, steered(count));
     }
     let shown = model.turns().iter().flat_map(|turn| turn.entries()).any(
-        |entry| matches!(entry, Entry::Notice(notice) if notice.message == format!("↳ steered: {STEER}")),
+        |entry| matches!(entry, Entry::Steered(notice) if notice.message == format!("↳ steered: {STEER}")),
     );
     assert!(shown, "the transcript shows the steer where it arrived");
 }

@@ -19,7 +19,7 @@ pub(crate) fn plain(entry: &Entry) -> Option<(&'static str, String)> {
         Entry::UserMessage(message) => Some(("message", message.text.clone())),
         Entry::Answer(answer) => Some(("answer", answer.text.clone())),
         Entry::ResultPreview(preview) => Some(("SQL", preview.sql.clone())),
-        Entry::Notice(notice) => Some(("note", notice.message.clone())),
+        Entry::Notice(notice) | Entry::Steered(notice) => Some(("note", notice.message.clone())),
         Entry::Edit(edit) => Some(("diff", diff_text(&edit.lines))),
         Entry::Command(command) => Some(("command", command.command.clone())),
         Entry::Helper(helper) => Some(("helper", format!("{} · {}", helper.id, helper.question))),
