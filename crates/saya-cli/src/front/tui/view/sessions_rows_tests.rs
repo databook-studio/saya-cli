@@ -1,8 +1,10 @@
 //! The picker's pane, read as the rows a terminal would paint: the state marks,
 //! the words that carry each state, and the facts an operator chooses by.
 
+use super::sessions::Picker as Pane;
 use super::sessions::{FILTER_HINT, Picker, TITLE};
-use super::sessions_fixture::{DONE, OPEN, RECORD, pane, picker};
+use super::sessions_fixture::{DONE, NOW, OPEN, RECORD, finished, pane, picker, stored};
+use super::sessions_row::{Facts, SessionRow};
 use crate::front::tui::theme::{Charset, Glyph, glyph};
 
 /// Whether `row` leads with `mark`, selected or not.
@@ -185,4 +187,33 @@ fn the_folder_gives_way_before_the_title() {
     let rows = pane(&with_folder(), 40, 10);
     assert!(rows[1].contains("fix the pricing test"), "{:?}", rows[1]);
     assert!(!rows[1].contains("~/work/pricing"), "{:?}", rows[1]);
+}
+
+/// A row with direct commands and no model turn says what the record keeps:
+/// the commands, never "0 turns" for a session that did work.
+#[test]
+fn a_row_of_direct_work_counts_its_commands_not_zero_turns() {
+    let row = |turns, commands| {
+        SessionRow::listed(
+            &stored("sess-direct", NOW - 60_000),
+            Facts {
+                title: String::from("select from orders"),
+                turns,
+                commands,
+                ..Default::default()
+            },
+            &finished(),
+            NOW,
+        )
+    };
+    let rows = pane(&Pane::new(vec![row(0, 3)]), 100, 12);
+    assert!(rows[1].contains("3 commands"), "{:?}", rows[1]);
+    assert!(!rows[1].contains("0 turns"), "{:?}", rows[1]);
+
+    let both = pane(&Pane::new(vec![row(2, 1)]), 100, 12);
+    assert!(both[1].contains("2 turns"), "{:?}", both[1]);
+    assert!(both[1].contains("1 command"), "{:?}", both[1]);
+
+    let neither = pane(&Pane::new(vec![row(0, 0)]), 100, 12);
+    assert!(neither[1].contains("0 turns"), "{:?}", neither[1]);
 }

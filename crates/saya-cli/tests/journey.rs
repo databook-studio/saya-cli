@@ -18,6 +18,9 @@ mod support;
 #[path = "journey/resume_tests.rs"]
 mod resume_tests;
 
+#[path = "journey/saved_turns_tests.rs"]
+mod saved_turns_tests;
+
 #[path = "journey/resume_paths_fixture.rs"]
 mod resume_paths_fixture;
 

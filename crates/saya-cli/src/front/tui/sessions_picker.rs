@@ -54,6 +54,7 @@ fn words(record: &RedactedSession) -> RowFacts {
         title: resume_mid::title(record),
         database: record.profile.clone(),
         turns: record.turns.len(),
+        commands: record.direct_commands as usize,
         folder: record
             .workspace_root
             .as_deref()

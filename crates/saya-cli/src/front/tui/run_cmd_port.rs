@@ -308,6 +308,12 @@ impl CmdPort for SessionPort {
         // A direct command is a query or a file write: it takes as long as it
         // takes, so it runs on a blocking task and hands its answer back through
         // the front — never on the loop's thread, which is painting the surface.
+        // The record keeps the count and nothing of the result: it is database
+        // or file content, which a saved session never holds.
+        {
+            let mut state = self.state();
+            state.direct_commands = state.direct_commands.saturating_add(1);
+        }
         let deps = Arc::clone(&self.direct);
         let front = Arc::clone(&self.front);
         tokio::task::spawn_blocking(move || {

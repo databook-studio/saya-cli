@@ -151,6 +151,9 @@ mod run_draw_pick_tests;
 #[cfg(all(test, unix))]
 #[path = "surface_resume_tests.rs"]
 mod surface_resume_tests;
+#[cfg(all(test, unix))]
+#[path = "surface_saved_tests.rs"]
+mod surface_saved_tests;
 #[cfg(test)]
 #[path = "update_pick_tests.rs"]
 mod update_pick_tests;
