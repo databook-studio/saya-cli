@@ -1,4 +1,4 @@
-//! `docs/commands.md` states the slash command table, and the table is the
+//! `docs/reference/slash-commands.md` states the slash command table, and the table is the
 //! catalogue's: a command the page names must be one the surface offers, in
 //! the same words `/help` prints, with the same aliases.
 //!
@@ -62,17 +62,17 @@ fn block(page: &str) -> Option<String> {
 
 #[test]
 fn the_slash_command_table_is_generated_from_the_catalogue() {
-    let page = include_str!("../../../../docs/commands.md");
+    let page = include_str!("../../../../docs/reference/slash-commands.md");
     let expected = render();
     let Some(found) = block(page) else {
         panic!(
-            "docs/commands.md has no generated slash command block: put `{BEGIN}` and `{END}` \
+            "docs/reference/slash-commands.md has no generated slash command block: put `{BEGIN}` and `{END}` \
              around the table. The block must read:\n\n{expected}\n"
         );
     };
     assert_eq!(
         found, expected,
-        "docs/commands.md's slash command table drifted from \
+        "docs/reference/slash-commands.md's slash command table drifted from \
          crates/saya-cli/src/slash/catalog.rs: replace the block between `{BEGIN}` and `{END}` \
          with the table above"
     );
@@ -83,12 +83,12 @@ fn the_slash_command_table_is_generated_from_the_catalogue() {
 /// line endings as the table's rather than as drift.
 #[test]
 fn a_crlf_checkout_states_the_catalogue_table() {
-    let page = include_str!("../../../../docs/commands.md")
+    let page = include_str!("../../../../docs/reference/slash-commands.md")
         .replace("\r\n", "\n")
         .replace('\n', "\r\n");
     let Some(found) = block(&page) else {
         panic!(
-            "docs/commands.md has no generated slash command block: put `{BEGIN}` and `{END}` around the table"
+            "docs/reference/slash-commands.md has no generated slash command block: put `{BEGIN}` and `{END}` around the table"
         );
     };
     assert_eq!(
@@ -112,7 +112,7 @@ fn the_table_offers_every_listed_command_and_no_hidden_one() {
             "`/{hidden}` is hidden from every surface, so the page offers it nowhere"
         );
     }
-    let page = include_str!("../../../../docs/commands.md");
+    let page = include_str!("../../../../docs/reference/slash-commands.md");
     let found = block(page).unwrap_or_default();
     for row in &rows {
         assert!(

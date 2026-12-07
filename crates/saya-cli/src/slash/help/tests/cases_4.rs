@@ -120,7 +120,7 @@ fn mode_is_registered_listed_described_and_honest() {
 /// `/help setup` must describe the shipped behaviour: a finished `/setup`
 /// applies the new configuration immediately, the same way `/reload` does —
 /// the PTY test `first_run_setup_applies_immediately_without_a_restart` pins
-/// that and `docs/commands.md` documents it. Help that says the new
+/// that and `docs/reference/slash-commands.md` documents it. Help that says the new
 /// configuration "applies to your NEXT saya session" is wrong exactly where
 /// most people read it.
 #[test]

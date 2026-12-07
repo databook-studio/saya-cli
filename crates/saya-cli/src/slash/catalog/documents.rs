@@ -3,7 +3,7 @@
 //
 // The page is prose and cannot be checked by the compiler, so
 // `tests/docs_claims/command_table.rs` renders it from this projection and
-// fails when `docs/commands.md` states another table. Nothing here is a
+// fails when `docs/reference/slash-commands.md` states another table. Nothing here is a
 // second catalogue: a row is a borrow of the catalogue's own fields, and a
 // hidden command has no row because the page offers none of it.
 

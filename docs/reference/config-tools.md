@@ -1,0 +1,289 @@
+# Configuration: tools, permissions and helpers
+
+What the model may call, what asks first, and the helper lane. MCP servers are in [mcp.md](../capabilities/mcp.md) and hooks in [hooks.md](../capabilities/hooks.md).
+
+## Model tool allow list
+
+`[tools] allow` is one list that governs every agent surface — the interactive
+session, `saya ask`, `saya run`, and jobs with their helpers:
+
+```toml
+[tools]
+allow = ["read", "grep", "shell"]
+```
+
+The global `--tools name,name,...` flag overrides it. Only the surfaces with a
+tool list read it — `saya`, `saya ask`, `saya run`, and `saya start` — and
+every other subcommand refuses it by name rather than dropping it. Inside a
+session, `/start --tools …` may only narrow the list the session itself
+advertises: naming a tool the session does not have is an error, and omitting the
+flag hands the job the session's list unchanged.
+
+The list narrows what a surface composes, and it can re-advertise a tool the
+lean default withholds; it never grants a tool whose own condition fails.
+`shell` stays hidden under `--approval-mode never` however the list is spelled,
+and a call to a tool that is not advertised is refused as an unknown tool.
+With no setting at all, each surface advertises its own default. A job's
+default is `read`, `write`, `edit`, `glob`, `grep`, `shell` and `checklist`,
+plus `notebook_edit` where the checkout holds a notebook, `submit_plan` in plan
+mode, the background shell readers after a background run, and configured MCP
+tools. `list` and `delete` are composed but withheld by default, and
+`web_fetch`, `web_search` and `helpers` appear only when the request or
+configuration gives evidence for them. Naming a withheld tool in the list
+advertises it again, so `allow = ["list", "delete"]` opts back in. Duplicates
+are de-duplicated and `bash` names `shell`; an empty
+list, a word that names no tool, or a database tool name is a typed error that
+lists the valid names. So is `helpers` on its own: a helper runs the list minus
+`helpers`, so a list of `helpers` alone would hand every helper nothing.
+
+Two spellings from before the tool catalogue was unified are still accepted, for
+one release: `run_command` names `shell`, and `http_fetch` / `http_download`
+both name `web_fetch` — the core has no download tool, so the fetch a download
+granted is what survives. A list that uses one narrows the surface exactly as
+its successor's name does, and `config doctor` reports the note with the word to
+write instead. A grant token spelled the old way keeps working the same way: a
+`command:<program>` grant still pre-answers the `shell` of that program.
+
+Database tools are **not** governed: `schema_discovery`, the bounded SQL family,
+the query fan-out, and the contract tools follow the selected connection and the
+data-sharing setting, not this list. `schema_discovery` needs only a selected
+connection or profile; the other eight also need data sharing on
+(`--allow-data-sharing`, `[ai] allow_data_sharing`, or `/privacy`), and the two
+contract tools need a state store as well — so they stay hidden with a connection
+selected when sharing is off. Naming one is refused with that reason rather than
+silently ignored.
+
+A session advertises the database family — the tools and their section of the
+system prompt — only from the turn whose request shows database work, latched for
+the rest of the session; before that it advertises one tiny `use_database` tool,
+and a request that never touches a database never pays the family's bytes. A list
+that does name one — the refusal above is unchanged, so this is a config the
+resolve accepted — turns the family on from the first turn instead of waiting for
+the request to ask (see `docs/querying-databases.md`).
+
+A job persists the set it started with, so a resume runs exactly what the
+operator approved at start, and a narrowed set is shown in the start proposal.
+A helper runs the job's set minus `helpers`: only the root delegates.
+
+Tools from configured MCP servers *are* governed, in two spellings:
+`mcp__<server>` keeps every tool of that server — including tools it had not
+advertised when the list was written — and `mcp__<server>__<tool>` keeps exactly
+that one. A `mcp__` word that is not one of those two shapes is refused at
+launch by shape. See [MCP servers](../capabilities/mcp.md#loading-mcp-servers-mcp_servers) below.
+
+`[tools]` is protected like `[job]`: an untrusted project config cannot set
+it, and a reverted attempt is reported as `tools`.
+
+## Permissions
+
+`[permissions]` holds the session's consent gates:
+
+```toml
+[permissions]
+allow_bypass = true               # default: false
+allow = ["cargo test", "git diff"]
+deny = ["rm"]
+read_only_commands = false        # default: true
+```
+
+`allow_bypass` decides whether a session may *enter* the `bypass` permission
+mode — it does not enter it. With the key unset (the default), `/mode bypass`,
+the Shift+Tab cycle and `--permission-mode bypass` all refuse, and a resumed
+session whose record says `bypass` degrades to `ask`. With it true, all three
+can reach the mode; entering it is still an explicit act, and the activation
+line prints when it happens. See
+[commands.md](../using/approvals-and-modes.md#switching-the-sessions-consent-mode-mode-shifttab---mode).
+
+The key governs the session's mode switch only. A launch that states the
+posture itself — `--approval-mode bypass` — is this process's own consent and
+is unaffected. A `saya run` never takes bypass whatever this key says.
+
+`allow` and `deny` are command *prefixes*, matched word by word: `cargo test`
+covers `cargo test -p saya-config` and never `cargo testx`. At most 64 rules
+per list, each at most 256 bytes and free of control characters; a refused
+entry is a configuration diagnostic, not a startup failure.
+
+- **`deny`** refuses the command in every mode, `bypass` included, and wins
+  over any allow rule. The refusal names the rule. Deny is a prefix rule, not
+  a sandbox, and it resolves the program a command really runs: it reads
+  through a `command`/`builtin`/`exec` prefix, an `env` with any of its
+  options, a subshell's own parentheses, and a path by its basename
+  (`/bin/rm`, `./rm`); through the launchers that run a later program —
+  `timeout`, `nice`, `nohup`, `stdbuf`, `time`, `xargs` (with their options
+  and the values those carry), and `find`'s `-exec`/`-execdir`/`-ok` — and into
+  a script: a shell's `-c` (`sh`, `bash`, `zsh`, `dash`) and `eval`'s joined
+  arguments, at most three levels deep. Past that bound, where a script cannot
+  be read, or where an interpreter's inline code cannot be read (`python3 -c`,
+  `perl -e`, `awk '…'`, `ruby -e`, `node -e`), a command that names a denied
+  program anywhere is refused rather than run. `\rm` is still a different
+  prefix, and a renamed copy asked under its own name still runs.
+- **`allow`** lets a command take the host lane without asking under `ask`,
+  with or without an operator. It never widens `read-only` or `never`.
+- A compound command (`&&`, `||`, `;`, `|`, `|&`, a single `&` for a
+  background job, a newline or carriage return) is allowed only when *every*
+  segment matches an allow rule; a trailing separator leaves an empty segment
+  that matches nothing. The one exception is a pipe into a pure output filter:
+  `head`, `tail` (not `-f`/`-F`), `wc`, `uniq`, `cut`, `tr`, `sort` (not `-o`),
+  and `grep`/`rg` with one pattern (not `-f`, `-r`, `--pre`, `-z`). A filter
+  takes only the flags listed for it and no file operand, so
+  `cargo test 2>&1 | tail -20` runs under a `cargo test` rule while
+  `| tee x`, `| less`, `| sh` and `| tail -f` still ask.
+- A rule *saved* through "always allow" (below) is guarded: a saved `find`
+  never covers `find -exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint*`
+  or `-fls`, a saved `git config` never covers a write (set, add, unset, edit),
+  and a saved relative-path script (`./scripts/test.sh`) covers it only while it
+  resolves inside the workspace. A rule you state in `allow` is not guarded: it
+  covers exactly what it names, as it always did.
+- Output redirection is not covered by a prefix rule (`git diff > ~/.zshrc`,
+  `cargo test > out.txt`, `&>`, `>>`, `>|`, `2>`), except a redirect to
+  `/dev/null` and an fd duplication such as `2>&1` or `>&2`. Input
+  redirection from a file (`< input.txt`) stays covered.
+- A command containing a command substitution (`$(`, backticks), process
+  substitution, or a heredoc is never auto-allowed: the matcher cannot see
+  what it would run. The same holds for unbalanced quotes. A backslash-newline
+  is a line continuation, not a segment separator.
+- A leading `cd <dir> &&` is stripped only when the directory is inside the
+  workspace (or relative with no `..`); `~`, `$...`, and `-` are not known to
+  be inside it, so the `cd` segment must match a rule itself. A leading
+  `FOO=bar` assignment is stripped for the deny side only: on the allow side
+  it makes the segment match nothing.
+
+#### Saved rules ("always allow")
+
+On a command approval, `p` saves what the call needs as rules for this project,
+in Saya's state folder (never in project files). `/permissions saved` lists
+them and `/permissions forget <prefix>` removes one. The approval shows every
+prefix that will be saved. What is offered:
+
+- A program and its first plain argument (`cargo test`, `npm run`), or the
+  program alone when the first argument is a flag or there is none (`ls -la`
+  saves `ls`, `make` saves `make`, `find` saves `find`). `git` always needs a
+  plain subcommand, since a flag can hide `push`. `cargo +nightly test` saves
+  `cargo +nightly test`.
+- Output plumbing does not stop the offer: a trailing `2>&1`, `>&2`,
+  `>/dev/null` (`NUL` on Windows), and pipes into the output filters above.
+- Compound commands (`&&`, `;`, `||`, and a leading `cd` inside the workspace)
+  save one rule per segment that no rule already allows, at most four commands.
+  If any segment cannot be offered, nothing is offered.
+- Interpreters only in their named forms: `python -m <module>`
+  (`python3`, `python3.12`), `bun test`, `bun run <script>`, `deno test`,
+  `deno task <name>`, `node --test`.
+- A relative script inside the workspace keeps its path (`./gradlew build`,
+  `./scripts/test.sh`).
+- `cp`, `mv`, `ln`, `install`, `tee`, and `git checkout`, `restore`, `config`.
+
+What always asks: any other redirect (`>`, `>>`, `2>`, `<`), a pipe into
+anything but the filters above, substitution, heredocs, shells, bare
+interpreters and inline code (`python x.py`, `node -e`), launchers (`env`,
+`sudo`, `xargs`, `npx`, `timeout`, …), absolute and `..` paths, and the programs
+that delete, overwrite, change ownership or permissions, stop processes, reach
+the network, or rewrite or publish git history (`rm`, `dd`, `chmod`, `kill`,
+`curl`, `scp`, `git push`, `reset`, `clean`, `rebase`, …). A deny rule or the
+read-only SQL safety layer still decides first, and a saved rule is checked
+again when it is loaded: one that the offer would not make today is refused.
+
+`--allow-command <prefix>` and `--deny-command <prefix>` state the same rules
+at launch, repeatably, on `saya start`, `saya run` and the interactive
+session; the flags add to the configuration lists rather than replacing them.
+
+`read_only_commands` — default `true` — is the switch over the built-in
+read-only set. With it on, a `shell` call whose every part only reads runs under
+`ask` and `accept-edits` with no question: `ls`, `cat`, `head`, `tail` (not
+`-f`), `wc`, `file` (not `-C`), `stat`, `du`, `df`, `pwd`, `echo`, `which`,
+`type`, `tree` (not `-o`), `find` (never `-exec`, `-execdir`, `-ok`, `-okdir`,
+`-delete`, `-fprint*`), `grep` (not recursive), `rg` (not `--pre`, `--hidden`,
+`-u`, `--no-ignore*`, `-L`, `-z`), `sort` (not `-o`), `uniq` (one file), `cut`,
+`diff`, and `git` with `status`, `log`, `diff`, `show`, `branch` (no argument,
+`-a`, `-r`, `--list`), `rev-parse`, `ls-files`, `blame`, or `remote -v`. Every
+path such a command names must be relative, stay inside the workspace after
+lexical normalisation, and be one the workspace tools also read — never a
+`.env`, a key or certificate, or a credential directory — the rule the `read`
+tool applies to its own arguments. A pipeline of such commands qualifies, and
+so does a chain of `&&`, `||`, `;` — but only when every part of it qualifies.
+One output redirect to a file, a substitution, a `$`/`~` expansion, an unquoted
+glob, a heredoc, a leading `NAME=value`, a wrapper (`env`, `xargs`, `timeout`,
+`sudo`, …), an interpreter's inline code, a path outside the workspace or on the
+private list, a recursive content read (`grep -r`), or any program outside the
+list keeps the question, and so does any `git` spelling that pages, execs, or
+writes (`-c`, `--exec-path`, `--ext-diff`, `--output`) or whose repository
+configuration names a program of its own (`core.fsmonitor`, `core.pager`,
+`diff.external`, `*.textconv`, `filter.*.process`, `core.sshCommand`, an
+`include`), since the model's own tools can write `.git/config`. The deny list
+is unchanged by it — a denied program in the set is still refused — and
+`bypass`, `read-only` and `never` read exactly as before. Set it to `false` to
+answer every call yourself; the key can withhold the set, never state one.
+
+A change inside the repository's git directory is always yours to approve. A
+model `write`, `edit` or `delete` call whose target resolves inside `.git/` — or
+inside the gitdir a `.git` pointer file names, as in a linked worktree — is put
+to the operator under its own question in every mode but `bypass`; a
+session-wide yes records no grant, so the next such write asks again.
+`read-only` and `never` refuse it as they refuse every write. A `shell` command
+whose argument or redirect target names the git directory is put to the operator
+under `ask` and `accept-edits` even when an allow rule or a remembered answer
+would otherwise pre-answer it; the read-only set above is unchanged, since a
+read cannot change the git directory. The git configuration and hooks decide
+what the user's next `git` command runs, so no rule, grant or mode short of
+`bypass` pre-answers a change to them.
+
+`[permissions]` is protected whole, like `[tools]`: a project's
+`.saya/config.toml` cannot set it, and an attempt is reverted and reported as
+`permissions`. A repository must not be able to hand itself the one consent
+that answers every per-call question — nor state the rules that pre-answer a
+command.
+
+The key is read once, when the session starts, and carried on the session for
+its whole life: `/reload` reports a changed value as taking effect in a new
+session.
+
+## Helper agents
+
+`[agents]` states the helper lane a job may open: the two bounds its
+scheduler runs under, and the helper types its `helpers` tool advertises, keyed
+by the `subagent_type` a call sends.
+
+```toml
+[agents]
+max_children = 3                     # helper children running at once
+max_concurrent_model_requests = 4    # model requests in flight at once
+
+[agents.reviewer]
+role = "analyst"        # read-only; the default for a new type
+
+[agents.builder]
+role = "implementer"    # may write, inside the job's own ceiling
+allow_write = false     # ...unless this narrows it back to read-only
+model = "fast-model"    # ...and its helpers ask for this model
+```
+
+`max_children` (default `3`, `1..=3`) is how many helper children one job may
+have running at once. `max_concurrent_model_requests` (default `4`, `2..=4`) is
+how many model requests the job may have in flight at once, root and helpers
+together, so it must admit at least the two a coordinator needs. Both are whole
+numbers; anything outside its range is a typed resolve error naming the key.
+`--agents-max-children` and `--agents-max-concurrent-model-requests` override
+them for one invocation. The two names are reserved: a key in `[agents]` that is
+not one of them is a helper type, and one of them written as a table is refused
+rather than read as a type.
+
+The two built-in types are `explore` (read-only) and `general` (implements one
+piece); a config that declares no entry has exactly those. A declared entry may
+only narrow a type that already exists: a new type starts read-only, and
+`role = "implementer"` is what lets one write. A widening entry — `explore` as
+an implementer, or `allow_write = true` on an analyst — is a typed resolve
+error, not a silent no-op. A type is a shape, never a grant: each helper's
+authority is still narrowed from the job's own scope, so a configured
+implementer writes only where the job already could.
+
+`model` gives a type's helpers a model of their own: they ask the job's own
+endpoint for it, and without it they send exactly the model the job itself
+sends. It selects what answers and never where the request goes — the provider,
+base URL and credential stay the job's, so an entry cannot point a helper at
+another provider — and it is bounded like `ai.model`. The name need not be one
+of the built-in table's: a gateway serving a name of its own is served the same
+way the root is. It never changes a helper's authority.
+
+`[agents]` is protected: an untrusted project config can neither set either
+bound nor add or retarget a type, and a reverted attempt is reported as
+`agents`. It is a top-level table rather than a `[job]` key because a helper
+type is not coding-only — the same shape a session or a run would advertise.

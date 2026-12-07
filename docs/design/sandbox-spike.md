@@ -5,7 +5,7 @@
   implementation slice amends/creates the ADR from this note.
 - **Date:** 2026-09-11
 - **Deliverables:** this note, the probe
-  ([`crates/saya-harness/tests/sandbox_probe.rs`](../crates/saya-harness/tests/sandbox_probe.rs)),
+  ([`crates/saya-harness/tests/sandbox_probe.rs`](../../crates/saya-harness/tests/sandbox_probe.rs)),
   and two profile drafts:
   [`sandbox-profile-macos.sb.draft`](sandbox-profile-macos.sb.draft),
   [`sandbox-profile-linux.md.draft`](sandbox-profile-linux.md.draft).

@@ -50,7 +50,7 @@ impl ClaimPayload {
     /// The same variant with its user-derived free text emptied — the payload a
     /// forgotten fact's row is reduced to when `forget` erases its content.
     ///
-    /// The deletion promise (`docs/memory.md` §Deletion) is that a forgotten fact's
+    /// The deletion promise (`docs/capabilities/memory.md` §Deletion) is that a forgotten fact's
     /// payload is cleared while the row stays. The secret-bearing channels on a
     /// payload are the free-text fields — `text`, `description`, `alias` — where a
     /// user or the model could paste a credential or a query. Emptying them removes

@@ -44,7 +44,7 @@ fn start_shows_the_one_global_tools_help() {
 /// A headless driver — `--non-interactive`, or no terminal — defaults to
 /// `never`, which advertises no `shell`. The one-line `--help` keeps that
 /// fact; the full explanation, including the bypass way out, is in
-/// `docs/commands.md`.
+/// `docs/reference/slash-commands.md`.
 #[test]
 fn start_help_states_the_headless_approval_default() {
     let help = Cli::command()

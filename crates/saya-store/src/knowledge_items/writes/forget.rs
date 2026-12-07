@@ -11,7 +11,7 @@ use saya_types::KnowledgeState;
 use super::cleanup::cleanup_files;
 
 /// The serialised binding a forgotten row is reduced to: `SchemaBinding::Table`,
-/// which names no column. The deletion promise (`docs/memory.md` §Deletion) is
+/// which names no column. The deletion promise (`docs/capabilities/memory.md` §Deletion) is
 /// that a forgotten fact's referenced columns are cleared, and a binding that
 /// depends only on the table existing carries no column dependency. It is valid
 /// `SchemaBinding` JSON, so a read that decodes a dismissed row's binding does

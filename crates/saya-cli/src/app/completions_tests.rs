@@ -41,13 +41,13 @@ fn every_shell_script_names_the_visible_subcommands() {
 fn the_docs_give_an_install_line_for_each_shell() {
     let docs = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/commands.md"
+        "/../../docs/reference/cli-setup.md"
     ))
-    .expect("docs/commands.md reads");
+    .expect("docs/reference/cli-setup.md reads");
     for (_, label) in SHELLS {
         assert!(
             docs.contains(&format!("saya completions --shell {label}")),
-            "docs/commands.md installs {label} completions"
+            "docs/reference/cli-setup.md installs {label} completions"
         );
     }
 }
