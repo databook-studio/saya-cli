@@ -6,6 +6,7 @@
 //! surfaces cannot disagree about what exists, what was deleted, or what
 //! was deliberately kept.
 
+pub(crate) mod export;
 pub(crate) mod folder;
 mod operations;
 pub(crate) mod render;

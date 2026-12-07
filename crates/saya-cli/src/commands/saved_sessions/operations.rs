@@ -164,7 +164,7 @@ fn remove_linked_job(jobs_root: &Path, linked: &run_link::LinkedRun) -> Option<D
 
 /// The store's own id rule (the same shape `session_paths` guards):
 /// filename-safe relative names only.
-fn is_path_safe(id: &str) -> bool {
+pub(super) fn is_path_safe(id: &str) -> bool {
     !(id.is_empty() || id.contains('/') || id.contains('\\') || id == "." || id == "..")
 }
 

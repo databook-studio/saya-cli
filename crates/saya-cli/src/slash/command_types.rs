@@ -63,6 +63,10 @@ pub enum SlashCommand {
     /// The loops pass the session's own id as the current one, so the
     /// session can never delete itself; the form never prompts.
     SessionsDelete(String),
+    /// `/sessions export [<path>] [--overwrite]` — the current session written
+    /// as a redacted Markdown transcript through the same shared operation the
+    /// headless `saya sessions export` runs.
+    SessionsExport(SessionsExportRequest),
     /// `/preferences …` — a project-preference command, already translated
     /// to the same `PreferencesCommand` the headless `saya preferences`
     /// parser produces. Both loops hand it to the shared `run_in_session`

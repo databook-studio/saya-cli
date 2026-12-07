@@ -113,7 +113,7 @@ fn sessions_unknown_subcommand_is_refused() {
     assert!(
         error
             .0
-            .contains("unknown /sessions subcommand: nope (usage: /sessions, /sessions list, /sessions delete <id>)"),
+            .contains("unknown /sessions subcommand: nope (usage: /sessions, /sessions list, /sessions delete <id>, /sessions export [<path>] [--overwrite])"),
         "the unknown-subcommand error names every form: {error}"
     );
 }

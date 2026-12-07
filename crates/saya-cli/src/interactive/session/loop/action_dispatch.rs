@@ -47,6 +47,9 @@ fn finish_action(
     if let SessionAction::SessionsDelete(id) = action {
         return handle_sessions_delete(id, ctx);
     }
+    if let SessionAction::SessionsExport(request) = action {
+        return handle_sessions_export(request, ctx);
+    }
     if let SessionAction::Preferences(command) = action {
         return handle_preferences(command, ctx);
     }

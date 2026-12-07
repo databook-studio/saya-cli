@@ -200,6 +200,9 @@ pub(crate) enum ReadOp {
     SessionsList,
     /// `/sessions delete <id>` — the shared delete.
     SessionsDelete(String),
+    /// `/sessions export [<path>] [--overwrite]` — the current session as a
+    /// redacted Markdown file.
+    SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the worktree's project preferences.
     Preferences(PreferencesCommand),
     /// `/contracts <verb>` — the knowledge store: the one operation the

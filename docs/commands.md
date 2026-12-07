@@ -265,7 +265,7 @@ is not in this table.
 | `/rewind` | `[<id>]` | List the run's checkpoints, newest first, or restore the one you name | — |
 | `/compact` | `[--new-session]` | Summarise older turns to shrink working memory; --new-session continues in a smaller successor | `/rotate` |
 | `/notes` | `[set <text>\|clear]` | Your notes on this session's saved summary: show, set, clear; separate from /preferences and /remember | — |
-| `/sessions` | `[list\|delete <id>]` | Browse saved sessions: list or delete; bare opens the picker, and choosing a row resumes it | `/history` |
+| `/sessions` | `[list\|delete <id>\|export [path]]` | Browse saved sessions: list, delete or export one; bare opens the picker, and choosing a row resumes it | `/history` |
 | `/preferences` | `[list\|add <text>\|edit <id> <text>\|forget <id>\|forget-all]` | Explicit per-worktree guidance you confirmed: list, add, edit, forget; never permissions; separate from /remember | — |
 | `/resume` | `[<id>]` | Resume a saved session by id, in a running session too; bare opens the picker (the recent ids on the line REPL) | — |
 | `/setup` | — | Run the guided setup (full-screen terminal only) | — |
@@ -912,15 +912,35 @@ preferences and typed database knowledge are stored separately and were not
 deleted."** Deleting an id that has no saved session says so and creates
 nothing.
 
+`saya sessions export <id> [--output <path>] [--overwrite]` writes one saved
+session as a Markdown transcript, to keep or hand over. The header names the
+session id, its folder (shown as `~/…`), when it started and was last updated,
+the provider and model names, and the connection names — never a connection
+string, host, user name or key. Each settled turn then shows your message, the
+assistant's answer, and each tool step as one line (the step's own words, the
+tool name, and its outcome). Database result rows are never part of a saved
+session, so they are never in the file, and tool arguments are not saved
+either. Direct commands you ran yourself are counted, not replayed
+(`3 direct commands not replayed.`). Every string passes through the same
+redaction saved sessions use, plus key-shaped tokens, bearer values and your
+home directory. The file is `./saya-session-<id>.md` unless `--output` names
+another path, is created readable by you alone on Unix, and is never written
+over an existing file unless you pass `--overwrite`. An export holds at most
+500 turns and 2 MiB; past either limit it ends with a `Transcript cut at turn
+N of M` footer saying where and why.
+
 Exit codes follow the global scheme: `0` on success; `2` for every refusal
 or failure — unknown or invalid id, live session, the current session, an
-incomplete cleanup, or a store error.
+incomplete cleanup, an export that would overwrite an existing file, or a
+store error.
 
 In an interactive session the same operations are slash commands with the
 same behaviour: `/sessions list` prints the same listing (rows, pending
 deletions, storage root) and `/sessions delete <id>` performs the same
 delete — it never prompts, refuses the current session and any live session
-with the same words, and reports pending cleanup the same way. Bare
+with the same words, and reports pending cleanup the same way. `/sessions
+export [<path>] [--overwrite]` writes the session you are in through the same
+export, to the same file `saya sessions export` would write. Bare
 `/sessions` keeps its per-surface meaning: the text history list in the
 headless REPL, and the session picker in the TUI.
 
