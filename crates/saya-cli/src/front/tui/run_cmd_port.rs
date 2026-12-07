@@ -247,6 +247,7 @@ impl CmdPort for SessionPort {
     }
 
     fn steer(&self, message: String) {
+        self.front.note_steer(&message);
         self.line.steer(&message);
     }
 

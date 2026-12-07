@@ -170,6 +170,9 @@ mod surface_resume_tests;
 #[path = "surface_saved_tests.rs"]
 mod surface_saved_tests;
 #[cfg(all(test, unix))]
+#[path = "surface_steer_record_tests.rs"]
+mod surface_steer_record_tests;
+#[cfg(all(test, unix))]
 #[path = "surface_steer_tests.rs"]
 mod surface_steer_tests;
 #[cfg(test)]

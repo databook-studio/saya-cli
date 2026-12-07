@@ -20,12 +20,20 @@ use crate::answering_receipts::{AnsweringReceipts, add_usage};
 use crate::chat::ChatOutcome;
 use crate::interactive::SessionUsage;
 
+/// The most undelivered steers held at once; the surface allows far fewer.
+const WAITING_MAX: usize = 16;
+
 /// One turn's stream, read as the session's bookkeeping before it is rendered.
 #[derive(Default)]
 pub(crate) struct TurnStream {
     usage: TurnUsage,
     /// The answer the turn said, as the reader saw it streamed.
     said: Mutex<String>,
+    /// Steered messages sent into the turn that the loop has not reported
+    /// delivered, oldest first.
+    waiting: Mutex<std::collections::VecDeque<String>>,
+    /// The ones it has, each with where in the answer it arrived.
+    delivered: Mutex<Vec<saya_store::RedactedSteer>>,
     /// Whether the turn asked the operator a question: the turn that follows is
     /// that question's answer, so it is the same question and not the next one.
     asked: AtomicBool,
@@ -36,6 +44,10 @@ impl TurnStream {
         self.usage.record(event);
         match event {
             AgentEvent::AssistantText { text } => self.said().push_str(text),
+            // Steered words reached the model: the answer so far is closed — the
+            // text after it is the model's answer to them, a paragraph of its
+            // own — and each steer is kept where it arrived.
+            AgentEvent::Steered { count } => self.deliver(*count),
             // A question the turn put to the reader: the next line is its
             // answer, and the question the turn was asked is still open.
             AgentEvent::ClarificationNeeded { .. } => self.asked.store(true, Ordering::SeqCst),
@@ -43,6 +55,35 @@ impl TurnStream {
             // so the turn's words are rolled back with it.
             AgentEvent::TurnReset => self.said().clear(),
             _ => {}
+        }
+    }
+
+    /// A message the operator steered into the turn: it waits here until the
+    /// loop reports it delivered, so the record states what reached the model.
+    pub(crate) fn note_steer(&self, text: &str) {
+        let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        if waiting.len() < WAITING_MAX {
+            waiting.push_back(text.to_owned());
+        }
+    }
+
+    fn deliver(&self, count: u32) {
+        let mut said = self.said();
+        let kept = said.trim_end().len();
+        said.truncate(kept);
+        if kept > 0 {
+            said.push_str("\n\n");
+        }
+        let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut delivered = self
+            .delivered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for _ in 0..count {
+            let Some(text) = waiting.pop_front() else {
+                break;
+            };
+            delivered.push(saya_store::RedactedSteer { text, after: kept });
         }
     }
 
@@ -54,9 +95,19 @@ impl TurnStream {
 
     /// What the turn said and spent, taken once at its settlement.
     pub(crate) fn take(&self) -> TurnRecord {
+        self.waiting
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
         TurnRecord {
             totals: self.usage.take(),
             answer: std::mem::take(&mut *self.said()),
+            steers: std::mem::take(
+                &mut *self
+                    .delivered
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner),
+            ),
         }
     }
 
@@ -140,6 +191,9 @@ pub(crate) struct SettledTurn {
 pub(crate) struct TurnRecord {
     pub(crate) totals: TurnTotals,
     pub(crate) answer: String,
+    /// The messages steered into the turn that the loop delivered, each with
+    /// where in `answer` it arrived.
+    pub(crate) steers: Vec<saya_store::RedactedSteer>,
 }
 
 /// One turn's totals, each absent when the provider reported nothing.

@@ -130,6 +130,18 @@ impl Transcript {
             .collect()
     }
 
+    /// Keeps the messages steered into the turn just settled on that turn, where
+    /// the saved record and the export read them. A turn with none is left as
+    /// it is.
+    pub(crate) fn attach_steers(&mut self, steers: Vec<saya_store::RedactedSteer>) {
+        if steers.is_empty() {
+            return;
+        }
+        if let Some(turn) = self.record.turns.last_mut() {
+            turn.steers = steers;
+        }
+    }
+
     /// Records one turn, and reports whether it was recorded: only a turn that
     /// settled answered is. A turn the operator cancelled, a guard paused, a
     /// budget stopped or a failure ended left no answer a person read, so the

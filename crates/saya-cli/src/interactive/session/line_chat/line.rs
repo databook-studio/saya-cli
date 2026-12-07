@@ -188,7 +188,7 @@ impl Line {
         outcome: &ChatOutcome,
         output: Option<saya_agent::AgentOutput>,
         prompt: &str,
-        answer: &str,
+        record: &crate::front::TurnRecord,
     ) -> Said {
         let Some(next) = self.next() else {
             return Said::Nothing;
@@ -196,7 +196,7 @@ impl Line {
         let turn = Turn {
             outcome,
             prompt,
-            answer,
+            answer: &record.answer,
             output,
         };
         let bounded = boundary::after_turn(
@@ -208,6 +208,11 @@ impl Line {
             || next.compose(),
         )
         .await;
+        // The turn settled answered: what was steered into it is part of the
+        // turn the record now holds, on the transcript the boundary kept.
+        if matches!(outcome, ChatOutcome::Answered) {
+            self.transcript.attach_steers(record.steers.clone());
+        }
         self.take(bounded).await
     }
 
