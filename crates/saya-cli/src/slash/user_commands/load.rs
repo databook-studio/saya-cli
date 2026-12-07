@@ -51,7 +51,8 @@ impl UserCommands {
             ));
             return;
         }
-        if catalog::is_command(name) {
+        let overridable = OVERRIDABLE_BUILTINS.contains(&name);
+        if catalog::is_command(name) && !overridable {
             self.notice(format!(
                 "refused {}: /{name} is a built-in command, which a command file \
                  cannot replace",
@@ -76,6 +77,12 @@ impl UserCommands {
                 ));
                 return;
             }
+        } else if overridable {
+            // Not seeded, but still a default: said once, like the seeded ones.
+            self.notice(format!(
+                "{}: /{name} replaces the built-in command",
+                path.display()
+            ));
         }
         if self.entries.len() >= MAX_COMMAND_FILES {
             self.notice(format!(

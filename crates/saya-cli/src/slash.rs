@@ -13,6 +13,7 @@ mod job;
 mod job_request;
 pub(crate) mod param_redact;
 pub(crate) mod registry;
+pub(crate) mod review;
 pub(crate) mod user_commands;
 
 // The contract slash request (the one operation plus the note a deprecated

@@ -56,6 +56,7 @@ Query & data
   /columns [name,name,… | all] — Choose which columns wide result tables show
 
 Session
+  /review [guidance] — Review the working diff read-only: findings ranked by severity with file:line
   /continue [<id> <agent>] — Continue the turn that paused: it sends the message Continue. The <id> <agent> spelling is the job control /job continue for this release
   /init [guidance] — Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals
   /diff [session|turn] — What this session changed, net per file; /diff turn is the last turn's pane

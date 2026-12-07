@@ -10,6 +10,17 @@ fn command_help_session(name: &str) -> Option<&'static str> {
              after /init are added to the prompt as extra guidance. Refused when the session \
              has no workspace. Example: /init   or   /init focus on the test commands",
         ),
+        "review" => Some(
+            "review [guidance] — review the working diff without changing anything. It starts \
+             an ordinary model turn with a short built-in prompt: the model runs git diff, git \
+             diff --staged and lists the untracked files with its normal tools, then reports \
+             findings ranked by severity with file:line, covering correctness, security, tests \
+             and the repository's own conventions (AGENTS.md if present). The turn runs read-only \
+             like plan mode, so no file is edited; your mode is back as it was when the turn \
+             ends, however it ends. Words after /review are added as extra guidance. Refused \
+             when the session is not in a git workspace. Example: /review   or   /review focus \
+             on error handling",
+        ),
         "clear" => Some("clear — clear the conversation and context. Example: /clear"),
         "compact" => Some(
             "compact [--new-session] — summarise the older turns into a short summary the model \

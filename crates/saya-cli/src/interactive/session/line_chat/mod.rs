@@ -97,6 +97,10 @@ mod prepared_close_tests;
 #[path = "restate_tests.rs"]
 mod restate_tests;
 
+#[cfg(all(test, unix))]
+#[path = "review_restore_tests.rs"]
+mod review_restore_tests;
+
 #[cfg(test)]
 #[path = "open_tests.rs"]
 mod open_tests;
@@ -167,6 +171,13 @@ impl LineChat {
     pub(crate) fn send(&self, message: String) -> Result<Option<Sent>, String> {
         let mut line = self.lock();
         self.runtime.block_on(line.send(message))
+    }
+
+    /// `/review`: one turn like [`send`](Self::send), held read-only until it
+    /// settles, however it settles.
+    pub(crate) fn send_review(&self, message: String) -> Result<Option<Sent>, String> {
+        let mut line = self.lock();
+        self.runtime.block_on(line.send_review(message))
     }
 
     /// `!command`: one command the user typed, run in the run's own shell. The

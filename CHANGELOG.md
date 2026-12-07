@@ -40,6 +40,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   capped at 500 turns and 2 MiB with a footer when cut. It is written privately
   to `./saya-session-<id>.md` (or `--output`) and never over an existing file
   without `--overwrite`.
+- **`/review` reviews your working changes, read-only.** The model runs `git
+  diff`, `git diff --staged` and lists untracked files with its normal tools, then
+  reports findings ranked by severity with `file:line`, covering correctness,
+  security, tests and your repository's own conventions. Words after `/review`
+  are added as guidance. The turn runs read-only like `plan` mode and your mode
+  is back as it was when it ends, however it ends. The prompt is sent only when
+  you type `/review`, and a session outside a git workspace refuses in one line.
 
 ### Fixed
 

@@ -283,6 +283,7 @@ is not in this table.
 | `/tasks` | `[clear]` | Show the session's task list, or clear it with /tasks clear | — |
 | `/diff` | `[session\|turn]` | What this session changed, net per file; /diff turn is the last turn's pane | — |
 | `/init` | `[guidance]` | Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals | — |
+| `/review` | `[guidance]` | Review the working diff read-only: findings ranked by severity with file:line | — |
 | `/help` | `[command]` | Show help for slash commands | — |
 | `/exit` | — | Exit the REPL | `/quit` |
 
@@ -1076,6 +1077,31 @@ concise `AGENTS.md` at the workspace root.
 - A session with no bound workspace refuses in one line, because there is no
   root to write to. The full-screen terminal and the piped session behave the
   same way.
+
+## Reviewing your changes: `/review`
+
+`/review` asks the model to review the working changes in the current git
+workspace without touching them. It starts an ordinary model turn with a short
+built-in prompt: the model runs `git diff` and `git diff --staged` and lists the
+untracked files with its normal tools, reads the changed files where the diff
+is not enough, and reports findings ranked by severity, each with `file:line`,
+covering correctness, security, tests and the repository's own conventions
+(`AGENTS.md`, when present).
+
+- `/review <words>` adds your words to the prompt as extra guidance, for example
+  `/review focus on error handling`.
+- The turn is read-only, the posture `plan` states: nothing is edited or
+  written. When it ends — answered, failed or stopped — your mode is exactly what
+  it was; a mode you switch to during the review is kept.
+- The prompt is sent only when you type `/review`; no other request carries it,
+  and it adds no tool.
+- A session with no bound workspace, or one whose folder is not a git checkout,
+  refuses in one line. A run whose approval is fixed for its lifetime cannot be
+  narrowed for the turn and refuses too. The full-screen terminal and the piped
+  session behave the same way.
+- A `review.md` in a `commands/` directory (below) replaces the built-in, as
+  `commit.md` and `pr.md` do: your file's body is sent instead, `/help review`
+  says which one is in force, and the replacement is noted at startup.
 
 ## Your own slash commands: `commands/*.md`
 

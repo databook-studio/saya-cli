@@ -60,6 +60,9 @@ pub(crate) enum Asked {
     /// turn. The port sends it through the chat session's own path, behind the
     /// same ceiling check a typed line meets; the approvals are the turn's.
     Send(String),
+    /// `/review` — the built-in review prompt as an ordinary turn, run under
+    /// the read-only posture for that turn alone.
+    Review(String),
     /// A context change the chat layer's rollover performs, and what the
     /// session's own command layer said about it.
     Roll {
@@ -105,6 +108,14 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         OpResult::Session(SessionOp::Init(extra)) => {
             match crate::slash::init::request(deps.root.as_deref(), &extra) {
                 Ok(prompt) => Asked::Send(prompt),
+                Err(refusal) => Asked::Error(refusal),
+            }
+        }
+        // `/review` states a turn too, to be run read-only: the prompt, or the
+        // refusal for a session with no git workspace.
+        OpResult::Session(SessionOp::Review(extra)) => {
+            match crate::slash::review::request(deps.root.as_deref(), &extra) {
+                Ok(prompt) => Asked::Review(prompt),
                 Err(refusal) => Asked::Error(refusal),
             }
         }

@@ -145,6 +145,9 @@ mod ops_catalog_tests;
 #[path = "ops_init_tests.rs"]
 mod ops_init_tests;
 #[cfg(test)]
+#[path = "ops_review_tests.rs"]
+mod ops_review_tests;
+#[cfg(test)]
 #[path = "ops_tests.rs"]
 mod ops_tests;
 #[cfg(test)]

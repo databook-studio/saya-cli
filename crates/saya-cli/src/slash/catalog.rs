@@ -306,6 +306,8 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/recovery [on|off|list|diff <id>|restore <id>]", 50))),
     cmd("init", Session, BOTH, "Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals",
         Some(("/init [guidance]", 9))),
+    cmd("review", Session, BOTH, "Review the working diff read-only: findings ranked by severity with file:line",
+        Some(("/review [guidance]", 7))),
     cmd("help", Session, BOTH, "Show help for slash commands",
         Some(("/help [command]", 42))),
     aliased("exit", Session, BOTH, "Exit the REPL",

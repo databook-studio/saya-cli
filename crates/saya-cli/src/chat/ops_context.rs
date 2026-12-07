@@ -158,6 +158,10 @@ pub(crate) enum SessionOp {
     /// as an ordinary turn by the adapter that owns the session
     /// (`slash::init::request` states the prompt or the refusal).
     Init(String),
+    /// `/review [<guidance>]`: the built-in review prompt, sent as a turn by
+    /// the adapter that owns the session, under the read-only posture for that
+    /// turn (`slash::review::request` states the prompt or the refusal).
+    Review(String),
     /// `/exit`, `/quit`.
     Exit,
 }
