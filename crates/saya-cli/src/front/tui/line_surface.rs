@@ -87,6 +87,8 @@ enum Op {
     /// is rolled into a successor composed from them, seeded with the
     /// conversation so far.
     Restate(PromptOverrides),
+    /// `!command`: the operator's own command; no turn starts.
+    Bang(String),
     /// `/resume <id>` and the picker's `↵`: the record this ask names is opened
     /// in place of the session's own, and the run that record states becomes the
     /// one the surface drives.
@@ -227,6 +229,11 @@ impl SurfaceLine {
         self.hand(Op::Restate(overrides));
     }
 
+    /// `!command`, on the line's thread, in the order it was typed.
+    pub(crate) fn bang(&self, command: String) {
+        self.hand(Op::Bang(command));
+    }
+
     /// `/resume`: the record this ask names, opened in place of the session's
     /// own. The operation is the line's, so it waits for a turn in flight rather
     /// than swapping the run under one.
@@ -330,6 +337,7 @@ async fn drive(line: Line, front: &Forward, worker: Worker) {
                 let said = line.restate(overrides).await;
                 settle(front, said);
             }
+            Op::Bang(command) => super::direct_shell::run(&mut line, front, &command).await,
             Op::Resume(ask) => {
                 line = super::line_resume::resume(line, front, ask).await;
             }

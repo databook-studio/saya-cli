@@ -1,0 +1,11 @@
+---
+source: crates/saya-cli/src/front/tui/view/transcript_bang_tests.rs
+expression: "rows_in(&turn_of(&ran), &facts(true), 100, 40).join(\"\\n\")"
+---
+  │ ❯ !git status
+
+  ✓ 1 step · 1 command · 14s                                                        Ctrl+O compact
+    ✓ Run git status
+      exit 0
+      On branch main
+      nothing to commit, working tree clean

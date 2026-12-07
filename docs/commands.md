@@ -299,6 +299,7 @@ where editing is the reader's `Up`/`Down` recall and no key below applies.
 | --- | --- |
 | `Enter` | Send the line; with a turn running, queue it behind that turn |
 | `Alt+Enter` | Break the line inside the message |
+| `!` first on the line (spaces before it are fine) | Run the rest as a command yourself — `!git status` — and show its output in the transcript; see [Running a command yourself](#running-a-command-yourself-command). `!` alone says how it works; `\!` sends a message that starts with `!` |
 | `Backspace` | Delete the last character |
 | `↑`, `↓` | Recall the previous or next line from the input history; `↓` past the newest brings the draft back |
 | `Ctrl+R` | Search the input history: type to narrow, `Ctrl+R` again steps one match older, `Enter` takes it, `Esc` closes the search |
@@ -1807,6 +1808,45 @@ Under `never` the root has no `shell` tool.
 A command is capped at 65536 bytes (64 KiB). The timeout defaults to 120 s and
 never exceeds 600 s; stdout and stderr are each capped at 64 KiB and redacted; a
 timeout or a cancel kills the command and every process it started.
+
+### Running a command yourself: `!command`
+
+A line that starts with `!` is a command you run, not a message to the model:
+`!git status`, `!cargo test -p saya-cli`. It works in the full-screen session
+and in the line REPL (`--plain`, or piped input), and it runs in the session's
+working folder through the same `shell` the model uses, under the same policy:
+
+- **Deny rules still win.** A program matched by a `[permissions]` `deny` rule (or
+  `--deny-command`) is refused with the rule's own words, whoever typed it, and
+  never spawns. Typing a command does not widen anything else either:
+  `read-only` serves it from the sandbox, `never` runs no shell, and a session
+  with no shell (no working folder, or a host that proves no sandbox where the
+  session has no host lane) says so.
+- **Under `ask`, typing it is your approval** for that one command: the host
+  runs it without the prompt a model call would get. `accept-edits` and
+  `bypass` run it the same way. Nothing is remembered for a later command.
+- **`plan` refuses**, in the words of the `/run` refusal: this session is in
+  Plan mode, switch to Build with `/mode build`.
+- **No `!` inside a running turn.** A line typed while a turn runs is queued like
+  any message and runs, as a command, when the turn ends.
+
+The command is shown as a command block, the same step a model `shell` call
+draws: the command, how it ended (`exit 0`, or `failed: exit 2`, `failed: timed
+out`), and its output. The command runs under the shell's own limits (a 120 s
+default timeout, 600 s at most; a longer command moves to the background); what
+is shown and noted is redacted with the shared redactor and cut to 40 lines and
+4 KiB, head and tail around a cut marker.
+
+The command and that output are added to the conversation: the **next message you
+send** carries them ahead of it as a labelled block marked as data, so the model
+can read what you ran. No turn starts by itself, and a session that never uses
+`!` sends exactly what it sent before. At most 8 commands wait for a message
+(the oldest is dropped), each note is at most 5 KiB, and `/clear` forgets them.
+A resumed session does not replay them.
+
+`!` alone prints a one-line hint. To send a message that begins with `!`, escape
+it: `\!important: read this` sends `!important: read this`. In `saya -p` and
+`--turn-file` `!` is not special: the line goes to the model as typed.
 
 ## Switching the session's consent mode: `/mode`, Shift+Tab, `--mode`
 

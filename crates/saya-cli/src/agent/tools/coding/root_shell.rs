@@ -193,10 +193,20 @@ impl RootShell {
         name: &str,
         arguments: &serde_json::Value,
     ) -> Result<serde_json::Value, ToolError> {
-        let tool = self.resolve().await.ok_or_else(|| {
+        self.prepared().await?.call(name, arguments).await
+    }
+
+    /// Runs one command the user typed (`!git status`) through the same shell
+    /// and policy as a model call, with the typing as the consent.
+    pub(crate) async fn user_call(&self, command: &str) -> Result<serde_json::Value, ToolError> {
+        self.prepared().await?.user_call(command).await
+    }
+
+    /// The composed tool, or the refusal a host that could not compose one gives.
+    async fn prepared(&self) -> Result<&ShellTool, ToolError> {
+        self.resolve().await.ok_or_else(|| {
             ToolError::Runner("the shell could not be prepared on this host".to_owned())
-        })?;
-        tool.call(name, arguments).await
+        })
     }
 
     /// The background runs that ended since the loop last asked. A composition

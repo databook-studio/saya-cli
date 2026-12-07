@@ -108,10 +108,22 @@ fn run_plain_loop(ctx: &mut TurnContext) -> Result<(), Box<dyn std::error::Error
 fn handle_line(line: &str, ctx: &mut TurnContext) -> Result<bool, Box<dyn std::error::Error>> {
     // Piped stdin reads line by line: trim the line ending here, keep the
     // blank-line skip in the shared entry below so both paths share it.
-    Ok(matches!(
-        handle_line_verbatim(line.trim_end(), ctx)?,
-        TurnOutcome::Exit
-    ))
+    let line = line.trim_end();
+    // `!command` is the user's own command, and `!` alone a hint. Only this
+    // interactive loop reads it: `-p` and `--turn-file` enter below and send a
+    // `!` line to the model as it is typed.
+    let outcome = match crate::chat::bang::parse(line) {
+        Some(crate::chat::bang::Bang::Run(command)) => handle_bang(&command, ctx)?,
+        Some(crate::chat::bang::Bang::Hint) => say_and_persist(
+            SessionAction::Message(crate::chat::bang::HINT.to_owned()),
+            TurnOutcome::Completed,
+            ctx,
+        )?,
+        // `\!text` is a message that starts with `!`.
+        Some(crate::chat::bang::Bang::Literal(text)) => handle_line_verbatim(&text, ctx)?,
+        None => handle_line_verbatim(line, ctx)?,
+    };
+    Ok(matches!(outcome, TurnOutcome::Exit))
 }
 
 /// The one save every headless turn ends with. A save refused at the 4 MiB

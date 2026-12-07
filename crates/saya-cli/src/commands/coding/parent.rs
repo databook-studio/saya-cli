@@ -207,6 +207,8 @@ mod parent_run;
 mod parent_setup;
 #[path = "parent_turn.rs"]
 mod parent_turn;
+#[path = "user_shell.rs"]
+mod user_shell;
 pub(super) use parent_run::RootRun;
 #[path = "parent_turn_limits.rs"]
 mod parent_turn_limits;

@@ -22,7 +22,7 @@ const MARKER_ROOM: usize = 64;
 
 /// The text a result printed: a command's stdout, then its stderr, or a result
 /// that is plain text. `None` when it printed nothing.
-pub(super) fn ui_output(result: &Value) -> Option<String> {
+pub fn ui_output(result: &Value) -> Option<String> {
     let text = match result {
         Value::String(text) => text.clone(),
         Value::Object(map) => {

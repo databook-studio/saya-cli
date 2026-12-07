@@ -1,0 +1,11 @@
+---
+source: crates/saya-cli/src/front/tui/view/transcript_bang_tests.rs
+expression: "rows_in(&turn_of(&ran), &facts(true), 100, 40).join(\"\\n\")"
+---
+  │ ❯ !cargo test
+
+  ✓ 1 step · 1 command · 14s                                                        Ctrl+O compact
+    ✗ Run cargo test
+      failed: exit 101
+      test pricing::total ... FAILED
+      1 failed; 2 passed

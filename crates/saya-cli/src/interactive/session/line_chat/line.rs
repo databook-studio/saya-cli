@@ -70,6 +70,9 @@ pub(crate) struct Line {
     /// surface already shows it, so the next message is composed from it too:
     /// it is tried again before that message runs, and fails in the same words.
     blocked: Option<PromptOverrides>,
+    /// The commands the user ran with `!` since their last message: they ride
+    /// the next message's request ([`Line::composed`]) and no other.
+    notes: crate::chat::bang_note::Notes,
 }
 
 impl Line {
@@ -104,6 +107,7 @@ impl Line {
             opened: 1,
             settled: 0,
             blocked: None,
+            notes: crate::chat::bang_note::Notes::default(),
         }
     }
 
@@ -141,6 +145,7 @@ impl Line {
             opened: 1,
             settled: 0,
             blocked: None,
+            notes: crate::chat::bang_note::Notes::default(),
         }
     }
 

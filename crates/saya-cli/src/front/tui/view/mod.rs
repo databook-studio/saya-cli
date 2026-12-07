@@ -365,6 +365,10 @@ mod transcript_detail_tests;
 mod transcript_output_tests;
 
 #[cfg(test)]
+#[path = "transcript_bang_tests.rs"]
+mod transcript_bang_tests;
+
+#[cfg(test)]
 #[path = "detail_hint_tests.rs"]
 mod detail_hint_tests;
 

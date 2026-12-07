@@ -36,6 +36,10 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Run one command the surface answers itself (`03` §4.1): the query, the
     /// export, the chart, the investigation.
     fn direct(&self, command: Direct);
+    /// Run one command the operator typed with `!` through the run's own shell
+    /// and policy, and note it for the next request. A port with no run says
+    /// nothing, as it does for [`CmdPort::mentions`].
+    fn bang(&self, _command: String) {}
     /// Answer the workspace-trust question by binding the launch folder
     /// (`02` §9.4): today's `bind_trusted`, exactly like `--workspace`.
     fn trust(&self);
@@ -76,6 +80,7 @@ pub(crate) fn perform(port: &dyn CmdPort, cmd: Cmd) {
         Cmd::SetMode(mode) => port.switch_mode(mode),
         Cmd::Copy(text) => port.copy(text),
         Cmd::Direct(command) => port.direct(command),
+        Cmd::Bang(command) => port.bang(command),
         Cmd::Trust => port.trust(),
         Cmd::CancelJob(id) => port.cancel_job(id),
         Cmd::Job(request) => port.job(request),

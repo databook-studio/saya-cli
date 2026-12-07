@@ -107,6 +107,9 @@ mod status_restate_tests;
 #[path = "surface_rewind_tests.rs"]
 mod surface_rewind_tests;
 #[cfg(test)]
+#[path = "update_bang_tests.rs"]
+mod update_bang_tests;
+#[cfg(test)]
 #[path = "update_bell_tests.rs"]
 mod update_bell_tests;
 #[cfg(test)]
