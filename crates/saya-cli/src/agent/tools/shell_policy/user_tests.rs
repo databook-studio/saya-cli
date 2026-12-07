@@ -7,9 +7,7 @@ use saya_agent::ApprovalPolicy;
 use saya_config::{CommandRule, CommandRules};
 use serde_json::{Value, json};
 
-use super::policy::{
-    HOST_APPROVAL_UNAVAILABLE, Lane, NEVER_REFUSAL, READ_ONLY_REFUSAL, ShellPolicy,
-};
+use super::policy::{Lane, NEVER_REFUSAL, READ_ONLY_REFUSAL, ShellPolicy};
 
 fn deny(prefix: &str) -> CommandRules {
     CommandRules {
@@ -88,6 +86,7 @@ mod running {
     use saya_agent::{ApprovalPolicy, CancellationToken, ToolError};
     use saya_harness::runner::HostPolicy;
 
+    use super::super::policy::HOST_APPROVAL_UNAVAILABLE;
     use super::*;
     use crate::agent::tools::shell_policy::{Background, ShellTool, compose_host_only};
 
