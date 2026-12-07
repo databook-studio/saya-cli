@@ -49,3 +49,7 @@ cargo audit --deny warnings                 # when dependencies changed
   (p50 ≤ 50 ms, p95 ≤ 120 ms) are reported beside the paired verdict, not
   asserted. Raising
   a bar is a reviewed change, with the reason recorded beside it.
+
+## Media
+
+The README and docs clips live in `docs/media/` and are regenerated with `scripts/media/record.sh`.

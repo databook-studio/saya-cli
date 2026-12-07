@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a reproducible Saya problem
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not paste API keys, tokens, customer data, or raw query rows.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `saya --version`
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and architecture
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and model (never a key)
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `saya config doctor`
+      description: Check it for secrets and redact them before pasting.
+      render: text

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Local session and schema-cache storage for SAYA CLI."
+description = "Local storage for SAYA CLI sessions, history, and schema cache."
 
 [lints]
 workspace = true

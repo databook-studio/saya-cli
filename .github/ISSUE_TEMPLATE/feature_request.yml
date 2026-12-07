@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to Saya
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The task or problem, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like Saya to do
+  - type: input
+    id: version
+    attributes:
+      label: Output of `saya --version`
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
