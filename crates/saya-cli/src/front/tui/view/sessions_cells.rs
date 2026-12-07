@@ -66,7 +66,7 @@ impl Layout {
             title: 0,
             database: widest(shown, |row| database(row, charset)),
             folder: widest(shown, |row| folder(row, charset)),
-            turns: widest(shown, |row| turns(row.turns)),
+            turns: widest(shown, turns),
             age: widest(shown, age),
             note: widest(shown, note),
         };
@@ -138,7 +138,7 @@ pub(super) fn row_runs(
     for (text, width) in [
         (database(row, charset), layout.database),
         (folder(row, charset), layout.folder),
-        (turns(row.turns), layout.turns),
+        (turns(row), layout.turns),
         (age(row), layout.age),
         (note(row), layout.note),
     ] {
@@ -198,11 +198,19 @@ fn folder(row: &SessionRow, charset: Charset) -> String {
     row.folder.clone()
 }
 
-/// How many turns a row settled.
-fn turns(turns: usize) -> String {
-    match turns {
+/// What a row did: the turns it settled, and the direct commands the record
+/// counts. A session of direct work states its commands, never "0 turns".
+fn turns(row: &SessionRow) -> String {
+    let turns = match row.turns {
         1 => String::from("1 turn"),
         turns => format!("{turns} turns"),
+    };
+    match (row.turns, row.commands) {
+        (_, 0) => turns,
+        (0, 1) => String::from("1 command"),
+        (0, commands) => format!("{commands} commands"),
+        (_, 1) => format!("{turns} · 1 command"),
+        (_, commands) => format!("{turns} · {commands} commands"),
     }
 }
 

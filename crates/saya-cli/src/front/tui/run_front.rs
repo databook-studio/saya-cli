@@ -168,6 +168,12 @@ impl Forward {
         let _ = self.msgs.send(Msg::SessionDiff(diff));
     }
 
+    /// `/diff` found nothing recorded while recovery is off: the surface opens
+    /// the last turn's changes instead, or says `words`.
+    pub(crate) fn no_session_edits(&self, words: String) {
+        let _ = self.msgs.send(Msg::NoSessionEdits(words));
+    }
+
     /// The session a `/resume` opened: the transcript is that conversation from
     /// the next frame on, and the row names what it is on.
     pub(crate) fn resumed(&self, view: super::msg::ResumedView) {

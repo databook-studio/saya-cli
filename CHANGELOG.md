@@ -17,6 +17,18 @@ All notable changes to SAYA CLI are recorded here. This project follows
   review note; `investigation show` still prints the whole document.
 - **`/model` filtering reaches every model a provider lists.** The picker holds up
   to 2000 models, searches all of them, and shows at most 200 at a time.
+- **A resumed session is no longer empty.** The full-screen terminal now keeps
+  the model's settled turns in the saved session, so `/sessions`, `--continue`
+  and `--resume` show and count the conversation. Direct commands (`/sql`,
+  `/export`, `/chart`, `/investigation`) are kept as a count only, never their
+  results: the session list shows "3 commands" instead of "0 turns", and a
+  resume says how many it cannot replay.
+- **A job's file-change approval shows the diff.** The "Allow this file change?"
+  card for a job started with `/start` now carries the same bounded unified diff
+  a session's own file change card shows.
+- **`/diff` works without `/recovery on`.** When nothing is recorded, `/diff`
+  opens the last turn's changes (the `Ctrl+D` pane) instead of asking for
+  recovery, and the whole-session form says exactly what it needs.
 
 ## 0.5.4 — 2026-12-06
 

@@ -25,3 +25,5 @@ include!("session_resume_tests/legacy_fields.rs");
 include!("session_resume_tests/bypass_and_fallback.rs");
 
 include!("session_resume_tests/run_link.rs");
+
+include!("session_resume_tests/direct_commands.rs");

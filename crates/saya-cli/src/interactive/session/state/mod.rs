@@ -86,6 +86,11 @@ pub struct SessionState {
     pub(crate) run: Option<RunLink>,
     pub messages: Vec<SessionLine>,
     pub turns: Vec<RedactedTurn>,
+    /// How many direct commands this session issued: the count the record
+    /// keeps (never their results), so a session of direct work is not listed
+    /// as empty.
+    #[serde(skip)]
+    pub direct_commands: u32,
     /// The `/compact` summary of the older turns, replayed ahead of the
     /// verbatim tail. Working memory only (`#[serde(skip)]`, the `usage`
     /// precedent): the transcript keeps what was said, compaction rewrites

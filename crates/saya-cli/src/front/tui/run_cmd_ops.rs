@@ -95,6 +95,12 @@ impl SessionPort {
             let asked = if matches!(work, super::ops_work::Work::SessionDiff) {
                 match super::ops_work::session_diff(&deps) {
                     Ok(diff) => return front.session_diff(diff),
+                    // The only answer that is a success and no diff is "nothing
+                    // recorded": with recovery off, the last turn's pane still
+                    // has the changes, so the surface decides.
+                    Err((true, words)) if !deps.recovery.is_enabled() => {
+                        return front.no_session_edits(words);
+                    }
                     Err(said) => super::ops_work::asked(said),
                 }
             } else {

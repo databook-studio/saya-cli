@@ -90,6 +90,10 @@ pub(crate) enum Msg {
     Pick(crate::chat::pick::PickList),
     /// The whole-session diff `/diff` asked for: the changes pane opens on it.
     SessionDiff(crate::commands::recovery::SessionDiff),
+    /// `/diff` found no recorded edit and recovery is off: the words it would
+    /// say. The last turn's changes need no recovery, so the pane opens on them
+    /// when the transcript holds some, and the words are said otherwise.
+    NoSessionEdits(String),
     /// The session a `/resume` opened in place of this one: the words the surface
     /// says, the turns the record carries, and the facts the status row names.
     Resumed(ResumedView),

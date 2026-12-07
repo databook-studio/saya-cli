@@ -20,6 +20,7 @@ impl SessionState {
             run: None,
             messages: Vec::new(),
             turns: Vec::new(),
+            direct_commands: 0,
             compaction_summary: None,
             compacted_turns: 0,
             show_thinking: false,

@@ -338,7 +338,18 @@ async fn drive(line: Line, front: &Forward, worker: Worker) {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .publish(&line);
+        keep_turns(&line, front);
         busy.store(false, Ordering::Release);
+    }
+}
+
+/// Copies the turns the line settled into the session's state, so the exit save
+/// and a mid-session save write the conversation: the transcript is the line's,
+/// and the record is the state's.
+fn keep_turns(line: &Line, front: &Forward) {
+    let book = front.book().clone();
+    if let Some(book) = book {
+        book.lock().unwrap_or_else(PoisonError::into_inner).turns = line.settled_turns();
     }
 }
 

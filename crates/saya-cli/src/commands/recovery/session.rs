@@ -131,8 +131,9 @@ pub(crate) fn session_view(
         Ok(_) => Err((
             true,
             format!(
-                "{} Recovery is off, so file edits are not recorded: /recovery on starts \
-                 recording.",
+                "{} /diff session shows only edits recorded while recovery was on, and \
+                 recovery is off: /recovery on starts recording. The last turn's changes \
+                 need no recovery: /diff turn (Ctrl+D) in the full-screen terminal.",
                 super::NOTHING_CHANGED
             ),
         )),

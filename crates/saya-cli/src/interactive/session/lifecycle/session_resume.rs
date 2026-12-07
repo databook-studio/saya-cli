@@ -113,6 +113,7 @@ pub(crate) fn state_from_redacted(
             content: line.content,
         })
         .collect();
+    state.direct_commands = value.direct_commands;
     state.turns = if value.turns.is_empty() {
         legacy_turns(&state.messages)
     } else {

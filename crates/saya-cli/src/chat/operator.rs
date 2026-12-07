@@ -121,9 +121,7 @@ impl SessionOperator {
             always: self.always.get().and_then(|always| always.offer(arguments)),
             // The change the call makes, from its own bytes: the panel paints
             // it under the path, so the operator answers for what they read.
-            change: crate::change_diff::of(arguments)
-                .map(|change| change.rows)
-                .unwrap_or_default(),
+            change: crate::change_diff::rows_of(arguments),
         })
     }
 }

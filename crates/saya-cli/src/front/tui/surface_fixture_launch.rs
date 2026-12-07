@@ -193,6 +193,9 @@ async fn surface_with(label: &str, profile: Profile) -> Fixture {
     composed.parts.state_root = Some(root.join("coding"));
     let (msgs, queue) = mpsc::unbounded_channel::<Msg>();
     let front = Arc::new(Forward::new(msgs));
+    // The launch hands the front the session's books, and a settled turn is
+    // kept there: the fixture does the same.
+    front.watch(Arc::clone(&state), None);
     let opened = open_surface(
         composed.parts,
         &composed.record,

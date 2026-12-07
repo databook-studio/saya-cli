@@ -93,6 +93,12 @@ pub struct RedactedSession {
     pub task_list: saya_types::SessionTaskList,
     #[serde(default)]
     pub turns: Vec<RedactedTurn>,
+    /// How many direct commands (`/sql`, `/export`, `/chart`, `/investigation`)
+    /// the session issued. Only the count is kept: a direct command's result
+    /// is database or file content and is never written to the record. Additive
+    /// `#[serde(default)]`, absent from records written before it existed.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub direct_commands: u32,
     #[serde(default)]
     pub profile_names: Vec<String>,
     #[serde(default)]
@@ -145,6 +151,7 @@ impl Default for RedactedSession {
             workspace_root: None,
             task_list: saya_types::SessionTaskList::default(),
             turns: Vec::new(),
+            direct_commands: 0,
             profile_names: Vec::new(),
             messages: Vec::new(),
             continuation: None,
@@ -153,6 +160,10 @@ impl Default for RedactedSession {
             compaction_summary: None,
         }
     }
+}
+
+fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 fn legacy_session_version() -> u32 {

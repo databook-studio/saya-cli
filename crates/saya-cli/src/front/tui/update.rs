@@ -95,6 +95,13 @@ pub(crate) fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
         // The whole-session diff the command asked for: the changes pane opens
         // on it.
         Msg::SessionDiff(diff) => model.open_session_diff(diff),
+        Msg::NoSessionEdits(words) => {
+            if model.has_changes() {
+                model.open_changes();
+            } else {
+                direct::land(model, direct::DirectOutcome::Notice(words));
+            }
+        }
         // A session was resumed: the transcript is that conversation from here
         // on, and the row names the model and database it is on.
         Msg::Resumed(view) => resumed(model, view),

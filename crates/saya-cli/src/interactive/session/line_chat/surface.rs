@@ -18,6 +18,12 @@ pub(crate) fn chat(&self) -> Option<Arc<ChatSession>> {
     self.run.as_ref().map(Run::chat)
 }
 
+/// The turns this session settled, as the saved record keeps them: what the
+/// surface copies into the session's state so the exit save writes them.
+pub(crate) fn settled_turns(&self) -> Vec<saya_store::RedactedTurn> {
+    self.transcript.record().turns.clone()
+}
+
 /// The run's one mode cell: what a surface states a mode on.
 pub(crate) fn mode_cell(&self) -> Option<ModeCell> {
     self.run.as_ref().map(Run::mode_cell)

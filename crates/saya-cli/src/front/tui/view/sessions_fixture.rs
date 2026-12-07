@@ -47,6 +47,7 @@ pub(super) fn facts(title: &str, database: Option<&str>, turns: usize) -> Facts 
         title: title.to_owned(),
         database: database.map(str::to_owned),
         turns,
+        commands: 0,
         folder: None,
     }
 }

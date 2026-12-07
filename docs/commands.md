@@ -1216,8 +1216,11 @@ them back.
   first recorded version to the file as it is now, listing at most 20 files and
   saying how many it left out. A file whose bytes are not text is named with its
   sizes, and a file that is no longer what Saya last wrote is marked as changed
-  on disk. `/diff turn` is the last turn's pane (`Ctrl+D`). Only edits recorded
-  while recovery was on are in it.
+  on disk. `/diff turn` is the last turn's pane (`Ctrl+D`), which needs no recovery. Only
+  edits recorded while recovery was on are in the whole-session form
+  (`/diff session`); with recovery off and nothing recorded, `/diff` in the
+  full-screen terminal opens the last turn's pane when that turn changed a file,
+  and otherwise says which form needs `/recovery on`.
 - `/recovery restore <id>` — undo that edit. `<id>` is the full `ck-…`
   id from `/recovery list` or a unique prefix of at least 6 characters
   after `ck-`.
