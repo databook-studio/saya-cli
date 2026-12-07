@@ -37,13 +37,21 @@ pub(crate) struct TurnStream {
     /// Whether the turn asked the operator a question: the turn that follows is
     /// that question's answer, so it is the same question and not the next one.
     asked: AtomicBool,
+    /// A tool call ended the response being streamed: the next text opens a
+    /// new paragraph.
+    broken: AtomicBool,
 }
 
 impl TurnStream {
     fn record(&self, event: &AgentEvent) {
         self.usage.record(event);
         match event {
-            AgentEvent::AssistantText { text } => self.said().push_str(text),
+            AgentEvent::AssistantText { text } => self.say(text),
+            // A call the root made ends the response before it: the text after
+            // the call is a new response, a paragraph of its own.
+            AgentEvent::ToolRequested { caller: None, .. } => {
+                self.broken.store(true, Ordering::SeqCst);
+            }
             // Steered words reached the model: the answer so far is closed — the
             // text after it is the model's answer to them, a paragraph of its
             // own — and each steer is kept where it arrived.
@@ -65,6 +73,20 @@ impl TurnStream {
         if waiting.len() < WAITING_MAX {
             waiting.push_back(text.to_owned());
         }
+    }
+
+    /// Appends streamed text, opening a new paragraph when a tool call ended
+    /// the response before it.
+    fn say(&self, text: &str) {
+        let mut said = self.said();
+        if self.broken.swap(false, Ordering::SeqCst)
+            && !text.is_empty()
+            && !said.is_empty()
+            && !said.ends_with("\n\n")
+        {
+            said.push_str("\n\n");
+        }
+        said.push_str(text);
     }
 
     fn deliver(&self, count: u32) {

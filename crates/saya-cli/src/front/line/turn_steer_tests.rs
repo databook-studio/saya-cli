@@ -88,3 +88,32 @@ async fn a_steer_before_any_text_adds_no_blank_lead() {
     assert_eq!(record.answer, "answer");
     assert_eq!(record.steers[0].after, 0);
 }
+
+fn requested() -> AgentEvent {
+    AgentEvent::ToolRequested {
+        name: String::from("run_tests"),
+        arguments: serde_json::Value::Null,
+        effect: None,
+        caller: None,
+    }
+}
+
+#[tokio::test]
+async fn text_after_a_tool_call_is_a_new_paragraph_in_the_record() {
+    let stream = Arc::new(TurnStream::default());
+    feed(
+        &stream,
+        vec![text("I will fix it."), requested(), text("I fixed it.")],
+    )
+    .await;
+    assert_eq!(stream.take().answer, "I will fix it.\n\nI fixed it.");
+}
+
+#[tokio::test]
+async fn a_tool_call_with_no_text_after_it_leaves_no_trailing_break() {
+    let stream = Arc::new(TurnStream::default());
+    feed(&stream, vec![text("I will fix it."), requested()]).await;
+    assert_eq!(stream.take().answer, "I will fix it.");
+    feed(&stream, vec![requested(), text("first words")]).await;
+    assert_eq!(stream.take().answer, "first words");
+}
