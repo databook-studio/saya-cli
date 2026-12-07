@@ -115,6 +115,6 @@ Details and vulnerability reporting: [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Report
+Read [CONTRIBUTING.md](CONTRIBUTING.md). Report
 vulnerabilities through [SECURITY.md](SECURITY.md). Saya is licensed under
 [Apache-2.0](LICENSE).
