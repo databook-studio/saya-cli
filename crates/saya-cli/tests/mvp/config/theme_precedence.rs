@@ -191,3 +191,37 @@ fn config_show_explain_output_color_precedence_matches_the_other_layers() {
     );
     let _ = fs::remove_dir_all(root);
 }
+
+/// The three added themes are accepted by `--theme` and shown, under their
+/// configuration names, by `config show --explain`.
+#[test]
+fn config_show_explain_shows_each_added_theme() {
+    for name in ["ansi", "dark-colorblind", "light-colorblind"] {
+        let root = test_root(&format!("explain-theme-{name}"));
+        let output = saya_isolated(&root, &["--theme", name, "config", "show", "--explain"]);
+        assert!(output.status.success(), "stderr: {}", stderr(&output));
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let theme_line = stdout
+            .lines()
+            .find(|line| line.starts_with("ui.theme"))
+            .unwrap_or_else(|| panic!("no ui.theme line: {stdout}"));
+        assert!(
+            theme_line.ends_with(&format!("{name}  ← command line (--theme)")),
+            "{theme_line}"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+}
+
+/// An unknown `--theme` is refused and the refusal lists the six values.
+#[test]
+fn an_unknown_theme_flag_is_refused_with_the_accepted_values() {
+    let root = test_root("explain-theme-unknown");
+    let output = saya_isolated(&root, &["--theme", "solarized", "config", "show"]);
+    assert!(!output.status.success());
+    let text = stderr(&output);
+    for name in ["auto", "dark", "light", "ansi", "dark-colorblind", "light-colorblind"] {
+        assert!(text.contains(name), "the refusal lists `{name}`: {text}");
+    }
+    let _ = fs::remove_dir_all(root);
+}

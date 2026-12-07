@@ -3,7 +3,7 @@
 
 use ratatui::style::{Color, Modifier, Style};
 
-use crate::interactive::tui::ui::theme::hue;
+use super::hues::hue_of;
 
 /// The bypass chip's word (`02` §4, §12; `01` §4): the chip is an inverse `bad`
 /// run whose word never drops, and with colour gone it is the whole signal.
@@ -34,11 +34,17 @@ pub(crate) enum Token {
     Surface,
     /// The cursor row.
     Focus,
+    /// The ground of a diff line the change adds.
+    DiffAdd,
+    /// The ground of a diff line the change takes away.
+    DiffRemove,
+    /// Rules and box edges.
+    Border,
 }
 
 impl Token {
     /// Every token, in the order `02` §12 lists them.
-    pub(crate) const ALL: [Self; 11] = [
+    pub(crate) const ALL: [Self; 14] = [
         Self::Fg,
         Self::Dim,
         Self::User,
@@ -50,7 +56,16 @@ impl Token {
         Self::Code,
         Self::Surface,
         Self::Focus,
+        Self::DiffAdd,
+        Self::DiffRemove,
+        Self::Border,
     ];
+
+    /// Whether the token is a background the text sits on (it paints `bg`, never
+    /// `fg`): the surface and the two diff grounds.
+    pub(crate) const fn is_ground(self) -> bool {
+        matches!(self, Self::Surface | Self::DiffAdd | Self::DiffRemove)
+    }
 
     /// The token's name in the spec: what a snapshot, a comment or a
     /// design review says.
@@ -67,16 +82,26 @@ impl Token {
             Self::Code => "code",
             Self::Surface => "surface",
             Self::Focus => "focus",
+            Self::DiffAdd => "diff-add",
+            Self::DiffRemove => "diff-remove",
+            Self::Border => "border",
         }
     }
 }
 
-/// Which column of `02` §12 a form comes from.
+/// Which column a form comes from: `02` §12's light, dark and no-colour, and the
+/// terminal-palette and colour-blind themes beside them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Scheme {
     Light,
     Dark,
     NoColour,
+    /// The terminal's own 16 named colours: its theme decides the hues.
+    Ansi,
+    /// Dark, with blue and orange where red and green would be the only cue.
+    DarkColourblind,
+    /// Light, with blue and orange where red and green would be the only cue.
+    LightColourblind,
 }
 
 /// One resolved form of a token.
@@ -84,7 +109,8 @@ pub(crate) enum Scheme {
 pub(crate) struct Form {
     /// The foreground hue; `None` when the form paints no colour at all.
     pub(crate) fg: Option<Color>,
-    /// The background hue (`surface`); `None` for everything else.
+    /// The background hue (`surface` and the diff grounds); `None` for everything
+    /// else.
     pub(crate) bg: Option<Color>,
     /// The weight and decoration that survive colour going away.
     pub(crate) modifiers: Modifier,
@@ -118,54 +144,38 @@ impl Form {
     }
 }
 
-/// Resolves a token to one of its three forms.
+/// Resolves a token to its form in a theme.
 pub(crate) fn form(token: Token, scheme: Scheme) -> Form {
     match scheme {
-        Scheme::Dark => coloured(token, true),
-        Scheme::Light => coloured(token, false),
         Scheme::NoColour => uncoloured(token),
+        _ => coloured(token, scheme),
     }
 }
 
-/// The light and dark columns of `02` §12: the same meaning, the same weight,
-/// two hues. The hues themselves live in `palette` so a hue has one definition.
-fn coloured(token: Token, dark: bool) -> Form {
-    let pick = |dark_colour: Color, light_colour: Color| {
-        if dark { dark_colour } else { light_colour }
+/// A coloured theme's column: the same meaning and the same weight in every
+/// theme, with the hue read from [`hues`](super::hues).
+fn coloured(token: Token, scheme: Scheme) -> Form {
+    let modifiers = match token {
+        Token::User | Token::Accent => Modifier::BOLD,
+        Token::Focus => Modifier::BOLD | Modifier::UNDERLINED,
+        Token::Dim | Token::Border if scheme == Scheme::Ansi => Modifier::DIM,
+        _ => Modifier::empty(),
     };
-    let (hue, modifiers) = match token {
-        // The terminal's own text on the terminal's own ground: the one colour
-        // that can never be a wrong guess about the background.
-        Token::Fg => (pick(Color::Reset, hue::FOREGROUND_LIGHT), Modifier::empty()),
-        Token::User => (pick(Color::Reset, hue::FOREGROUND_LIGHT), Modifier::BOLD),
-        Token::Dim => (pick(hue::DIM_DARK, hue::DIM_LIGHT), Modifier::empty()),
-        Token::Accent => (pick(hue::ACCENT_DARK, hue::ACCENT_LIGHT), Modifier::BOLD),
-        Token::Info => (pick(hue::INFO_DARK, hue::INFO_LIGHT), Modifier::empty()),
-        Token::Ok => (pick(hue::OK_DARK, hue::OK_LIGHT), Modifier::empty()),
-        Token::Bad => (pick(hue::BAD_DARK, hue::BAD_LIGHT), Modifier::empty()),
-        Token::Warn => (pick(hue::WARN_DARK, hue::WARN_LIGHT), Modifier::empty()),
-        Token::Code => (pick(hue::CODE_DARK, hue::CODE_LIGHT), Modifier::empty()),
-        Token::Surface => (
-            pick(hue::SURFACE_DARK, hue::SURFACE_LIGHT),
-            Modifier::empty(),
-        ),
-        Token::Focus => (
-            pick(hue::ACCENT_DARK, hue::ACCENT_LIGHT),
-            Modifier::BOLD | Modifier::UNDERLINED,
-        ),
-    };
-    if token == Token::Surface {
+    let hue = hue_of(token, scheme);
+    if token.is_ground() {
         // A ground paints a background; a foreground here would tint the very
-        // cells it sits behind.
+        // cells it sits behind. Without a hue (the `ansi` theme) the status
+        // line keeps its separators as the surface's carrier, as with no
+        // colour; a diff line is carried by its glyph.
         Form {
             fg: None,
-            bg: Some(hue),
+            bg: hue,
             modifiers,
-            marker: None,
+            marker: (hue.is_none() && token == Token::Surface).then_some("|"),
         }
     } else {
         Form {
-            fg: Some(hue),
+            fg: hue,
             bg: None,
             modifiers,
             marker: None,
@@ -198,6 +208,9 @@ fn uncoloured(token: Token) -> Form {
         // is the surface's carrier once no tint is painted.
         Token::Surface => (Modifier::empty(), Some("|")),
         Token::Focus => (Modifier::UNDERLINED, None),
+        Token::DiffAdd => (Modifier::empty(), Some("+")),
+        Token::DiffRemove => (Modifier::empty(), Some("-")),
+        Token::Border => (Modifier::DIM, None),
     };
     Form {
         fg: None,

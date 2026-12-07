@@ -24,7 +24,7 @@ use super::model::Model;
 use super::run_draw_card;
 use super::run_draw_layout::{regions, status_facts};
 use super::run_draw_overlay;
-use super::theme::{Charset, Scheme, ascii_line, style};
+use super::theme::{Charset, Scheme, Token, ascii_line, style};
 use super::view::{
     Database, EmptyFacts, Row, TranscriptFacts, empty_rows, mention_height, mention_rows,
     rows as composer_rows, status_line, toast_row, transcript_rows,
@@ -227,12 +227,23 @@ fn composer(model: &Model, facts: &Facts, width: usize) -> Vec<Line<'static>> {
 pub(crate) fn lines(rows: Vec<Row>, scheme: Scheme) -> Vec<Line<'static>> {
     rows.into_iter()
         .map(|row| {
-            Line::from(
+            // A row with a diff run paints that run's ground across its whole
+            // width, the cells beside the text included.
+            let ground = row
+                .runs
+                .iter()
+                .map(|run| run.token)
+                .find(|token| matches!(token, Token::DiffAdd | Token::DiffRemove));
+            let line = Line::from(
                 row.runs
                     .into_iter()
                     .map(|run| Span::styled(run.text, style(run.token, scheme)))
                     .collect::<Vec<_>>(),
-            )
+            );
+            match ground {
+                Some(token) => line.style(style(token, scheme)),
+                None => line,
+            }
         })
         .collect()
 }

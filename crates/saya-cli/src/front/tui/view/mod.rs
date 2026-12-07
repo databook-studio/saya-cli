@@ -195,6 +195,10 @@ mod blocks_wrap_tests;
 mod blocks_tests;
 
 #[cfg(test)]
+#[path = "blocks_ground_tests.rs"]
+mod blocks_ground_tests;
+
+#[cfg(test)]
 #[path = "cards_tests.rs"]
 mod cards_tests;
 

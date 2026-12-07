@@ -76,6 +76,12 @@ mod run_draw_calm_tests;
 #[cfg(test)]
 #[path = "run_draw_card_tests.rs"]
 mod run_draw_card_tests;
+
+#[path = "diff_ground_tests.rs"]
+mod diff_ground_tests;
+
+#[path = "border_tests.rs"]
+mod border_tests;
 #[cfg(test)]
 #[path = "run_draw_header_tests.rs"]
 mod run_draw_header_tests;

@@ -5,7 +5,25 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Changed
+
+- **Diffs read at a glance, and the chrome is quieter.** Added and removed
+  lines now paint a tinted ground behind the whole line (the `+`/`−` sign keeps
+  its green or red), in the changes pane, the approval panel and the transcript's
+  edit blocks. The status line, borders and captions use neutral greys instead of
+  tinted ones (the violet accent stays on focus and titles), and the dark
+  palette's green, red, amber and blue are brighter so they read clearly on dark
+  grounds. Light colours keep at least 4.5:1 contrast on white, and every
+  foreground is checked against its ground in every theme.
+
 ### Added
+
+- **More themes, and `auto` finds your terminal's background.** `[ui] theme` and
+  `--theme` accept `ansi` (only your terminal's own 16 colours, so its theme
+  decides the hues), `dark-colorblind` and `light-colorblind` (blue and orange
+  instead of green and red). `auto` now asks the terminal for its background
+  colour (waiting at most 100 ms, never in headless or piped runs and never
+  under `NO_COLOR`), then reads `COLORFGBG`, then falls back to dark.
 
 - **Ctrl+T steers a running turn.** While a turn works, `Ctrl+T` sends the text
   you composed into it: the model reads it before its next request (after the

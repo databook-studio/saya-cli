@@ -15,17 +15,17 @@ use ratatui::text::{Line, Span};
 
 use super::model::Model;
 use super::run_draw::Facts;
-use super::theme::{Charset, Glyph, Token, glyph, style};
+use super::theme::{Charset, Glyph, Scheme, Token, glyph, style};
 use super::view::{Ink, approval_waiting, fit, pad};
 
 /// The token a body row is painted with, by the meaning the card gave it: a
-/// line the change adds is `ok`, one it takes away is `bad`, and a hunk header
-/// or the count of what is withheld is dim — the same three meanings with the
-/// colour gone, because the sign is in the row's own text.
+/// line the change adds paints the added ground, one it takes away the removed
+/// ground, and a hunk header or the count of what is withheld is dim — the same
+/// meanings with the colour gone, because the sign is in the row's own text.
 pub(crate) const fn token_of(ink: Ink) -> Token {
     match ink {
-        Ink::Added => Token::Ok,
-        Ink::Removed => Token::Bad,
+        Ink::Added => Token::DiffAdd,
+        Ink::Removed => Token::DiffRemove,
         Ink::Context | Ink::Withheld => Token::Dim,
         Ink::Plain => Token::Fg,
     }
@@ -63,8 +63,30 @@ pub(crate) fn card(
 ) -> Vec<Line<'static>> {
     panel(model, facts, screen_rows, width, budget)
         .into_iter()
-        .map(|row| Line::from(Span::styled(row.text, style(row.token, facts.scheme))))
+        .map(|row| painted_line(row, facts.scheme))
         .collect()
+}
+
+/// One row as a line. A written or removed line paints its ground across the
+/// whole row and keeps its sign — the cell after the edge and its air — in the
+/// `ok`/`bad` hue; every other row is one run in its token.
+fn painted_line(row: Painted, scheme: Scheme) -> Line<'static> {
+    let sign = match row.token {
+        Token::DiffAdd => Token::Ok,
+        Token::DiffRemove => Token::Bad,
+        token => return Line::from(Span::styled(row.text, style(token, scheme))),
+    };
+    // The row is `<edge> <sign><line…> <edge>`: two cells, the sign, the rest.
+    let mut cells = row.text.chars();
+    let lead: String = cells.by_ref().take(2).collect();
+    let mark: String = cells.by_ref().take(1).collect();
+    let rest: String = cells.collect();
+    Line::from(vec![
+        Span::raw(lead),
+        Span::styled(mark, style(sign, scheme)),
+        Span::raw(rest),
+    ])
+    .style(style(row.token, scheme))
 }
 
 /// The panel's rows: its opening rule with the title, where the call runs, the

@@ -117,22 +117,44 @@ fn body(files: Vec<Change>, width: usize, charset: Charset) -> Vec<Row> {
         rows.extend(
             file.rows
                 .into_iter()
-                .map(|row| content(vec![signed(row)], width, charset)),
+                .map(|row| content(signed(row), width, charset)),
         );
     }
     rows
 }
 
 /// One row of a diff, in the meaning its sign states: a line the change writes,
-/// a line it takes away, where the hunk sits, or context.
-pub(super) fn signed(row: String) -> Run {
-    let token = match row.chars().next() {
-        Some('+') => Token::Ok,
-        Some('-') => Token::Bad,
-        Some('@') | Some('\\') => Token::Dim,
-        _ => Token::Fg,
+/// a line it takes away, where the hunk sits, or context. A written or removed
+/// line is two runs: its sign in the `ok`/`bad` hue, then the line on its ground
+/// (the painter carries the ground across the whole row).
+pub(super) fn signed(row: String) -> Vec<Run> {
+    let (sign, ground) = match row.chars().next() {
+        Some('+') => (Token::Ok, Token::DiffAdd),
+        Some('-') => (Token::Bad, Token::DiffRemove),
+        Some('@') | Some('\\') => {
+            return vec![Run {
+                text: row,
+                token: Token::Dim,
+            }];
+        }
+        _ => {
+            return vec![Run {
+                text: row,
+                token: Token::Fg,
+            }];
+        }
     };
-    Run { text: row, token }
+    let rest = row[1..].to_owned();
+    vec![
+        Run {
+            text: row[..1].to_owned(),
+            token: sign,
+        },
+        Run {
+            text: rest,
+            token: ground,
+        },
+    ]
 }
 
 /// The top border: the pane's title.

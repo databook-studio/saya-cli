@@ -6,3 +6,6 @@ mod tokens_tests;
 
 #[path = "glyphs_tests.rs"]
 mod glyphs_tests;
+
+#[path = "schemes_tests.rs"]
+mod schemes_tests;
