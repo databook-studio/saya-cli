@@ -1,0 +1,9 @@
+# clip-coding.gif: an edit that needs approval, then the turn's diff (Ctrl+D).
+source [file join [file dirname [info script]] lib.exp]
+
+launch_saya --allow-command "python3 -m unittest" {*}[db_args 0]
+pace 1200
+say "Fix the failing tests (python3 -m unittest)" y 90 1800 22
+pace 600
+send "\x04"
+pace 3200

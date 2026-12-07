@@ -1,0 +1,14 @@
+# clip-jobs.gif: start a job for a bounded piece of work, approve its edit and
+# command, then list it.
+source [file join [file dirname [info script]] lib.exp]
+
+launch_saya --allow-command "python3 -m unittest" {*}[db_args 0]
+pace 1000
+slash start "Add a version option to weather/cli.py --write weather/cli.py --approve" 0
+pace 1200
+fast_begin
+settle 90 y 1400 10 0
+fast_end
+pace 600
+slash job "list --all" 
+pace 2500

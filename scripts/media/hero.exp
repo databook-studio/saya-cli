@@ -1,0 +1,10 @@
+# hero.gif: fix a failing test in a small project, then one data question
+# against the demo database, in the same session.
+source [file join [file dirname [info script]] lib.exp]
+
+launch_saya --allow-command "python3 -m unittest" {*}[db_args]
+pace 1500
+say "Fix the failing tests (python3 -m unittest)" y 90 1800 22
+pace 1000
+say "In the demo database, top 5 customers by orders? Show name, count and SQL." y 90 1800 22
+pace 3000
