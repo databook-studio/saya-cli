@@ -31,7 +31,7 @@ fn private_dir(path: &Path) {
 }
 
 /// A private base directory, canonical, outside any repository.
-fn case(label: &str) -> PathBuf {
+pub(super) fn case(label: &str) -> PathBuf {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
@@ -44,7 +44,7 @@ fn case(label: &str) -> PathBuf {
 }
 
 /// A session on a local endpoint with no key, in an environment holding none.
-fn session(base: &Path) -> LineSession {
+pub(super) fn session(base: &Path) -> LineSession {
     let folder = base.join("site");
     let records = base.join("records");
     private_dir(&records);

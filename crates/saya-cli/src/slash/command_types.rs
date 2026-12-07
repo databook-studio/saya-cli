@@ -154,6 +154,11 @@ pub enum SlashCommand {
     /// as additional guidance. One operation for every surface; the write goes
     /// through the normal edit approvals.
     Init(String),
+    /// `/review [<guidance>]` — start an ordinary model turn that reviews the
+    /// working diff from a built-in prompt (`slash::review`), under the
+    /// read-only posture for that turn alone. The words typed after it are
+    /// carried as stated and appended as additional guidance.
+    Review(String),
     Help(Option<String>),
     /// `/tasks [clear]` — the user's view of the session task list: bare
     /// shows it through the shared renderer, `clear` empties it. The model

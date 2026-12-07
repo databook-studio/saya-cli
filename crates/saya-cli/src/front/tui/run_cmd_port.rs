@@ -153,6 +153,11 @@ impl SessionPort {
                 Some(sentence) => self.front.say(sentence),
                 None => self.line.send(prompt),
             },
+            // `/review` is the same turn, held read-only until it settles.
+            Asked::Review(prompt) => match self.ceiling_stop() {
+                Some(sentence) => self.front.say(sentence),
+                None => self.line.review(prompt),
+            },
             Asked::Job(request) => self.perform_job(request),
             // A rollover: the conversation's own two are the chat layer's
             // compaction and clear, which the session performs; the change

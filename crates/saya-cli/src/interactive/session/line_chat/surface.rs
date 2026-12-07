@@ -29,6 +29,18 @@ pub(crate) fn mode_cell(&self) -> Option<ModeCell> {
     self.run.as_ref().map(Run::mode_cell)
 }
 
+/// The review posture on this run's cell for one turn, or none for a normal one.
+pub(crate) fn review_posture(
+    &self,
+    review: bool,
+) -> Result<Option<crate::chat::review_posture::ReviewPosture>, &'static str> {
+    if !review {
+        return Ok(None);
+    }
+    let cell = self.mode_cell().ok_or(ENDED)?;
+    crate::chat::review_posture::ReviewPosture::enter(&cell).map(Some)
+}
+
 /// The port this run's turns run through, for the operations a surface states
 /// without running a turn.
 pub(crate) fn run_port(&self) -> Option<Arc<dyn RunPort>> {
@@ -53,6 +65,12 @@ pub(crate) fn checkpoints(&self) -> Option<crate::chat::RunCheckpoints> {
 /// boundary that follows it: the turn's own report is what the surface's front
 /// read from it, never a second read of the engine.
 pub(crate) async fn turn(&mut self, message: String, front: &crate::front::tui::run_front::Forward) -> Said {
+    self.turn_as(message, front, false).await
+}
+
+/// [`turn`](Self::turn); with `review` it is held read-only until it settles
+/// on every way out (`/review`).
+pub(crate) async fn turn_as(&mut self, message: String, front: &crate::front::tui::run_front::Forward, review: bool) -> Said {
     // A state change the run could not be prepared for fails this message the
     // same way: a turn that ended in failure, with the message held.
     if let Err(words) = self.unblocked().await {
@@ -65,6 +83,18 @@ pub(crate) async fn turn(&mut self, message: String, front: &crate::front::tui::
     let message = self.composed(message);
     let Some(session) = self.chat() else {
         return Said::Error(ENDED.to_owned());
+    };
+    // The run is the one that is open now, so its cell is the one narrowed; the
+    // guard returns it when this turn ends, however it ends.
+    let _posture = match self.review_posture(review) {
+        Ok(posture) => posture,
+        Err(words) => {
+            front.emit(crate::chat::ChatEvent::TurnEnded(ChatOutcome::Failed {
+                message: words.to_owned(),
+            }));
+            let _ = front.take_settled();
+            return Said::Nothing;
+        }
     };
     // A message the session holds rather than runs belongs to the turn after it:
     // nothing settled here, so nothing crosses the boundary.

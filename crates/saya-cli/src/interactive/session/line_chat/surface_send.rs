@@ -8,11 +8,22 @@ impl Line {
     /// with the turn's own report: the compaction reads the output the engine
     /// stated for this turn, never an earlier one.
     pub(super) async fn send(&mut self, message: String) -> Result<Option<Sent>, String> {
+        self.send_as(message, false).await
+    }
+
+    /// `/review`: the same turn, held read-only until it settles on every way out.
+    pub(super) async fn send_review(&mut self, message: String) -> Result<Option<Sent>, String> {
+        self.send_as(message, true).await
+    }
+
+    async fn send_as(&mut self, message: String, review: bool) -> Result<Option<Sent>, String> {
         self.unblocked().await?;
         let message = self.composed(message);
         let Some(run) = self.run.as_ref() else {
             return Err(ENDED.to_owned());
         };
+        // The cell of the run that is open now; dropped when the turn is over.
+        let _posture = self.review_posture(review).map_err(str::to_owned)?;
         // A surface that reads its own turn states it (`Line::settled`): this
         // path is the terminal front's, and needs the front it reads.
         let Some(front) = self.reads.as_ref().map(Arc::clone) else {

@@ -58,8 +58,18 @@ fn handle_line_verbatim(
     // `/init` is a turn with a built-in prompt, not a state change: the one
     // shared operation words the prompt (or the refusal for a session with no
     // workspace) and the turn below sends it like a user command's expansion.
-    if let Some(crate::slash::SlashCommand::Init(extra)) = &parsed {
-        match crate::slash::init::request(session.root(), extra) {
+    // `/review` is the same turn, held read-only until it settles.
+    let mut review = false;
+    if let Some(crate::slash::SlashCommand::Init(extra) | crate::slash::SlashCommand::Review(extra)) =
+        &parsed
+    {
+        review = matches!(parsed, Some(crate::slash::SlashCommand::Review(_)));
+        let asked = if review {
+            crate::slash::review::request(session.root(), extra)
+        } else {
+            crate::slash::init::request(session.root(), extra)
+        };
+        match asked {
             Ok(prompt) => {
                 user_prompt = Some(prompt);
                 parsed = None;
@@ -137,7 +147,7 @@ fn handle_line_verbatim(
             // its tool steps, the settled wording) is the line front's; this
             // entry keeps the loop's own bookkeeping.
             let line = user_prompt.as_deref().unwrap_or(line).to_owned();
-            return handle_message(&line, ctx);
+            return handle_message(&line, review, ctx);
         }
     };
     if matches!(action, SessionAction::Exit) {

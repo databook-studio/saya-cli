@@ -78,6 +78,8 @@ const TABLE: &[(&str, Fate)] = &[
     // `/init` states a turn too: a session op the adapter sends.
     ("/init", Fate::Session),
     ("/init focus on tests", Fate::Session),
+    ("/review", Fate::Session),
+    ("/review focus on errors", Fate::Session),
     ("/exit", Fate::Session),
 ];
 
@@ -102,7 +104,7 @@ fn every_slash_command_maps_to_exactly_one_fate() {
     );
     assert_eq!(
         TABLE.len(),
-        60,
+        62,
         "the table names every spelling this unit pins"
     );
 }
@@ -147,6 +149,21 @@ fn init_is_a_session_op_carrying_the_users_words() {
     assert_eq!(
         harness.ops.operation(&command("/init focus on tests")),
         Op::Session(crate::chat::SessionOp::Init("focus on tests".into()))
+    );
+}
+
+/// `/review` is one session op carrying the user's words as stated; the prompt
+/// itself is the shared operation's, never this table's.
+#[test]
+fn review_is_a_session_op_carrying_the_users_words() {
+    let harness = harness(ApprovalPolicy::Ask, false);
+    assert_eq!(
+        harness.ops.operation(&command("/review")),
+        Op::Session(crate::chat::SessionOp::Review(String::new()))
+    );
+    assert_eq!(
+        harness.ops.operation(&command("/review focus on errors")),
+        Op::Session(crate::chat::SessionOp::Review("focus on errors".into()))
     );
 }
 

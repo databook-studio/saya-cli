@@ -118,7 +118,7 @@ pub(super) fn submit(model: &mut Model, cmds: &mut Vec<Cmd>) {
         // `/init` is the session's operation that states a turn: the line is
         // echoed like any message, and the built-in prompt it sends is the
         // chat layer's, never what the transcript shows.
-        Ok(Some(command @ SlashCommand::Init(_))) => {
+        Ok(Some(command @ (SlashCommand::Init(_) | SlashCommand::Review(_)))) => {
             model.forget_turn();
             model.begin_turn(shown);
             cmds.push(Cmd::Op(command));

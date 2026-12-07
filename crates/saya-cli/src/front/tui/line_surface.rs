@@ -71,8 +71,8 @@ impl Current {
 /// One operation the loop asks the line for. They are performed in the order
 /// they arrive, which is the order the operator typed them.
 enum Op {
-    /// One operator message, as a turn of the run the session is on now.
-    Turn(String),
+    /// One message as a turn; the flag holds it read-only (`/review`).
+    Turn(String, bool),
     /// One operator message replacing the last turn: its file changes are
     /// rewound through the line's own checkpoints before the turn runs.
     Replace(String),
@@ -188,7 +188,11 @@ impl SurfaceLine {
     /// boundary that follows the turn — the automatic compaction, and the one
     /// line it owes — is the line front's own.
     pub(crate) fn send(&self, message: String) {
-        self.hand(Op::Turn(message));
+        self.hand(Op::Turn(message, false));
+    }
+    /// `/review`: the prompt as a read-only turn.
+    pub(crate) fn review(&self, message: String) {
+        self.hand(Op::Turn(message, true));
     }
 
     /// A message edited back onto the composer: rewind the last turn's file
@@ -312,8 +316,8 @@ async fn drive(line: Line, front: &Forward, worker: Worker) {
         queued.fetch_sub(1, Ordering::AcqRel);
         busy.store(true, Ordering::Release);
         match op {
-            Op::Turn(message) => {
-                let said = turn(&mut line, front, message, &mut cancelled).await;
+            Op::Turn(message, review) => {
+                let said = turn(&mut line, front, message, review, &mut cancelled).await;
                 settle(front, said);
             }
             Op::Replace(message) => {
@@ -362,15 +366,16 @@ fn keep_turns(line: &Line, front: &Forward) {
 }
 
 /// One turn, and its own stop: the operator's cancel ends it from here, with the
-/// session's own cancel, exactly as the line loop's `select` does.
+/// session's own cancel, as the line loop's `select` does. `review`: read-only.
 async fn turn(
     line: &mut Line,
     front: &Forward,
     message: String,
+    review: bool,
     cancelled: &mut mpsc::UnboundedReceiver<()>,
 ) -> Said {
     let session = line.chat();
-    let said = line.turn(message, front);
+    let said = line.turn_as(message, front, review);
     tokio::pin!(said);
     tokio::select! {
         said = &mut said => said,

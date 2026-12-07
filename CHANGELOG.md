@@ -20,6 +20,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   guidance; an existing file is improved in place, not replaced. The write goes
   through the usual edit approvals, the prompt is sent only when you type
   `/init`, and a session with no workspace refuses in one line.
+- **`/review` reviews your working changes, read-only.** The model runs `git
+  diff`, `git diff --staged` and lists untracked files with its normal tools, then
+  reports findings ranked by severity with `file:line`, covering correctness,
+  security, tests and your repository's own conventions. Words after `/review`
+  are added as guidance. The turn runs read-only like `plan` mode and your mode
+  is back as it was when it ends, however it ends. The prompt is sent only when
+  you type `/review`, and a session outside a git workspace refuses in one line.
 
 ### Fixed
 

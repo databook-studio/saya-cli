@@ -4,15 +4,15 @@
 fn a_user_command_expands_with_its_arguments() {
     let dir = CommandsDir::new("expand");
     dir.write(
-        "review.md",
+        "triage.md",
         "---\ndescription: Review a diff\n---\nReview $ARGUMENTS and report only real problems.\n",
     );
     let commands = load(&dir.0, None);
-    let command = commands.get("review").expect("/review loaded");
+    let command = commands.get("triage").expect("/triage loaded");
     assert_eq!(command.description.as_deref(), Some("Review a diff"));
     assert_eq!(command.source, CommandSource::User);
     assert_eq!(
-        commands.route("/review src/lib.rs"),
+        commands.route("/triage src/lib.rs"),
         UserLine::Prompt("Review src/lib.rs and report only real problems.".into())
     );
     assert!(
@@ -44,7 +44,7 @@ fn arguments_are_appended_when_the_body_has_no_placeholder() {
 #[test]
 fn lines_the_loader_does_not_own_are_left_to_the_builtin_parser() {
     let dir = CommandsDir::new("builtin");
-    dir.write("review.md", "Review $ARGUMENTS.\n");
+    dir.write("triage.md", "Review $ARGUMENTS.\n");
     let commands = load(&dir.0, None);
     assert_eq!(commands.route("explain the plan"), UserLine::Builtin);
     assert_eq!(commands.route("/unknown"), UserLine::Builtin);

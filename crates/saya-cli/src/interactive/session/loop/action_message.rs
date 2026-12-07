@@ -9,6 +9,7 @@
 /// the save — and the process's turn outcome.
 fn handle_message(
     line: &str,
+    review: bool,
     ctx: &mut TurnContext,
 ) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let format = ctx.format;
@@ -37,6 +38,7 @@ fn handle_message(
         ctx.open_chat(&tasks)?;
     }
     let said = match ctx.chat.as_ref() {
+        Some(chat) if review => chat.send_review(line.to_owned())?,
         Some(chat) => chat.send(line.to_owned())?,
         None => None,
     };
