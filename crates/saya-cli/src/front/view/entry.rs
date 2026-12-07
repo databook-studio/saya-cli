@@ -68,6 +68,9 @@ impl TranscriptView {
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct TurnView {
     entries: Vec<Entry>,
+    /// The model's tool call ended the response it was streaming: the next
+    /// text is a new response and opens an answer block of its own.
+    response_closed: bool,
 }
 
 impl TurnView {
@@ -79,6 +82,9 @@ impl TurnView {
     /// Files one block at its place in the turn, so a block's arrival on the
     /// stream never decides the order the turn reads in.
     pub(crate) fn push(&mut self, entry: Entry) {
+        if matches!(entry, Entry::Answer(_)) {
+            self.response_closed = false;
+        }
         let place = self
             .entries
             .iter()
@@ -96,6 +102,9 @@ impl TurnView {
     /// last answer block, unless a steer arrived after it — what the model says
     /// next answers the steer and opens a block of its own.
     pub(crate) fn answer_mut(&mut self) -> Option<&mut Answer> {
+        if self.response_closed {
+            return None;
+        }
         let last = self
             .entries
             .iter()
@@ -107,6 +116,12 @@ impl TurnView {
             return None;
         }
         self.entries[last].answer_mut()
+    }
+
+    /// Ends the response being streamed: a tool call follows it, so the text
+    /// after the call is another response and never joins this one.
+    pub(crate) fn close_response(&mut self) {
+        self.response_closed = true;
     }
 
     /// The block at `index`, to be changed.
