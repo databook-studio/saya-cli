@@ -1,27 +1,23 @@
-//! `@path` mentions: the paths the composer offers, and the files a message
-//! carries.
+//! `@` mentions in the composer: what the list offers and how a pick is written.
 //!
-//! One reading, two surfaces. The full-screen surface offers the paths as a
-//! list above the composer and inserts the one the operator picks; the line
-//! front has no list and only expands what was typed. Both read a mention the
-//! same way, and both attach a mentioned file the same way, because this module
-//! is the only place either is decided.
+//! One reading for the surface that has a list. The full-screen surface offers
+//! the workspace's files (and the connected database's tables) above the
+//! composer and inserts the `@path` the operator picks; the line front has no
+//! list, and `@path` there is plain text. Neither attaches anything: the model
+//! reads a file it is pointed at with its own read tool, so a mention adds no
+//! byte to the request.
 //!
-//! **The paths are the file tools' own listing.** [`candidates`] runs the
+//! **The files are the file tools' own listing.** [`candidates`] runs the
 //! bounded glob walk the `glob` tool runs, so a path the tool would not list —
 //! ignored by `.gitignore`, private by the shared privacy rule — is a path the
-//! popup never offers. The list is bounded by entries and by time.
+//! list never offers; [`keep_listable`] states the privacy rule again at the
+//! end, so the list holds no path the read tool would refuse even if a walk
+//! let one through.
 //!
-//! **A mentioned file is read the way the `read` tool reads it.** [`attach`]
-//! opens the run's contained workspace and reads each named path through the
-//! same bounded read: [`MAX_FILE_BYTES`] per file, [`MAX_TOTAL_BYTES`] for all
-//! of them, at most [`MAX_MENTIONS`] files. A file over the per-file bound is
-//! not truncated into the message — it is named with its size, so the model
-//! knows to narrow with a ranged read. A path the file tools refuse is refused
-//! with the read tool's own sentence.
-//!
-//! The model need not call `read` first: what the operator pointed at is in
-//! the message already, which is the whole point of the mention.
+//! **The walk is bounded** by entries ([`WALK_ENTRIES`]), by the paths it holds
+//! ([`HELD_PATHS`], the harness's own match ceiling) and by time
+//! ([`WALK_BUDGET`]). A walk that stopped early says so ([`Listing::more`]),
+//! and the list asks again with what has been typed.
 
 use std::time::Duration;
 
@@ -29,50 +25,44 @@ use saya_harness::workspace::{
     SearchEntry, SearchKind, SearchLimits, SearchMatch, SearchQuery, Workspace,
 };
 
-/// The most files one message carries, however many it mentions.
-pub(crate) const MAX_MENTIONS: usize = 8;
+/// The most directory entries one walk visits.
+pub(crate) const WALK_ENTRIES: usize = 5_000;
 
-/// The most bytes one mentioned file contributes to the message.
-pub(crate) const MAX_FILE_BYTES: u64 = 16 * 1024;
+/// The most paths one walk holds: the harness's ceiling on one search's matches.
+pub(crate) const HELD_PATHS: usize = 500;
 
-/// The most bytes every mentioned file contributes together.
-pub(crate) const MAX_TOTAL_BYTES: usize = 64 * 1024;
+/// How long one walk may run before it keeps what it reached.
+pub(crate) const WALK_BUDGET: Duration = Duration::from_millis(200);
 
-/// The most paths one listing returns, and the walk's own entry bound. The
-/// walk's match cap is the harness's own ceiling — below this — so the listing
-/// is what the walk reached, never a bound this module invents.
-pub(crate) const MAX_LISTED: usize = 1_000;
-/// The walk's match cap: the harness's ceiling on one search's matches.
-const MATCH_CAP: usize = 500;
+/// The bounds one walk runs under.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Bounds {
+    pub(crate) entries: usize,
+    pub(crate) held: usize,
+    pub(crate) budget: Duration,
+}
 
-/// How long the listing may walk before it keeps what it reached.
-const LIST_BUDGET: Duration = Duration::from_millis(300);
-
-/// The line that introduces what a message carries.
-pub(crate) const HEADER: &str = "--- mentioned files ---";
-
-/// The `@path` tokens `message` names, in the order they appear, without the
-/// `@` and without repeats, bounded to [`MAX_MENTIONS`].
-pub(crate) fn mentioned(message: &str) -> Vec<String> {
-    let mut paths: Vec<String> = Vec::new();
-    for token in message.split_whitespace() {
-        let Some(path) = token.strip_prefix('@') else {
-            continue;
-        };
-        let path = path.trim_end_matches([',', ';', ':', '.', ')', ']', '}', '?', '!']);
-        if path.is_empty() || paths.iter().any(|seen| seen == path) {
-            continue;
+impl Default for Bounds {
+    fn default() -> Self {
+        Self {
+            entries: WALK_ENTRIES,
+            held: HELD_PATHS,
+            budget: WALK_BUDGET,
         }
-        if paths.len() == MAX_MENTIONS {
-            break;
-        }
-        paths.push(path.to_owned());
     }
-    paths
+}
+
+/// What one walk found.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Listing {
+    /// The workspace-relative paths the walk held, sorted.
+    pub(crate) paths: Vec<String>,
+    /// Whether a bound ended the walk before it reached every path.
+    pub(crate) more: bool,
 }
 
 /// The path being typed after an `@` at the end of `text`, when there is one:
-/// the popup is open exactly while this answers.
+/// the list is open exactly while this answers.
 pub(crate) fn query(text: &str) -> Option<&str> {
     let start = text
         .char_indices()
@@ -102,140 +92,69 @@ pub(crate) fn accepted(text: &str, path: &str) -> String {
     format!("{}@{path} ", &text[..keep])
 }
 
-/// The paths of `paths` that fuzzy-match `query`, best first, at most `limit`.
-/// An empty query offers the list as it stands.
-pub(crate) fn filtered(paths: &[String], query: &str, limit: usize) -> Vec<String> {
-    let mut scored: Vec<(i32, &String)> = paths
-        .iter()
-        .filter_map(|path| {
-            crate::interactive::tui::fuzzy_score(path, query).map(|score| (score, path))
-        })
-        .collect();
-    // Stable on the path so two equally good matches keep one order: the walk's
-    // own sort is the listing's, and a popup that reshuffled it would move the
-    // row under the operator's finger.
-    scored.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(right.1)));
-    scored
+/// The glob a walk narrowed to `typed` runs: a fragment with a `/` names a path
+/// prefix at any depth, one without names part of a file name. Empty lists all.
+pub(crate) fn pattern_for(typed: &str) -> String {
+    match (typed.is_empty(), typed.contains('/')) {
+        (true, _) => "**/*".to_owned(),
+        (false, true) => format!("**/{typed}*"),
+        (false, false) => format!("**/*{typed}*"),
+    }
+}
+
+/// `paths` without any the read tool would refuse.
+pub(crate) fn keep_listable(paths: Vec<String>) -> Vec<String> {
+    paths
         .into_iter()
-        .take(limit)
-        .map(|(_, path)| path.clone())
+        .filter(|path| !saya_harness::workspace::private_path(path))
         .collect()
 }
 
-/// Every path of the run's workspace the file tools would list, sorted, bounded
-/// by [`MAX_LISTED`] entries and [`LIST_BUDGET`].
-pub(crate) fn candidates(workspace: &Workspace) -> Vec<String> {
+/// The files of the run's workspace the file tools would list, under the
+/// default bounds, narrowed to `typed` (empty lists everything).
+pub(crate) fn candidates(workspace: &Workspace, typed: &str) -> Listing {
+    walk(workspace, typed, Bounds::default())
+}
+
+/// [`candidates`] under explicit bounds.
+pub(crate) fn walk(workspace: &Workspace, typed: &str, bounds: Bounds) -> Listing {
     let query = SearchQuery {
         kind: SearchKind::Glob,
-        pattern: "**/*".to_owned(),
+        pattern: pattern_for(typed),
         path: String::new(),
         include: None,
         regex: false,
-        case_insensitive: false,
+        case_insensitive: true,
         entry: Some(SearchEntry::File),
         grep: Default::default(),
         private_prefixes: Vec::new(),
     };
     let limits = SearchLimits {
-        entries: MAX_LISTED,
-        matches: MATCH_CAP,
-        timeout: LIST_BUDGET,
+        entries: bounds.entries,
+        matches: bounds.held,
+        timeout: bounds.budget,
         ..SearchLimits::default()
     };
     let cancellation = saya_agent::CancellationToken::new();
     match workspace.search_controlled(&query, &limits, &cancellation) {
-        Ok(outcome) => outcome
-            .matches
-            .into_iter()
-            .map(|found| match found {
-                SearchMatch::Path(path)
-                | SearchMatch::Line { path, .. }
-                | SearchMatch::Count { path, .. } => path,
-            })
-            .collect(),
-        Err(_) => Vec::new(),
+        Ok(outcome) => {
+            let more = outcome.truncated || outcome.omitted > 0;
+            let paths = outcome
+                .matches
+                .into_iter()
+                .map(|found| match found {
+                    SearchMatch::Path(path)
+                    | SearchMatch::Line { path, .. }
+                    | SearchMatch::Count { path, .. } => path,
+                })
+                .collect();
+            Listing {
+                paths: keep_listable(paths),
+                more,
+            }
+        }
+        Err(_) => Listing::default(),
     }
-}
-
-/// `message` as the run receives it: the operator's words, then every file the
-/// message mentions, read through the run's own contained workspace.
-///
-/// A message that mentions nothing is returned untouched — the request is
-/// exactly the words that were typed — and so is one whose run has no
-/// workspace: there is no file a run without one is allowed to read.
-pub(crate) fn attach(message: &str, workspace: Option<&Workspace>) -> String {
-    let paths = mentioned(message);
-    if paths.is_empty() {
-        return message.to_owned();
-    }
-    let mut carried = format!("{message}\n\n{HEADER}\n");
-    let mut spent = 0usize;
-    for path in paths {
-        carried.push_str(&entry(&path, workspace, &mut spent));
-    }
-    carried
-}
-
-/// One mentioned file's block: its bytes, its size, or the refusal that kept
-/// it out.
-fn entry(path: &str, workspace: Option<&Workspace>, spent: &mut usize) -> String {
-    let Some(workspace) = workspace else {
-        return block(path, &format!("not attached: {}", NO_WORKSPACE));
-    };
-    if let Err(refusal) = admit(path) {
-        return block(path, &format!("refused: {refusal}"));
-    }
-    let file = match workspace.read(path, MAX_FILE_BYTES) {
-        Ok(file) => file,
-        Err(error) => return block(path, &format!("refused: {}", error)),
-    };
-    if file.size > MAX_FILE_BYTES {
-        return block(
-            path,
-            &format!(
-                "not attached: {} bytes is over the {MAX_FILE_BYTES}-byte mention bound",
-                file.size
-            ),
-        );
-    }
-    if *spent + file.bytes.len() > MAX_TOTAL_BYTES {
-        return block(
-            path,
-            &format!("not attached: the {MAX_TOTAL_BYTES}-byte mention total is spent"),
-        );
-    }
-    *spent += file.bytes.len();
-    format!(
-        "--- {path} ({} bytes) ---\n{}\n",
-        file.size,
-        String::from_utf8_lossy(&file.bytes)
-    )
-}
-
-/// What a run with no workspace says about a mention: the read tool's own
-/// refusal, so the model reads one sentence for one absence.
-const NO_WORKSPACE: &str = "no workspace is available in this run";
-
-/// One refused or unread block, in the header's own shape.
-fn block(path: &str, reason: &str) -> String {
-    format!("--- {path} ({reason}) ---\n")
-}
-
-/// The read tool's refusal for `path`, or `Ok` when it will read it: the one
-/// privacy rule, stated in the read tool's own words.
-fn admit(path: &str) -> Result<(), String> {
-    if saya_harness::workspace::private_path(path) {
-        return Err(private_sentence(path));
-    }
-    Ok(())
-}
-
-/// The sentence the read tool answers a private path with.
-pub(crate) fn private_sentence(path: &str) -> String {
-    saya_agent::ToolError::WorkspacePrivatePath {
-        path: path.to_owned(),
-    }
-    .to_string()
 }
 
 #[cfg(test)]
@@ -243,5 +162,5 @@ pub(crate) fn private_sentence(path: &str) -> String {
 mod tests;
 
 #[cfg(all(test, unix))]
-#[path = "mentions_attach_tests.rs"]
-mod attach_tests;
+#[path = "mentions_walk_tests.rs"]
+mod walk_tests;

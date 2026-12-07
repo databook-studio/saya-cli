@@ -293,7 +293,7 @@ The keymap is one table read by the surface (`crates/saya-cli/src/front/tui/keys
 and the `?` key sheet draws the presses valid in the state you are in — the
 approval answers only while a card asks, the mode cycle only while the line is
 yours. `--plain` (or `SAYA_PLAIN=1`) runs the line REPL on a terminal instead,
-where editing is the reader's `Up`/`Down` recall and no key below applies.
+where editing is the reader's `Up`/`Down` recall and no key below applies. The line REPL has no `@` list: `@path` there is plain text, sent as typed.
 
 | Key | What it does |
 | --- | --- |
@@ -306,7 +306,8 @@ where editing is the reader's `Up`/`Down` recall and no key below applies.
 | `Ctrl+O` | Show every step of every turn in full — its whole command and the outcome it reported — or fold the transcript back to one line per step. A turn's steps are visible either way: a settled turn no longer hides what it ran |
 | `Ctrl+D` | Show the diff of every file the last turn that wrote changed: `↑`/`↓` walk the files, `PgUp`/`PgDn` a screen at a time, `Tab` switches to the whole session (what every recorded edit changed, net per file, as `/diff` prints it) and back, `Esc` closes it. With nothing changed the key does nothing |
 | `Tab` | Move the keyboard between the composer and the open approval panel: the panel answers only while it holds it |
-| `Tab`/`Enter`, `↑`/`↓`, `Esc` in the `@` list | Take the path the `@` list points at into the composer, choose among the listed paths, or close the list without taking one |
+| `@` in the composer | Open a list of the connected database's tables (labelled `table`) and the workspace's files (labelled `file`), narrowed as you type: a substring of the relative path, with matches at the start of a path segment first. The list shows at most 200 rows and is walked on first use with the file tools' own search, so ignored files and private ones (`.env*`, keys, private dot-directories) are never listed. When a bound (5000 entries visited, 500 paths held, 200 ms) stops the walk it says `more files; keep typing` and walks again for what you type. The listing is kept for the session and walked again after a turn that changed files. With no workspace the list is the tables alone |
+| `Tab`/`Enter`, `↑`/`↓`, `Esc` in the `@` list | Insert `@name` for the row the list points at, choose among the rows, or close the list without taking one. Nothing is attached when the message is sent: the model reads the file with its own read tool, and a reference to a missing or refused path is sent unchanged |
 | `?` on an empty line | Open the key sheet; `Esc` closes it |
 | `Shift+Tab` | Walk the mode cycle: `ask → accept-edits → plan → bypass`, skipping `bypass` when it is withheld. `read-only` and `never` are reachable only by naming them. Refused with a note while an approval card is open |
 | `Esc` while a turn runs | Stop that turn: the run stays open, and a helper the turn launched is stopped with it |

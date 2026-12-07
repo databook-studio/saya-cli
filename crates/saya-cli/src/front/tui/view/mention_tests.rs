@@ -3,9 +3,9 @@
 //! every glyph it draws.
 
 use super::composer::Row;
-use super::mention::{FINDING, HINT_ASCII, MAX_VISIBLE, NO_MATCH, TITLE, rows};
+use super::mention::{FINDING, HINT_ASCII, MAX_VISIBLE, MORE, NO_MATCH, TITLE, rows};
 use crate::front::tui::model::Model;
-use crate::front::tui::model_mention::Mention;
+use crate::front::tui::model_mention::{Mention, MentionCache};
 use crate::front::tui::theme::Charset;
 
 /// A model with the list open on `paths`, as the walk would have filled it.
@@ -14,8 +14,7 @@ fn offering(paths: &[&str]) -> Model {
     model.push('@');
     model.mention = Some(Mention {
         paths: paths.iter().map(|path| (*path).to_owned()).collect(),
-        waiting: false,
-        selected: 0,
+        ..Mention::default()
     });
     model
 }
@@ -113,4 +112,47 @@ fn the_pane_draws_in_ascii() {
         "the footer keeps its words: {:?}",
         painted(&rows)
     );
+}
+
+/// The popup with tables and files together, as the operator reads it: each
+/// row says which kind it is, and the title names both.
+#[test]
+fn the_pane_with_tables_and_files_is_labelled() {
+    let mut model = offering(&["README.md", "src/main.rs"]);
+    model.mention_cache = Some(MentionCache {
+        tables: vec!["orders".to_owned()],
+        ..MentionCache::default()
+    });
+    let text = painted(&rows(&model, 40, Charset::Utf8));
+    let expected = [
+        "╭ Tables and files                     ╮",
+        "│ ▸ table orders                       │",
+        "│   file  README.md                    │",
+        "│   file  src/main.rs                  │",
+        "╰ Tab insert · ↑↓ choose · Esc close   ╯",
+    ];
+    assert_eq!(text, expected, "the popup snapshot");
+}
+
+/// A walk a bound cut short says so under the rows, and a whole one does not.
+#[test]
+fn the_pane_notes_files_a_bound_left_out() {
+    let mut model = offering(&["src/main.rs"]);
+    let plain = painted(&rows(&model, 60, Charset::Utf8));
+    assert!(!plain.iter().any(|row| row.contains(MORE)), "{plain:?}");
+    model.mention.as_mut().unwrap().more = true;
+    let text = painted(&rows(&model, 60, Charset::Utf8));
+    assert!(text.iter().any(|row| row.contains(MORE)), "{text:?}");
+    assert_eq!(super::mention::height(&model), text.len());
+}
+
+/// The window follows the selection past the sixth row.
+#[test]
+fn the_window_follows_the_selection() {
+    let paths: Vec<String> = (0..20).map(|n| format!("f{n:02}.rs")).collect();
+    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    let mut model = offering(&refs);
+    model.mention.as_mut().unwrap().selected = 12;
+    let text = painted(&rows(&model, 60, Charset::Utf8));
+    assert!(text.iter().any(|row| row.contains("f12.rs")), "{text:?}");
 }

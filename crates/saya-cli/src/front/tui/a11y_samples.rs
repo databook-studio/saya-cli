@@ -67,8 +67,8 @@ pub(crate) fn mentioning() -> Model {
             String::from("src/main.rs"),
             String::from("src/orders.rs"),
         ],
-        waiting: false,
         selected: 1,
+        ..Default::default()
     });
     model
 }

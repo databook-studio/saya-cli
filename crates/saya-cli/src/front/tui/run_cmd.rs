@@ -62,7 +62,9 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Gather the paths the composer's `@` list offers. A surface with no
     /// workspace — and every test's fake port — offers nothing, which is the
     /// right answer for both: there is no file a run without one may read.
-    fn mentions(&self) {}
+    fn mentions(&self, fragment: String) {
+        let _ = fragment;
+    }
 }
 
 /// Performs one command on the port that can.
@@ -81,7 +83,7 @@ pub(crate) fn perform(port: &dyn CmdPort, cmd: Cmd) {
         Cmd::Job(request) => port.job(request),
         Cmd::Op(command) => port.op(command),
         Cmd::ResumeSession(id) => port.resume_session(id),
-        Cmd::Mentions => port.mentions(),
+        Cmd::Mentions(fragment) => port.mentions(fragment),
         // The bell is the terminal's, not the session's: the loop rings it on
         // the screen it owns ([`super::run::Runtime::fold`]), so a port has
         // nothing to perform here.

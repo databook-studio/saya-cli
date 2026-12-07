@@ -59,6 +59,7 @@ pub(crate) mod reload;
 pub(crate) mod run;
 pub(crate) mod run_clock;
 pub(crate) mod run_cmd;
+mod run_cmd_mentions;
 pub(crate) mod run_cmd_ops;
 pub(crate) mod run_cmd_port;
 pub(crate) mod run_draw;

@@ -62,6 +62,9 @@ mod jobs_tests;
 #[path = "jobs_unbound_tests.rs"]
 mod jobs_unbound_tests;
 #[cfg(test)]
+#[path = "mention_files_tests.rs"]
+mod mention_files_tests;
+#[cfg(test)]
 #[path = "mention_keys_tests.rs"]
 mod mention_keys_tests;
 #[cfg(test)]

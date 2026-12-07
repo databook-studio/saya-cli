@@ -39,7 +39,11 @@ pub(crate) fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
         Msg::Key(key) => press(model, key, &mut cmds),
         // The `@` list's paths, from the walk the surface asked for: they fill
         // the list it asked on, and a list the operator has closed drops them.
-        Msg::Mentions(paths) => model.fill_mentions(paths),
+        Msg::Mentions(answer) => {
+            if let Some(fragment) = model.fill_mentions(answer) {
+                cmds.push(Cmd::Mentions(fragment));
+            }
+        }
         // A paste lands as text and nothing else: a `\r` inside a pasted block
         // must never send it. While a search owns the line, the text narrows the
         // query, exactly as the same characters typed would.
@@ -128,11 +132,12 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
             // on the mention's first character, narrows as the path is typed,
             // and goes away when a space ends the mention.
             if model.open_mention() {
-                cmds.push(Cmd::Mentions);
+                cmds.push(Cmd::Mentions(String::new()));
             }
             if crate::chat::mentions::query(model.composer()).is_none() {
                 model.close_mention();
             }
+            cmds.extend(model.renarrow().map(Cmd::Mentions));
         }
         Some(Intent::Newline) => {
             model.clear_choice();
@@ -145,6 +150,7 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
             if crate::chat::mentions::query(model.composer()).is_none() {
                 model.close_mention();
             }
+            cmds.extend(model.renarrow().map(Cmd::Mentions));
         }
         Some(Intent::MentionAccept) => {
             model.accept_mention();

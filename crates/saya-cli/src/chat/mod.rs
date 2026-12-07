@@ -14,6 +14,7 @@ mod event;
 mod front;
 mod headless;
 mod link;
+pub(crate) mod mention_rank;
 pub(crate) mod mentions;
 mod operator;
 mod ops;
@@ -55,8 +56,6 @@ pub(crate) use front::ChatFront;
 pub(crate) use headless::run_task as run_headless_task;
 #[allow(unused_imports)]
 pub(crate) use link::{Resume, RunFacts, after_prepare, decide};
-#[allow(unused_imports)]
-pub(crate) use mentions::{attach as attach_mentions, candidates as mention_candidates};
 #[allow(unused_imports)]
 pub(crate) use operator::SessionOperator;
 #[allow(unused_imports)]
@@ -135,6 +134,10 @@ mod turn_metrics_tests;
 #[cfg(all(test, unix))]
 #[path = "compose_context_tests.rs"]
 mod compose_context_tests;
+
+#[cfg(all(test, unix))]
+#[path = "mention_request_tests.rs"]
+mod mention_request_tests;
 
 #[cfg(all(test, unix))]
 #[path = "compose_summary_tests.rs"]
