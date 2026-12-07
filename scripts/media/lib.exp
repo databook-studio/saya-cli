@@ -1,0 +1,188 @@
+# Shared expect helpers for the media scripts. Sourced by every clip script.
+#   expect -f <clip>.exp
+# Environment (set by record.sh): MEDIA_HOME, MEDIA_PROJECT, MEDIA_SAYA_BIN.
+
+set timeout 1
+match_max 200000
+log_user 1
+
+proc env_or {name default} {
+    if {[info exists ::env($name)]} { return $::env($name) }
+    return $default
+}
+
+# Keep output streaming for `ms` milliseconds so the recording shows time pass.
+proc pace {ms} {
+    set deadline [expr {[clock milliseconds] + $ms}]
+    while {1} {
+        expect -timeout 0 "@@never@@" {}
+        set left [expr {$deadline - [clock milliseconds]}]
+        if {$left <= 0} { break }
+        after [expr {$left < 40 ? $left : 40}]
+    }
+}
+
+# Type text one character at a time, like a person.
+proc type_slow {text {delay 45}} {
+    if {$delay <= 0} {
+        send -- $text
+        return
+    }
+    foreach ch [split $text ""] {
+        send -- $ch
+        pace $delay
+    }
+}
+
+# Stream output until `pattern` (regexp) appears or `secs` pass. Returns 1/0.
+proc wait_for {pattern secs} {
+    set deadline [expr {[clock seconds] + $secs}]
+    while {[clock seconds] < $deadline} {
+        set hit 0
+        expect -timeout 1 -re $pattern { set hit 1 } timeout {}
+        if {$hit} { return 1 }
+    }
+    return 0
+}
+
+# Start saya in the isolated home, inside the throwaway project.
+proc prepare_env {} {
+    # Never inherit another setup: drop every SAYA_* variable and other
+    # provider keys; only OPENROUTER_API_KEY (exported by record.sh) stays.
+    foreach name [array names ::env] {
+        if {[regexp {^(SAYA_|OPENAI_|ANTHROPIC_|GEMINI_|GROQ_|DEEPSEEK_)} $name]} {
+            unset ::env($name)
+        }
+    }
+    set ::env(HOME) [env_or MEDIA_HOME /tmp/saya-media/home]
+    set ::env(PATH) "[env_or MEDIA_BIN /tmp/saya-media/bin]:$::env(PATH)"
+    set ::env(TMPDIR) [env_or MEDIA_TMP /tmp/saya-media/tmp]
+    set ::env(TERM) xterm-256color
+    set ::env(COLORTERM) truecolor
+    set ::env(NO_UPDATE_NOTIFIER) 1
+    cd [env_or MEDIA_PROJECT /tmp/saya-media/weather-cli]
+}
+
+proc launch_saya {args} {
+    global spawn_id spawn_out
+    prepare_env
+    set shown [log_user -info]
+    log_user 0
+    spawn [env_or MEDIA_SAYA_BIN saya] {*}$args
+    log_user $shown
+    stty rows 34 columns 120 < $spawn_out(slave,name)
+}
+
+# Drop whatever output is buffered so an old screen cannot match again.
+proc flush_buffer {} {
+    expect -timeout 0 -re {(?s).+} {}
+}
+
+# Send a message and wait until the turn is over. The turn is over when the
+# status line shows "? help" again. Approval cards are answered with `key` after `look` ms
+# so they can be read. The wait is replayed fast (see fast_begin) except while
+# a card is on screen. Returns 1 when the turn settled.
+proc say {text {key y} {secs 90} {look 2200} {delay 30}} {
+    type_slow $text $delay
+    pace 300
+    send "\r"
+    pace 200
+    flush_buffer
+    fast_begin
+    set ok [settle $secs $key $look]
+    fast_end
+    return $ok
+}
+
+# Wait for the turn to end, answering approval cards on the way. A running
+# turn shows "working Ns" at the right of the status line; when the turn ends
+# the status line redraws "? help" there, and then the screen stays still.
+# `quiet` seconds without a card or the idle marker is the fallback (use it
+# alone with `use_idle 0` to wait out background work).
+proc settle {secs {key y} {look 2200} {quiet 25} {use_idle 1}} {
+    set deadline [expr {[clock seconds] + $secs}]
+    set idle 0
+    while {[clock seconds] < $deadline} {
+        set state timeout
+        set wait [expr {$idle ? 2 : $quiet}]
+        if {$use_idle} {
+            expect -timeout $wait \
+                -re {Deny} { set state card } \
+                -re {\?(\x1b\[[0-9;]*[Hm])*[ ]?hel} { set state idle } \
+                -re {\x1b\[[0-9;]+H[^\x1b]*[A-Za-z0-9$]} { set state busy } \
+                timeout {}
+        } else {
+            expect -timeout $wait -re {Deny} { set state card } timeout {}
+        }
+        switch $state {
+            card {
+                fast_end
+                pace $look
+                # A card that does not hold the keyboard says "Tab to answer".
+                expect -timeout 0 -re {Tab[^A-Za-z]{0,40}(to[^A-Za-z]{0,40})?answer} { send "\t"; pace 250 } timeout {}
+                send -- $key
+                pace 300
+                flush_buffer
+                fast_begin
+                set idle 0
+            }
+            idle { flush_buffer; set idle 1 }
+            busy { set idle 0 }
+            default { return [expr {$idle || !$use_idle ? 1 : 0}] }
+        }
+    }
+    return 0
+}
+
+# Speed-up markers: the spans between fast_begin and fast_end are replayed
+# faster by retime.py, so a slow model wait does not eat the clip.
+set ::t0 [clock milliseconds]
+proc mark {kind} {
+    set f [env_or MEDIA_MARKS ""]
+    if {$f eq ""} { return }
+    set fh [open $f a]
+    puts $fh "[expr {[clock milliseconds] - $::t0}] $kind"
+    close $fh
+}
+proc fast_begin {} { mark begin }
+proc fast_end {} { mark end }
+
+# Arguments that attach the synthetic demo database (read-only) with data
+# sharing on, so the agent may run SQL against it.
+proc db_args {{sharing 1}} {
+    set a [list --connections [env_or MEDIA_CONNECTIONS /tmp/saya-media/connections-demo.toml] --profile demo]
+    if {$sharing} { lappend a --allow-data-sharing }
+    return $a
+}
+
+# Run a slash command the way a person does: "/" opens the palette, typing
+# narrows it, Enter fills (or runs) the command. Arguments, if any, follow.
+proc slash {name {args ""} {delay 30}} {
+    send "/"
+    pace 250
+    type_slow $name 30
+    pace 250
+    send "\r"
+    pace 300
+    if {$args ne ""} {
+        type_slow $args $delay
+        pace 200
+        send "\r"
+    }
+}
+
+# Run one turn in a throwaway session, unrecorded, and quit, so a saved
+# session exists for /sessions to find. Output is muted while it runs.
+proc seed_session {question args} {
+    global spawn_id
+    log_user 0
+    launch_saya {*}$args
+    pace 1500
+    say $question y 90 100 5
+    pace 500
+    send "/exit\r"
+    expect -timeout 10 eof
+    catch {close}
+    catch {wait}
+    log_user 1
+}
