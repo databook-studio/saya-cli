@@ -57,7 +57,10 @@ async fn a_listing_past_the_old_display_size_is_kept_up_to_the_cap_and_cut_there
     let Listing::Listed(ids) = fetch_models(&spec(AiProvider::Openai, base)).await else {
         panic!("a long listing is still a listing");
     };
-    assert!(ids.len() > DISPLAY_ENTRIES, "the fetch holds more than is shown");
+    assert!(
+        ids.len() > DISPLAY_ENTRIES,
+        "the fetch holds more than is shown"
+    );
     assert_eq!(ids.len(), MAX_ENTRIES);
     assert_eq!(ids[0], "m0");
 }

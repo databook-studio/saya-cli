@@ -76,7 +76,9 @@ fn the_list_is_capped_and_says_so() {
 
 #[test]
 fn a_list_past_the_display_size_is_held_whole_and_says_how_many() {
-    let many = (0..DISPLAY_ENTRIES + 300).map(|n| format!("m{n}")).collect();
+    let many = (0..DISPLAY_ENTRIES + 300)
+        .map(|n| format!("m{n}"))
+        .collect();
     let src = source(AiProvider::OpenaiCompatible, None, "m0");
     let list = models(&src, Listing::Listed(many));
     let held = list.entries.len();

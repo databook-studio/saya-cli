@@ -178,8 +178,14 @@ fn the_database_word_never_states_what_it_does_not_know() {
         rendered(&empty_rows(&facts, 100, 30))[0].clone()
     };
     assert_eq!(header(None, "sqlite"), "  Saya · ~/shop · demo (sqlite)");
-    assert_eq!(header(Some(1), "sqlite"), "  Saya · ~/shop · demo (sqlite, 1 table)");
-    assert_eq!(header(Some(0), "sqlite"), "  Saya · ~/shop · demo (sqlite, 0 tables)");
+    assert_eq!(
+        header(Some(1), "sqlite"),
+        "  Saya · ~/shop · demo (sqlite, 1 table)"
+    );
+    assert_eq!(
+        header(Some(0), "sqlite"),
+        "  Saya · ~/shop · demo (sqlite, 0 tables)"
+    );
     assert_eq!(header(None, ""), "  Saya · ~/shop · demo");
     assert_eq!(header(Some(3), ""), "  Saya · ~/shop · demo (3 tables)");
 }

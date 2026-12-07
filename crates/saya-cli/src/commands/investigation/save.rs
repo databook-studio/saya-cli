@@ -67,7 +67,11 @@ const SQL_SHOWN: usize = 240;
 /// document. One text for every adapter.
 fn confirmation(definition: &InvestigationDefinitionV1, repo: &InvestigationRepository) -> String {
     let id = definition.id.as_str();
-    let flat = definition.sql.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = definition
+        .sql
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     let sql = match flat.chars().count() > SQL_SHOWN {
         true => format!("{}…", flat.chars().take(SQL_SHOWN - 1).collect::<String>()),
         false => flat,

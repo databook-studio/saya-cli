@@ -81,5 +81,9 @@ async fn a_cached_schema_gives_the_count() {
 async fn no_profile_means_no_database() {
     let root = scratch("none");
     let store = SqliteStateStore::new(root.join("state-none.sqlite3"));
-    assert!(database_facts(&runtime(&root, false), &store).await.is_none());
+    assert!(
+        database_facts(&runtime(&root, false), &store)
+            .await
+            .is_none()
+    );
 }
