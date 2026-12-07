@@ -50,17 +50,30 @@ impl Session {
         )
         .expect("config");
         let pair = native_pty_system()
-            .openpty(PtySize { rows: SIZE.0, cols: SIZE.1, pixel_width: 0, pixel_height: 0 })
+            .openpty(PtySize {
+                rows: SIZE.0,
+                cols: SIZE.1,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
             .expect("a pty");
         let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_saya"));
-        command.args(["--workspace", repo.to_str().unwrap(), "--approval-mode", "ask"]);
+        command.args([
+            "--workspace",
+            repo.to_str().unwrap(),
+            "--approval-mode",
+            "ask",
+        ]);
         command.cwd(&repo);
         command.env("HOME", &home);
         command.env("SAYA_CONFIG_HOME", &home);
         command.env("SAYA_STATE_DB", home.join("state.sqlite3"));
         command.env_remove("SAYA_API_KEY");
         command.env_remove("SAYA_AI_API_KEY");
-        let child = pair.slave.spawn_command(command).expect("the surface starts");
+        let child = pair
+            .slave
+            .spawn_command(command)
+            .expect("the surface starts");
         drop(pair.slave);
         let writer = pair.master.take_writer().expect("writer");
         let mut reader = pair.master.try_clone_reader().expect("reader");

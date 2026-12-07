@@ -37,7 +37,11 @@ impl ChatProvider for Provider {
             self.streaming.notify_one();
             self.release.notified().await;
         }
-        let text = if first { "first answer" } else { "second answer" };
+        let text = if first {
+            "first answer"
+        } else {
+            "second answer"
+        };
         Ok(Box::pin(futures_util::stream::iter(
             [ProviderEvent::TextDelta(text.into()), ProviderEvent::Done]
                 .into_iter()

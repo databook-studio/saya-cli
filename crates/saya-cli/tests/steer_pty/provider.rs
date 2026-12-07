@@ -52,9 +52,12 @@ impl Provider {
                     }
                 }
                 let reply = if turn < 2 {
-                    delta(serde_json::json!({"tool_calls": [{"index": 0, "id": "r1",
+                    delta(
+                        serde_json::json!({"tool_calls": [{"index": 0, "id": "r1",
                         "type": "function", "function": {"name": "read",
-                        "arguments": "{\"path\":\"notes.txt\"}"}}]}), "tool_calls")
+                        "arguments": "{\"path\":\"notes.txt\"}"}}]}),
+                        "tool_calls",
+                    )
                 } else {
                     delta(serde_json::json!({"content": "an answer"}), "stop")
                 };
@@ -65,7 +68,14 @@ impl Provider {
                 );
             }
         });
-        Self { address, bodies, arrived, released, stop, worker: Some(worker) }
+        Self {
+            address,
+            bodies,
+            arrived,
+            released,
+            stop,
+            worker: Some(worker),
+        }
     }
 
     pub(crate) fn endpoint(&self) -> String {
@@ -83,7 +93,10 @@ impl Provider {
     pub(crate) fn wait_for_requests(&self, count: usize, within: Duration) {
         let started = Instant::now();
         while self.arrived.load(Ordering::Acquire) < count {
-            assert!(started.elapsed() < within, "the provider never got {count} requests");
+            assert!(
+                started.elapsed() < within,
+                "the provider never got {count} requests"
+            );
             thread::sleep(Duration::from_millis(20));
         }
     }
@@ -100,8 +113,10 @@ impl Drop for Provider {
 }
 
 fn delta(delta: serde_json::Value, finish: &str) -> String {
-    let chunk = serde_json::json!({"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]});
-    let usage = serde_json::json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}});
+    let chunk =
+        serde_json::json!({"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]});
+    let usage =
+        serde_json::json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}});
     format!("data: {chunk}\n\ndata: {usage}\n\ndata: [DONE]\n\n")
 }
 
@@ -117,7 +132,10 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
         if let Some(index) = bytes.windows(4).position(|part| part == b"\r\n\r\n") {
             let header = String::from_utf8_lossy(&bytes[..index]).to_ascii_lowercase();
             let length = header.lines().find_map(|line| {
-                line.strip_prefix("content-length:")?.trim().parse::<usize>().ok()
+                line.strip_prefix("content-length:")?
+                    .trim()
+                    .parse::<usize>()
+                    .ok()
             })?;
             if bytes.len() >= index + 4 + length {
                 return String::from_utf8(bytes[index + 4..index + 4 + length].to_vec()).ok();

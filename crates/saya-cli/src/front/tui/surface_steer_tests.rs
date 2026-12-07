@@ -76,10 +76,17 @@ async fn a_steer_after_a_tool_round_is_in_the_following_request() {
         name: "read",
         arguments: serde_json::json!({"path": "missing.txt"}),
     };
-    let fixture = surface_scripted("steer-late", vec![read(), Reply::Call {
-        name: "read",
-        arguments: serde_json::json!({"path": "other.txt"}),
-    }, Reply::Text("done")])
+    let fixture = surface_scripted(
+        "steer-late",
+        vec![
+            read(),
+            Reply::Call {
+                name: "read",
+                arguments: serde_json::json!({"path": "other.txt"}),
+            },
+            Reply::Text("done"),
+        ],
+    )
     .await;
     fixture.provider.hold_request(1);
     let mut model = Model::default();

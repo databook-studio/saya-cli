@@ -61,7 +61,10 @@ fn a_steer_typed_after_a_tool_round_is_visible_and_delivered() {
     session.wait_for("↳ steered", WAIT);
     session.provider().wait_for_requests(3, WAIT);
     let bodies = session.provider().bodies();
-    assert!(bodies[2].contains(STEER), "the third request carries the steer");
+    assert!(
+        bodies[2].contains(STEER),
+        "the third request carries the steer"
+    );
 }
 
 /// A steer typed while the turn's final answer is awaited joins the turn: the
@@ -79,5 +82,8 @@ fn a_steer_typed_during_the_final_answer_is_delivered_in_the_same_turn() {
     session.wait_for("↳ steered", WAIT);
     session.provider().wait_for_requests(4, WAIT);
     let bodies = session.provider().bodies();
-    assert!(bodies[3].contains(STEER), "the fourth request carries the steer");
+    assert!(
+        bodies[3].contains(STEER),
+        "the fourth request carries the steer"
+    );
 }
