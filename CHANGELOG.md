@@ -79,6 +79,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- **Text on either side of a tool call stays apart, and a small change keeps both
+  its lines on the approval card.** The words before and after a call were glued
+  into one run; they are now two answer blocks and, in the saved record and the
+  export, two paragraphs. A job's card for a one-line change no longer cuts the
+  added line: the context around it goes first.
 - **The session header names the database's dialect.** It read `demo (, 0 tables)`
   for a profile the session had not read yet; it now shows `demo (sqlite)`, and
   adds the table count once a cached schema states one.
