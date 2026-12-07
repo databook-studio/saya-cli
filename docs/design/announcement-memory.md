@@ -167,4 +167,4 @@ The same operations are `/contracts [table]`, `/remember`, `/forget` and `/queue
 TUI — the same code underneath, so they can't disagree with each other.
 
 Full behaviour, including what's stored and what `forget` does and doesn't erase:
-[docs/memory.md](memory.md).
+[docs/memory.md](../capabilities/memory.md).

@@ -50,5 +50,5 @@ archives, and no fabricated signatures — are unchanged.
   provides `brew install databook-studio/tap/saya`. The crates.io and Homebrew
   jobs no-op unless their secrets (`CARGO_REGISTRY_TOKEN`, `HOMEBREW_TAP_TOKEN`)
   are configured.
-- Signing remains deliberately out of scope. See [`RELEASING.md`](../RELEASING.md)
+- Signing remains deliberately out of scope. See [`RELEASING.md`](../../../RELEASING.md)
   for the current end-to-end process.

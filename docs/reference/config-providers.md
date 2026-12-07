@@ -1,0 +1,189 @@
+# Configuration: providers and endpoints
+
+The `[ai]` table's provider selection, local models, named endpoints, and where API keys live. See also [providers](../providers.md).
+
+## Keys in the OS keyring
+
+`api_key = { keyring = "NAME" }` reads the key from the operating system's
+credential store instead of an environment variable or a file. The service name
+is fixed (`saya`); the account is `NAME`.
+
+| Platform | Store |
+| --- | --- |
+| macOS | Keychain |
+| Windows | Credential Manager |
+| Linux | kernel keyutils (works on a headless host, no desktop service needed) |
+
+The Linux kernel keyring lives in memory, so an entry does not survive a
+reboot; store it again with `saya config key set`. Where no store is available
+the reference fails with an error that suggests `{ env = "NAME" }` or
+`{ file = "PATH" }`; Saya never falls back to either on its own.
+
+Store or remove a key only when you ask to:
+
+```bash
+saya config key set openai      # reads the key from stdin, hidden on a terminal
+saya config key delete openai
+printf '%s' "$KEY" | saya config key set openai   # scripted
+```
+
+`saya setup` offers the same choice at the API key question: answer `keyring`
+and it reads the key without echo, stores it after you confirm the write, and
+saves only `api_key = { keyring = "NAME" }` in `config.toml`. The key is never
+written to a file, printed, or logged. `saya config doctor --task ai` reports a
+keyring reference as found, missing, or store unavailable, without showing the
+value.
+
+## The `[ai]` table: choosing a provider
+
+The `[ai]` table tunes the provider request the agent loop assembles.
+
+### Naming a provider
+
+`[ai] provider` (and `provider` in an `[[ai.endpoints]]` entry, `--provider`,
+and `SAYA_PROVIDER`) takes either a wire protocol — `ollama`,
+`openai_compatible`, `openai`, `anthropic`, `gemini` — or the name of a hosted
+provider. A provider name picks the protocol, base URL, API-key variable, and
+default model for you:
+
+```toml
+[ai]
+provider = "groq"   # reads GROQ_API_KEY, sends to Groq's OpenAI-compatible endpoint
+```
+
+| `provider` | name | protocol | base URL | key variable | default model |
+| --- | --- | --- | --- | --- | --- |
+| `openai` | OpenAI | `openai` | `https://api.openai.com/v1` | `OPENAI_API_KEY` | `gpt-4o-mini` |
+| `anthropic` | Anthropic | `anthropic` | `https://api.anthropic.com/v1` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |
+| `gemini` | Gemini | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_API_KEY` | `gemini-2.5-flash` |
+| `openrouter` | OpenRouter | `openai_compatible` | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` |
+| `deepseek` | DeepSeek | `openai_compatible` | `https://api.deepseek.com/v1` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| `groq` | Groq | `openai_compatible` | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
+| `mistral` | Mistral | `openai_compatible` | `https://api.mistral.ai/v1` | `MISTRAL_API_KEY` | `mistral-large-latest` |
+| `xai` | xAI | `openai_compatible` | `https://api.x.ai/v1` | `XAI_API_KEY` | `grok-4` |
+| `together` | Together | `openai_compatible` | `https://api.together.xyz/v1` | `TOGETHER_API_KEY` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` |
+| `fireworks` | Fireworks | `openai_compatible` | `https://api.fireworks.ai/inference/v1` | `FIREWORKS_API_KEY` | `accounts/fireworks/models/llama-v3p3-70b-instruct` |
+| `cerebras` | Cerebras | `openai_compatible` | `https://api.cerebras.ai/v1` | `CEREBRAS_API_KEY` | `llama-3.3-70b` |
+| `zai` | Z.ai | `openai_compatible` | `https://api.z.ai/api/paas/v4` | `ZAI_API_KEY` | `glm-4.6` |
+| `moonshot` | Moonshot | `openai_compatible` | `https://api.moonshot.ai/v1` | `MOONSHOT_API_KEY` | `kimi-k2-0905-preview` |
+| `huggingface` | Hugging Face | `openai_compatible` | `https://router.huggingface.co/v1` | `HF_TOKEN` | `meta-llama/Llama-3.3-70B-Instruct` |
+
+A value you state wins: `base_url`, `model`, and `api_key` override the
+provider's. Only the unset ones are filled in, and the key is the environment
+reference `{ env = "<key variable>" }` — never a value. An endpoint that names
+a provider takes that provider's values, not `[ai]`'s. `openai`, `anthropic`,
+and `gemini` are protocol names first: they resolve exactly as they always did,
+with no key or model filled in. An unknown name is refused with this list of
+accepted names. `saya config doctor` shows both the provider name and its
+protocol, and `saya setup` offers every provider in its provider question.
+
+### Local models
+
+Saya can look for model runtimes already running on your machine, but only
+when you ask. It never looks at start-up or in a headless (`-p`) run. Two
+commands ask:
+
+- `saya setup` ends its provider menu with "use a local model" (after `skip`, so
+  every other number is unchanged). Choosing it looks, then lists what it
+  found; picking one writes the same `[ai]` block you would get by typing the
+  provider, model and base URL.
+- `saya config doctor --task ai --discover-local` (also `--task coding`) adds
+  the runtimes found and their models to the report.
+
+The search is loopback only (`127.0.0.1`) and ignores any proxy setting in
+the environment, so a probe never leaves the machine. It sends one probe per runtime on its default
+port, and each runtime is recognised by an answer only it gives, so another
+service on the same port is not mistaken for it:
+
+| Runtime | Port | Recognised by | Config it writes |
+| --- | --- | --- | --- |
+| Ollama | 11434 | its tag list | `provider = "ollama"`, `base_url = "http://127.0.0.1:11434"` |
+| LM Studio | 1234 | its `/api/v0/models` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:1234/v1"` |
+| llama.cpp server | 8080 | its `/props` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:8080/v1"` |
+| vLLM | 8000 | the `vllm` owner on `/v1/models` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:8000/v1"` |
+
+The search is bounded: 300 ms to connect and 1.5 s per request, four probes at
+once, a 2 MiB cap on each answer, and at most 200 models per runtime. A runtime
+on another port or host is configured by hand with `base_url`.
+
+Ollama reports whether each model can call tools. A model that cannot gets a
+one-line warning, because the agent needs tool calls; where a runtime does not
+say, Saya shows "tool calls not confirmed" and claims nothing.
+
+Database values reach a provider only when `allow_data_sharing = true` or the
+endpoint is Ollama on loopback. A loopback port can also be a gateway or a
+tunnel to a hosted service, so the other three runtimes do not count as local:
+setup and the doctor say plainly that values are not sent to them unless you
+set `allow_data_sharing = true`, and that is your call. The `/model` and
+`/provider` pickers do not search for local runtimes.
+
+### Choosing a provider from the environment
+
+With no provider stated in any layer — no `[ai] provider`, no `--provider`, no
+`SAYA_PROVIDER` — and exactly one known provider key in the environment, Saya
+uses the provider that key belongs to and its default model:
+
+| key | provider | default model | endpoint |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | `openai` | `gpt-4o-mini` | OpenAI's default |
+| `ANTHROPIC_API_KEY` | `anthropic` | `claude-sonnet-4-5` | Anthropic's default |
+| `GEMINI_API_KEY` | `gemini` | `gemini-2.5-flash` | Gemini's default |
+| `OPENROUTER_API_KEY` | `openai_compatible` | `openai/gpt-4o-mini` | `https://openrouter.ai/api/v1` |
+| `DEEPSEEK_API_KEY` | `openai_compatible` | `deepseek-chat` | `https://api.deepseek.com/v1` |
+
+Saya prints one line naming the provider, the model, and how to change them.
+The key becomes the `ai.api_key` environment reference and is never written to
+a file or printed. Data sharing stays at its default, off. A model, base URL,
+or key a layer already stated is kept; only unset fields are filled from the
+key's row. Two or more known keys are never guessed between: an interactive
+terminal is asked to choose, and a non-interactive run refuses with a message
+naming every key and the `--provider`/`SAYA_PROVIDER` ways to choose. Any
+provider a layer states always wins over the environment.
+
+## Named endpoints: `[[ai.endpoints]]`
+
+The `[[ai.endpoints]]` array declares the named endpoints a run's roles can
+bind to (`saya run --allow endpoint:<role>=<endpoint>`). Each entry is a delta
+over the plain `[ai]` block: a field the entry declares wins, an unset field
+inherits `[ai]`'s resolved value, and `name` never inherits. The resolved pool
+is keyed by name and always contains `orchestrator` — the plain `[ai]` block
+when no entry carries that name — so a config without the section changes
+nothing.
+
+```toml
+[ai]
+model = "qwen2.5-coder:14b"
+api_key = { env = "SAYA_API_KEY" }
+
+[[ai.endpoints]]
+name = "planner"
+base_url = "https://gateway.internal/v1"
+api_key = { env = "SAYA_PLANNER_KEY" }
+```
+
+`name` is required and must have the run-scoped name shape: non-empty, at most
+128 characters, no whitespace or control characters. Two entries with the same
+name in one file are a typed error, not last-wins; more than eight entries are
+rejected; an unknown key inside an entry is a parse error naming the key.
+Across layers, an entry whose name a trusted layer already declared overlays
+that endpoint field-wise — an absent field leaves the lower layer's value.
+Declaring an entry named `orchestrator` replaces the fallback. Endpoints have
+no environment variable or CLI flag of their own.
+
+`api_key` is a secret and must be a reference — `{ env = "SAYA_VAR" }` or
+`{ file = "..." }` — never an inline value. An inline string fails to parse
+with a diagnostic that names the endpoint (`ai.endpoints["planner"].api_key`),
+not just the section.
+
+The project layer's `.saya/config.toml` is a security boundary here, and so is
+a file supplied with `--config`, which occupies the same untrusted slot.
+Without `--trust-project-config` (or `SAYA_TRUST_PROJECT_CONFIG`) the project
+layer cannot add an endpoint name the trusted layers never declared — the
+*name set* is protected, because an endpoint they never declared is still an
+attacker-chosen destination — and it cannot change an existing endpoint's
+`base_url` or `api_key`, the two fields that decide where a request goes and
+which credential authenticates it. Reverted attempts are reported naming the
+endpoint (`ai.endpoints["planner"].base_url`); every command prints a one-line
+warning and `config doctor` lists which settings were ignored. An endpoint's
+`provider` and `model` are ordinary settings, like `[ai] model`: they name
+which model answers, not where the request goes.

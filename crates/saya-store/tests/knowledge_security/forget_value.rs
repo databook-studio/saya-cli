@@ -4,7 +4,7 @@ use super::*;
 // forget erases a fact's content from the bytes, not just from the API
 // ---------------------------------------------------------------------------
 //
-// The deletion promise (`docs/memory.md` §Deletion) is that `forget` clears a
+// The deletion promise (`docs/capabilities/memory.md` §Deletion) is that `forget` clears a
 // fact's payload and referenced columns while keeping the row. A `forget` that
 // flips only the state leaves the payload in `value_json`; this test pins the
 // byte-level guarantee — a value cleared in Rust but

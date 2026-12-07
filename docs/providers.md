@@ -1,6 +1,14 @@
 # Providers
 
-SAYA currently supports four provider interfaces:
+Saya talks to a model through one of five wire protocols — `ollama`, `openai_compatible`, `openai`, `anthropic` and `gemini` — or through a **hosted provider name** that fills in the protocol, base URL, key variable and default model for you (for example `openrouter`, `deepseek`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `cerebras`, `zai`, `moonshot` and `huggingface`). The full table of presets is in [providers and endpoints](reference/config-providers.md#the-ai-table-choosing-a-provider).
+
+Pick one with `saya setup`, with `provider = "<name>"` under `[ai]`, with `--provider`, or with `SAYA_PROVIDER`; `/provider` and `/model` change them inside a session. With no provider stated and exactly one known API key in the environment, Saya uses that key's provider.
+
+- **Local models.** `saya setup` can look for Ollama, LM Studio, llama.cpp and vLLM on your machine, only when you ask. See [Local models](reference/config-providers.md#local-models).
+- **API keys.** Keep a key in an environment variable, a file reference or the OS keyring, never as a literal value in TOML. See [Keys in the OS keyring](reference/config-providers.md#keys-in-the-os-keyring).
+- **Model settings.** Timeouts, retries, reasoning effort, compaction and context windows are in [model requests](reference/config-model-requests.md).
+
+## The four basic interfaces
 
 | Provider | Runtime | Configuration |
 | --- | --- | --- |

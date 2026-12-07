@@ -13,7 +13,7 @@
 ; Measured host: macOS 26.6.2 (Darwin 25.6.0, arm64), /usr/bin/sandbox-exec.
 ; Probe: crates/saya-harness/tests/sandbox_probe.rs (12 required checks, all
 ; passed with enforcement evidence on the measured host; see
-; docs/sandbox-spike.md for the verbatim trail).
+; docs/design/sandbox-spike.md for the verbatim trail).
 ;
 ; Comment syntax: `;` is the ONLY comment form sandbox-exec accepts on this
 ; host. Measured: /* */, // and # are all rejected at parse (exit 65).
@@ -78,7 +78,7 @@
 ;     also passed 10/10 with an accepting endpoint; the exact form is
 ;     preferred because it matches the policy shape. (A first measurement
 ;     round reported these as blocking or flaky — that was an artifact of a
-;     starved listener backlog, see docs/sandbox-spike.md; the failure mode
+;     starved listener backlog, see docs/design/sandbox-spike.md; the failure mode
 ;     was TCP timeout, never sandbox denial.)
 ; Consequence recorded for the design: net_allow endpoints can only be
 ; loopback (mapped to "localhost") or a port-exact "*" — selective egress to

@@ -67,7 +67,7 @@ reachable from any run:**
   connecting. DNS rebinding *after* that check is a known, unmitigated
   residual. Fetched content reaches the model only as escaped, delimited
   untrusted context — never as instructions. Not yet reachable from any
-  run: its scope is refused until the wiring lands (see `docs/commands.md`).
+  run: its scope is refused until the wiring lands (see `docs/reference/cli-headless.md`).
 
 **None of this applies to the interactive REPL or `saya ask`**, which have the
 same read-only posture they always had.

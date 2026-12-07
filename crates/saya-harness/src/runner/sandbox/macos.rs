@@ -1,6 +1,6 @@
 //! The macOS Seatbelt profile generator: [`RunSandbox`](super::RunSandbox)
-//! rendered into the draft profile (`docs/sandbox-profile-macos.sb.draft`),
-//! whose every allow carries its measured reason (docs/sandbox-spike.md).
+//! rendered into the draft profile (`docs/design/sandbox-profile-macos.sb.draft`),
+//! whose every allow carries its measured reason (docs/design/sandbox-spike.md).
 //!
 //! Measured facts the generator must honour:
 //! - `;` is the ONLY comment form `sandbox-exec` accepts (`/* */`, `//`, `#`
