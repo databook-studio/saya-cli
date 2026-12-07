@@ -1,14 +1,13 @@
-# clip-jobs.gif: start a job for a bounded piece of work, approve its edit and
-# command, then list it.
+# clip-jobs.gif: start a job for a bounded piece of work, approve its edit, then list it.
 source [file join [file dirname [info script]] lib.exp]
 
 launch_saya --allow-command "python3 -m unittest" {*}[db_args 0]
 pace 1000
-slash start "Add a version option to weather/cli.py --write weather/cli.py --approve" 0
+slash start "Fix the failing tests in weather/convert.py --write weather/convert.py --approve" 0
 pace 1200
 fast_begin
-settle 90 y 1400 10 0
+settle 90 y 1000 25 0
 fast_end
-pace 600
+pace 400
 slash job "list --all" 
-pace 2500
+pace 1800

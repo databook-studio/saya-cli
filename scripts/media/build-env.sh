@@ -18,6 +18,9 @@ cat > "$root/home/.config/saya/config.toml" <<TOML
 [ai]
 provider = "openrouter"
 model = "$model"
+
+[ui]
+theme = "dark"
 TOML
 
 # Build the demo database offline, then reuse its connections file.

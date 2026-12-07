@@ -1,14 +1,15 @@
-# clip-shell.gif: a shell command (the tests) and a background run.
+# clip-shell.gif: !command runs a shell command directly; its output block shows.
 source [file join [file dirname [info script]] lib.exp]
 
-launch_saya --model openai/gpt-4.1 --allow-command "python3 -m unittest" {*}[db_args 0]
-pace 1000
-say "Run python3 -m unittest, then start python3 -m http.server 18765 as a background run (run_in_background) and stop. Do not edit any file and do not wait for the server." y 90 1500 12
-pace 500
-send "\x0a"
-pace 2500
-send "\x1b"
+launch_saya --allow-command "python3 -m unittest" {*}[db_args 0]
+pace 1200
+type_slow "!python3 -m unittest" 30
 pace 300
-
-# Leave nothing running: stop the background server this clip started.
-catch {exec sh -c "lsof -ti tcp:18765 | xargs kill"}
+send "\r"
+pace 3500
+type_slow "!git log --oneline" 30
+pace 300
+send "\r"
+pace 800
+send "\x0f"
+pace 2500

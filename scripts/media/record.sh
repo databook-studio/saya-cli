@@ -24,7 +24,7 @@ clip_spec() {
     clip-shell)      echo "clip-shell|6|1|clip-shell.gif|1500000" ;;
     clip-database)   echo "clip-database|6|1|clip-database.gif|1500000" ;;
     clip-models)     echo "clip-models|6|1|clip-models.gif|1500000" ;;
-    clip-jobs)       echo "clip-jobs|12|1|clip-jobs.gif|1500000" ;;
+    clip-jobs)       echo "clip-jobs|25|1|clip-jobs.gif|1500000" ;;
     clip-sessions)   echo "clip-sessions|6|1|clip-sessions.gif|1500000" ;;
     *) return 1 ;;
   esac
@@ -43,7 +43,7 @@ record_clip() {
   export MEDIA_MARKS="$work/$clip/marks.txt"
   : > "$MEDIA_MARKS"
   # The key is sourced in a subshell for the recording command only.
-  ( set +x; [ -f "$env_file" ] && . "$env_file"
+  ( set +x; unset SAYA_API_KEY; [ -f "$env_file" ] && . "$env_file"
     asciinema rec --headless --overwrite --window-size 120x34 \
       -c "expect -f $here/$script.exp" "$work/$clip/raw.cast" >/dev/null 2>&1 )
   "$here/retime.py" "$work/$clip/raw.cast" "$MEDIA_MARKS" "$work/$clip/clip.cast" "$factor"
