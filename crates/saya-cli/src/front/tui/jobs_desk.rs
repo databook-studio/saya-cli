@@ -85,9 +85,11 @@ impl JobDesk {
             CodingMessage::Question {
                 subject,
                 target,
+                change,
                 respond,
             } => {
-                let question = self.question(&format!("{job}: {subject}"), summary(&target));
+                let mut question = self.question(&format!("{job}: {subject}"), summary(&target));
+                question.change = change;
                 let id = question.id;
                 self.waiting.insert(id, Waiting::Call(respond));
                 self.owed(job, id);
@@ -123,9 +125,8 @@ impl JobDesk {
 
     /// The question one call becomes on the card: the caller's line, the call's
     /// own facts, and no grant of the surface's — the job's operator records the
-    /// token its own call names. A job's report carries the call's target line,
-    /// never its arguments, so the card states no change of it: the diff a
-    /// session's own file tools get is built where the arguments still are.
+    /// token its own call names. A file change's diff rows are built where the
+    /// arguments still are (the job's operator) and set by the caller.
     fn question(&mut self, caller: &str, facts: String) -> Question {
         self.next_id += 1;
         Question {

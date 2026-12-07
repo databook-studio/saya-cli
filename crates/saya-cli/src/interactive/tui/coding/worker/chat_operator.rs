@@ -156,6 +156,7 @@ impl Operator for ChatOperator {
             .try_send(CodingMessage::Question {
                 subject: subject.to_owned(),
                 target,
+                change: crate::change_diff::rows_of(arguments),
                 respond,
             })
             .is_err()
@@ -175,3 +176,7 @@ impl Operator for ChatOperator {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "chat_operator_tests.rs"]
+mod tests;

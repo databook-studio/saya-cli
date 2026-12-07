@@ -33,6 +33,9 @@ pub(crate) enum CodingMessage {
     Question {
         subject: String,
         target: String,
+        /// The bounded diff rows of a file change, built from the call's own
+        /// arguments by the one `change_diff` engine; empty for any other call.
+        change: Vec<String>,
         respond: oneshot::Sender<ApprovalChoice>,
     },
 }
