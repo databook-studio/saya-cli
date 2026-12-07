@@ -7,6 +7,7 @@
 mod ascii;
 mod contrast;
 mod glyphs;
+mod hues;
 mod launch;
 mod tokens;
 
@@ -14,8 +15,8 @@ mod tokens;
 pub(crate) use ascii::line as ascii_line;
 #[allow(unused_imports)]
 pub(crate) use contrast::{
-    FLOOR_DIM, FLOOR_ON_SURFACE, FLOOR_TEXT, GROUND_DARK, GROUND_LIGHT, contrast_ratio,
-    relative_luminance,
+    FLOOR_BORDER, FLOOR_DIM, FLOOR_ON_SURFACE, FLOOR_TEXT, GROUND_DARK, GROUND_LIGHT,
+    contrast_ratio, relative_luminance,
 };
 #[allow(unused_imports)]
 pub(crate) use glyphs::{Charset, Glyph, charset, glyph, spinner};

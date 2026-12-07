@@ -10,6 +10,9 @@
 //!   light palette is only chosen when the terminal is known light.
 //! * **floor** — 4.5:1 for every hue-bearing form (WCAG AA body text) and 3:1
 //!   for `dim` (AA large text: captions and NULLs are secondary, not body copy).
+//! * **border** — 3:1 against the ground (WCAG non-text contrast).
+//! * **on a diff ground** — `ok` on the added ground and `bad` on the removed
+//!   one keep the text floor, since those are the lines they colour.
 //! * **on the surface** — a form that paints on `surface` (the status line, a
 //!   card) keeps 3:1 against it, so a row is never unreadable on its own ground.
 //! * a `Reset` form paints no hue of its own and is exempt: there is nothing to
@@ -25,6 +28,9 @@ pub(crate) const GROUND_LIGHT: Color = Color::Rgb(255, 255, 255);
 pub(crate) const FLOOR_TEXT: f64 = 4.5;
 /// Floor for `dim` text: WCAG 2.1 AA large text.
 pub(crate) const FLOOR_DIM: f64 = 3.0;
+/// Floor for a border: WCAG 2.1 non-text contrast (1.4.11), a rule is a
+/// component edge rather than text.
+pub(crate) const FLOOR_BORDER: f64 = 3.0;
 /// Floor for a hue that paints on `surface` rather than on the ground.
 pub(crate) const FLOOR_ON_SURFACE: f64 = 3.0;
 
