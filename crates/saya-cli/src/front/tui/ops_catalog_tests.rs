@@ -70,6 +70,7 @@ fn line_for(name: &str) -> &'static str {
         "thinking" => "/thinking",
         "tasks" => "/tasks",
         "recovery" => "/recovery",
+        "init" => "/init",
         "help" => "/help status",
         "exit" => "/exit",
         other => panic!("the guard has no line for the catalogue row `{other}`"),

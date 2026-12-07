@@ -5,6 +5,15 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Added
+
+- **`/init` drafts your project's `AGENTS.md`.** The model looks at the folder's
+  layout, manifests and conventions with its normal read tools and writes a
+  concise `AGENTS.md` at the workspace root. Words after `/init` are added as
+  guidance; an existing file is improved in place, not replaced. The write goes
+  through the usual edit approvals, the prompt is sent only when you type
+  `/init`, and a session with no workspace refuses in one line.
+
 ### Fixed
 
 - **The session header names the database's dialect.** It read `demo (, 0 tables)`

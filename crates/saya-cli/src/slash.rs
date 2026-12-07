@@ -7,6 +7,7 @@ use std::fmt;
 pub(crate) mod catalog;
 mod contracts;
 mod help;
+pub(crate) mod init;
 mod investigation;
 mod job;
 mod job_request;

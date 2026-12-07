@@ -147,6 +147,12 @@ impl SessionPort {
                 Some(sentence) => self.front.say(sentence),
                 None => self.line.continue_turn(),
             },
+            // `/init` is an ordinary turn with a built-in prompt, sent the way a
+            // typed line is — and stopped by the same ceiling.
+            Asked::Send(prompt) => match self.ceiling_stop() {
+                Some(sentence) => self.front.say(sentence),
+                None => self.line.send(prompt),
+            },
             Asked::Job(request) => self.perform_job(request),
             // A rollover: the conversation's own two are the chat layer's
             // compaction and clear, which the session performs; the change

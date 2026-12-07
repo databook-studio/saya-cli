@@ -148,6 +148,12 @@ pub enum SlashCommand {
     /// Show the session's workspace binding: the pinned canonical root, or
     /// the no-root shape where nothing binds.
     Workspace,
+    /// `/init [<guidance>]` — start an ordinary model turn that drafts the
+    /// workspace's `AGENTS.md` from a built-in prompt (`slash::init`). The
+    /// words typed after it are carried as stated and appended to that prompt
+    /// as additional guidance. One operation for every surface; the write goes
+    /// through the normal edit approvals.
+    Init(String),
     Help(Option<String>),
     /// `/tasks [clear]` — the user's view of the session task list: bare
     /// shows it through the shared renderer, `clear` empties it. The model

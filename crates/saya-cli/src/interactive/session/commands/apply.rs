@@ -204,6 +204,9 @@ impl SessionState {
             SlashCommand::Undo | SlashCommand::Rewind(_) => {
                 SessionAction::Message(UNDO_NEEDS_A_RUN.into())
             }
+            // `/init` is a turn, not a state change: the surface that sends
+            // turns resolves it (`slash::init::request`) before this layer.
+            SlashCommand::Init(_) => SessionAction::Error(crate::slash::init::NOT_A_STATE.into()),
             SlashCommand::Exit => SessionAction::Exit,
         }
     }

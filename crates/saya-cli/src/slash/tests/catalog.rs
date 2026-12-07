@@ -71,14 +71,14 @@ fn sample_line(name: &str) -> String {
     format!("/{name}{tail}")
 }
 
-/// Both directions, counted: the parser answers 64 command names, the
-/// catalogue lists the same 64, and every catalogued name parses.
+/// Both directions, counted: the parser answers 65 command names, the
+/// catalogue lists the same 65, and every catalogued name parses.
 #[test]
 fn catalogue_and_parser_name_the_same_commands() {
     let arms = parser_arm_names();
-    assert_eq!(arms.len(), 64, "the parser's match has 64 command arms");
+    assert_eq!(arms.len(), 65, "the parser's match has 65 command arms");
     let catalogued: Vec<&str> = catalog::names().collect();
-    assert_eq!(catalogued.len(), 64, "the catalogue has 64 names");
+    assert_eq!(catalogued.len(), 65, "the catalogue has 65 names");
 
     let missing: Vec<&String> = arms
         .iter()
@@ -260,11 +260,11 @@ fn the_help_listing_is_one_ranked_view_of_the_catalogue() {
         }
         ranks.push(rank);
     }
-    assert_eq!(ranks.len(), 41, "the listing shows 41 of today's 64 names");
+    assert_eq!(ranks.len(), 42, "the listing shows 42 of today's 65 names");
     assert_eq!(
         catalog::names().count(),
-        64,
-        "with the folded aliases, the parser answers 64 names"
+        65,
+        "with the folded aliases, the parser answers 65 names"
     );
     ranks.sort_unstable();
     let mut unique = ranks.clone();
