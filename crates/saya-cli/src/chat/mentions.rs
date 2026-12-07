@@ -3,9 +3,8 @@
 //! One reading for the surface that has a list. The full-screen surface offers
 //! the workspace's files (and the connected database's tables) above the
 //! composer and inserts the `@path` the operator picks; the line front has no
-//! list, and `@path` there is plain text. Neither attaches anything: the model
-//! reads a file it is pointed at with its own read tool, so a mention adds no
-//! byte to the request.
+//! list, and `@path` there is plain text it expands the same way on send. What a
+//! sent message carries for each mention is [`super::mention_attach`]'s.
 //!
 //! **The files are the file tools' own listing.** [`candidates`] runs the
 //! bounded glob walk the `glob` tool runs, so a path the tool would not list —

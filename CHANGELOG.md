@@ -7,14 +7,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
-- **`@` in the composer lists files and tables.** Typing `@` opens a list of the
-  workspace's files beside the connected database's tables, each labelled,
-  narrowed as you type. Files come from the file tools' own search, so ignored
-  and private paths (`.env*`, keys, private dot-directories) are never listed;
-  the walk is bounded and says `more files; keep typing` when it stops early.
-  Choosing a row inserts `@name`. Nothing is attached on send: the model reads
-  the file with its own read tool, and a reference to a path that does not exist
-  is sent unchanged. The line REPL has no list, and `@path` there is plain text.
+- **The `@` list shows tables and files together.** Rows are labelled, ranked
+  with matches at the start of a path segment first, and cut to 200. The file
+  walk is bounded and says `more files; keep typing` when it stops early; the
+  listing is kept for the session and refreshed after a turn that changed files.
+  Private paths (`.env*`, keys, private dot-directories) are never listed.
 
 ### Fixed
 

@@ -9,6 +9,7 @@ impl Line {
     /// stated for this turn, never an earlier one.
     pub(super) async fn send(&mut self, message: String) -> Result<Option<Sent>, String> {
         self.unblocked().await?;
+        let message = self.composed(message);
         let Some(run) = self.run.as_ref() else {
             return Err(ENDED.to_owned());
         };
@@ -77,5 +78,31 @@ impl Line {
             output,
             said,
         }))
+    }
+
+    /// The operator's message as the run receives it: `@path` mentions carry the
+    /// files they name, read the way the file tools read them.
+    ///
+    /// One implementation for both fronts, because both send through this line: the
+    /// full-screen surface drives [`Line::turn`] and the line loop drives
+    /// [`Line::send`], and neither composes a message of its own. A run with no
+    /// workspace attaches nothing — it has no file a run is allowed to read — and a
+    /// message with no mention is returned exactly as it was typed, so a request
+    /// that points at nothing costs what it always did.
+    fn composed(&self, message: String) -> String {
+        if crate::chat::mention_attach::mentioned(&message).is_empty()
+            || self.shape.workspace() == crate::chat::Workspace::None
+        {
+            return message;
+        }
+        let Some(folder) = self.parts.folder.as_deref() else {
+            return message;
+        };
+        // The run's own contained workspace, opened the one way the file tools open
+        // it, so the mention's read is the read tool's read.
+        match saya_harness::workspace::Workspace::open(folder) {
+            Ok(workspace) => crate::chat::mention_attach::attach(&message, Some(&workspace)),
+            Err(_) => message,
+        }
     }
 }

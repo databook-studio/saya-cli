@@ -14,6 +14,7 @@ mod event;
 mod front;
 mod headless;
 mod link;
+pub(crate) mod mention_attach;
 pub(crate) mod mention_rank;
 pub(crate) mod mentions;
 mod operator;
@@ -134,10 +135,6 @@ mod turn_metrics_tests;
 #[cfg(all(test, unix))]
 #[path = "compose_context_tests.rs"]
 mod compose_context_tests;
-
-#[cfg(all(test, unix))]
-#[path = "mention_request_tests.rs"]
-mod mention_request_tests;
 
 #[cfg(all(test, unix))]
 #[path = "compose_summary_tests.rs"]
