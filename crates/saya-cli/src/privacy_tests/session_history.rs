@@ -26,6 +26,7 @@ fn changing_provider_clears_the_previous_provider_endpoint_in_both_directions() 
     let ollama = saya_config::ResolvedAi {
         app_attribution: true,
         provider: saya_config::AiProvider::Ollama,
+        preset: None,
         model: "model".into(),
         base_url: Some("http://ollama.invalid".into()),
         api_key: None,
@@ -39,6 +40,7 @@ fn changing_provider_clears_the_previous_provider_endpoint_in_both_directions() 
         reasoning_effort: None,
         context_byte_budget: 256 * 1024,
         context_window_tokens: None,
+        prices: Default::default(),
         show_thinking: false,
         compaction: saya_config::CompactionMode::Auto,
         compaction_trigger_percent: 50,

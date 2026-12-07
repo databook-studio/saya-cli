@@ -8,6 +8,7 @@ impl Line {
     /// with the turn's own report: the compaction reads the output the engine
     /// stated for this turn, never an earlier one.
     pub(super) async fn send(&mut self, message: String) -> Result<Option<Sent>, String> {
+        self.unblocked().await?;
         let message = self.composed(message);
         let Some(run) = self.run.as_ref() else {
             return Err(ENDED.to_owned());

@@ -131,6 +131,9 @@ pub(crate) enum HelperState {
 pub(crate) struct Error {
     /// What failed, in the words of whoever stopped it.
     pub(crate) message: String,
+    /// Whether a message the operator sent is being held for editing or
+    /// resending: only then does the block say so.
+    pub(crate) kept: bool,
 }
 
 /// What stopped the turn, or the operator's cancel (`02` §3.8).

@@ -24,7 +24,7 @@ mod value_args;
 
 pub use command::Command;
 pub use connection::{ConnectionCommand, ContractsCommand};
-pub use foundation::{ConfigCommand, McpCommand, PreferencesCommand, SessionsCommand};
+pub use foundation::{ConfigCommand, KeyCommand, McpCommand, PreferencesCommand, SessionsCommand};
 pub use investigation::InvestigationCommand;
 pub use retired::RetiredCoding;
 pub use run::RunCommand;
@@ -99,7 +99,7 @@ pub struct GlobalOptions {
     /// Override the configured AI model for this invocation.
     #[arg(long, global = true)]
     pub model: Option<String>,
-    /// Override the configured provider (ollama|openai|openai_compatible|anthropic|gemini).
+    /// Override the configured provider (a protocol such as openai_compatible, or a preset such as groq).
     #[arg(long, global = true)]
     pub provider: Option<String>,
     /// Limit a job to this many helper children at once.

@@ -139,6 +139,12 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     {
         return commands::run_config_init(cli.options.format.into(), *project);
     }
+    if let Command::Config {
+        command: ConfigCommand::Key { command: key },
+    } = &command
+    {
+        return commands::run_config_key(key.clone(), cli.options.format.into());
+    }
     if let Command::Demo { reset } = command {
         return demo::run(&cli, reset);
     }

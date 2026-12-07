@@ -25,9 +25,10 @@ pub(crate) const APP_TITLE: &str = "Saya CLI";
 pub(super) fn apply(
     request: reqwest::RequestBuilder,
     settings: &ProviderSettings,
+    protocol: &str,
 ) -> reqwest::RequestBuilder {
     let request = request.header(reqwest::header::USER_AGENT, USER_AGENT);
-    if settings.app_attribution_applies() {
+    if settings.app_attribution_applies(protocol) {
         request
             .header("HTTP-Referer", APP_REFERER)
             .header("X-Title", APP_TITLE)

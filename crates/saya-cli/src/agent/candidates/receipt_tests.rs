@@ -178,6 +178,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::OpenaiCompatible,
+                preset: None,
                 model: "candidate-receipt-test".into(),
                 base_url: Some(base_url),
                 api_key: None,
@@ -191,6 +192,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
                 context_window_tokens: None,
+                prices: Default::default(),
                 show_thinking: false,
                 compaction: saya_config::CompactionMode::Auto,
                 compaction_trigger_percent: 50,
@@ -207,6 +209,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
             ui_notifications: true,
             ui_notify_after_seconds: 30,
             ui_update_check: true,
+            ui_status_cost: true,
             memory: ResolvedMemory {
                 mode: saya_config::MemoryMode::Off,
                 max_contracts: 5,
@@ -222,6 +225,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                 saya_config::ResolvedEndpoint {
                     name: saya_config::ORCHESTRATOR_ROLE.to_owned(),
                     provider: AiProvider::OpenaiCompatible,
+                    preset: None,
                     model: "candidate-receipt-test".into(),
                     base_url: None,
                     api_key: None,

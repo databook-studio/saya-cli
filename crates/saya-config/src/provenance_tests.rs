@@ -28,6 +28,9 @@ reasoning_effort = 'high'
 retry_delays_ms = [100, 200]
 context_byte_budget = 4096
 context_window_tokens = 8192
+price_input_per_mtok = 1.5
+price_output_per_mtok = 4.5
+price_cached_input_per_mtok = 0.25
 show_thinking = true
 compaction = 'manual'
 compaction_trigger_percent = 50
@@ -99,6 +102,7 @@ theme = 'dark'
 notifications = false
 notify_after_seconds = 45
 update_check = false
+status_cost = false
 ";
 
 /// Drift guard: every key in `USER_FACING` is one the merge funnels record.

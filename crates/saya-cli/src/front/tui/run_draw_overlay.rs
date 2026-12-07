@@ -15,8 +15,8 @@ use super::model_overlay::Overlay;
 use super::run_draw::{Facts, lines};
 use super::view::jobs_rows::{Placement, SHEET_ROWS, placement, side_width};
 use super::view::{
-    Context, MODE_PICKER_ROWS, PALETTE_ROWS, TRUST_ROWS, changes_rows, help_scrolled, jobs_rows,
-    mode_picker, palette_rows, sessions_rows, trust,
+    Context, MODE_PICKER_ROWS, PALETTE_ROWS, PICK_ROWS, TRUST_ROWS, changes_rows, help_scrolled,
+    jobs_rows, mode_picker, palette_rows, pick_rows, sessions_rows, trust,
 };
 
 /// The overlay the model has open, as the rows it covers and the lines it
@@ -119,6 +119,15 @@ pub(crate) fn overlay(
         },
         // The saved-session picker sits where `/mode`'s pane does, for the same
         // reason: a list read on the way out.
+        Overlay::Pick(pane) => {
+            let height = (PICK_ROWS as u16).min(area.height);
+            let mut pane = pane.clone();
+            pane.charset = facts.charset;
+            (
+                anchored(area, height),
+                pick_rows(&pane, width, height as usize),
+            )
+        }
         Overlay::Sessions(picker) => {
             let height = (SESSIONS_ROWS as u16).min(area.height);
             let mut pane = picker.clone();

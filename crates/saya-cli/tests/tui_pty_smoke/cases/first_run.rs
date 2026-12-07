@@ -41,7 +41,7 @@ fn first_run_setup_applies_immediately_without_a_restart() {
     tui.send("\r").expect("submit /setup");
     tui.wait_for(FIRST_PROMPT, INTERACTIVE)
         .expect("the wizard took the terminal");
-    tui.send_line("6").expect("skip the provider");
+    tui.send_line("17").expect("skip the provider");
     tui.wait_for("Choose a database:", INTERACTIVE)
         .expect("the database menu");
     tui.send_line("1").expect("sqlite");
@@ -165,7 +165,7 @@ fn setup_handoff_failure_returns_to_the_tui() {
     tui.send("\r").expect("submit /setup");
     tui.wait_for(FIRST_PROMPT, INTERACTIVE)
         .expect("the wizard took the terminal");
-    tui.send_line("6").expect("skip the provider");
+    tui.send_line("17").expect("skip the provider");
     tui.wait_for("Choose a database:", INTERACTIVE)
         .expect("the database menu");
     tui.send_line("1").expect("sqlite");

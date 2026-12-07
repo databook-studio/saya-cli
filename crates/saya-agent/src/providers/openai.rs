@@ -2,6 +2,7 @@ use super::{
     attribution,
     http::{RetryPolicy, send_stream},
     openai_stream,
+    quirks::Quirks,
     settings::{ProviderSettings, endpoint},
     wire::{messages, tools},
 };
@@ -121,7 +122,7 @@ impl OpenAiCompatibleProvider {
             request,
             self.settings.temperature,
             max_output_tokens,
-            self.settings.reasoning_replay(),
+            &self.settings.quirks("openai"),
         );
         let url = endpoint(
             self.settings.base_url.as_deref(),
@@ -150,7 +151,8 @@ impl OpenAiCompatibleProvider {
         let client = &self.client;
         let key = self.api_key.as_deref();
         let build = || {
-            let request = attribution::apply(client.post(&url).json(&body), &self.settings);
+            let request =
+                attribution::apply(client.post(&url).json(&body), &self.settings, "openai");
             if let Some(value) = key {
                 request.bearer_auth(value)
             } else {
@@ -268,7 +270,7 @@ impl OpenAiRequest {
         request: ChatRequest,
         temperature: f32,
         max_output_tokens: Option<u32>,
-        replay: super::wire::ReplayShape,
+        quirks: &Quirks,
     ) -> Self {
         // The cache key derives from the system message — the session-stable
         // prefix a gateway caches. See `prompt_cache_key` for why the system
@@ -285,16 +287,16 @@ impl OpenAiRequest {
             ReasoningEffort::Medium => Some("medium"),
             ReasoningEffort::High => Some("high"),
         };
-        // OpenRouter rejects `reasoning_effort` and takes its own object; every
-        // other OpenAI-compatible route takes the flat spelling.
-        let (reasoning_effort, reasoning) = if replay == super::wire::ReplayShape::OpenRouter {
+        // A route whose quirk row says so takes the effort as its own object;
+        // every other OpenAI-compatible route takes the flat spelling.
+        let (reasoning_effort, reasoning) = if quirks.nested_reasoning_effort {
             (None, effort.map(|effort| OpenRouterReasoning { effort }))
         } else {
             (effort, None)
         };
         Self {
             model: request.model,
-            messages: messages(request.messages, replay),
+            messages: messages(request.messages, quirks.replay),
             tools: tools(request.tools),
             stream: true,
             temperature,
@@ -329,3 +331,7 @@ fn fnv1a_hex(input: &str) -> String {
 #[cfg(test)]
 #[path = "openai/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "quirks_wire_tests.rs"]
+mod quirks_wire_tests;

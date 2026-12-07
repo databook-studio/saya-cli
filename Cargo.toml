@@ -58,6 +58,13 @@ sha2 = { version = "0.10", features = ["oid"] }
 unicode-normalization = "0.1.26"
 url = "2"
 terminal-colorsaurus = "1.0.3"
+# OS credential stores: keyring-core plus one pure-Rust store per platform (macOS Keychain,
+# Windows Credential Manager, Linux kernel keyutils). No system C library is linked, so the
+# static musl builds still link.
+keyring-core = "1"
+apple-native-keyring-store = { version = "1", default-features = false, features = ["keychain"] }
+windows-native-keyring-store = { version = "1", default-features = false }
+linux-keyutils-keyring-store = "1"
 
 # Dev-only. Snapshot testing (insta) and property testing (proptest). Declared
 # workspace-wide; wired as dev-dependencies in the crates that use them.

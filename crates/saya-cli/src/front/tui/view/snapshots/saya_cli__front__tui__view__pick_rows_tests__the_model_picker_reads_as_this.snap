@@ -1,0 +1,18 @@
+---
+source: crates/saya-cli/src/front/tui/view/pick_rows_tests.rs
+expression: "text(&model_pane(), 100, 14).join(\"\\n\")"
+---
+╭ Models ─ type to filter ─────────────────────────────────────────────────────────────────────────╮
+│     glm-5.3        1.0M ctx · $1.40/$4.40 per 1M                                                 │
+│     glm-5.3-flash  1.0M ctx · $0.15/$0.50 per 1M                                                 │
+│ ▸ ● glm-5.2        1.0M ctx · $1.40/$4.40 per 1M                                                 │
+│     glm-5.1        204K ctx · $1.40/$4.40 per 1M                                                 │
+│     glm-5          204K ctx · $1.00/$3.20 per 1M                                                 │
+│     glm-4.7        204K ctx · $0.60/$2.20 per 1M                                                 │
+│     glm-4.6        204K ctx · $0.60/$2.20 per 1M                                                 │
+│     glm-4.5        131K ctx · $0.60/$2.20 per 1M                                                 │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ could not list the provider's models (HTTP 401); showing the catalogue                           │
+╰ ↵ choose · Esc close ────────────────────────────────────────────────────────────────────────────╯

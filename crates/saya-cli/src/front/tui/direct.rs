@@ -150,7 +150,10 @@ pub(crate) fn land(model: &mut Model, outcome: DirectOutcome) {
     let entry = match outcome {
         DirectOutcome::Result(preview) => Entry::ResultPreview(preview),
         DirectOutcome::Notice(message) => Entry::Notice(Notice { message }),
-        DirectOutcome::Error(message) => Entry::Error(Error { message }),
+        DirectOutcome::Error(message) => Entry::Error(Error {
+            message,
+            kept: false,
+        }),
     };
     model.transcript.current().push(entry);
 }

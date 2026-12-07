@@ -70,6 +70,7 @@ pub(super) fn test_ai() -> ResolvedAi {
     ResolvedAi {
         app_attribution: true,
         provider: AiProvider::Ollama,
+        preset: None,
         model: "test-model".into(),
         base_url: None,
         api_key: None,
@@ -83,6 +84,7 @@ pub(super) fn test_ai() -> ResolvedAi {
         reasoning_effort: None,
         context_byte_budget: 64 * 1024,
         context_window_tokens: None,
+        prices: Default::default(),
         show_thinking: false,
         compaction: saya_config::CompactionMode::Auto,
         compaction_trigger_percent: 50,

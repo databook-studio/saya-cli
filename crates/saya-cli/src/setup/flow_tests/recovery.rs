@@ -11,7 +11,7 @@ fn interrupted_marker_restore_path_restores_originals() {
     // r = restore, then skip the provider (6) and the database (7).
     let (code, out) = run_flow(
         &dir,
-        "r\n6\n7\n\n",
+        "r\n17\n7\n\n",
         instant_probes(&Arc::new(Mutex::new(Vec::new())), true, true),
     );
     assert_eq!(code, 0, "{out}");
@@ -41,7 +41,7 @@ fn interrupted_marker_finish_keeps_new_bytes() {
 
     let (code, out) = run_flow(
         &dir,
-        "f\n6\n7\n\n",
+        "f\n17\n7\n\n",
         instant_probes(&Arc::new(Mutex::new(Vec::new())), true, true),
     );
     assert_eq!(code, 0, "{out}");

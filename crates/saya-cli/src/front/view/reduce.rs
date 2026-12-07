@@ -244,6 +244,7 @@ fn ended_entry(outcome: &ChatOutcome) -> Option<Entry> {
         })),
         ChatOutcome::Failed { message } => Some(Entry::Error(Error {
             message: message.clone(),
+            kept: true,
         })),
         ChatOutcome::Cancelled => Some(Entry::Stop(Stop::Cancelled)),
     }

@@ -7,10 +7,11 @@ fn review_prints_notes_and_created_files() {
     fs::write(dir.join("config.toml"), original).unwrap();
     let draft = SetupDraft {
         provider: Some(ProviderDraft {
-            provider: AiProvider::Openai,
+            provider: AiProvider::Openai.into(),
             model: "gpt-4o-mini".into(),
             base_url: None,
             api_key_env: Some("OPENAI_API_KEY".into()),
+            api_key_keyring: None,
         }),
         profile: None,
     };

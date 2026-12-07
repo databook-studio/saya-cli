@@ -66,6 +66,10 @@ pub(crate) struct Line {
     /// How many turns this session has settled: what a state change before the
     /// first one gives the run up over.
     settled: usize,
+    /// The state a command stated that its run could not be prepared for. The
+    /// surface already shows it, so the next message is composed from it too:
+    /// it is tried again before that message runs, and fails in the same words.
+    blocked: Option<PromptOverrides>,
 }
 
 impl Line {
@@ -99,6 +103,7 @@ impl Line {
             compaction,
             opened: 1,
             settled: 0,
+            blocked: None,
         }
     }
 
@@ -135,6 +140,7 @@ impl Line {
             compaction,
             opened: 1,
             settled: 0,
+            blocked: None,
         }
     }
 

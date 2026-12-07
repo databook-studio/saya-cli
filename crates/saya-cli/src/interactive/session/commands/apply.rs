@@ -39,48 +39,13 @@ impl SessionState {
                 self.included_profiles.retain(|item| item != &name);
                 SessionAction::Message(format!("Excluded profile: {name}"))
             }
-            SlashCommand::Provider(value) => {
-                if let Some(value) = value {
-                    if saya_config::AiProvider::parse(&value).is_none() {
-                        return SessionAction::Error(format!(
-                            "Unsupported provider: {value}. Use ollama, openai, openai_compatible, anthropic, or gemini."
-                        ));
-                    }
-                    if self.provider != value {
-                        self.provider_endpoint = None;
-                        self.provider_endpoint_bound = true;
-                    }
-                    self.provider = value;
-                    SessionAction::Message(format!("Provider: {}", self.provider))
-                } else {
-                    SessionAction::Message(format!(
-                        "Provider: {} (available: {})",
-                        self.provider,
-                        available_providers().join(", ")
-                    ))
-                }
+            SlashCommand::Provider(Some(value)) => pick_apply::set_provider(self, value),
+            SlashCommand::Provider(None) => pick_apply::provider_list(self),
+            SlashCommand::Model(Some(value)) => {
+                self.model = value;
+                SessionAction::Message(format!("Model: {}", self.model))
             }
-            SlashCommand::Model(value) => {
-                if let Some(value) = value {
-                    self.model = value;
-                    SessionAction::Message(format!("Model: {}", self.model))
-                } else {
-                    let models = known_models(&self.provider);
-                    if models.is_empty() {
-                        SessionAction::Message(format!(
-                            "Model: {} (no suggestions for provider {})",
-                            self.model, self.provider
-                        ))
-                    } else {
-                        SessionAction::Message(format!(
-                            "Model: {}\nKnown models for {}: {}",
-                            self.model,
-                            self.provider,
-                            models.join(", ")
-                        ))
-                    }
-                }
-            }
+            SlashCommand::Model(None) => pick_apply::model_list(self),
             SlashCommand::Privacy(value) => {
                 if let Some(value) = value {
                     self.allow_data_sharing = value;

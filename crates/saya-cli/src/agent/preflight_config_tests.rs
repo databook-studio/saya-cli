@@ -9,6 +9,7 @@ fn ai(model: &str, explicit_window: Option<u64>, max_output_tokens: Option<u32>)
     ResolvedAi {
         app_attribution: true,
         provider: AiProvider::Ollama,
+        preset: None,
         model: model.into(),
         base_url: None,
         api_key: None,
@@ -22,6 +23,7 @@ fn ai(model: &str, explicit_window: Option<u64>, max_output_tokens: Option<u32>)
         reasoning_effort: None,
         context_byte_budget: 200_000,
         context_window_tokens: explicit_window,
+        prices: Default::default(),
         show_thinking: false,
         compaction: CompactionMode::Auto,
         compaction_trigger_percent: 50,

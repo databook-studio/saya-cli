@@ -35,7 +35,7 @@ fn full_sqlite_flow_writes_connections_and_reloads() {
 fn cancel_at_confirm_writes_nothing() {
     let dir = temp_dir("cancel-confirm");
     // Provider skipped (6), sqlite database, then the write is declined.
-    let script = "6\n1\n/tmp/cancel.db\nteam\nn\n";
+    let script = "17\n1\n/tmp/cancel.db\nteam\nn\n";
     let (code, out) = run_flow(
         &dir,
         script,
@@ -60,7 +60,7 @@ fn eof_mid_flow_cancels_with_no_files() {
     // Provider skipped, then EOF at the database menu.
     let (code, out) = run_flow(
         &dir,
-        "6\n",
+        "17\n",
         instant_probes(&Arc::new(Mutex::new(Vec::new())), true, true),
     );
     assert_eq!(code, 0, "EOF cancels, never an error: {out}");
@@ -88,7 +88,7 @@ fn existing_connections_shows_only_the_appended_block() {
     let dir = temp_dir("append");
     let original = "[profiles.a]\ntype = \"sqlite\"\npath = \"/tmp/a.db\"\nread_only = true\n";
     fs::write(dir.join("connections.toml"), original).unwrap();
-    let script = "6\n1\n/tmp/b.db\nb\ny\n";
+    let script = "17\n1\n/tmp/b.db\nb\ny\n";
     let (code, out) = run_flow(
         &dir,
         script,

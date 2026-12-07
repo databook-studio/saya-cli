@@ -38,6 +38,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::Ollama,
+                preset: None,
                 model: "test-model".into(),
                 base_url: None,
                 api_key: None,
@@ -51,6 +52,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
                 context_window_tokens: None,
+                prices: Default::default(),
                 show_thinking: false,
                 compaction: saya_config::CompactionMode::Auto,
                 compaction_trigger_percent: 50,
@@ -67,6 +69,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
             ui_notifications: true,
             ui_notify_after_seconds: 30,
             ui_update_check: true,
+            ui_status_cost: true,
             memory: ResolvedMemory {
                 mode: MemoryMode::Off,
                 max_contracts: 5,
@@ -101,6 +104,7 @@ pub(super) fn state_orchestrator_endpoint(runtime: &mut RuntimeConfig) {
         saya_config::ResolvedEndpoint {
             name: saya_config::ORCHESTRATOR_ROLE.to_string(),
             provider: ai.provider,
+            preset: None,
             model: ai.model.clone(),
             base_url: ai.base_url.clone(),
             api_key: ai.api_key.clone(),

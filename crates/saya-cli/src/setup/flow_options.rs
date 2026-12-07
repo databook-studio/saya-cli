@@ -4,10 +4,14 @@
 //! probes.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use saya_config::KeyStore;
 
 use crate::cli::GlobalOptions;
 
 use super::probe::FlowProbes;
+use super::prompt_local::Discover;
 
 /// The reload check `commit` runs after publishing the files.
 pub(crate) type Reload = Box<dyn FnMut() -> Result<(), String> + 'static>;
@@ -19,6 +23,14 @@ pub(crate) struct FlowOptions {
     pub(crate) env: BTreeMap<String, String>,
     pub(crate) reload: Option<Reload>,
     pub(crate) probes: FlowProbes,
+    /// Where an API key chosen for the OS keyring is stored, after the write
+    /// is confirmed. Tests inject an in-memory store.
+    pub(crate) keys: Arc<dyn KeyStore>,
+    /// Read keys from the terminal with echo off. False for scripted input.
+    pub(crate) hidden_input: bool,
+    /// Looks for local model runtimes when the user asks. `None` never asks:
+    /// tests that do not exercise it keep their scripts unchanged.
+    pub(crate) discover: Option<Discover>,
 }
 
 impl FlowOptions {
@@ -33,6 +45,9 @@ impl FlowOptions {
             cwd: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
             options,
             reload: None,
+            keys: saya_config::os_key_store(),
+            hidden_input: crate::secret_input::stdin_is_terminal(),
+            discover: Some(std::sync::Arc::new(crate::local_models::discover_blocking)),
         }
     }
 }

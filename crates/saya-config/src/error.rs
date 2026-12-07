@@ -3,6 +3,9 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// A declared `[ai]` price is negative or not a finite number.
+    #[error("[ai] {field} must be a finite, non-negative number of US dollars per million tokens")]
+    InvalidPrice { field: &'static str },
     #[error("job extension profile is invalid or exceeds its bounds")]
     InvalidCodingExtension,
     /// An `[agents]` entry that is not a usable helper type: a name that is not
@@ -49,6 +52,10 @@ pub enum ConfigError {
     /// different fix and the reason carries the whole of it.
     #[error("invalid [mcp_servers]: {reason}")]
     InvalidMcpServers { reason: String },
+    /// A `provider` that is neither a wire protocol nor a preset. The message
+    /// lists every accepted name so the fix is in the error.
+    #[error("unknown provider {name:?}; expected one of: {accepted}")]
+    UnknownProvider { name: String, accepted: String },
     #[error("invalid TOML: {0}")]
     Parse(String),
     #[error("config file has {bytes} bytes; maximum is {max_bytes}")]
@@ -73,8 +80,16 @@ pub enum ConfigError {
     UnsupportedDatabaseType(String),
     #[error("secret reference {0} could not be resolved")]
     MissingSecret(String),
-    #[error("keyring secret references are unavailable in this runtime")]
+    /// No OS key store here (headless host, no service). Never a fallback: the
+    /// message names the two references that work without one.
+    #[error(
+        "no OS key store is available on this host; use api_key = {{ env = \"NAME\" }} \
+         or {{ file = \"PATH\" }} instead"
+    )]
     KeyringUnavailable,
+    /// The OS key store answered but failed; the reason is a fixed phrase.
+    #[error("keyring secret could not be read: {0}")]
+    KeyringFailed(&'static str),
     #[error("could not read secret file: {0}")]
     SecretFile(String),
     #[error("memory setting {field} = {value} must be within {min}..={max}")]

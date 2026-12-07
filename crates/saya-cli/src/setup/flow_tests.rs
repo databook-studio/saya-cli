@@ -44,6 +44,9 @@ fn options(dir: &Path) -> FlowOptions {
         env: BTreeMap::new(),
         reload: None,
         probes: instant_probes(&Arc::new(Mutex::new(Vec::new())), true, true),
+        keys: Arc::new(saya_config::MemoryKeyStore::new()),
+        hidden_input: false,
+        discover: None,
     }
 }
 
@@ -98,7 +101,7 @@ fn run_flow(dir: &Path, script: &str, probes: FlowProbes) -> (i32, String) {
 }
 
 /// Skips the provider (6), picks sqlite (1), gives path and name, confirms (y).
-const SQLITE_SCRIPT: &str = "6\n1\n/tmp/saya-flow-test.db\nteam\ny\n";
+const SQLITE_SCRIPT: &str = "17\n1\n/tmp/saya-flow-test.db\nteam\ny\n";
 
 /// The crash state an interrupted commit leaves (mirrors the engine tests).
 fn stage_interrupted(dir: &Path, original: &str, rewritten: &str) {
@@ -143,3 +146,5 @@ include!("flow_tests/probe_failures.rs");
 include!("flow_tests/review_output.rs");
 include!("flow_tests/provider_suggestions.rs");
 include!("flow_tests/key_safety.rs");
+include!("flow_tests/keyring_choice.rs");
+include!("flow_tests/local_models.rs");

@@ -75,6 +75,12 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.ai.reasoning_effort,
         runtime.resolved.ai.compaction,
     ));
+    if runtime.resolved.ai.preset.is_some() {
+        lines.push(format!(
+            "ai preset: {}",
+            runtime.resolved.ai.provider_label()
+        ));
+    }
     lines.extend(super::limits_report::lines(runtime));
     lines.extend(advice_lines(runtime, selected_unresolved));
     DoctorReport {

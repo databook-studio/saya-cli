@@ -1,0 +1,167 @@
+//! The provider preset table: data only.
+//!
+//! A preset names a hosted provider so a config can say `provider = "groq"`
+//! instead of choosing a wire protocol and looking up a base URL and key
+//! variable. Each row carries the wire protocol Saya speaks to it, its default
+//! base URL, the conventional API-key environment variable, and a default
+//! model. No row introduces new wire code: every protocol is one of the
+//! existing [`AiProvider`] values.
+
+use crate::{AiProvider, default_model};
+
+/// One provider preset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProviderPreset {
+    /// The config spelling: lowercase, unique, never a wire-protocol name
+    /// other than the three vendors that are their own protocol.
+    pub name: &'static str,
+    /// The name shown in prompts and diagnostics.
+    pub display: &'static str,
+    /// The wire protocol used to talk to the provider.
+    pub protocol: AiProvider,
+    /// The base URL used when no layer states one.
+    pub base_url: &'static str,
+    /// The conventional environment variable holding the API key.
+    pub key_env: &'static str,
+    /// The model used when no layer states one.
+    pub model: &'static str,
+}
+
+/// Every preset, in presentation order.
+///
+/// `openai`, `anthropic` and `gemini` are also wire-protocol names, which
+/// always resolve as the plain protocol (no preset values applied); their rows
+/// exist so setup and the docs list them with the same key variable.
+pub const PRESETS: &[ProviderPreset] = &[
+    // Base URL: https://platform.openai.com/docs/api-reference
+    ProviderPreset {
+        name: "openai",
+        display: "OpenAI",
+        protocol: AiProvider::Openai,
+        base_url: "https://api.openai.com/v1",
+        key_env: "OPENAI_API_KEY",
+        model: default_model(AiProvider::Openai),
+    },
+    // Base URL: https://docs.anthropic.com/en/api/overview
+    ProviderPreset {
+        name: "anthropic",
+        display: "Anthropic",
+        protocol: AiProvider::Anthropic,
+        base_url: "https://api.anthropic.com/v1",
+        key_env: "ANTHROPIC_API_KEY",
+        model: default_model(AiProvider::Anthropic),
+    },
+    // Base URL: https://ai.google.dev/gemini-api/docs
+    ProviderPreset {
+        name: "gemini",
+        display: "Gemini",
+        protocol: AiProvider::Gemini,
+        base_url: "https://generativelanguage.googleapis.com/v1beta",
+        key_env: "GEMINI_API_KEY",
+        model: default_model(AiProvider::Gemini),
+    },
+    // Base URL: https://openrouter.ai/docs/api-reference/overview
+    ProviderPreset {
+        name: "openrouter",
+        display: "OpenRouter",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://openrouter.ai/api/v1",
+        key_env: "OPENROUTER_API_KEY",
+        model: "openai/gpt-4o-mini",
+    },
+    // Base URL: https://api-docs.deepseek.com/
+    ProviderPreset {
+        name: "deepseek",
+        display: "DeepSeek",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.deepseek.com/v1",
+        key_env: "DEEPSEEK_API_KEY",
+        model: "deepseek-chat",
+    },
+    // Base URL: https://console.groq.com/docs/openai
+    ProviderPreset {
+        name: "groq",
+        display: "Groq",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.groq.com/openai/v1",
+        key_env: "GROQ_API_KEY",
+        model: "llama-3.3-70b-versatile",
+    },
+    // Base URL: https://docs.mistral.ai/api/
+    ProviderPreset {
+        name: "mistral",
+        display: "Mistral",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.mistral.ai/v1",
+        key_env: "MISTRAL_API_KEY",
+        model: "mistral-large-latest",
+    },
+    // Base URL: https://docs.x.ai/docs/api-reference
+    ProviderPreset {
+        name: "xai",
+        display: "xAI",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.x.ai/v1",
+        key_env: "XAI_API_KEY",
+        model: "grok-4",
+    },
+    // Base URL: https://docs.together.ai/docs/openai-api-compatibility
+    ProviderPreset {
+        name: "together",
+        display: "Together",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.together.xyz/v1",
+        key_env: "TOGETHER_API_KEY",
+        model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    },
+    // Base URL: https://docs.fireworks.ai/tools-sdks/openai-compatibility
+    ProviderPreset {
+        name: "fireworks",
+        display: "Fireworks",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.fireworks.ai/inference/v1",
+        key_env: "FIREWORKS_API_KEY",
+        model: "accounts/fireworks/models/llama-v3p3-70b-instruct",
+    },
+    // Base URL: https://inference-docs.cerebras.ai/resources/openai
+    ProviderPreset {
+        name: "cerebras",
+        display: "Cerebras",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.cerebras.ai/v1",
+        key_env: "CEREBRAS_API_KEY",
+        model: "llama-3.3-70b",
+    },
+    // Base URL: https://docs.z.ai/api-reference/introduction
+    ProviderPreset {
+        name: "zai",
+        display: "Z.ai",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.z.ai/api/paas/v4",
+        key_env: "ZAI_API_KEY",
+        model: "glm-4.6",
+    },
+    // Base URL: https://platform.moonshot.ai/docs/api/chat
+    ProviderPreset {
+        name: "moonshot",
+        display: "Moonshot",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://api.moonshot.ai/v1",
+        key_env: "MOONSHOT_API_KEY",
+        model: "kimi-k2-0905-preview",
+    },
+    // Base URL: https://huggingface.co/docs/inference-providers/index
+    ProviderPreset {
+        name: "huggingface",
+        display: "Hugging Face",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "https://router.huggingface.co/v1",
+        key_env: "HF_TOKEN",
+        model: "meta-llama/Llama-3.3-70B-Instruct",
+    },
+];
+
+/// The preset with this config name, if any.
+pub fn preset(name: &str) -> Option<&'static ProviderPreset> {
+    PRESETS.iter().find(|row| row.name == name)
+}

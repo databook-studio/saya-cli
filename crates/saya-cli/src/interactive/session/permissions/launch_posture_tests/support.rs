@@ -138,6 +138,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::Ollama,
+                preset: None,
                 model: "test-model".into(),
                 base_url: None,
                 api_key: None,
@@ -151,6 +152,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
                 context_window_tokens: None,
+                prices: Default::default(),
                 show_thinking: false,
                 compaction: CompactionMode::Auto,
                 compaction_trigger_percent: 50,
@@ -167,6 +169,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
             ui_notifications: true,
             ui_notify_after_seconds: 30,
             ui_update_check: true,
+            ui_status_cost: true,
             memory: ResolvedMemory {
                 mode: MemoryMode::Off,
                 max_contracts: 5,

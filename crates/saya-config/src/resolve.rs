@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use saya_types::DatabaseProfile;
 
 use crate::{
-    AiProvider, ColorChoice, ConfigError, ConfigFile, OutputFormat, ResolutionInput, ThemeChoice,
+    AiProvider, ColorChoice, ConfigError, ConfigFile, OutputFormat, ProviderName, ResolutionInput,
+    ThemeChoice,
     endpoints::{ResolvedEndpoint, require_unique_endpoints, resolve_endpoints},
     jobs::ResolvedJobs,
     layers::{apply_cli, apply_env, merge, revert_untrusted, snapshot_protected},
@@ -172,6 +173,9 @@ pub struct ResolvedConfig {
     /// The `[ui] update_check` switch: whether an interactive start-up may
     /// check for a newer release.
     pub ui_update_check: bool,
+    /// The `[ui] status_cost` switch: whether the status line shows tokens,
+    /// window share and cost.
+    pub ui_status_cost: bool,
     pub memory: ResolvedMemory,
     /// The resolved `[instructions]` sources and their validated byte
     /// limits: which instruction files load and how many bytes of them may
@@ -196,9 +200,23 @@ pub struct ResolvedConfig {
     pub provenance: SettingProvenance,
 }
 
+impl ResolvedAi {
+    /// The provider as diagnostics name it: `groq (openai_compatible)` for a
+    /// preset, the bare protocol name otherwise.
+    pub fn provider_label(&self) -> String {
+        match self.preset {
+            Some(name) => format!("{name} ({})", self.provider.as_str()),
+            None => self.provider.as_str().to_owned(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedAi {
+    /// The wire protocol requests are sent with.
     pub provider: AiProvider,
+    /// The provider preset the config named, `None` for a plain protocol name.
+    pub preset: Option<&'static str>,
     pub model: String,
     pub base_url: Option<String>,
     pub api_key: Option<saya_types::SecretRef>,
@@ -242,6 +260,10 @@ pub struct ResolvedAi {
     /// a declared value is a fact about this deployment; an undeclared one is
     /// not a fact at all.
     pub context_window_tokens: Option<u64>,
+    /// `[ai] price_*_per_mtok`, resolved to micro-USD per million tokens. Every
+    /// field is `None` unless the user declared it; a declared price wins over
+    /// the bundled list price in [`crate::cost`].
+    pub prices: crate::PriceOverrides,
     /// Show the model's chain-of-thought in the transcript. Off by default;
     /// display only — reasoning is never persisted regardless of this setting.
     pub show_thinking: bool,
@@ -255,6 +277,8 @@ pub struct ResolvedAi {
     pub compaction_trigger_percent: u8,
 }
 
+#[path = "resolve/prices.rs"]
+mod prices;
 #[path = "resolve/resolution.rs"]
 mod resolution;
 #[path = "resolve/validation.rs"]

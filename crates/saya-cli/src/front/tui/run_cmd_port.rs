@@ -159,6 +159,8 @@ impl SessionPort {
             // The saved sessions (`/sessions`, bare `/resume`): the store's
             // listing, read off the loop's thread, opens the picker.
             Asked::Sessions => self.list_sessions(),
+            // `/model` or `/provider` typed bare: built off the loop's thread.
+            Asked::Pick(kind) => super::pick_open::open(&self.deps, &self.front, kind),
             // `/resume <id>`: the one operation both surfaces share, performed on
             // the line's thread, so it waits behind a turn in flight rather than
             // swapping the run under one.

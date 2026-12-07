@@ -110,7 +110,7 @@ impl OllamaProvider {
             )?)?;
         }
         let client = &self.client;
-        let build = || attribution::apply(client.post(&url).json(&body), &self.settings);
+        let build = || attribution::apply(client.post(&url).json(&body), &self.settings, "ollama");
         let retry = RetryPolicy::new(&self.settings.retry_delays);
         // Establishment may not outlast the total request deadline either.
         let establishment_timeout = self.settings.timeout.min(self.settings.request_timeout);

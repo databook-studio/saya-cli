@@ -24,6 +24,7 @@ pub(crate) fn key(model: &Model, overlay: &Overlay, key: KeyEvent) -> Option<Int
         Overlay::Help => help(key),
         Overlay::Jobs => jobs(model.jobs().is_confirming(), key),
         Overlay::Sessions(picker) => super::sessions_keys::key(picker.is_confirming(), key),
+        Overlay::Pick(_) => super::pick_keys::key(key),
         Overlay::Changes(_) => changes(key),
         Overlay::Trust => trust(key),
     }

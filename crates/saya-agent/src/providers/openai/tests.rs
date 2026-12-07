@@ -1,4 +1,5 @@
 use super::*;
+use crate::providers::quirks::Quirks;
 use crate::{ChatMessage, LocalStateEffect, ToolDefinition, ToolEffect};
 
 fn request_with(format: ResponseFormat, effort: ReasoningEffort) -> ChatRequest {
@@ -33,7 +34,7 @@ fn json_object_request_carries_response_format_on_wire() {
         request_with(ResponseFormat::JsonObject, ReasoningEffort::Default),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let json = serde_json::to_string(&body).expect("serializes");
     assert!(
@@ -52,7 +53,7 @@ fn configured_output_ceiling_rides_the_body_as_max_completion_tokens() {
         request_with(ResponseFormat::Text, ReasoningEffort::Default),
         0.1,
         Some(1234),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let json = serde_json::to_string(&body).expect("serializes");
     assert!(
@@ -74,7 +75,7 @@ fn text_request_omits_response_format_on_wire() {
         request_with(ResponseFormat::Text, ReasoningEffort::Default),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let json = serde_json::to_string(&body).expect("serializes");
     assert!(
@@ -98,7 +99,7 @@ fn minimal_effort_request_omits_reasoning_effort_on_wire() {
         request_with(ResponseFormat::Text, ReasoningEffort::Minimal),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let json = serde_json::to_string(&body).expect("serializes");
     assert!(
@@ -116,7 +117,7 @@ fn openrouter_route_spells_effort_as_a_reasoning_object() {
         request_with(ResponseFormat::Text, ReasoningEffort::High),
         0.1,
         None,
-        super::super::wire::ReplayShape::OpenRouter,
+        &Quirks::for_replay(super::super::wire::ReplayShape::OpenRouter),
     );
     let json = serde_json::to_string(&body).expect("serializes");
     assert!(
@@ -138,7 +139,7 @@ fn default_effort_request_omits_reasoning_effort_on_wire() {
         request_with(ResponseFormat::Text, ReasoningEffort::Default),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let json = serde_json::to_string(&body).expect("serializes");
     assert!(
@@ -162,7 +163,7 @@ fn prompt_cache_key_is_stable_across_requests_differing_only_in_last_user_messag
         ),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let req_b = OpenAiRequest::from_request(
         ChatRequest::new(
@@ -174,7 +175,7 @@ fn prompt_cache_key_is_stable_across_requests_differing_only_in_last_user_messag
         ),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     assert_eq!(
         req_a.prompt_cache_key, req_b.prompt_cache_key,
@@ -199,7 +200,7 @@ fn prompt_cache_key_changes_when_the_system_message_changes() {
         ),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let b = OpenAiRequest::from_request(
         ChatRequest::new(
@@ -208,7 +209,7 @@ fn prompt_cache_key_changes_when_the_system_message_changes() {
         ),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     assert_ne!(
         a.prompt_cache_key, b.prompt_cache_key,
@@ -224,7 +225,7 @@ fn prompt_cache_key_is_none_without_a_system_message() {
         ChatRequest::new("test-model", vec![ChatMessage::text("user", "hi")]),
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     assert!(body.prompt_cache_key.is_none());
 }
@@ -253,8 +254,12 @@ fn an_image_on_a_tool_result_rides_a_following_user_message() {
         ..Default::default()
     };
 
-    let body =
-        OpenAiRequest::from_request(request, 0.1, None, super::super::wire::ReplayShape::None);
+    let body = OpenAiRequest::from_request(
+        request,
+        0.1,
+        None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
+    );
     let messages = serde_json::to_value(&body.messages).expect("serializes");
 
     assert_eq!(messages[0]["role"], "tool");
@@ -287,7 +292,7 @@ fn compatible_route_replays_reasoning_as_reasoning_content() {
         request,
         0.1,
         None,
-        super::super::wire::ReplayShape::ReasoningContent,
+        &Quirks::for_replay(super::super::wire::ReplayShape::ReasoningContent),
     );
     let messages = serde_json::to_value(&body.messages).expect("serializes");
     assert_eq!(messages[1]["reasoning_content"], "because X");
@@ -311,7 +316,7 @@ fn openrouter_route_replays_reasoning_in_its_own_shape() {
         request,
         0.1,
         None,
-        super::super::wire::ReplayShape::OpenRouter,
+        &Quirks::for_replay(super::super::wire::ReplayShape::OpenRouter),
     );
     let messages = serde_json::to_value(&body.messages).expect("serializes");
     assert_eq!(messages[0]["reasoning"], "because X");
@@ -334,8 +339,12 @@ fn a_route_without_replay_sends_no_reasoning_fields() {
         "o3-mini",
         vec![ChatMessage::text("assistant", "because").with_reasoning(Some("because X".into()))],
     );
-    let body =
-        OpenAiRequest::from_request(request, 0.1, None, super::super::wire::ReplayShape::None);
+    let body = OpenAiRequest::from_request(
+        request,
+        0.1,
+        None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
+    );
     let messages = serde_json::to_value(&body.messages).expect("serializes");
     for field in ["reasoning_content", "reasoning", "reasoning_details"] {
         assert!(messages[0].get(field).is_none(), "{field} must be absent");
@@ -351,8 +360,12 @@ fn a_result_without_an_image_adds_no_follow_up_message() {
         messages: vec![ChatMessage::text("user", "hello")],
         ..Default::default()
     };
-    let body =
-        OpenAiRequest::from_request(request, 0.1, None, super::super::wire::ReplayShape::None);
+    let body = OpenAiRequest::from_request(
+        request,
+        0.1,
+        None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
+    );
     let messages = serde_json::to_value(&body.messages).expect("serializes");
     assert_eq!(messages.as_array().map(Vec::len), Some(1));
     assert_eq!(messages[0]["content"], "hello");
@@ -369,7 +382,7 @@ fn request_without_tools_omits_the_tools_field() {
         request,
         0.1,
         Some(4096),
-        super::super::wire::ReplayShape::None,
+        &Quirks::for_replay(super::super::wire::ReplayShape::None),
     );
     let json = serde_json::to_string(&body).expect("serializes");
     assert!(

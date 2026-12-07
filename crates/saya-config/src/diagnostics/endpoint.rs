@@ -11,6 +11,9 @@ use serde::Serialize;
 pub struct EndpointDiagnostics {
     pub name: String,
     pub provider: Option<String>,
+    /// The provider preset the endpoint named, in the resolved view only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
     pub model: Option<String>,
     pub base_url: Option<String>,
     pub api_key_reference: Option<String>,

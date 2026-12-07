@@ -79,6 +79,7 @@ pub(super) fn helper() -> Helper {
 pub(super) fn error() -> Error {
     Error {
         message: "Provider error — rate limited (429). Retried 3 times.".to_owned(),
+        kept: true,
     }
 }
 

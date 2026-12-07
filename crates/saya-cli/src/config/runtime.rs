@@ -185,14 +185,11 @@ fn load_with_provider(
             .map(|value| OsStr::new(value.as_str())),
         &crate::state_path::state_db_path(),
     );
-    let provider = match options.provider.as_deref() {
-        Some(raw) => Some(saya_config::AiProvider::parse(raw).ok_or_else(|| {
-            RuntimeError::Config(saya_config::ConfigError::Parse(format!(
-                "invalid --provider '{raw}' (expected ollama, openai, openai_compatible, anthropic, or gemini)"
-            )))
-        })?),
-        None => None,
-    };
+    let provider = options
+        .provider
+        .as_deref()
+        .map(saya_config::ProviderName::parse_checked)
+        .transpose()?;
     let input = ResolutionInput::new(connections.clone())
         .with_user(user.unwrap_or_default())
         .with_project(project.unwrap_or_default())

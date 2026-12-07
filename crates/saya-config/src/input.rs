@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    AgentsFile, AiProvider, ColorChoice, ConfigFile, ConnectionsFile, JobLimitsFile, ThemeChoice,
+    AgentsFile, ColorChoice, ConfigFile, ConnectionsFile, JobLimitsFile, ProviderName, ThemeChoice,
     ToolsFile,
 };
 
@@ -24,7 +24,7 @@ pub struct CliOverrides {
     /// layer.
     pub permissions: crate::PermissionsFile,
     pub profile: Option<String>,
-    pub provider: Option<AiProvider>,
+    pub provider: Option<ProviderName>,
     /// The environment key an interactive prompt paired with the provider.
     /// Set only by the loader after the operator answers — never by a flag —
     /// so its provenance names the prompt rather than `--provider`.

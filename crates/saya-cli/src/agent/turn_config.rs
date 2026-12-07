@@ -5,7 +5,7 @@
 //! times), which is why they are stated here once rather than re-exported from
 //! the module that happens to run the turn.
 
-use saya_config::{AiProvider, ResolvedAi};
+use saya_config::{AiProvider, ResolvedAi, SecretRef};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -98,7 +98,9 @@ pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> Re
     }
     if overrides.endpoint_bound {
         ai.base_url = overrides.endpoint.clone();
+        adopt_preset(&mut ai);
     }
+    leave_preset(base, &mut ai);
     if let Some(model) = overrides.model.as_ref() {
         ai.model = model.clone();
     }
@@ -106,6 +108,59 @@ pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> Re
         ai.allow_data_sharing = value;
     }
     ai
+}
+
+/// The preset row naming this protocol and endpoint, if any.
+fn preset_row(ai: &ResolvedAi) -> Option<&'static saya_config::ProviderPreset> {
+    saya_config::PRESETS.iter().find(|row| {
+        AiProvider::parse(row.name).is_none()
+            && row.protocol == ai.provider
+            && ai.base_url.as_deref() == Some(row.base_url)
+    })
+}
+
+/// A session that moved onto a named preset's endpoint (`/provider groq`, or
+/// the same pick) runs with that preset's key. Without this the request would
+/// carry the key of the provider the session left to a different host.
+/// A config already on that preset keeps the key it states.
+fn adopt_preset(ai: &mut ResolvedAi) {
+    let Some(row) = preset_row(ai) else {
+        return;
+    };
+    if ai.preset == Some(row.name) {
+        return;
+    }
+    ai.preset = Some(row.name);
+    ai.api_key = Some(SecretRef::Env {
+        env: row.key_env.to_owned(),
+    });
+}
+
+/// A key is stated for a provider, never for the session. When a session that
+/// started on a preset moves to a different provider or endpoint that is not
+/// that preset, the preset and its key (stated or conventional) are dropped
+/// and the key is what a fresh config for the new protocol resolves to: the
+/// vendor's conventional variable, or none. Configs that never named a preset
+/// keep their key, as before.
+fn leave_preset(base: &ResolvedAi, ai: &mut ResolvedAi) {
+    let Some(started_on) = base.preset else {
+        return;
+    };
+    let moved = ai.provider != base.provider || ai.base_url != base.base_url;
+    // Another preset was adopted already, with its own key.
+    if !moved || ai.preset != Some(started_on) {
+        return;
+    }
+    if preset_row(ai).is_some_and(|row| row.name == started_on) {
+        return;
+    }
+    ai.preset = None;
+    ai.api_key = saya_config::PRESETS
+        .iter()
+        .find(|row| AiProvider::parse(row.name) == Some(ai.provider))
+        .map(|row| SecretRef::Env {
+            env: row.key_env.to_owned(),
+        });
 }
 
 /// The next step a turn-assembly failure is followed by, when one is known.
@@ -131,3 +186,11 @@ pub(crate) fn with_next_step(error: AgentRuntimeError) -> AgentRuntimeError {
         other => other,
     }
 }
+
+#[cfg(test)]
+#[path = "turn_config_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "turn_config_leave_tests.rs"]
+mod leave_tests;

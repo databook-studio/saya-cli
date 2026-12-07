@@ -55,6 +55,8 @@ pub(crate) struct Forward {
     /// The window the model in force is known to have. `None` is an unknown
     /// window, which the row states by showing no meter rather than a guess.
     pub(super) window: Mutex<Option<u64>>,
+    /// The price overrides and the `[ui] status_cost` switch in force.
+    pub(super) prices: Mutex<(saya_config::PriceOverrides, bool)>,
 }
 
 impl Forward {
@@ -69,6 +71,7 @@ impl Forward {
             ended: Mutex::new(None),
             state: Mutex::new(None),
             window: Mutex::new(None),
+            prices: Mutex::new((saya_config::PriceOverrides::default(), true)),
         }
     }
 
@@ -151,6 +154,12 @@ impl Forward {
     /// listed, read off the loop's thread, so a slow store holds no frame.
     pub(crate) fn sessions(&self, rows: Vec<super::view::SessionRow>) {
         let _ = self.msgs.send(Msg::Sessions(rows));
+    }
+
+    /// The choices a bare `/model` or `/provider` offers: the picker opens on
+    /// them, read (and for a model, fetched) off the loop's thread.
+    pub(crate) fn pick(&self, list: crate::chat::pick::PickList) {
+        let _ = self.msgs.send(Msg::Pick(list));
     }
 
     /// The whole-session diff `/diff` read off the loop's thread: the changes

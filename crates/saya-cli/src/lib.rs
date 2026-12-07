@@ -34,6 +34,7 @@ mod local_metrics_format_tests;
 mod local_metrics_index;
 #[cfg(test)]
 mod local_metrics_tests;
+mod local_models;
 mod mcp;
 mod metrics_sink;
 #[cfg(test)]
@@ -44,6 +45,7 @@ mod render;
 pub mod render_run;
 mod render_usage;
 mod runtime_profile;
+mod secret_input;
 mod setup;
 mod slash;
 mod stream_render;

@@ -74,6 +74,9 @@ mod run_draw_calm_tests;
 #[path = "run_draw_card_tests.rs"]
 mod run_draw_card_tests;
 #[cfg(test)]
+#[path = "run_draw_meter_tests.rs"]
+mod run_draw_meter_tests;
+#[cfg(test)]
 #[path = "run_draw_seat_tests.rs"]
 mod run_draw_seat_tests;
 #[cfg(test)]
@@ -139,9 +142,18 @@ mod setup_tests;
 #[path = "surface_tests.rs"]
 mod surface_tests;
 // The saved-session picker and `/resume` on the live run.
+#[cfg(test)]
+#[path = "pick_open_tests.rs"]
+mod pick_open_tests;
+#[cfg(test)]
+#[path = "run_draw_pick_tests.rs"]
+mod run_draw_pick_tests;
 #[cfg(all(test, unix))]
 #[path = "surface_resume_tests.rs"]
 mod surface_resume_tests;
+#[cfg(test)]
+#[path = "update_pick_tests.rs"]
+mod update_pick_tests;
 #[cfg(test)]
 #[path = "update_sessions_tests.rs"]
 mod update_sessions_tests;

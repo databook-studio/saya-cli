@@ -19,6 +19,7 @@ mod ollama_wire;
 mod openai;
 mod openai_chunks;
 mod openai_stream;
+mod quirks;
 mod settings;
 mod stall;
 mod tool_assembly;
@@ -28,6 +29,7 @@ pub use anthropic::AnthropicProvider;
 pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;
+pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
 pub use settings::ProviderSettings;
 // The turn-level retry in `loop_runner::receive` shares the default backoff
 // schedule and the per-delay ceiling the HTTP establishment path uses, and the
@@ -142,7 +144,7 @@ mod context_block_tests {
             1024,
             None,
             anthropic_request::EffortSource::Stated,
-            false,
+            &super::quirks::Quirks::anthropic_native(),
         );
         // Anthropic hoists system-role messages into the top-level `system`
         // array of text blocks; the invariant is that none of those blocks'

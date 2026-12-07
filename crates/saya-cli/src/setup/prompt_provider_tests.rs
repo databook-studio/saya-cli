@@ -20,10 +20,10 @@ fn accept_defaults(number: usize) -> (String, String) {
     let mut input = Cursor::new(script);
     let mut output = Vec::new();
     let mut prompter = Prompter::new(&mut input, &mut output);
-    let Ok(Some(draft)) = collect_provider(&mut prompter) else {
+    let Ok(Some(choice)) = collect_provider(&mut prompter) else {
         panic!("provider {number} was not collected");
     };
-    (draft.model, String::from_utf8(output).unwrap())
+    (choice.draft.model, String::from_utf8(output).unwrap())
 }
 
 #[test]
@@ -44,4 +44,46 @@ fn every_offered_provider_defaults_to_the_shared_table_model() {
             "{provider:?}"
         );
     }
+}
+
+#[test]
+fn a_preset_is_offered_and_asks_for_its_own_key_variable() {
+    let script = "8\n\n\n";
+    let mut input = Cursor::new(script);
+    let mut output = Vec::new();
+    let mut prompter = Prompter::new(&mut input, &mut output);
+    let Ok(Some(choice)) = collect_provider(&mut prompter) else {
+        panic!("the groq preset was not collected");
+    };
+    let draft = choice.draft;
+    let out = String::from_utf8(output).unwrap();
+    let row = saya_config::preset("groq").expect("groq row");
+    assert_eq!(draft.provider.preset(), Some(row));
+    assert_eq!(draft.provider.as_str(), "groq");
+    assert_eq!(draft.model, row.model);
+    assert_eq!(draft.base_url, None, "the preset supplies the base URL");
+    assert_eq!(draft.api_key_env.as_deref(), Some("GROQ_API_KEY"));
+    assert!(out.contains("GROQ_API_KEY"), "{out}");
+}
+
+#[test]
+fn the_menu_lists_every_preset_after_the_five_protocols() {
+    let mut input = Cursor::new("\n");
+    let mut output = Vec::new();
+    let mut prompter = Prompter::new(&mut input, &mut output);
+    let _ = collect_provider(&mut prompter);
+    let out = String::from_utf8(output).unwrap();
+    for row in saya_config::PRESETS {
+        assert!(out.contains(row.name), "{} missing from the menu", row.name);
+    }
+}
+
+#[test]
+fn skip_is_the_last_menu_entry() {
+    let mut input = Cursor::new("17\n");
+    let mut output = Vec::new();
+    let mut prompter = Prompter::new(&mut input, &mut output);
+    assert!(matches!(collect_provider(&mut prompter), Ok(None)));
+    let out = String::from_utf8(output).unwrap();
+    assert!(out.contains("17") && out.contains("skip"), "{out}");
 }

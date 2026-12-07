@@ -3,7 +3,8 @@ use super::*;
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AiFile {
-    pub provider: Option<AiProvider>,
+    /// A wire protocol name or a provider preset name.
+    pub provider: Option<ProviderName>,
     /// Provider model name. Endpoint resolution bounds this value, including
     /// when an endpoint inherits it from `[ai]`.
     pub model: Option<String>,
@@ -52,6 +53,13 @@ pub struct AiFile {
     /// how a model the built-in table does not know — a private gateway serving
     /// a name of its own — gets a window at all. `None` defers to the table.
     pub context_window_tokens: Option<u64>,
+    /// Your own price per million input tokens, in US dollars. Wins over the
+    /// bundled list price, so a gateway user can state what they are charged.
+    pub price_input_per_mtok: Option<f64>,
+    /// Your own price per million output tokens, in US dollars.
+    pub price_output_per_mtok: Option<f64>,
+    /// Your own price per million cached input tokens, in US dollars.
+    pub price_cached_input_per_mtok: Option<f64>,
     /// Show the model's chain-of-thought in the transcript. Off by default:
     /// thinking is verbose (measured at ~2x the answer length) and restates
     /// database contents in prose, so a user who did not ask for it must not
@@ -88,7 +96,8 @@ pub struct EndpointFile {
     /// The run-scoped endpoint name. The same shape the run contracts use,
     /// validated at resolution against `saya_types::is_name_shaped`.
     pub name: String,
-    pub provider: Option<AiProvider>,
+    /// A wire protocol name or a provider preset name.
+    pub provider: Option<ProviderName>,
     /// Provider model override; bounded at endpoint resolution.
     pub model: Option<String>,
     /// Provider base URL override; bounded at endpoint resolution.

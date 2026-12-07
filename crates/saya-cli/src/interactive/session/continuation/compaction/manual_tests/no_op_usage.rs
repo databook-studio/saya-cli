@@ -41,7 +41,7 @@ async fn the_compaction_call_reports_its_usage_apart() {
     let mut usage_state = turns(0);
     usage_state
         .usage
-        .record(&saya_agent::TokenUsage::new(300, 130));
+        .record("gpt-4o", &saya_agent::TokenUsage::new(300, 130));
     usage_state.usage.record_learning(outcome.usage);
     let rendered = usage_state.usage.render();
     assert!(

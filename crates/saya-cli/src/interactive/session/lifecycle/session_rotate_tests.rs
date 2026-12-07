@@ -103,7 +103,7 @@ fn compacted_parent() -> SessionState {
         .observations
         .absorb(&completed_write("SESSION-NOTES.md"), NOW);
     state.prior_tool_outcomes = Some(PriorToolOutcomes::from_live_output(&completed_write("x")));
-    state.usage.record(&TokenUsage::new(100, 50));
+    state.usage.record("gpt-4o", &TokenUsage::new(100, 50));
     compact(&mut state, SUMMARY);
     let Some(StoredContinuation::Current(mut record)) = state.continuation.clone() else {
         panic!("the compaction saved a typed record");

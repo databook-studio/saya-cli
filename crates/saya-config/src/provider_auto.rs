@@ -10,20 +10,9 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    AiProvider, ConfigError, ConfigFile, SecretRef,
+    AiProvider, ConfigError, ConfigFile, SecretRef, default_model,
     provenance::{Recorder, SettingSource},
 };
-
-/// The default model for a provider: the single table both the first-run key
-/// choice and the setup prompt read.
-pub const fn default_model(provider: AiProvider) -> &'static str {
-    match provider {
-        AiProvider::Ollama => "qwen2.5-coder:14b",
-        AiProvider::OpenaiCompatible | AiProvider::Openai => "gpt-4o-mini",
-        AiProvider::Anthropic => "claude-sonnet-4-5",
-        AiProvider::Gemini => "gemini-2.5-flash",
-    }
-}
 
 /// One provider key Saya knows, and the provider it means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,7 +113,7 @@ pub(crate) fn apply(
     let from_key = || SettingSource::AutoEnv {
         var: key.env.to_owned(),
     };
-    file.ai.provider = Some(key.provider);
+    file.ai.provider = Some(key.provider.into());
     recorder.record(
         "ai.provider",
         match prompted {

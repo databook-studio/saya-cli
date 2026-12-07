@@ -48,8 +48,40 @@ are `SAYA_DB_WAREHOUSE`, `SAYA_DB_NAME`, `SAYA_DB_SCHEMA`, and `SAYA_DB_ROLE`.
 Secret environment values become `SecretRef::Env` references and are never
 placed in the resolved typed profile. Use an explicit `--env-file` or process
 environment; process environment has precedence. File SecretRef paths are
-literal and do not expand `~` or `$VARS`. `env` and `file` are supported;
-keyring references are reserved and currently unavailable.
+literal and do not expand `~` or `$VARS`. `env`, `file`, and `keyring` are
+supported; see [Keys in the OS keyring](#keys-in-the-os-keyring).
+
+### Keys in the OS keyring
+
+`api_key = { keyring = "NAME" }` reads the key from the operating system's
+credential store instead of an environment variable or a file. The service name
+is fixed (`saya`); the account is `NAME`.
+
+| Platform | Store |
+| --- | --- |
+| macOS | Keychain |
+| Windows | Credential Manager |
+| Linux | kernel keyutils (works on a headless host, no desktop service needed) |
+
+The Linux kernel keyring lives in memory, so an entry does not survive a
+reboot; store it again with `saya config key set`. Where no store is available
+the reference fails with an error that suggests `{ env = "NAME" }` or
+`{ file = "PATH" }`; Saya never falls back to either on its own.
+
+Store or remove a key only when you ask to:
+
+```bash
+saya config key set openai      # reads the key from stdin, hidden on a terminal
+saya config key delete openai
+printf '%s' "$KEY" | saya config key set openai   # scripted
+```
+
+`saya setup` offers the same choice at the API key question: answer `keyring`
+and it reads the key without echo, stores it after you confirm the write, and
+saves only `api_key = { keyring = "NAME" }` in `config.toml`. The key is never
+written to a file, printed, or logged. `saya config doctor --task ai` reports a
+keyring reference as found, missing, or store unavailable, without showing the
+value.
 
 Environment-only SQLite uses `SAYA_DB_TYPE=sqlite` and `SAYA_DB_PATH`, with optional
 `SAYA_DB_READ_ONLY` (defaults to `true`). `:memory:` is unsupported. SAYA
@@ -276,6 +308,7 @@ theme = "auto"            # dark | light | auto
 notifications = true      # default: on
 notify_after_seconds = 30 # default: 30
 update_check = true       # default: on
+status_cost = true        # default: on
 ```
 
 `theme` selects the palette the full-screen TUI paints with. `auto` (the
@@ -298,6 +331,16 @@ unfocused, when the terminal reports focus changes at all — otherwise it is
 always news. Set `notifications = false` to turn the bell and the desktop
 notification off entirely.
 
+`status_cost` shows one short segment on the status line once a request has
+settled: the session's tokens, the share of the model's context window the last
+request used, and the cost, for example `41k tok · 23% ctx · ~$0.12`. They are
+the same figures `/usage` states. A `~` marks a cost estimated from list or
+configured prices; a cost the provider reported has none. A part that is not
+known (an unknown window or price) is left out, never shown as zero. On a narrow
+terminal the token count goes first, then the window share, then the whole
+segment; the mode, model and database never move. Set `status_cost = false` to
+hide it.
+
 `update_check` lets the full-screen session look for a newer release at most
 once every 24 hours, in the background, and print one quiet line when it finds
 one. Set `update_check = false` to turn it off; the `SAYA_NO_UPDATE_CHECK=1`
@@ -305,6 +348,85 @@ environment variable does the same for one environment. Scripted and headless
 runs never check. See [Installation](installation.md#update).
 
 The `[ai]` table tunes the provider request the agent loop assembles.
+
+### Naming a provider
+
+`[ai] provider` (and `provider` in an `[[ai.endpoints]]` entry, `--provider`,
+and `SAYA_PROVIDER`) takes either a wire protocol — `ollama`,
+`openai_compatible`, `openai`, `anthropic`, `gemini` — or the name of a hosted
+provider. A provider name picks the protocol, base URL, API-key variable, and
+default model for you:
+
+```toml
+[ai]
+provider = "groq"   # reads GROQ_API_KEY, sends to Groq's OpenAI-compatible endpoint
+```
+
+| `provider` | name | protocol | base URL | key variable | default model |
+| --- | --- | --- | --- | --- | --- |
+| `openai` | OpenAI | `openai` | `https://api.openai.com/v1` | `OPENAI_API_KEY` | `gpt-4o-mini` |
+| `anthropic` | Anthropic | `anthropic` | `https://api.anthropic.com/v1` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |
+| `gemini` | Gemini | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_API_KEY` | `gemini-2.5-flash` |
+| `openrouter` | OpenRouter | `openai_compatible` | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` |
+| `deepseek` | DeepSeek | `openai_compatible` | `https://api.deepseek.com/v1` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| `groq` | Groq | `openai_compatible` | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
+| `mistral` | Mistral | `openai_compatible` | `https://api.mistral.ai/v1` | `MISTRAL_API_KEY` | `mistral-large-latest` |
+| `xai` | xAI | `openai_compatible` | `https://api.x.ai/v1` | `XAI_API_KEY` | `grok-4` |
+| `together` | Together | `openai_compatible` | `https://api.together.xyz/v1` | `TOGETHER_API_KEY` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` |
+| `fireworks` | Fireworks | `openai_compatible` | `https://api.fireworks.ai/inference/v1` | `FIREWORKS_API_KEY` | `accounts/fireworks/models/llama-v3p3-70b-instruct` |
+| `cerebras` | Cerebras | `openai_compatible` | `https://api.cerebras.ai/v1` | `CEREBRAS_API_KEY` | `llama-3.3-70b` |
+| `zai` | Z.ai | `openai_compatible` | `https://api.z.ai/api/paas/v4` | `ZAI_API_KEY` | `glm-4.6` |
+| `moonshot` | Moonshot | `openai_compatible` | `https://api.moonshot.ai/v1` | `MOONSHOT_API_KEY` | `kimi-k2-0905-preview` |
+| `huggingface` | Hugging Face | `openai_compatible` | `https://router.huggingface.co/v1` | `HF_TOKEN` | `meta-llama/Llama-3.3-70B-Instruct` |
+
+A value you state wins: `base_url`, `model`, and `api_key` override the
+provider's. Only the unset ones are filled in, and the key is the environment
+reference `{ env = "<key variable>" }` — never a value. An endpoint that names
+a provider takes that provider's values, not `[ai]`'s. `openai`, `anthropic`,
+and `gemini` are protocol names first: they resolve exactly as they always did,
+with no key or model filled in. An unknown name is refused with this list of
+accepted names. `saya config doctor` shows both the provider name and its
+protocol, and `saya setup` offers every provider in its provider question.
+
+### Local models
+
+Saya can look for model runtimes already running on your machine, but only
+when you ask. It never looks at start-up or in a headless (`-p`) run. Two
+commands ask:
+
+- `saya setup` ends its provider menu with "use a local model" (after `skip`, so
+  every other number is unchanged). Choosing it looks, then lists what it
+  found; picking one writes the same `[ai]` block you would get by typing the
+  provider, model and base URL.
+- `saya config doctor --task ai --discover-local` (also `--task coding`) adds
+  the runtimes found and their models to the report.
+
+The search is loopback only (`127.0.0.1`) and ignores any proxy setting in
+the environment, so a probe never leaves the machine. It sends one probe per runtime on its default
+port, and each runtime is recognised by an answer only it gives, so another
+service on the same port is not mistaken for it:
+
+| Runtime | Port | Recognised by | Config it writes |
+| --- | --- | --- | --- |
+| Ollama | 11434 | its tag list | `provider = "ollama"`, `base_url = "http://127.0.0.1:11434"` |
+| LM Studio | 1234 | its `/api/v0/models` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:1234/v1"` |
+| llama.cpp server | 8080 | its `/props` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:8080/v1"` |
+| vLLM | 8000 | the `vllm` owner on `/v1/models` | `provider = "openai_compatible"`, `base_url = "http://127.0.0.1:8000/v1"` |
+
+The search is bounded: 300 ms to connect and 1.5 s per request, four probes at
+once, a 2 MiB cap on each answer, and at most 200 models per runtime. A runtime
+on another port or host is configured by hand with `base_url`.
+
+Ollama reports whether each model can call tools. A model that cannot gets a
+one-line warning, because the agent needs tool calls; where a runtime does not
+say, Saya shows "tool calls not confirmed" and claims nothing.
+
+Database values reach a provider only when `allow_data_sharing = true` or the
+endpoint is Ollama on loopback. A loopback port can also be a gateway or a
+tunnel to a hosted service, so the other three runtimes do not count as local:
+setup and the doctor say plainly that values are not sent to them unless you
+set `allow_data_sharing = true`, and that is your call. The `/model` and
+`/provider` pickers do not search for local runtimes.
 
 ### Choosing a provider from the environment
 
@@ -491,6 +613,36 @@ context_window_tokens = 1048576
 ```
 
 A declared value of `0` is rejected as a typo. There is no upper bound.
+
+**The model catalogue.** The built-in table is one catalogue of facts per model
+id, matched exactly (never by prefix or case): context window, max output
+tokens, image input, tool calls, reasoning-effort control, and the vendor's list
+price per million input, output and cached-input tokens, with the date the price
+was read from the vendor's own pricing page. A fact the vendor's page does not
+state is unknown, never guessed and never zero; today the list prices cover the
+GLM, GPT and Claude rows the vendors publish a flat price for. The catalogue is
+compiled into the binary: Saya never fetches it, and the default model for each
+provider comes from it too.
+
+`/usage` shows a **provider-reported** cost as it is. When the provider reports
+none, it shows an **estimate** from the catalogue: `Cost: ~$0.0125 — estimated
+(list price, 2026-12-05)`. "Estimated" means token counts times the list price
+on that date; it ignores discounts, batch pricing and cache-write charges, so it
+is a guide, not a bill. A model with no known price shows no estimate. To price
+a gateway model, or to state what you are actually charged, set your own prices
+in US dollars per million tokens; each one wins over the list price:
+
+```toml
+[ai]
+model = "my-gateway-model"
+price_input_per_mtok = 1.40
+price_output_per_mtok = 4.40
+price_cached_input_per_mtok = 0.26   # optional
+```
+
+An estimate needs both the input and output price; cached tokens need the cached
+price. A negative or non-numeric price is rejected; `0` is allowed for a free
+local gateway. The label then reads `estimated (configured price)`.
 
 A turn's database work, and the one-shot `ask` surface, resolve four budget
 ceilings from `[limits.database]`: `requests` (24), `tool_calls` (64),
@@ -1095,7 +1247,8 @@ source file paths. Session JSON behavior and `SAYA_SESSION_DIR` are unchanged.
 SAYA connects to PostgreSQL, MySQL, SQLite, Snowflake, ClickHouse,
 and BigQuery. Environment and file secret
 references are resolved at runtime without serializing or logging their values;
-keyring references return an explicit unavailable error. Provider settings may
+keyring references read the OS key store, and report a typed error when no
+store is available. Provider settings may
 use either the established `SAYA_AI_PROVIDER`, `SAYA_AI_MODEL`, and
 `SAYA_AI_BASE_URL` names or the shorter `SAYA_PROVIDER`, `SAYA_MODEL`, and
 `SAYA_PROVIDER_BASE_URL` names. `SAYA_API_KEY` becomes a runtime

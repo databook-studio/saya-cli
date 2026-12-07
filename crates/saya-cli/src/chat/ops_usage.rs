@@ -32,9 +32,11 @@ pub(crate) fn answer(
     if let Some(micros) = request.limit_micros {
         state.session_cost_limit_micros = Some(micros);
     }
-    state.usage.panel(
+    let estimate = state.usage.estimated_cost(&runtime.resolved.ai.prices);
+    state.usage.panel_with_estimate(
         window_tokens(runtime, &state.model),
         state.session_cost_limit_micros,
+        estimate.as_ref(),
     )
 }
 

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ChatMessage;
+use crate::providers::quirks::Quirks;
 
 /// OpenRouter's Anthropic route sends the same adaptive thinking shape the
 /// native route sent at base: every policy effort — high, the new medium
@@ -21,7 +22,13 @@ fn openrouter_policy_efforts_use_adaptive_thinking() {
             reasoning_effort: effort,
             ..Default::default()
         };
-        let body = build_body(request, 32_000, Some(0.1), EffortSource::Policy, true);
+        let body = build_body(
+            request,
+            32_000,
+            Some(0.1),
+            EffortSource::Policy,
+            &Quirks::anthropic_openrouter(),
+        );
         assert_eq!(
             body["thinking"],
             json!({"type": "adaptive"}),
@@ -55,7 +62,13 @@ fn openrouter_stated_efforts_keep_their_thinking_budget() {
             reasoning_effort: effort,
             ..Default::default()
         };
-        let body = build_body(request, 32_000, Some(0.1), EffortSource::Stated, true);
+        let body = build_body(
+            request,
+            32_000,
+            Some(0.1),
+            EffortSource::Stated,
+            &Quirks::anthropic_openrouter(),
+        );
         assert_eq!(
             body["thinking"],
             json!({"type": "enabled", "budget_tokens": budget}),

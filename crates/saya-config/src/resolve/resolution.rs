@@ -122,10 +122,15 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     // The model is needed before the budget: an unset budget derives from the
     // model's window, whether the user declared it or the built-in table knows
     // the model. A layer-stated budget always wins.
+    let provider = file
+        .ai
+        .provider
+        .unwrap_or(ProviderName::from(AiProvider::Ollama));
     let model = file
         .ai
         .model
         .clone()
+        .or_else(|| provider.preset_model().map(str::to_owned))
         .unwrap_or_else(|| crate::default_model(crate::AiProvider::Ollama).into());
     let known_window = file
         .ai
@@ -149,6 +154,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     }
     require_context_byte_budget(context_byte_budget)?;
     require_context_window_tokens(file.ai.context_window_tokens)?;
+    let prices = super::prices::resolve_prices(&file.ai)?;
     require_compaction_trigger_percent(file.ai.compaction_trigger_percent)?;
     let compaction_trigger_percent = file
         .ai
@@ -171,12 +177,21 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     let host_commands = crate::jobs::resolve_host_commands(file.host_commands.clone())?;
     let session_deny = crate::jobs::resolve_session_deny(file.session_commands.clone())?;
     let ai = ResolvedAi {
-        provider: file.ai.provider.unwrap_or(AiProvider::Ollama),
+        provider: provider.protocol(),
+        preset: provider.preset().map(|row| row.name),
         model,
         // Cloned, not moved: the endpoint map inherits these same fields as
         // its fallback, and the file is read again by `resolve_endpoints`.
-        base_url: file.ai.base_url.clone(),
-        api_key: file.ai.api_key.clone(),
+        base_url: file
+            .ai
+            .base_url
+            .clone()
+            .or_else(|| provider.preset_base_url().map(str::to_owned)),
+        api_key: file
+            .ai
+            .api_key
+            .clone()
+            .or_else(|| provider.preset_api_key()),
         allow_data_sharing: file.ai.allow_data_sharing.unwrap_or(false),
         temperature: file.ai.temperature.unwrap_or(0.1),
         timeout_seconds: file.ai.timeout_seconds.unwrap_or(60),
@@ -188,6 +203,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         app_attribution: file.ai.app_attribution.unwrap_or(true),
         context_byte_budget,
         context_window_tokens: file.ai.context_window_tokens,
+        prices,
         show_thinking: file.ai.show_thinking.unwrap_or(false),
         compaction: file.ai.compaction.unwrap_or_default(),
         compaction_trigger_percent,
@@ -225,6 +241,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         ui_notifications: file.ui.notifications.unwrap_or(true),
         ui_notify_after_seconds: file.ui.notify_after_seconds.unwrap_or(30),
         ui_update_check: file.ui.update_check.unwrap_or(true),
+        ui_status_cost: file.ui.status_cost.unwrap_or(true),
         memory,
         instructions,
         ignored_project_overrides,

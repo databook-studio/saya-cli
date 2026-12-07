@@ -38,6 +38,10 @@ pub(crate) fn ai_section(provider: &ProviderDraft) -> Result<String, SetupError>
     if let Some(env) = &provider.api_key_env {
         section.push_str(&format!("api_key = {{ env = \"{env}\" }}\n"));
     }
+    // The entry name is validated to `[A-Za-z0-9_.-]{1,64}`, like the env name.
+    if let Some(name) = &provider.api_key_keyring {
+        section.push_str(&format!("api_key = {{ keyring = \"{name}\" }}\n"));
+    }
     Ok(section)
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::providers::quirks::Quirks;
 
 // --- Prompt caching -----------------------------------------------------
 //
@@ -55,7 +56,13 @@ fn system_serializes_as_one_text_block_with_the_same_text_as_the_old_string() {
         ],
         ..Default::default()
     };
-    let body = build_body(request, 1024, None, EffortSource::Stated, false);
+    let body = build_body(
+        request,
+        1024,
+        None,
+        EffortSource::Stated,
+        &Quirks::anthropic_native(),
+    );
 
     let system = body["system"].as_array().expect("system is an array");
     assert_eq!(system.len(), 1, "a single system block: {body}");
@@ -72,7 +79,13 @@ fn system_block_carries_an_ephemeral_cache_breakpoint() {
         messages: vec![ChatMessage::text("system", "You are helpful.")],
         ..Default::default()
     };
-    let body = build_body(request, 1024, None, EffortSource::Stated, false);
+    let body = build_body(
+        request,
+        1024,
+        None,
+        EffortSource::Stated,
+        &Quirks::anthropic_native(),
+    );
     assert_eq!(body["system"][0]["cache_control"]["type"], "ephemeral");
 }
 
@@ -88,7 +101,13 @@ fn only_the_last_tool_carries_a_cache_breakpoint() {
         tools: vec![tool_def("first"), tool_def("second"), tool_def("third")],
         ..Default::default()
     };
-    let body = build_body(request, 1024, None, EffortSource::Stated, false);
+    let body = build_body(
+        request,
+        1024,
+        None,
+        EffortSource::Stated,
+        &Quirks::anthropic_native(),
+    );
     let tools = body["tools"].as_array().expect("tools");
     assert_eq!(tools.len(), 3);
     assert_eq!(tools[2]["cache_control"]["type"], "ephemeral");
@@ -112,7 +131,13 @@ fn a_request_with_no_tools_still_caches_the_system() {
         tools: Vec::new(),
         ..Default::default()
     };
-    let body = build_body(request, 1024, None, EffortSource::Stated, false);
+    let body = build_body(
+        request,
+        1024,
+        None,
+        EffortSource::Stated,
+        &Quirks::anthropic_native(),
+    );
     assert!(
         body.get("tools").is_none(),
         "no tools field when none were supplied: {body}"
@@ -131,7 +156,13 @@ fn breakpoint_count_never_exceeds_four() {
         tools: vec![tool_def("a"), tool_def("b"), tool_def("c"), tool_def("d")],
         ..Default::default()
     };
-    let body = build_body(request, 1024, None, EffortSource::Stated, false);
+    let body = build_body(
+        request,
+        1024,
+        None,
+        EffortSource::Stated,
+        &Quirks::anthropic_native(),
+    );
     let count = cache_breakpoint_count(&body);
     assert!(
         count >= 1,

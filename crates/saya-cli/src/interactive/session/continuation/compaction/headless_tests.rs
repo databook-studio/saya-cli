@@ -34,6 +34,7 @@ fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeCo
             ai: ResolvedAi {
                 app_attribution: true,
                 provider: AiProvider::Ollama,
+                preset: None,
                 model: "test-model".into(),
                 base_url: None,
                 api_key: None,
@@ -47,6 +48,7 @@ fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeCo
                 reasoning_effort: None,
                 context_byte_budget: 256 * 1024,
                 context_window_tokens: window,
+                prices: Default::default(),
                 show_thinking: false,
                 compaction: CompactionMode::Auto,
                 compaction_trigger_percent: 50,
@@ -63,6 +65,7 @@ fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeCo
             ui_notifications: true,
             ui_notify_after_seconds: 30,
             ui_update_check: true,
+            ui_status_cost: true,
             memory: ResolvedMemory {
                 mode: MemoryMode::Off,
                 max_contracts: 5,

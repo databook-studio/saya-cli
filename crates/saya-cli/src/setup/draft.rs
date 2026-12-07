@@ -1,10 +1,11 @@
 //! The setup draft: what the guided flow collected, and its validation.
 //!
-//! The API key exists here only as an env-var *name*
-//! ([`ProviderDraft::api_key_env`]); the type has no field that could hold a
-//! key value, so a value cannot reach the rendered config by construction.
+//! The API key exists here only as a *name* — an env-var name
+//! ([`ProviderDraft::api_key_env`]) or an OS keyring entry name
+//! ([`ProviderDraft::api_key_keyring`]); the type has no field that could hold
+//! a key value, so a value cannot reach the rendered config by construction.
 
-use saya_config::AiProvider;
+use saya_config::ProviderName;
 use saya_types::DatabaseProfile;
 
 use super::SetupError;
@@ -24,10 +25,13 @@ pub struct SetupDraft {
 /// name, never a key value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderDraft {
-    pub provider: AiProvider,
+    /// A wire protocol or a preset name; the preset fills the base URL.
+    pub provider: ProviderName,
     pub model: String,
     pub base_url: Option<String>,
     pub api_key_env: Option<String>,
+    /// An OS keyring entry name, never the key. Exclusive with `api_key_env`.
+    pub api_key_keyring: Option<String>,
 }
 
 /// One `[profiles.<name>]` block a draft wants.
@@ -46,6 +50,19 @@ impl SetupDraft {
             }
             if let Some(env) = &provider.api_key_env {
                 validate_env_name(env)?;
+            }
+            if let Some(name) = &provider.api_key_keyring {
+                if provider.api_key_env.is_some() {
+                    return Err(SetupError::Draft(
+                        "choose either an environment variable or a keyring entry for the key"
+                            .into(),
+                    ));
+                }
+                saya_config::validate_new_key_name(name).map_err(|_| {
+                    SetupError::Draft(format!(
+                        "keyring entry name {name:?} must match [A-Za-z0-9_.-]{{1,64}}"
+                    ))
+                })?;
             }
         }
         if let Some(profile) = &self.profile {

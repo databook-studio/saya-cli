@@ -59,10 +59,20 @@ pub(crate) fn ping_request(model: &str) -> saya_agent::ChatRequest {
 fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
     ResolvedAi {
         app_attribution: true,
-        provider: draft.provider,
+        provider: draft.provider.protocol(),
+        preset: draft.provider.preset().map(|row| row.name),
         model: draft.model.clone(),
         base_url: draft.base_url.clone(),
-        api_key: draft.api_key_env.clone().map(|env| SecretRef::Env { env }),
+        api_key: draft
+            .api_key_env
+            .clone()
+            .map(|env| SecretRef::Env { env })
+            .or_else(|| {
+                draft
+                    .api_key_keyring
+                    .clone()
+                    .map(|keyring| SecretRef::Keyring { keyring })
+            }),
         allow_data_sharing: false,
         temperature: 0.1,
         timeout_seconds: 60,
@@ -73,6 +83,7 @@ fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
         reasoning_effort: None,
         context_byte_budget: 256 * 1024,
         context_window_tokens: None,
+        prices: Default::default(),
         show_thinking: false,
         compaction: saya_config::CompactionMode::Auto,
         compaction_trigger_percent: 50,

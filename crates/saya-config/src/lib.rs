@@ -2,8 +2,8 @@
 
 mod agents;
 mod bounds;
+mod catalogue;
 mod coding;
-mod context_window;
 mod diagnostics;
 mod endpoints;
 mod env_file;
@@ -12,6 +12,7 @@ mod hooks;
 mod input;
 mod instructions;
 mod jobs;
+mod key_store;
 mod layers;
 mod limits;
 mod mcp;
@@ -19,9 +20,11 @@ mod memory;
 mod model;
 mod permissions;
 mod postgres_env;
+mod presets;
 mod profile_env;
 mod provenance;
 mod provider_auto;
+mod provider_name;
 mod resolve;
 mod secret;
 mod sensitive;
@@ -30,8 +33,11 @@ mod values;
 mod web_search;
 
 pub use agents::{EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents, ResolvedAgents};
+pub use catalogue::{
+    CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, all_models,
+    context_window_tokens, cost, default_model, model_info, models_for,
+};
 pub use coding::{ExtensionProfile, ExtensionProtocol, ExtensionToolEffect, ResolvedCoding};
-pub use context_window::context_window_tokens;
 pub use diagnostics::{EndpointDiagnostics, RedactedDiagnostics, ResolvedDiagnostics};
 pub use endpoints::{MAX_ENDPOINT_STRING_CHARS, ORCHESTRATOR_ROLE, ResolvedEndpoint};
 pub use env_file::parse_explicit_env_file;
@@ -48,6 +54,10 @@ pub use instructions::{
     PROJECT_INSTRUCTIONS_FILE, ResolvedInstructions, personal_instructions_path,
 };
 pub use jobs::{ResolvedFetchJobs, ResolvedHostCommands, ResolvedJobs, ResolvedSessionDeny};
+pub use key_store::{
+    BackendKeyStore, KEY_NAME_MAX, KEYRING_SERVICE, KeyStore, KeyStoreError, MemoryKeyStore,
+    os_key_store, validate_key_name, validate_new_key_name,
+};
 pub use limits::{
     BudgetLimit, ResolvedAnsweringLimits, ResolvedJobLimits, ResolvedLimits, ResolvedRunLimits,
 };
@@ -71,8 +81,10 @@ pub use permissions::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
     PermissionsFile, ReadOnlySet, ResolvedPermissions, decide, named_paths,
 };
+pub use presets::{PRESETS, ProviderPreset, preset};
 pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facing_keys};
-pub use provider_auto::{KEYS, ProviderKey, default_model, key_for_env, provider_keys_in_env};
+pub use provider_auto::{KEYS, ProviderKey, key_for_env, provider_keys_in_env};
+pub use provider_name::{ProviderName, accepted_names};
 pub use resolve::{ResolvedAi, ResolvedConfig, resolve};
 pub use saya_types::{CodingBudgetMode, SecretRef};
 pub use secret::{MapSecretResolver, ResolvedSecret, SecretResolver};

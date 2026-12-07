@@ -6,6 +6,8 @@ use saya_agent::{ApprovalPolicy, PermissionMode};
 use saya_store::FsSessionStore;
 use std::path::Path;
 
+pub(crate) mod pick_apply;
+
 /// `/sessions list` — the shared saved-session listing for both surfaces.
 /// `Ok` is the same text the headless `saya sessions list` prints (rows
 /// newest first, pending deletions named separately, the storage root

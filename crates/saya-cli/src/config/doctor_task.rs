@@ -4,6 +4,11 @@
 //! details name redacted reference labels, never values.
 
 mod ai;
+mod local;
+
+pub(crate) use local::add_local_checks;
+#[cfg(test)]
+pub(crate) use local::local_checks;
 
 use std::path::Path;
 
@@ -70,6 +75,16 @@ pub(crate) fn readiness(runtime: &RuntimeConfig, task: DoctorTask, cwd: &Path) -
         DoctorTask::Ai => ai::readiness(runtime),
         DoctorTask::Coding => coding_readiness(runtime, cwd),
     }
+}
+
+/// The `ai` readiness over an injected resolver (tests supply an in-memory
+/// key store; the command uses the OS one).
+#[cfg(test)]
+pub(crate) fn ai_readiness_with(
+    runtime: &RuntimeConfig,
+    resolver: &dyn saya_config::SecretResolver,
+) -> TaskReadiness {
+    ai::readiness_with(runtime, resolver)
 }
 
 fn check(name: &str, status: CheckStatus, detail: impl Into<String>) -> TaskCheck {

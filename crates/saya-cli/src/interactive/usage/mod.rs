@@ -5,11 +5,16 @@
 //! TUI's `App` until X1 deleted that app; the accumulator is the session's, so
 //! it lives beside the session now.
 
+mod per_model;
 mod totals;
 
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "per_model_tests.rs"]
+mod per_model_tests;
 
 pub(crate) use totals::UsageTotals;
 
@@ -85,6 +90,9 @@ pub(crate) struct SessionUsage {
     /// entirely — absent is not zero, and the section would otherwise show a
     /// misleading row of zeros.
     pub(crate) learning_reported: bool,
+    /// The answering tokens by the model that spent them, which the cost
+    /// estimate prices one model at a time.
+    per_model: per_model::PerModel,
 }
 
 /// The one sentence a turn boundary says when the session's provider-reported
@@ -112,7 +120,33 @@ impl SessionUsage {
     /// The one bounded `/usage` panel: this session's requests, prompt,
     /// cached and completion tokens, the reported cost (or that the provider
     /// reported none), the context share, and the ceiling in force.
+    #[cfg(test)]
     pub(crate) fn panel(&self, window_tokens: Option<u64>, ceiling_micros: Option<u64>) -> String {
+        self.panel_with_estimate(window_tokens, ceiling_micros, None)
+    }
+
+    /// The session's cost as an estimate from the catalogue's prices, for a
+    /// session whose provider reported none: the sum of each model's own
+    /// estimate. `None` when a cost was reported (the panel states that one),
+    /// when no usage was reported, or when any model's price is unknown — an
+    /// unknown price is never a zero.
+    pub(crate) fn estimated_cost(
+        &self,
+        prices: &saya_config::PriceOverrides,
+    ) -> Option<saya_config::Estimate> {
+        if self.cost_micros().is_some() || self.answering.turns == 0 {
+            return None;
+        }
+        self.per_model.estimate(prices)
+    }
+
+    /// [`Self::panel`] with the estimate that stands in for an unreported cost.
+    pub(crate) fn panel_with_estimate(
+        &self,
+        window_tokens: Option<u64>,
+        ceiling_micros: Option<u64>,
+        estimate: Option<&saya_config::Estimate>,
+    ) -> String {
         let requests = self.answering_requests;
         let header = if requests == 0 {
             "Session usage — no requests yet".to_owned()
@@ -143,9 +177,12 @@ impl SessionUsage {
         } else {
             not_reported()
         };
-        let cost = match self.cost_micros() {
-            Some(micros) => cost_text(micros),
-            None => not_reported(),
+        let cost = match (self.cost_micros(), estimate) {
+            (Some(micros), _) => cost_text(micros),
+            (None, Some(estimate)) => {
+                format!("~{} — {}", cost_text(estimate.micros), estimate.label())
+            }
+            (None, None) => not_reported(),
         };
         format!(
             "{header}\n\
@@ -170,14 +207,32 @@ impl SessionUsage {
     /// Folds one answering turn's usage into the answering total. A silent
     /// provider produces an all-zero `TokenUsage`, which the accumulator skips
     /// so a usage-less turn adds nothing.
-    pub(crate) fn record(&mut self, usage: &TokenUsage) {
-        self.answering.record(usage);
+    pub(crate) fn record(&mut self, model: &str, usage: &TokenUsage) {
+        if usage.input_tokens == 0 && usage.output_tokens == 0 {
+            return;
+        }
+        self.record_call(model, usage);
+    }
+
+    /// Folds one answering call the user paid for, even a zero one, onto the
+    /// model it ran on.
+    pub(crate) fn record_call(&mut self, model: &str, usage: &TokenUsage) {
+        self.answering.record_call(usage);
+        self.per_model.add(model, usage);
     }
 
     /// Input tokens the last answering call reported: what the last request
     /// sent, which is what the context meter measures against the window.
     pub(crate) fn last_input_tokens(&self) -> Option<u64> {
         self.answering.last_input_tokens
+    }
+
+    /// Prompt plus completion tokens the answering calls reported, the figure
+    /// the status row states beside `/usage`'s two lines. `None` until a call
+    /// reported tokens.
+    pub(crate) fn total_tokens(&self) -> Option<u64> {
+        (self.answering.turns > 0)
+            .then(|| self.answering.input_tokens + self.answering.output_tokens)
     }
 
     /// What the provider reported this session has cost so far, in micro-USD.

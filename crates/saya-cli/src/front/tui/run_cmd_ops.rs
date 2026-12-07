@@ -81,6 +81,8 @@ impl SessionPort {
         let runtime = self.deps.runtime.current();
         self.front
             .set_window(super::live::context_window(&runtime, &state.model));
+        self.front
+            .set_cost_policy(runtime.resolved.ai.prices, runtime.resolved.ui_status_cost);
     }
 
     /// One shared operation: it takes as long as it takes, so it runs on a
