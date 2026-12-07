@@ -46,7 +46,7 @@ fn usage_on_empty_session_says_no_request_yet() {
 #[test]
 fn clear_resets_usage_accumulator() {
     let mut state = SessionState::new("test", None, "gpt-4o");
-    state.usage.record(&saya_agent::TokenUsage::new(100, 50));
+    state.usage.record("gpt-4o", &saya_agent::TokenUsage::new(100, 50));
     assert_eq!(state.usage.answering.turns, 1);
     state.apply(SlashCommand::Clear, &[]);
     assert_eq!(state.usage.answering.turns, 0);

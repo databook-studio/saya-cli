@@ -166,7 +166,7 @@ fn a_turn_without_reported_usage_is_still_a_request() {
     use crate::front::TurnTotals;
 
     let mut usage = SessionUsage::default();
-    TurnTotals::default().fold_into(&mut usage, &ChatOutcome::Answered);
+    TurnTotals::default().fold_into(&mut usage, "gpt-4o", &ChatOutcome::Answered);
 
     let panel = usage.panel(Some(200_000), None);
     assert!(

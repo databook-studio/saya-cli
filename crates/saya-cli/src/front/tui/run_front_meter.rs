@@ -67,7 +67,7 @@ pub(super) fn meters_of(
         session_tokens: state.usage.total_tokens(),
         estimated_micros: state
             .usage
-            .estimated_cost(&state.model, prices)
+            .estimated_cost(prices)
             .map(|estimate| estimate.micros),
     }
 }
@@ -82,13 +82,16 @@ pub(super) fn note(front: &Forward, outcome: &ChatOutcome, record: &TurnRecord) 
     let (prices, show) = front.cost_policy();
     let meters = match books {
         Some(books) => {
-            let mut state = books
+            let mut guard = books
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            record.totals.fold_into(&mut state.usage, outcome);
+            let state = &mut *guard;
+            record
+                .totals
+                .fold_into(&mut state.usage, &state.model, outcome);
             let sent = record.totals.latest.map(|usage| usage.input_tokens);
             state.usage.note_request(sent, record.totals.cost_micros);
-            meters_of(&state, window, &prices, show)
+            meters_of(state, window, &prices, show)
         }
         // No books were handed over — a front built without a session — so the
         // turn's own report is all there is to state.

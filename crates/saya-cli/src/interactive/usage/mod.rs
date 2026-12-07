@@ -5,11 +5,16 @@
 //! TUI's `App` until X1 deleted that app; the accumulator is the session's, so
 //! it lives beside the session now.
 
+mod per_model;
 mod totals;
 
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "per_model_tests.rs"]
+mod per_model_tests;
 
 pub(crate) use totals::UsageTotals;
 
@@ -85,6 +90,9 @@ pub(crate) struct SessionUsage {
     /// entirely — absent is not zero, and the section would otherwise show a
     /// misleading row of zeros.
     pub(crate) learning_reported: bool,
+    /// The answering tokens by the model that spent them, which the cost
+    /// estimate prices one model at a time.
+    per_model: per_model::PerModel,
 }
 
 /// The one sentence a turn boundary says when the session's provider-reported
@@ -118,27 +126,18 @@ impl SessionUsage {
     }
 
     /// The session's cost as an estimate from the catalogue's prices, for a
-    /// session whose provider reported none. `None` when a cost was reported
-    /// (the panel states that one), when no usage was reported, or when the
-    /// model's price is unknown — an unknown price is never a zero.
+    /// session whose provider reported none: the sum of each model's own
+    /// estimate. `None` when a cost was reported (the panel states that one),
+    /// when no usage was reported, or when any model's price is unknown — an
+    /// unknown price is never a zero.
     pub(crate) fn estimated_cost(
         &self,
-        model: &str,
         prices: &saya_config::PriceOverrides,
     ) -> Option<saya_config::Estimate> {
         if self.cost_micros().is_some() || self.answering.turns == 0 {
             return None;
         }
-        let usage = saya_config::CostUsage {
-            input_tokens: self.answering.input_tokens,
-            output_tokens: self.answering.output_tokens,
-            cached_input_tokens: self
-                .answering
-                .reported_cached
-                .then_some(self.answering.cached_input_tokens),
-            reported_cost_micros: None,
-        };
-        saya_config::cost(model, &usage, prices)
+        self.per_model.estimate(prices)
     }
 
     /// [`Self::panel`] with the estimate that stands in for an unreported cost.
@@ -208,8 +207,18 @@ impl SessionUsage {
     /// Folds one answering turn's usage into the answering total. A silent
     /// provider produces an all-zero `TokenUsage`, which the accumulator skips
     /// so a usage-less turn adds nothing.
-    pub(crate) fn record(&mut self, usage: &TokenUsage) {
-        self.answering.record(usage);
+    pub(crate) fn record(&mut self, model: &str, usage: &TokenUsage) {
+        if usage.input_tokens == 0 && usage.output_tokens == 0 {
+            return;
+        }
+        self.record_call(model, usage);
+    }
+
+    /// Folds one answering call the user paid for, even a zero one, onto the
+    /// model it ran on.
+    pub(crate) fn record_call(&mut self, model: &str, usage: &TokenUsage) {
+        self.answering.record_call(usage);
+        self.per_model.add(model, usage);
     }
 
     /// Input tokens the last answering call reported: what the last request

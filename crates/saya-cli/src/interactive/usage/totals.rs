@@ -27,16 +27,6 @@ pub(crate) struct UsageTotals {
 }
 
 impl UsageTotals {
-    /// Folds one answering turn's usage, skipping a silent (all-zero) report.
-    /// A silent provider produces all-zero counters; counting that as a turn
-    /// would inflate the turn count without adding tokens.
-    pub(crate) fn record(&mut self, usage: &TokenUsage) {
-        if usage.input_tokens == 0 && usage.output_tokens == 0 {
-            return;
-        }
-        self.record_call(usage);
-    }
-
     /// Folds one call the user paid for: the counters and the per-call count,
     /// with each `Option` field's "was it reported?" flag raised once any call
     /// reports it.

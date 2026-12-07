@@ -32,7 +32,9 @@ fn runtime() -> RuntimeConfig {
 /// completion tokens whose last request sent 64k.
 fn session(model: &str, reported_cost: Option<u64>) -> SessionState {
     let mut state = SessionState::new("s", None, model);
-    state.usage.record(&TokenUsage::new(1_000_000, 100_000));
+    state
+        .usage
+        .record(model, &TokenUsage::new(1_000_000, 100_000));
     state.usage.count_request();
     state.usage.note_request(Some(64_000), reported_cost);
     state
