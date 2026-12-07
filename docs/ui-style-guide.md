@@ -10,14 +10,14 @@ colours for user input, supporting text, and status.
 | Name | Hex | Role |
 | --- | --- | --- |
 | **Iris (accent)** | `#9d8bf5` | saya's signature — brand mark, **assistant**, input border, focus, scrollbar, selection |
-| Blue | `#6a9bcc` | **User** turns (a cool secondary, so the accent stays saya's) |
+| Blue | `#6eaae6` | **User** turns (a cool secondary, so the accent stays saya's) |
 | Text | `#faf9f5` | Primary foreground (assistant body) |
-| Warm gray (secondary) | `#a8a29a` | Tool/step lines, the SQL echo, hints, timestamps, provider/model |
-| Green (success) | `#7fae6b` | Passing checks, `read-only` approval, `sharing:off` (data stays local) |
-| Amber (warning) | `#e0a458` | `ask` approval, the approval-panel border, `sharing:on` (data sent to provider), caution |
-| Red (error) | `#e5695f` | Failures, `never` and `bypass` approval |
+| Neutral gray (secondary) | `#969696` | Tool/step lines, the SQL echo, hints, timestamps, provider/model |
+| Green (success) | `#6ec878` | Passing checks, `read-only` approval, `sharing:off` (data stays local) |
+| Amber (warning) | `#f0b450` | `ask` approval, the approval-panel border, `sharing:on` (data sent to provider), caution |
+| Red (error) | `#f06e78` | Failures, `never` and `bypass` approval |
 | Code blue | `#7fb5d6` | Inline `` `code` `` in answers |
-| Status/badge bg | `#1e1c24` | Status-bar strip (a faint iris-tinted dark) |
+| Status/badge bg | `#1c1c1e` | Status-bar strip (a neutral dark grey) |
 | Base bg reference | `#141413` | Terminal background it's tuned against |
 
 ## Principles
@@ -42,19 +42,24 @@ colours for user input, supporting text, and status.
 | --- | --- |
 | `ACCENT` const → input border, splash title, scrollbar thumb, popup/picker/help borders, profile segment, bullets | Iris `#9d8bf5` |
 | Assistant rail | Iris `#9d8bf5` |
-| User rail + user text | Blue `#6a9bcc` |
+| User rail + user text | Blue `#6eaae6` |
 | Assistant body text | `#faf9f5` (terminal default light) |
-| Tool lines / SQL echo / system lines / hints / provider·model | Warm gray `#a8a29a` |
-| Error lines | Red `#e5695f` |
-| Status-bar background | `#1e1c24` |
-| Status: approval read-only / ask / never / bypass | Green `#7fae6b` / Amber `#e0a458` / Red `#e5695f` / Red `#e5695f` |
-| Status: sharing on / off | Amber `#e0a458` (data sent to provider) / Green `#7fae6b` (data stays local) |
-| Approval panel border | Amber `#e0a458` |
+| Tool lines / SQL echo / system lines / hints / provider·model | Neutral gray `#969696` |
+| Error lines | Red `#f06e78` |
+| Status-bar background | `#1c1c1e` |
+| Status: approval read-only / ask / never / bypass | Green `#6ec878` / Amber `#f0b450` / Red `#f06e78` / Red `#f06e78` |
+| Status: sharing on / off | Amber `#f0b450` (data sent to provider) / Green `#6ec878` (data stays local) |
+| Approval panel border | Amber `#f0b450` |
 | Inline `code` in answers | Code blue `#7fb5d6` |
 | Selection-mode badge | Iris bg, black text |
 
 Tuned for dark terminals (the common case). A light palette lives beside it
 behind the same accessors — selected via `[ui] theme = "light"` or
 `--theme light` — with deeper hues that keep the same semantic mapping
-(iris accent, blue user, warm-gray secondary, green/amber/red status) legible
-on a light ground. `auto` honours `COLORFGBG` and falls back to dark.
+(iris accent, blue user, neutral-gray secondary, green/amber/red status) legible
+on a light ground. `auto` asks the terminal for its background (OSC 11), then
+honours `COLORFGBG`, and falls back to dark. Three more themes sit behind the
+same accessors: `ansi` (the terminal's own 16 colours, no RGB), and
+`dark-colorblind` / `light-colorblind` (blue and orange instead of green and
+red). Chrome is neutral grey, and a diff's added and removed lines paint a
+tinted ground behind the whole line.

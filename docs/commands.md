@@ -454,10 +454,11 @@ live here.
   from the project layer's `.saya/config.toml`. Off by default: a cloned
   repository is untrusted.
 - `--no-color` disables coloured output.
-- `--theme <dark|light|auto>` sets the TUI palette. It defaults to the
-  `[ui] theme` config setting, then `auto` (honour `COLORFGBG`, falling back
-  to dark when the terminal reports nothing). Absence of the flag never
-  overrides config; an explicit `--theme auto` does.
+- `--theme <auto|dark|light|ansi|dark-colorblind|light-colorblind>` sets the
+  TUI theme. It defaults to the `[ui] theme` config setting, then `auto` (ask
+  the terminal for its background, then honour `COLORFGBG`, falling back to
+  dark). Absence of the flag never overrides config; an explicit `--theme auto`
+  does.
 - `--show-thinking` shows the model's chain-of-thought in the transcript as
   it streams. Off by default: thinking is verbose and restates database
   contents in prose. Display only — reasoning is never persisted to a session

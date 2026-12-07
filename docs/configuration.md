@@ -304,23 +304,39 @@ The `[ui]` table sets the interactive TUI's colour palette and its notifications
 
 ```toml
 [ui]
-theme = "auto"            # dark | light | auto
+theme = "auto"            # auto | dark | light | ansi | dark-colorblind | light-colorblind
 notifications = true      # default: on
 notify_after_seconds = 30 # default: 30
 update_check = true       # default: on
 status_cost = true        # default: on
 ```
 
-`theme` selects the palette the full-screen TUI paints with. `auto` (the
-default) honours the `COLORFGBG` environment variable when the terminal
-publishes it — a background of 7–15 selects the light palette, anything else
-stays dark — and falls back to dark when `COLORFGBG` is absent or unparseable,
-since a silent guess at the wrong theme is worse than the common case. The
-`--theme <dark|light|auto>` global flag overrides this for a single
-invocation, and the usual CLI-over-config precedence holds exactly: with no
-`--theme` flag the configured `theme` applies; an explicit
-`--theme auto|dark|light` wins over it, `auto` included; with neither, the
-default `auto` applies.
+`theme` selects the palette the full-screen TUI paints with:
+
+- `auto` (the default) asks the terminal for its background colour (OSC 11),
+  waiting at most 100 ms, and picks `light` when the background is light and
+  `dark` otherwise. When the terminal does not answer — or stdout is not a
+  terminal, or colour is off (`NO_COLOR`, `--no-color`) — it honours the
+  `COLORFGBG` environment variable (a background of 7–15 selects `light`), and
+  falls back to `dark` when that is absent or unparseable. The query is never
+  sent in headless (`-p`) or piped runs.
+- `dark` and `light` force a palette whatever the terminal reports. Added and
+  removed diff lines paint a tinted ground behind the whole line, and chrome
+  (status line, borders, captions) uses neutral greys; the violet accent stays
+  on focus and titles.
+- `ansi` uses only the terminal's own 16 named colours, so your terminal theme
+  decides every hue. It paints no RGB colour and no ground of its own.
+- `dark-colorblind` and `light-colorblind` tell added from removed, and ok from
+  failed, by blue against orange instead of green against red; the `+`/`−`
+  signs and the status glyphs carry the meaning as well.
+
+The `--theme <auto|dark|light|ansi|dark-colorblind|light-colorblind>` global
+flag overrides this for a single invocation, and the usual CLI-over-config
+precedence holds exactly: with no `--theme` flag the configured `theme` applies;
+an explicit `--theme auto` (or any other value) wins over it; with neither, the
+default `auto` applies. `saya config show --explain` shows the value in force
+and which layer set it. An unknown value is refused and the refusal lists the
+accepted ones.
 
 `notifications` is the switch for the terminal bell and the OSC 9 desktop
 notification the TUI writes when an approval starts waiting and when a turn
