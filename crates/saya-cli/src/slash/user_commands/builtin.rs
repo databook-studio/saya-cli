@@ -32,9 +32,15 @@ const BUILTIN_COMMANDS: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// The built-in commands that keep their own behaviour (`/init`'s existing-file
+/// branch, `/review`'s read-only turn) and are still only defaults: a command
+/// file of that name replaces them, exactly as for the shipped prompts above.
+const OVERRIDABLE_BUILTINS: &[&str] = &["init", "review"];
+
 /// Whether `name` is one of the shipped defaults.
 fn is_builtin_name(name: &str) -> bool {
-    BUILTIN_COMMANDS.iter().any(|(builtin, ..)| *builtin == name)
+    OVERRIDABLE_BUILTINS.contains(&name)
+        || BUILTIN_COMMANDS.iter().any(|(builtin, ..)| *builtin == name)
 }
 
 /// Seeds the defaults into a freshly built set. A built-in carries no real

@@ -1077,14 +1077,14 @@ covering correctness, security, tests and the repository's own conventions
   refuses in one line. A run whose approval is fixed for its lifetime cannot be
   narrowed for the turn and refuses too. The full-screen terminal and the piped
   session behave the same way.
-- `review` is a built-in command name, so a `review.md` in a `commands/`
-  directory (below) is refused with a diagnostic, like any file named after a
-  slash command.
+- A `review.md` in a `commands/` directory (below) replaces the built-in, as
+  `commit.md` and `pr.md` do: your file's body is sent instead, `/help review`
+  says which one is in force, and the replacement is noted at startup.
 
 ## Your own slash commands: `commands/*.md`
 
 A markdown file in a `commands/` directory becomes a slash command. The file
-name is the command name — `triage.md` is `/triage` — and the file body is
+name is the command name — `review.md` is `/review` — and the file body is
 the prompt sent to the agent as your message. Two directories are read:
 
 - `<config home>/commands/` — yours (`$SAYA_CONFIG_HOME/saya`,
@@ -1100,7 +1100,7 @@ description: Review a diff for real problems
 Review $ARGUMENTS and report only real problems. Cite file and line.
 ```
 
-`$ARGUMENTS` is replaced by whatever you type after the command: `/triage
+`$ARGUMENTS` is replaced by whatever you type after the command: `/review
 src/lib.rs` sends `Review src/lib.rs and report only real problems. …`. A body
 with no `$ARGUMENTS` gets the typed text appended on a new line, so `/name
 foo` never silently drops `foo`. Front matter is optional and only

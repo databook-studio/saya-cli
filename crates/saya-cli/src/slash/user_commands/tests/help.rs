@@ -5,7 +5,7 @@ fn help_lists_user_and_project_commands_with_their_descriptions() {
     let user = CommandsDir::new("help-user");
     let project = CommandsDir::new("help-repo");
     user.write(
-        "triage.md",
+        "review.md",
         "---\ndescription: Review a diff\n---\nReview $ARGUMENTS.\n",
     );
     project.write(
@@ -16,7 +16,7 @@ fn help_lists_user_and_project_commands_with_their_descriptions() {
     let listing = crate::slash::help_for(None, &commands);
     assert!(listing.contains("Slash commands:"), "{listing}");
     assert!(listing.contains("/sql"), "the built-ins stand: {listing}");
-    assert!(listing.contains("/triage — Review a diff"), "{listing}");
+    assert!(listing.contains("/review — Review a diff"), "{listing}");
     assert!(listing.contains("/ship — Ship the change"), "{listing}");
 }
 
@@ -26,13 +26,13 @@ fn help_for_one_command_names_its_source() {
     let user = CommandsDir::new("help-one");
     let project = CommandsDir::new("help-one-repo");
     user.write(
-        "triage.md",
+        "review.md",
         "---\ndescription: Review a diff\n---\nReview $ARGUMENTS.\n",
     );
     project.write("ship.md", "Ship it.\n");
     let commands = load(&user.0, Some(&project.0));
-    let user_help = crate::slash::help_for(Some("triage"), &commands);
-    assert!(user_help.contains("/triage — Review a diff"), "{user_help}");
+    let user_help = crate::slash::help_for(Some("review"), &commands);
+    assert!(user_help.contains("/review — Review a diff"), "{user_help}");
     assert!(user_help.contains("user command from"), "{user_help}");
     let project_help = crate::slash::help_for(Some("ship"), &commands);
     assert!(project_help.contains("project command from"), "{project_help}");
