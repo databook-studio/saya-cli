@@ -1,0 +1,32 @@
+name: Provider or database request
+description: Ask for support for a model provider or a database engine
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of request is this
+      options: [Model provider, Database engine]
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name and link to its documentation
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: How it is reached
+      description: Protocol or driver, authentication method, and anything unusual. Never include a key.
+  - type: input
+    id: version
+    attributes:
+      label: Output of `saya --version`
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `saya config doctor` (optional)
+      description: Redact secrets before pasting.
+      render: text

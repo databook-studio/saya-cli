@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Shared types for SAYA CLI, the database-aware terminal AI agent."
+description = "Shared types and contracts used across the SAYA CLI crates."
 
 [lints]
 workspace = true
