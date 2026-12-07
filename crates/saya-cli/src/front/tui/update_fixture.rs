@@ -101,3 +101,13 @@ pub(super) fn mode_lines(model: &Model) -> Vec<String> {
         })
         .collect()
 }
+
+/// Ctrl+T, the chord that steers the running turn.
+pub(super) fn ctrl_t() -> Msg {
+    key(KeyCode::Char('t'), KeyModifiers::CONTROL)
+}
+
+/// The loop saying `count` steering messages reached the model.
+pub(super) fn steered(count: u32) -> Msg {
+    Msg::Chat(ChatEvent::Agent(saya_agent::AgentEvent::Steered { count }))
+}

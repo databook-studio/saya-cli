@@ -42,6 +42,13 @@ pub(super) const ROWS: &[Shortcut] = &[
         when: When::Busy,
     },
     Shortcut {
+        label: "Ctrl+T",
+        chords: &[CTRL_T],
+        action: "steer the running turn: send the line into it now, not after it",
+        group: Group::Conversation,
+        when: When::Busy,
+    },
+    Shortcut {
         label: "Ctrl+G",
         chords: &[CTRL_G],
         action: "drop the line held behind the running turn",

@@ -25,6 +25,9 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Replace the last turn: rewind its file changes through the run's own
     /// checkpoints, say what changed, then run this message in its place.
     fn replace_last(&self, message: String);
+    /// Steer one message into the turn in flight. A port with no turn to steer
+    /// does nothing: the surface keeps the words until the turn ends.
+    fn steer(&self, _message: String) {}
     /// Ask the turn in flight to stop.
     fn cancel(&self);
     /// Answer the call put under `id`.
@@ -76,6 +79,7 @@ pub(crate) fn perform(port: &dyn CmdPort, cmd: Cmd) {
     match cmd {
         Cmd::Send(message) => port.send(message),
         Cmd::ReplaceLastTurn(message) => port.replace_last(message),
+        Cmd::Steer(message) => port.steer(message),
         Cmd::CancelTurn => port.cancel(),
         Cmd::Answer(id, answer) => port.answer(id, answer),
         Cmd::SwitchMode(mode) => port.switch_mode(mode),

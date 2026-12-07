@@ -126,6 +126,10 @@ pub(crate) enum Cmd {
     /// through the run's own checkpoints, then this message runs. The
     /// confirmation line says what the rewind changed.
     ReplaceLastTurn(String),
+    /// Steer this text into the turn in flight: it is delivered at the loop's
+    /// next safe point. The model keeps its own copy until the loop says it
+    /// arrived, so a turn that ends first sends it as the next turn.
+    Steer(String),
     /// Cancel the turn in flight; the run stays open.
     CancelTurn,
     /// Answer the call asked under this id.

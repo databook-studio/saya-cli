@@ -78,6 +78,10 @@ pub(crate) struct Model {
     /// The one message a running turn holds behind it. One deep: the
     /// operator's last word wins, and a message it displaces is reported.
     pub(crate) queued: Option<String>,
+    /// The messages steered into the running turn that the loop has not yet
+    /// said it delivered, oldest first: delivered ones leave from the front,
+    /// and what is left when the turn ends is sent as the next turn.
+    pub(crate) steered: Vec<String>,
     /// The composer's submitted lines, as today's surface keeps them: the ring
     /// `Up`/`Down` walk, persisted to the `input_history` file, redacting
     /// `--param` values on the way in (`02` §7).

@@ -300,6 +300,7 @@ where editing is the reader's `Up`/`Down` recall and no key below applies. The l
 | --- | --- |
 | `Enter` | Send the line; with a turn running, queue it behind that turn |
 | `Alt+Enter` | Break the line inside the message |
+| `Ctrl+T` | While a turn runs, steer it: send the composed text into the running turn. It is delivered at the loop's next safe point — after the current tool results, before the next model request — as a message the model reads, and the transcript marks it `↳ steered`. At most four steers may wait; a command line (`/…`, `!…`) is not steered, and a text over 2048 bytes is refused. If the turn ends before the text is delivered it is sent as the next turn, once, ahead of any queued line. `Enter` still queues the line for the turn after, and `Esc` still stops the turn. The line REPL (`--plain`) has no live steering: a line typed during a turn is queued as before |
 | `!` first on the line (spaces before it are fine) | Run the rest as a command yourself — `!git status` — and show its output in the transcript; see [Running a command yourself](#running-a-command-yourself-command). `!` alone says how it works; `\!` sends a message that starts with `!` |
 | `Backspace` | Delete the last character |
 | `↑`, `↓` | Recall the previous or next line from the input history; `↓` past the newest brings the draft back |

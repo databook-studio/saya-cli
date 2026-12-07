@@ -27,6 +27,7 @@ use super::pick_keys;
 use super::sessions_keys;
 use super::update_answer::{answer_at, answer_card};
 use super::update_keys;
+use super::update_steer;
 use super::update_submit::{send, submit};
 use crate::chat::ChatEvent;
 use crate::front::apply;
@@ -158,6 +159,7 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
         Some(Intent::MentionClose) => model.close_mention(),
         Some(Intent::MentionMove(steps)) => model.move_mention(steps),
         Some(Intent::Submit) => submit(model, cmds),
+        Some(Intent::Steer) => update_steer::steer(model, cmds),
         // The queue is one deep, and Ctrl+G is how the operator takes the held
         // line back: it is dropped, never sent (`02` §7).
         Some(Intent::DropQueued) => model.drop_queued(),
@@ -303,9 +305,16 @@ fn session(model: &mut Model, event: ChatEvent, cmds: &mut Vec<Cmd>) {
         }
     }
     apply(&mut model.transcript, &event);
+    if let ChatEvent::Agent(agent) = &event {
+        update_steer::delivered(model, agent);
+    }
     if ended {
         model.end_turn();
-        if let Some(text) = model.take_queued() {
+        // Steers the turn never delivered go first, as a turn of their own; the
+        // queued line waits for that turn's end.
+        if !update_steer::undelivered(model, cmds)
+            && let Some(text) = model.take_queued()
+        {
             send(model, text, cmds);
         }
     }

@@ -204,6 +204,17 @@ impl SurfaceLine {
         let _ = self.cancels.send(());
     }
 
+    /// Steers one message into the turn in flight, from the surface's own
+    /// thread: the run's mailbox is what carries it, so it does not wait for the
+    /// line's thread, which the turn holds. A refusal is the surface's to
+    /// reconcile, because it keeps the words until the turn ends.
+    pub(crate) fn steer(&self, message: &str) {
+        let port = self.current().port.clone();
+        if let Some(port) = port {
+            let _ = port.steer(message);
+        }
+    }
+
     /// `/continue`: the paused turn's continuation message.
     pub(crate) fn continue_turn(&self) {
         self.hand(Op::Continue);

@@ -7,6 +7,9 @@
 //! reads the press and the update carries the decision out.
 
 use super::model::Model;
+
+/// How many steering messages may wait for delivery at once.
+pub(crate) const MAX_STEERS: usize = 4;
 use crate::front::view::changed;
 
 impl Model {
@@ -30,6 +33,29 @@ impl Model {
     /// whole effect (`02` §7). Nothing is sent, and the turn keeps running.
     pub(crate) fn drop_queued(&mut self) {
         self.queued = None;
+    }
+
+    /// Whether another steering message may wait: at most [`MAX_STEERS`].
+    pub(crate) fn can_steer(&self) -> bool {
+        self.steered.len() < MAX_STEERS
+    }
+
+    /// Records a steering message as waiting for delivery.
+    pub(crate) fn push_steer(&mut self, text: String) {
+        self.steered.push(text);
+    }
+
+    /// The loop delivered `count` steering messages, oldest first: they leave
+    /// the waiting list, and are returned in the order they arrived.
+    pub(crate) fn delivered_steers(&mut self, count: u32) -> Vec<String> {
+        let count = usize::try_from(count)
+            .map_or(self.steered.len(), |count| count.min(self.steered.len()));
+        self.steered.drain(..count).collect()
+    }
+
+    /// Takes what the ended turn never delivered, oldest first.
+    pub(crate) fn take_steers(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.steered)
     }
 
     /// Opens a turn with the operator's own words.

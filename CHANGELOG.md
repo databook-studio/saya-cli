@@ -7,6 +7,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Ctrl+T steers a running turn.** While a turn works, `Ctrl+T` sends the text
+  you composed into it: the model reads it before its next request (after the
+  current tool results), and the transcript marks it `↳ steered`. Enter still
+  queues a line for the turn after. At most four steers wait, a text that ends
+  up undelivered because the turn finished first is sent as the next turn once,
+  ahead of any queued line, and `Esc` still stops the turn. The line REPL does
+  not steer live.
 - **`!command` runs a command yourself.** A line that starts with `!` — `!git
   status`, `!cargo test` — runs in the session's folder through the same `shell`
   and policy the model uses (deny rules still refuse it; under `ask` typing it is
