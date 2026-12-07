@@ -25,6 +25,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
   walk is bounded and says `more files; keep typing` when it stops early; the
   listing is kept for the session and refreshed after a turn that changed files.
   Private paths (`.env*`, keys, private dot-directories) are never listed.
+- **`saya sessions export <id>` and `/sessions export` write a session as
+  Markdown.** The file has a header (session id, folder as `~/…`, times,
+  provider and model, connection names), each turn with its tool steps as
+  one-line summaries, and a count of direct commands not replayed. Every string
+  is redacted, no database rows or connection strings are included, and it is
+  capped at 500 turns and 2 MiB with a footer when cut. It is written privately
+  to `./saya-session-<id>.md` (or `--output`) and never over an existing file
+  without `--overwrite`.
 
 ### Fixed
 

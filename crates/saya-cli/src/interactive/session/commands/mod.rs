@@ -55,6 +55,28 @@ pub(crate) fn sessions_delete_text(
     (code == 0, message)
 }
 
+/// `/sessions export [<path>] [--overwrite]` — the shared export of the
+/// calling session's own record for every surface. `true` when the file was
+/// written; the message is the headless `saya sessions export` wording, byte
+/// for byte.
+pub(crate) fn sessions_export_text(
+    record: &saya_store::RedactedSession,
+    sessions_root: &Path,
+    request: &crate::slash::SessionsExportRequest,
+) -> (bool, String) {
+    let path = request.path.as_deref().map(Path::new);
+    let outcome = crate::commands::saved_sessions::export::export_record(
+        record,
+        sessions_root,
+        &crate::commands::saved_sessions::export::ExportRequest {
+            path,
+            overwrite: request.overwrite,
+        },
+    );
+    let (code, message) = crate::commands::saved_sessions::export::render_export(&outcome);
+    (code == 0, message)
+}
+
 /// The headless refusal for `/setup`: names the surface it needs and the
 /// command to run instead. Shared by the loop arm so the wording has one
 /// home; the TUI never uses it (there, `/setup` really runs).

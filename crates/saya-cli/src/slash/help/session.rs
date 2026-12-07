@@ -29,7 +29,9 @@ fn command_help_session(name: &str) -> Option<&'static str> {
             "sessions — browse saved sessions: `/sessions list` prints the saved-session \
                  listing the headless `saya sessions list` shows, `/sessions delete <id>` \
                  deletes one saved session the same way (never prompts; the current session \
-                 and any live session are refused), and bare `/sessions` opens a picker in \
+                 and any live session are refused), `/sessions export [<path>] [--overwrite]` \
+                 writes this session as a redacted Markdown transcript (default \
+                 `./saya-session-<id>.md`; never over an existing file unasked), and bare `/sessions` opens a picker in \
                  the TUI. Example: /sessions list",
         ),
         "preferences" => Some(

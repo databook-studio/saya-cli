@@ -70,3 +70,30 @@ fn sessions_delete_text_reports_success_refusals_and_unknown_ids() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// `/sessions export` through the shared builder writes the same words the
+/// headless command prints, refuses to replace a file, and replaces on request.
+#[test]
+fn sessions_export_text_writes_refuses_and_overwrites() {
+    let root = scratch("export");
+    let record = RedactedSession {
+        id: "20260826-143210-9f3a".into(),
+        ..Default::default()
+    };
+    let out = root.join("out.md");
+    let request = crate::slash::SessionsExportRequest {
+        path: Some(out.to_string_lossy().into_owned()),
+        overwrite: false,
+    };
+    let (ok, text) = sessions_export_text(&record, &root, &request);
+    assert!(ok, "{text}");
+    assert!(text.starts_with("Exported 0 of 0 turns to "), "{text}");
+    assert!(std::fs::read_to_string(&out).unwrap().contains("# Saya session"));
+    let (ok, text) = sessions_export_text(&record, &root, &request);
+    assert!(!ok && text.contains("--overwrite"), "{text}");
+    let forced = crate::slash::SessionsExportRequest {
+        overwrite: true,
+        ..request
+    };
+    assert!(sessions_export_text(&record, &root, &forced).0);
+}

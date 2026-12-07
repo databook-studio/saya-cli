@@ -102,10 +102,16 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
                 "list" => SlashCommand::SessionsList,
                 other => {
                     let (head, rest) = other.split_once(' ').unwrap_or((other, ""));
+                    if head == "export" {
+                        return Ok(Some(SlashCommand::SessionsExport(parse_sessions_export(
+                            rest,
+                        )?)));
+                    }
                     if head != "delete" {
                         return Err(SlashParseError(format!(
                             "unknown /sessions subcommand: {other} (usage: /sessions, \
-                             /sessions list, /sessions delete <id>)"
+                             /sessions list, /sessions delete <id>, \
+                             /sessions export [<path>] [--overwrite])"
                         )));
                     }
                     let id = rest.trim();

@@ -103,6 +103,11 @@ pub enum SessionAction {
     /// as stated. Intercepted in both loops, which pass the session's own
     /// id as the current one; the arm here keeps the match exhaustive.
     SessionsDelete(String),
+    /// `/sessions export [<path>] [--overwrite]` — the current session as a
+    /// redacted Markdown transcript, through the shared export the headless
+    /// `saya sessions export` runs. Intercepted in both loops (they own the
+    /// session's record); the arm here keeps the match exhaustive.
+    SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the shared project-preference operations the
     /// headless `saya preferences` runs, scoped to the session's bound
     /// worktree root. Intercepted in both loops (they own the state store

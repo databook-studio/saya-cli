@@ -57,6 +57,7 @@ pub(crate) fn emit_action(
         | SessionAction::Context
         | SessionAction::SessionsList
         | SessionAction::SessionsDelete(_)
+        | SessionAction::SessionsExport(_)
         | SessionAction::Preferences(_)
         | SessionAction::Recovery(_)
         | SessionAction::Run(_)

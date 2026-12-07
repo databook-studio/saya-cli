@@ -193,6 +193,7 @@ impl SessionState {
             SlashCommand::Context => SessionAction::Context,
             SlashCommand::SessionsList => SessionAction::SessionsList,
             SlashCommand::SessionsDelete(id) => SessionAction::SessionsDelete(id),
+            SlashCommand::SessionsExport(request) => SessionAction::SessionsExport(request),
             SlashCommand::Preferences(command) => SessionAction::Preferences(command),
             SlashCommand::Recovery(command) => SessionAction::Recovery(command),
             SlashCommand::Setup => SessionAction::Setup,

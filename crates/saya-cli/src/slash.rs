@@ -48,6 +48,7 @@ include!("slash/recovery_parser.rs");
 include!("slash/compact_parser.rs");
 include!("slash/rewind_parser.rs");
 include!("slash/usage_parser.rs");
+include!("slash/sessions_export_parser.rs");
 include!("slash/dispatch.rs");
 include!("slash/value_parsers.rs");
 #[cfg(test)]

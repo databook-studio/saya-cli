@@ -161,6 +161,9 @@ impl ChatOps {
             SlashCommand::Sessions(_) => Op::Read(ReadOp::Sessions),
             SlashCommand::SessionsList => Op::Read(ReadOp::SessionsList),
             SlashCommand::SessionsDelete(id) => Op::Read(ReadOp::SessionsDelete(id.clone())),
+            SlashCommand::SessionsExport(request) => {
+                Op::Read(ReadOp::SessionsExport(request.clone()))
+            }
             SlashCommand::Preferences(command) => Op::Read(ReadOp::Preferences(command.clone())),
             SlashCommand::Contracts(request) => Op::Read(ReadOp::Contracts(request.clone())),
             SlashCommand::Investigation(command) => {

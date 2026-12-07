@@ -29,6 +29,9 @@ pub(crate) enum Work {
     SessionsList,
     /// `/sessions delete <id>` — the shared delete, never prompting.
     SessionsDelete(String),
+    /// `/sessions export [<path>] [--overwrite]` — the shared export of this
+    /// session's own record.
+    SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the worktree's project preferences.
     Preferences(crate::cli::PreferencesCommand),
     /// `/contracts …` — the knowledge store's one operation.
@@ -106,6 +109,19 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
                 &crate::commands::coding::job_records::root(),
                 id,
                 Some(&my_id),
+            );
+            if ok {
+                Asked::Notice(text)
+            } else {
+                Asked::Error(text)
+            }
+        }
+        Work::SessionsExport(request) => {
+            let record = deps.state().redacted();
+            let (ok, text) = crate::interactive::session::commands::sessions_export_text(
+                &record,
+                &crate::interactive::session::lifecycle::paths::default_session_dir(),
+                &request,
             );
             if ok {
                 Asked::Notice(text)
