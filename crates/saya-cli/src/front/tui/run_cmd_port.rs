@@ -158,7 +158,7 @@ impl SessionPort {
             Asked::Work(work) => self.work(work),
             // The saved sessions (`/sessions`, bare `/resume`): the store's
             // listing, read off the loop's thread, opens the picker.
-            Asked::Sessions => self.list_sessions(),
+            Asked::Sessions => super::sessions_picker::open(&self.deps, &self.front),
             // `/model` or `/provider` typed bare: built off the loop's thread.
             Asked::Pick(kind) => super::pick_open::open(&self.deps, &self.front, kind),
             // `/resume <id>`: the one operation both surfaces share, performed on
@@ -182,32 +182,12 @@ impl SessionPort {
         crate::interactive::ceiling_stop(state.usage.cost_micros(), state.session_cost_limit_micros)
     }
 
-    /// The saved sessions, listed where a resume would read them: the store's
-    /// listing, each record's own facts, and the decision the picker's row
-    /// carries. Off the loop's thread, and handed back as the pane's rows.
-    fn list_sessions(&self) {
-        let deps = Arc::clone(&self.deps);
-        let front = Arc::clone(&self.front);
-        tokio::task::spawn_blocking(move || {
-            let rows = crate::interactive::session::lifecycle::resume::block_on(
-                super::sessions_picker::listed(&deps),
-            );
-            match rows {
-                Ok(rows) => front.sessions(rows),
-                Err(sentence) => front.deliver(Worker {
-                    direct: Some(super::direct::DirectOutcome::Error(sentence)),
-                    ..Worker::default()
-                }),
-            }
-        });
-    }
-
     /// `/resume`: an id opens that record in place of this session, and an empty
     /// one opens the picker that names the records. The operation is the line's
     /// own, so it is queued behind whatever the line is doing.
     pub(super) fn resume(&self, id: String) {
         if id.trim().is_empty() {
-            self.list_sessions();
+            super::sessions_picker::open(&self.deps, &self.front);
             return;
         }
         let state_root = match &self.state_root {
@@ -319,6 +299,10 @@ impl CmdPort for SessionPort {
         tokio::task::spawn_blocking(move || {
             front.deliver(perform_direct(&deps, command));
         });
+    }
+
+    fn bang(&self, command: String) {
+        self.line.bang(command);
     }
 
     fn trust(&self) {

@@ -23,7 +23,7 @@ pub use loop_runner::{
     ProgressHandle, ProgressLimits, ProgressObserver, ProgressReport, ProgressSnapshot,
     ProgressStop, ProgressStopKind, REQUEST_CLARIFICATION_TOOL, RequestPreflightConfig,
     SILENT_POLL_LIMIT, ShapedToolResult, SteeringError, agent_mailbox, budgets_from_env,
-    run_agent_with_control, run_agent_with_sink, shape_tool_result, tool_message_cap,
+    run_agent_with_control, run_agent_with_sink, shape_tool_result, step_output, tool_message_cap,
 };
 pub use plugin::{
     ActivePlugins, PluginError, PluginRegistry, RunContext, RunPlugin, RunSurface, TurnOutcome,

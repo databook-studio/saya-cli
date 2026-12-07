@@ -111,6 +111,10 @@ mod read_only_tests;
 mod schema_tests;
 
 #[cfg(test)]
+#[path = "user_tests.rs"]
+mod user_tests;
+
+#[cfg(test)]
 #[path = "spool_read_tests.rs"]
 mod spool_read_tests;
 

@@ -7,6 +7,8 @@
 //! Presentation-free: a front decides how any of it looks, so nothing here
 //! names a terminal library, a widget, or the renderer.
 
+pub(crate) mod bang;
+pub(crate) mod bang_note;
 mod compact;
 mod compose;
 mod compose_plugins;

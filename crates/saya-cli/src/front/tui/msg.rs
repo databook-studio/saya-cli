@@ -143,6 +143,10 @@ pub(crate) enum Cmd {
     /// `/export`, `/chart`, `/investigation`. Performed off the loop's thread;
     /// its answer comes back as [`Msg::Worker`].
     Direct(Direct),
+    /// Run one command the operator typed with `!`, in the run's own shell under
+    /// the policy a model call meets. Its answer comes back as a
+    /// [`Msg::Worker`]; no turn starts.
+    Bang(String),
     /// Bind the launch folder as this session's workspace (`02` §9.4): the
     /// trust question's `y`, carried out through today's trust store, exactly
     /// like an explicit `--workspace`.

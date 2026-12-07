@@ -5,6 +5,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Added
+
+- **`!command` runs a command yourself.** A line that starts with `!` — `!git
+  status`, `!cargo test` — runs in the session's folder through the same `shell`
+  and policy the model uses (deny rules still refuse it; under `ask` typing it is
+  the approval; `plan` refuses), shows its exit code and bounded, redacted output
+  as a command block in the transcript, and rides your next message to the model
+  as a note. No model turn starts by itself. `!` alone hints, `\!` sends a
+  literal message, and `saya -p` does not read `!`.
+
 ### Fixed
 
 - **The session header names the database's dialect.** It read `demo (, 0 tables)`

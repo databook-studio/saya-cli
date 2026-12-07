@@ -10,6 +10,9 @@ use serde_json::Value;
 use super::ModeCell;
 use crate::agent::tools::consent::Prompt;
 
+#[path = "policy_user.rs"]
+mod user;
+
 /// The refusal a host call earns under `ask` when no operator is present to
 /// answer it and no sandbox is proven to fall back to. The way to the host from
 /// a driver that cannot be asked is named, so the refusal is actionable rather

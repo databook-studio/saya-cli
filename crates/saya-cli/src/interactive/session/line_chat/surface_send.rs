@@ -89,7 +89,17 @@ impl Line {
     /// workspace attaches nothing — it has no file a run is allowed to read — and a
     /// message with no mention is returned exactly as it was typed, so a request
     /// that points at nothing costs what it always did.
-    fn composed(&self, message: String) -> String {
+    ///
+    /// The commands the user ran with `!` since their last message ride ahead of
+    /// it, after the mentions are read: command output is data, and a path in it
+    /// is never a mention.
+    fn composed(&mut self, message: String) -> String {
+        let message = self.mentioned(message);
+        self.notes.attach(message)
+    }
+
+    /// The message with the files its `@path` mentions name attached.
+    fn mentioned(&self, message: String) -> String {
         if crate::chat::mentions::mentioned(&message).is_empty()
             || self.shape.workspace() == crate::chat::Workspace::None
         {

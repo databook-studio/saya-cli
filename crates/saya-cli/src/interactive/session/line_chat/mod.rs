@@ -169,6 +169,13 @@ impl LineChat {
         self.runtime.block_on(line.send(message))
     }
 
+    /// `!command`: one command the user typed, run in the run's own shell. The
+    /// command's note waits for the next message; no turn starts.
+    pub(crate) fn bang(&self, command: &str) -> crate::chat::bang::Ran {
+        let mut line = self.lock();
+        self.runtime.block_on(line.bang(command))
+    }
+
     /// `/compact`: one compaction now, through the same operation the turn's
     /// boundary runs. A conversation with no run open has nothing to compact.
     pub(crate) fn compact(&self) -> Said {

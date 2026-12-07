@@ -161,10 +161,27 @@ pub(crate) async fn compact_counted(&mut self) -> (Said, usize) {
     (said, if summarised { turns.saturating_sub(kept) } else { 0 })
 }
 
+/// `!command`: one command the user typed, run in the run's own shell under
+/// the policy a model call meets. What it printed is noted for the next
+/// message's request; no turn starts.
+pub(crate) async fn bang(&mut self, command: &str) -> crate::chat::bang::Ran {
+    use crate::chat::bang::Ran;
+    let Some(run) = self.run.as_ref() else {
+        return Ran::refused(command, ENDED);
+    };
+    let ran = match run.job().run_user_shell(command).await {
+        Ok(result) => Ran::from_result(command, &result),
+        Err(reason) => Ran::refused(command, reason),
+    };
+    self.notes.push(&ran);
+    ran
+}
+
 /// `/clear`: the latch is re-armed and the conversation rolls away — the
 /// chat layer's own clear, then the rollover it asks for.
 pub(crate) async fn clear(&mut self) -> Said {
     self.compaction.clear();
+    self.notes.clear();
     let Some(next) = self.next() else {
         return Said::Nothing;
     };

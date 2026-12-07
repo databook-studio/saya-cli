@@ -27,6 +27,7 @@ pub(crate) mod direct_chart_args;
 pub(crate) mod direct_export;
 pub(crate) mod direct_run;
 pub(crate) mod direct_save;
+mod direct_shell;
 pub(crate) mod direct_trust;
 pub(crate) mod focus;
 mod focus_text;

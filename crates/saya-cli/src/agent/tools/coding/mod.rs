@@ -19,6 +19,7 @@ pub(crate) use root_mcp::build_for_helper;
 mod root_progress;
 mod root_rewind;
 mod root_shell;
+mod root_user_shell;
 mod root_web;
 mod routes;
 /// The host lane's secret stripping, shared with every other surface that

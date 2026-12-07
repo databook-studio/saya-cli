@@ -15,6 +15,7 @@ use super::direct;
 use super::jobs;
 use super::model::Model;
 use super::msg::Cmd;
+use crate::chat::bang::{self, Bang};
 use crate::slash::param_redact::redact_param_values;
 use crate::slash::{SlashCommand, parse_slash_command};
 
@@ -130,10 +131,23 @@ pub(super) fn submit(model: &mut Model, cmds: &mut Vec<Cmd>) {
         }
         return;
     }
+    // A `!` line is the operator's own command, never a turn — and so never an
+    // edit of the last one: it is read here, after the busy check above has held
+    // it behind a running turn like any message.
+    if matches!(bang::parse(&text), Some(Bang::Run(_) | Bang::Hint)) {
+        model.take_replacing();
+        send(model, text, cmds);
+        return;
+    }
     // A message put back by Esc-Esc is an edit of the last turn: the turn it
     // replaces is dropped from the conversation, and the line's own rewind
     // undoes its file changes before this message runs.
     if model.take_replacing() {
+        // The edit is a message, so a `\!` it starts is the escape.
+        let text = match bang::parse(&text) {
+            Some(Bang::Literal(literal)) => literal,
+            _ => text,
+        };
         model.drop_last_turn();
         model.begin_turn(redact_param_values(&text));
         model.start_turn();
@@ -147,6 +161,15 @@ pub(super) fn submit(model: &mut Model, cmds: &mut Vec<Cmd>) {
 /// Sends one message: the turn opens here, because the operator's own words
 /// are the one thing the event stream never carries.
 pub(super) fn send(model: &mut Model, text: String, cmds: &mut Vec<Cmd>) {
+    // A `!` line is the operator's own command: it is echoed, run through the
+    // run's shell and noted for the next request, and starts no turn. `\!` sends
+    // the rest as a message that starts with `!`.
+    let text = match bang::parse(&text) {
+        Some(Bang::Run(command)) => return run_bang(model, &text, command, cmds),
+        Some(Bang::Hint) => return say_bang(model, &text, bang::HINT),
+        Some(Bang::Literal(literal)) => literal,
+        None => text,
+    };
     // The echo is the displayed copy of the line, redacted exactly as the ring
     // redacts it: what the run received and what the transcript shows are the
     // same line only when there is nothing to redact.
@@ -154,4 +177,24 @@ pub(super) fn send(model: &mut Model, text: String, cmds: &mut Vec<Cmd>) {
     model.start_turn();
     model.remember_turn(text.clone());
     cmds.push(Cmd::Send(text));
+}
+
+/// `!command`: the line is echoed, and the command is handed to the run's shell
+/// unless the mode refuses it — Plan mode runs nothing.
+fn run_bang(model: &mut Model, line: &str, command: String, cmds: &mut Vec<Cmd>) {
+    match bang::admit(model.mode()) {
+        Ok(()) => {
+            model.forget_turn();
+            model.begin_turn(redact_param_values(line.trim()));
+            cmds.push(Cmd::Bang(command));
+        }
+        Err(words) => say_bang(model, line, words),
+    }
+}
+
+/// Echoes a `!` line and answers it in the surface's own words.
+fn say_bang(model: &mut Model, line: &str, words: &str) {
+    model.forget_turn();
+    model.begin_turn(redact_param_values(line.trim()));
+    model.say(words);
 }
