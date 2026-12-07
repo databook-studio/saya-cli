@@ -142,3 +142,81 @@ fn a_narrowed_walk_finds_what_the_bound_left_out() {
     assert_eq!(narrowed.paths, vec!["zz/target_file.rs"]);
     assert!(!narrowed.more);
 }
+
+/// Version-control metadata is never offered, at any depth, directory or file.
+#[test]
+fn the_listing_offers_no_version_control_path() {
+    let fixture = Fixture::new("vcs");
+    fixture.write(".git/HEAD", b"ref: refs/heads/main\n");
+    fixture.write(".git/config", b"[core]\n");
+    fixture.write("sub/.git", b"gitdir: ../.git/modules/sub\n");
+    fixture.write("sub2/.git/inner", b"x");
+    fixture.write(".hg/x", b"x");
+    fixture.write("deep/er/.svn/entries", b"x");
+    fixture.write("a/.jj/repo", b"x");
+    fixture.write("src/main.rs", b"fn main() {}\n");
+    fixture.write("README.md", b"x");
+    let listing = candidates(&fixture.ws, "");
+    for path in &listing.paths {
+        assert!(
+            !path
+                .split('/')
+                .any(|part| matches!(part, ".git" | ".hg" | ".svn" | ".jj")),
+            "{path} is version-control metadata: {:?}",
+            listing.paths
+        );
+    }
+    assert!(listing.paths.contains(&"src/main.rs".to_owned()));
+    assert!(listing.paths.contains(&"README.md".to_owned()));
+    let typed = candidates(&fixture.ws, "HEAD");
+    assert!(typed.paths.is_empty(), "{:?}", typed.paths);
+}
+
+/// A name that merely contains a VCS name is an ordinary file.
+#[test]
+fn a_look_alike_name_is_still_listed() {
+    let fixture = Fixture::new("lookalike");
+    fixture.write("docs/git.md", b"x");
+    fixture.write("my.github/ci.yml", b"x");
+    let listing = candidates(&fixture.ws, "");
+    assert!(
+        listing.paths.contains(&"docs/git.md".to_owned()),
+        "{listing:?}"
+    );
+    assert!(
+        listing.paths.contains(&"my.github/ci.yml".to_owned()),
+        "{listing:?}"
+    );
+}
+
+/// Typing a file-name fragment lists the file.
+#[test]
+fn a_typed_fragment_lists_the_file() {
+    let fixture = Fixture::new("calc");
+    fixture.write("src/calc.py", b"x");
+    fixture.write("src/other.py", b"x");
+    let listing = candidates(&fixture.ws, "calc");
+    assert_eq!(listing.paths, vec!["src/calc.py"], "{listing:?}");
+}
+
+/// Metadata entries do not starve the real files of the held bound.
+#[test]
+fn metadata_does_not_starve_real_files() {
+    let fixture = Fixture::new("starve");
+    for n in 0..30 {
+        fixture.write(&format!(".git/objects/o{n:02}"), b"x");
+    }
+    for n in 0..3 {
+        fixture.write(&format!("zz{n}.txt"), b"x");
+    }
+    let bounds = Bounds {
+        held: 5,
+        entries: 20,
+        ..Bounds::default()
+    };
+    let listing = walk(&fixture.ws, "", bounds);
+    let mut paths = listing.paths.clone();
+    paths.sort();
+    assert_eq!(paths, vec!["zz0.txt", "zz1.txt", "zz2.txt"], "{listing:?}");
+    assert!(!listing.more, "{listing:?}");
+}
