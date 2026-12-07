@@ -114,6 +114,10 @@ impl AgentSteering {
     }
 }
 impl AgentMailbox {
+    /// Whether a steering message is waiting for the next boundary.
+    pub(super) fn has_pending(&self) -> bool {
+        !self.receiver.is_empty()
+    }
     pub(super) async fn boundary(
         &mut self,
         token: &CancellationToken,

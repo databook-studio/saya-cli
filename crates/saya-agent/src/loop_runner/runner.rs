@@ -51,7 +51,7 @@ async fn run_agent_loop(
     invocation_correlation: CorrelationId,
 ) -> Result<AgentOutput, AgentError> {
     let invocation::AgentRunInvocation {
-        mut mailbox,
+        mailbox,
         provider,
         tools,
         request,
@@ -114,6 +114,7 @@ async fn run_agent_loop(
     }
     let progress = limits.progress.map(ProgressClassifier::new);
     let mut state = RunState {
+        mailbox,
         progress,
         progress_report,
         background_wait,
@@ -162,7 +163,7 @@ async fn run_agent_loop(
         designation: super::designation::State::new(),
     };
     loop {
-        if let Some(mailbox) = mailbox.as_mut() {
+        if let Some(mailbox) = state.mailbox.as_mut() {
             let delivered = mailbox
                 .boundary(&state.cancellation, &mut state.messages, state.tools)
                 .await?;
