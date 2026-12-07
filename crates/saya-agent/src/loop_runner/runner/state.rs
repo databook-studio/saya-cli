@@ -19,6 +19,9 @@ pub(in crate::loop_runner) struct FinalTurn {
 }
 
 pub(in crate::loop_runner) struct RunState<'a> {
+    /// The steering the surface sends into this turn, read before every request
+    /// and once more when the model answers, so a steer is never left behind.
+    pub(in crate::loop_runner) mailbox: Option<crate::loop_runner::steering::AgentMailbox>,
     pub(in crate::loop_runner) progress: Option<ProgressClassifier>,
     pub(in crate::loop_runner) progress_report: Option<ProgressHandle>,
     /// The per-slice wait for a background exit on a headless run. `None`

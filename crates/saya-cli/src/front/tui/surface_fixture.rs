@@ -29,7 +29,7 @@ use crate::interactive::session::runtime::SessionRuntime;
 
 #[allow(unused_imports)]
 pub(crate) use super::surface_fixture_launch::{
-    DATABASE, surface, surface_connected, surface_profile,
+    DATABASE, surface, surface_connected, surface_profile, surface_scripted,
 };
 
 /// The model the session opens on.
@@ -54,6 +54,9 @@ pub(crate) struct Fixture {
     /// The rows the last `/sessions` (or bare `/resume`) opened the picker with,
     /// so a test reads what the surface offered rather than rebuilding it.
     pub(super) picked: Arc<Mutex<Option<Vec<super::view::SessionRow>>>>,
+    /// The `Steered` counts the loop reported, in order: what the surface's
+    /// model folds to show `↳ steered`.
+    pub(super) steered: Arc<Mutex<Vec<u32>>>,
     /// Held for its drop, after everything else: the session's own directory
     /// lock, and the folder the run leased.
     pub(super) _session: SessionRuntime,
@@ -102,9 +105,19 @@ impl Fixture {
     pub(super) fn drain(&self, mut queue: mpsc::UnboundedReceiver<Msg>) {
         let words = Arc::clone(&self.words);
         let picked = Arc::clone(&self.picked);
+        let steered = Arc::clone(&self.steered);
         tokio::spawn(async move {
             while let Some(msg) = queue.recv().await {
                 let said = match msg {
+                    Msg::Chat(crate::chat::ChatEvent::Agent(saya_agent::AgentEvent::Steered {
+                        count,
+                    })) => {
+                        steered
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .push(count);
+                        String::new()
+                    }
                     Msg::Worker(worker) => match worker.direct {
                         Some(super::direct::DirectOutcome::Notice(words)) => words,
                         Some(super::direct::DirectOutcome::Error(words)) => words,
@@ -131,6 +144,14 @@ impl Fixture {
                 }
             }
         });
+    }
+
+    /// The `Steered` counts the loop has reported so far.
+    pub(crate) fn steered(&self) -> Vec<u32> {
+        self.steered
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// The session's state, with a poisoned lock read as the value it last held.

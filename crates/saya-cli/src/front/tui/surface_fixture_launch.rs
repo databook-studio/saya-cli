@@ -24,7 +24,7 @@ use super::run_front::Forward;
 use super::surface_fixture::{Fixture, MODEL, RootGuard};
 use crate::GlobalOptions;
 use crate::chat::ChatOps;
-use crate::commands::coding::parent_turn_provider::Scripted;
+use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
 use crate::interactive::SessionState;
 use crate::interactive::session::line_chat::open_surface;
 use crate::interactive::session::runtime::SessionRuntime;
@@ -55,20 +55,25 @@ enum Profile {
 
 /// A surface over a throwaway folder, answering from a scripted provider.
 pub(crate) async fn surface(label: &str) -> Fixture {
-    surface_with(label, Profile::None).await
+    surface_with(label, Profile::None, Vec::new()).await
+}
+
+/// A surface whose provider answers the first requests as `script` says.
+pub(crate) async fn surface_scripted(label: &str, script: Vec<Reply>) -> Fixture {
+    surface_with(label, Profile::None, script).await
 }
 
 /// A surface with a profile configured but not selected: the run the session
 /// starts has no database, and `/connect` is what binds one.
 pub(crate) async fn surface_profile(label: &str) -> Fixture {
-    surface_with(label, Profile::Configured).await
+    surface_with(label, Profile::Configured, Vec::new()).await
 }
 
 /// A surface whose session starts on the configured profile: its run is
 /// connected from the first turn, so `/privacy` is observable on the tools a
 /// request advertises once the family is on.
 pub(crate) async fn surface_connected(label: &str) -> Fixture {
-    surface_with(label, Profile::Selected).await
+    surface_with(label, Profile::Selected, Vec::new()).await
 }
 
 /// The throwaway database a database fixture's profile points at: a real,
@@ -91,8 +96,8 @@ async fn database(root: &Path) -> PathBuf {
 
 /// A surface over a throwaway folder, answering from a scripted provider, with
 /// the database profile `profile` states.
-async fn surface_with(label: &str, profile: Profile) -> Fixture {
-    let provider = Scripted::start();
+async fn surface_with(label: &str, profile: Profile, script: Vec<Reply>) -> Fixture {
+    let provider = Scripted::start_with_script(script);
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../target")
         .join(format!("tmp-surface-{label}-{}", std::process::id()));
@@ -252,6 +257,7 @@ async fn surface_with(label: &str, profile: Profile) -> Fixture {
     let fixture = Fixture {
         words: Arc::new(Mutex::new(Vec::new())),
         picked: Arc::new(Mutex::new(None)),
+        steered: Arc::default(),
         folder,
         front: Arc::clone(&front),
         port,

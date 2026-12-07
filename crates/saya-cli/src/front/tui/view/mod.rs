@@ -211,6 +211,9 @@ mod cards_place_tests;
 mod cards_diff_tests;
 
 #[cfg(test)]
+#[path = "composer_steer_draft_tests.rs"]
+mod composer_steer_draft_tests;
+#[cfg(test)]
 #[path = "composer_tests.rs"]
 mod composer_tests;
 
