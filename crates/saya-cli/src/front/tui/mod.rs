@@ -81,6 +81,7 @@ pub(crate) mod theme;
 pub(crate) mod update;
 pub(crate) mod update_answer;
 pub(crate) mod update_keys;
+pub(crate) mod update_steer;
 pub(crate) mod update_submit;
 pub(crate) mod view;
 
@@ -160,6 +161,10 @@ mod a11y_samples;
 #[cfg(test)]
 #[path = "update_fixture.rs"]
 mod update_fixture;
+
+#[cfg(test)]
+#[path = "update_steer_tests.rs"]
+mod update_steer_tests;
 
 #[cfg(test)]
 #[path = "focus_fixture.rs"]

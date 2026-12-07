@@ -241,6 +241,10 @@ impl CmdPort for SessionPort {
         self.line.replace_last(message);
     }
 
+    fn steer(&self, message: String) {
+        self.line.steer(&message);
+    }
+
     fn cancel(&self) {
         self.line.cancel();
     }

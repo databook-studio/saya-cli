@@ -231,6 +231,10 @@ pub(crate) mod parent_turn_provider;
 mod parent_turn_tests;
 
 #[cfg(all(test, unix))]
+#[path = "parent_turn_steer_tests.rs"]
+mod parent_turn_steer_tests;
+
+#[cfg(all(test, unix))]
 #[path = "parent_turn_arming_tests.rs"]
 mod parent_turn_arming_tests;
 

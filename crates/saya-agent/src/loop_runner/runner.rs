@@ -147,9 +147,16 @@ async fn run_agent_loop(
     };
     loop {
         if let Some(mailbox) = mailbox.as_mut() {
-            mailbox
+            let delivered = mailbox
                 .boundary(&state.cancellation, &mut state.messages, state.tools)
                 .await?;
+            // The front learns the words reached the model; it holds the words.
+            if delivered > 0 {
+                state
+                    .sink
+                    .emit(crate::AgentEvent::Steered { count: delivered })
+                    .await;
+            }
         }
         if let Err(error) = admission.check(&state.cancellation) {
             if let Some(dimension) = admission.stopped_dimension(&error, &state.cancellation) {

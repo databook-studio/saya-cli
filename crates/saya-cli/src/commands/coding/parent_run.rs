@@ -72,6 +72,16 @@ impl RootRun {
         self.inputs.begin_turn(run)
     }
 
+    /// States the mailbox sender of the turn that is starting.
+    pub(super) fn set_steering(&self, steering: saya_agent::AgentSteering) {
+        self.inputs.set_steering(steering);
+    }
+
+    /// Steers `text` into the turn running now; refused between turns.
+    pub(super) fn steer(&self, text: &str) -> Result<(), saya_agent::SteeringError> {
+        self.inputs.steer(text)
+    }
+
     /// The stop signal of the turn running now, or `None` between turns.
     pub(super) fn turn_cancellation(&self) -> Option<CancellationToken> {
         self.inputs.turn_cancellation()

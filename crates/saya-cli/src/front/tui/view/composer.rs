@@ -9,7 +9,7 @@
 //! and no-colour without knowing what the text means.
 //!
 //! `02` §7's queue is one deep: a held line is shown dim, under the title
-//! `Queued`, with `↑ edit queued · Ctrl+G drop` for its hint. The drop key
+//! `Queued`, with `↑ edit queued · Ctrl+G drop · Ctrl+T steer` for its hint. The drop key
 //! belongs to the keymap and the update; this module only draws the result.
 
 use crate::front::tui::model::Model;
@@ -42,7 +42,7 @@ pub(crate) enum State {
 }
 
 /// The queued state's hint row, and the keys it names (`02` §7).
-pub(crate) const QUEUED_HINT: &str = "↑ edit queued · Ctrl+G drop";
+pub(crate) const QUEUED_HINT: &str = "↑ edit queued · Ctrl+G drop · Ctrl+T steer";
 
 /// The idle hint row at the full layout (`02` §7).
 ///
@@ -161,7 +161,9 @@ pub(crate) fn hint(model: &Model, width: usize) -> String {
             IDLE_HINT
         }
         .to_owned(),
-        State::TurnRunning => "Enter queue · Ctrl+O detail · Esc stop turn".to_owned(),
+        State::TurnRunning => {
+            "Enter queue · Ctrl+T steer · Ctrl+O detail · Esc stop turn".to_owned()
+        }
         State::OneQueued => QUEUED_HINT.to_owned(),
         State::Paused => "Enter continue · /status".to_owned(),
         State::ReadOnlyRecord => "Enter send".to_owned(),
