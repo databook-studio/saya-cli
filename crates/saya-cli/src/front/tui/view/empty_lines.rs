@@ -124,11 +124,21 @@ pub(super) fn no_workspace_rows(facts: &EmptyFacts, width: usize) -> Vec<Line<'s
 
 /// The database's word in the header: its name, its dialect and its size.
 fn label(database: &Database) -> String {
-    let tables = match database.tables {
-        1 => "table".to_owned(),
+    let tables = database.tables.map(|count| match count {
+        1 => "1 table".to_owned(),
         count => format!("{count} tables"),
-    };
-    format!("{} ({}, {tables})", database.name, database.dialect)
+    });
+    let facts: Vec<&str> = [
+        Some(database.dialect.as_str()).filter(|dialect| !dialect.is_empty()),
+        tables.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    match facts.is_empty() {
+        true => database.name.clone(),
+        false => format!("{} ({})", database.name, facts.join(", ")),
+    }
 }
 
 /// The header's three parts: the product, the project and the database.

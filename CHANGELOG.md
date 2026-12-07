@@ -3,6 +3,21 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- **The session header names the database's dialect.** It read `demo (, 0 tables)`
+  for a profile the session had not read yet; it now shows `demo (sqlite)`, and
+  adds the table count once a cached schema states one.
+- **A multi-line query keeps its spaces in the step line.** Line breaks in SQL or
+  a command become one space instead of running the words together.
+- **`/investigation save` confirms instead of dumping the document.** It prints
+  the id, name, connection, the SQL on one line, where documents live and the
+  review note; `investigation show` still prints the whole document.
+- **`/model` filtering reaches every model a provider lists.** The picker holds up
+  to 2000 models, searches all of them, and shows at most 200 at a time.
+
 ## 0.5.4 — 2026-12-06
 
 Name a provider instead of looking up its URL, pick a model from a list, see

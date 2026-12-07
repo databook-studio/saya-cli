@@ -171,7 +171,7 @@ pub(crate) fn empty_facts(scheme: Scheme, charset: Charset) -> EmptyFacts {
         database: Some(Database {
             name: String::from("demo"),
             dialect: String::from("sqlite"),
-            tables: 12,
+            tables: Some(12),
         }),
         workspace: Some(String::from("~/shop")),
         starter_questions: vec![String::from("What are the top channels?")],

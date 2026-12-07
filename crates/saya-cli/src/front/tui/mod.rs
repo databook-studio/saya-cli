@@ -35,6 +35,7 @@ pub(crate) mod jobs;
 mod jobs_desk;
 pub(crate) mod jobs_open;
 pub(crate) mod keys;
+pub(crate) mod launch_database;
 pub(crate) mod live;
 pub(crate) mod model;
 pub(crate) mod model_card;
