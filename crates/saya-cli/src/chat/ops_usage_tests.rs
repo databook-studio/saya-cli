@@ -69,7 +69,7 @@ fn an_unreported_cost_is_estimated_from_the_list_price_and_labelled() {
     let mut state = SessionState::new("s", None, "gpt-4o");
     state
         .usage
-        .record(&saya_agent::TokenUsage::new(1_000_000, 100_000));
+        .record("gpt-4o", &saya_agent::TokenUsage::new(1_000_000, 100_000));
     state.usage.count_request();
 
     let panel = answer(&mut state, &runtime, UsageRequest::show());
@@ -85,9 +85,10 @@ fn an_unreported_cost_is_estimated_from_the_list_price_and_labelled() {
 fn an_unpriced_model_gets_no_estimate() {
     let runtime = runtime_for("gateway-only-model", None);
     let mut state = SessionState::new("s", None, "gateway-only-model");
-    state
-        .usage
-        .record(&saya_agent::TokenUsage::new(1_000_000, 100_000));
+    state.usage.record(
+        "gateway-only-model",
+        &saya_agent::TokenUsage::new(1_000_000, 100_000),
+    );
 
     let panel = answer(&mut state, &runtime, UsageRequest::show());
 
@@ -108,9 +109,10 @@ fn a_configured_price_is_labelled_as_configured() {
         cached_input_micros_per_mtok: None,
     };
     let mut state = SessionState::new("s", None, "gateway-only-model");
-    state
-        .usage
-        .record(&saya_agent::TokenUsage::new(1_000_000, 500_000));
+    state.usage.record(
+        "gateway-only-model",
+        &saya_agent::TokenUsage::new(1_000_000, 500_000),
+    );
 
     let panel = answer(&mut state, &runtime, UsageRequest::show());
 
@@ -127,7 +129,7 @@ fn a_reported_cost_is_never_replaced_by_an_estimate() {
     let mut state = SessionState::new("s", None, "gpt-4o");
     state
         .usage
-        .record(&saya_agent::TokenUsage::new(1_000_000, 100_000));
+        .record("gpt-4o", &saya_agent::TokenUsage::new(1_000_000, 100_000));
     state.usage.note_request(Some(1_000_000), Some(1_500_000));
 
     let panel = answer(&mut state, &runtime, UsageRequest::show());

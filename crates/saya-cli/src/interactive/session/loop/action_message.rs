@@ -96,7 +96,7 @@ fn handle_message(
         settled
             .record
             .totals
-            .fold_into(&mut state.usage, &settled.outcome);
+            .fold_into(&mut state.usage, &state.model, &settled.outcome);
         // What the turn's last request sent, and what the provider priced it
         // at: the two figures the context share and the spend are read from.
         // The line front folds them here, as the full-screen front's meter

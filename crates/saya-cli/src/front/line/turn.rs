@@ -155,12 +155,12 @@ pub(crate) struct TurnTotals {
 }
 
 impl TurnTotals {
-    /// Folds this turn into the session's accumulator as today's settle did: an
+    /// Folds this turn into the session's accumulator as today's settle did, on the model the turn ran on: an
     /// answered turn adds its answering usage only when the provider reported
     /// any (a silent provider adds nothing), while a failed or cancelled turn
     /// counts the call it consumed even at zero — absent is not a reported
     /// zero. The extraction call is recorded only when it reported.
-    pub(crate) fn fold_into(&self, session: &mut SessionUsage, outcome: &ChatOutcome) {
+    pub(crate) fn fold_into(&self, session: &mut SessionUsage, model: &str, outcome: &ChatOutcome) {
         // Every settled turn is one request this session made, even when the
         // provider completed it without reporting usage: the count is separate
         // from the reported-usage turns, so a silent provider is not "no
@@ -169,12 +169,12 @@ impl TurnTotals {
         match outcome {
             ChatOutcome::Failed { .. } | ChatOutcome::Cancelled => {
                 if let Some(usage) = &self.answering {
-                    session.answering.record_call(usage);
+                    session.record_call(model, usage);
                 }
             }
             ChatOutcome::Answered | ChatOutcome::Stopped(_) | ChatOutcome::Paused { .. } => {
                 if let Some(usage) = &self.answering {
-                    session.record(usage);
+                    session.record(model, usage);
                 }
             }
         }
