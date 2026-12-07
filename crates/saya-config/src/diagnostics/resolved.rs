@@ -42,6 +42,8 @@ pub struct ResolvedDiagnostics {
     pub retry_delays_ms: Vec<u64>,
     pub context_byte_budget: usize,
     pub context_window_tokens: Option<u64>,
+    /// Declared `[ai] accepts_images`; absent defers to the model catalogue.
+    pub accepts_images: Option<bool>,
     /// Declared `[ai]` prices in US dollars per million tokens.
     pub price_input_per_mtok: Option<f64>,
     pub price_output_per_mtok: Option<f64>,
@@ -152,6 +154,7 @@ impl ResolvedConfig {
             retry_delays_ms: self.ai.retry_delays_ms.clone(),
             context_byte_budget: self.ai.context_byte_budget,
             context_window_tokens: self.ai.context_window_tokens,
+            accepts_images: self.ai.accepts_images,
             price_input_per_mtok: dollars(self.ai.prices.input_micros_per_mtok),
             price_output_per_mtok: dollars(self.ai.prices.output_micros_per_mtok),
             price_cached_input_per_mtok: dollars(self.ai.prices.cached_input_micros_per_mtok),
