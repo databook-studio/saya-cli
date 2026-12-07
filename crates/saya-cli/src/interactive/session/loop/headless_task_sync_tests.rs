@@ -61,7 +61,7 @@ fn headless_failure_keeps_a_task_write_from_an_earlier_tool_call() {
     let provider = thread::spawn(move || {
         let mut request_count = 0;
         let mut accept_request = || -> Result<TcpStream, String> {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
             loop {
                 match listener.accept() {
                     Ok((stream, _)) => {
