@@ -586,7 +586,9 @@ Subcommands:
   multi-statement or write SQL is refused (exit `4`). Credential-shaped
   content is refused (exit `2`), not redacted — the document keeps SQL
   semantics exactly. The saving profile is recorded locally as the review
-  binding.
+  binding. It prints a short confirmation (id, name, connection, the SQL on
+  one line, where documents live, the review note); `show` prints the whole
+  document.
 - `saya investigation list [--limit <N>] [--offset <N>]`
   — one line per saved investigation (id, revision, dialect, connection,
   name), at most 50 per page; unreadable documents appear as warnings, not

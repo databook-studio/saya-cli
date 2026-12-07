@@ -55,10 +55,30 @@ pub(super) fn save(
             format,
         );
     }
-    let json = definition.to_json_pretty()?;
-    result(
-        format!("{}\n{}\n{SAVED_NOTE}", definition.id.as_str(), json),
-        format,
+    result(confirmation(&definition, repo), format)
+}
+
+/// The longest SQL the confirmation shows, in characters; the document keeps
+/// the whole statement.
+const SQL_SHOWN: usize = 240;
+
+/// What a save prints: the id first, then the name, the connection, the SQL on
+/// one line, where documents live, the review note and how to see the whole
+/// document. One text for every adapter.
+fn confirmation(definition: &InvestigationDefinitionV1, repo: &InvestigationRepository) -> String {
+    let id = definition.id.as_str();
+    let flat = definition.sql.split_whitespace().collect::<Vec<_>>().join(" ");
+    let sql = match flat.chars().count() > SQL_SHOWN {
+        true => format!("{}…", flat.chars().take(SQL_SHOWN - 1).collect::<String>()),
+        false => flat,
+    };
+    format!(
+        "{id}\nname: {}\nconnection: {} ({})\nsql: {sql}\nstored in: {}\n{SAVED_NOTE}\n\
+         Show the whole document with `investigation show {id}`.",
+        definition.name,
+        definition.connection,
+        definition.dialect.as_str(),
+        repo.root().display(),
     )
 }
 

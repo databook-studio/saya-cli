@@ -127,7 +127,9 @@ fn mask_save_volatile(output: &str) -> String {
     };
     let mut masked = vec![mask_id_text(first.trim())];
     for line in lines {
-        masked.push(mask_field_line(line));
+        // The confirmation repeats the id in its `investigation show <id>` hint.
+        let line = line.replace(first.trim(), &masked[0]);
+        masked.push(mask_field_line(&line));
     }
     masked.join("\n")
 }
