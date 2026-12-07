@@ -211,11 +211,11 @@ mod cards_panel_tests;
 mod cards_place_tests;
 
 #[cfg(test)]
-#[path = "cards_diff_tests.rs"]
-mod cards_diff_tests;
-#[cfg(test)]
 #[path = "cards_diff_small_tests.rs"]
 mod cards_diff_small_tests;
+#[cfg(test)]
+#[path = "cards_diff_tests.rs"]
+mod cards_diff_tests;
 
 #[cfg(test)]
 #[path = "composer_steer_draft_tests.rs"]

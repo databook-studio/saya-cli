@@ -16,7 +16,10 @@ fn folded(question: &crate::chat::Question, room: usize) -> Vec<String> {
 #[test]
 fn a_one_line_change_shows_its_removal_and_its_addition_on_a_job_card() {
     let rows = folded(&job_change_question(), 40);
-    assert!(rows.iter().any(|row| row == "-    return c * 9 / 5"), "{rows:?}");
+    assert!(
+        rows.iter().any(|row| row == "-    return c * 9 / 5"),
+        "{rows:?}"
+    );
     assert!(
         rows.iter().any(|row| row == "+    return c * 9 / 5 + 32"),
         "{rows:?}"

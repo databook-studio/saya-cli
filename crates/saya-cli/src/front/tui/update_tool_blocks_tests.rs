@@ -72,7 +72,10 @@ fn text_before_and_after_a_tool_call_are_two_blocks() {
     update(&mut model, said("I fixed the formula."));
     assert_eq!(
         answers(&model),
-        vec!["I will fix c_to_f and rerun the tests.", "I fixed the formula."]
+        vec![
+            "I will fix c_to_f and rerun the tests.",
+            "I fixed the formula."
+        ]
     );
 }
 

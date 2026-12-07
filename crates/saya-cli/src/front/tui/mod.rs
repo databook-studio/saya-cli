@@ -163,14 +163,14 @@ mod a11y_samples;
 mod update_fixture;
 
 #[cfg(test)]
-#[path = "update_tool_blocks_tests.rs"]
-mod update_tool_blocks_tests;
-#[cfg(test)]
 #[path = "update_steer_blocks_tests.rs"]
 mod update_steer_blocks_tests;
 #[cfg(test)]
 #[path = "update_steer_tests.rs"]
 mod update_steer_tests;
+#[cfg(test)]
+#[path = "update_tool_blocks_tests.rs"]
+mod update_tool_blocks_tests;
 
 #[cfg(test)]
 #[path = "focus_fixture.rs"]
