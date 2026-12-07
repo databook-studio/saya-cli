@@ -68,6 +68,7 @@ pub(crate) mod run_front;
 mod run_front_meter;
 pub(crate) mod run_handoff;
 pub(crate) mod run_input;
+pub(crate) mod launch_database;
 pub(crate) mod run_launch;
 pub(crate) mod run_panic;
 pub(crate) mod run_screen;

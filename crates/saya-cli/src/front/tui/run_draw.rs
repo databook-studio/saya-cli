@@ -59,6 +59,9 @@ pub(crate) struct Facts {
     /// The workspace's own top-level names, for the welcome screen's
     /// suggestions. Every one exists; an empty list offers neutral examples.
     pub(crate) entries: Vec<String>,
+    /// What the launch knows of the database the session is connected to: its
+    /// dialect, and its table count when a cached schema states one.
+    pub(crate) database: Option<Database>,
 }
 
 impl Default for Facts {
@@ -77,6 +80,7 @@ impl Default for Facts {
             host_unsandboxed: false,
             sharing: false,
             entries: Vec::new(),
+            database: None,
         }
     }
 }
@@ -198,9 +202,12 @@ fn transcript(model: &Model, facts: &Facts, area: Rect) -> Vec<Line<'static>> {
 fn empty_facts(model: &Model, facts: &Facts) -> EmptyFacts {
     EmptyFacts {
         provider: facts.provider,
-        database: model.database_name().map(|name| Database {
-            name: name.to_owned(),
-            ..Database::default()
+        database: model.database_name().map(|name| match &facts.database {
+            Some(known) if known.name == name => known.clone(),
+            _ => Database {
+                name: name.to_owned(),
+                ..Database::default()
+            },
         }),
         workspace: facts.workspace.clone(),
         suggestions: super::view::empty_suggestions::from_entries(&facts.entries),

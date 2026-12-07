@@ -95,6 +95,13 @@ pub(super) fn run_surface(launch: SurfaceLaunch) -> Result<(), Box<dyn std::erro
         // The root this session's job records live under, when the launch stated
         // one of its own: a resume looks for a record's folder lease there.
         let state_root = parts.state_root.clone();
+        // What the header says of the database: the profile's dialect, and the
+        // table count when a schema is cached. Read once, before the first
+        // frame, from the store the launch already holds.
+        let mut facts = facts;
+        facts.database =
+            crate::front::tui::launch_database::database_facts(&live.current(), &ops.state_db)
+                .await;
         // The profile the launch configured and the run could not open: the
         // session opened anyway, with no database attached, and said so in the
         // transcript (`session_run`'s notice). The status line names what the

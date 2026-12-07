@@ -21,7 +21,9 @@ use crate::front::tui::theme::{Charset, Scheme};
 pub(crate) struct Database {
     pub(crate) name: String,
     pub(crate) dialect: String,
-    pub(crate) tables: usize,
+    /// `None` while the count is not known: the header then names the dialect
+    /// alone rather than a misleading `0 tables`.
+    pub(crate) tables: Option<usize>,
 }
 
 /// The facts an empty transcript is painted from.

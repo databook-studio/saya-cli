@@ -83,6 +83,9 @@ mod run_draw_seat_tests;
 #[path = "run_draw_tests.rs"]
 mod run_draw_tests;
 #[cfg(test)]
+#[path = "run_draw_header_tests.rs"]
+mod run_draw_header_tests;
+#[cfg(test)]
 #[path = "run_front_tests.rs"]
 mod run_front_tests;
 #[cfg(test)]
