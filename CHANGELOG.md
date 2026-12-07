@@ -20,6 +20,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
   guidance; an existing file is improved in place, not replaced. The write goes
   through the usual edit approvals, the prompt is sent only when you type
   `/init`, and a session with no workspace refuses in one line.
+- **The `@` list shows tables and files together.** Rows are labelled, ranked
+  with matches at the start of a path segment first, and cut to 200. The file
+  walk is bounded and says `more files; keep typing` when it stops early; the
+  listing is kept for the session and refreshed after a turn that changed files.
+  Private paths (`.env*`, keys, private dot-directories) are never listed.
 
 ### Fixed
 

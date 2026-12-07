@@ -249,18 +249,9 @@ impl CmdPort for SessionPort {
         self.front.answer(id, answer);
     }
 
-    /// The `@` list's paths: the run's workspace, walked off the loop's thread
-    /// by the file tools' own bounded search, and handed back as a message — a
-    /// walk never holds a frame, and a surface with no workspace offers nothing.
-    fn mentions(&self) {
-        let Some(workspace) = self.deps.universe.workspace() else {
-            return;
-        };
-        let msgs = self.front.msgs.clone();
-        std::thread::spawn(move || {
-            let paths = crate::chat::mentions::candidates(&workspace);
-            let _ = msgs.send(super::msg::Msg::Mentions(paths));
-        });
+    /// The `@` list's files and tables, gathered off the loop's thread.
+    fn mentions(&self, fragment: String) {
+        self.gather_mentions(fragment);
     }
 
     fn switch_mode(&self, mode: PermissionMode) {

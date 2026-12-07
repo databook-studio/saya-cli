@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use saya_store::{SchemaStore, SqliteStateStore};
 use saya_types::{DatabaseProfile, SchemaTree};
 
-use super::database_facts;
+use super::{MAX_TABLE_NAMES, database_facts, table_names};
 use crate::config::runtime::RuntimeConfig;
 
 fn scratch(name: &str) -> PathBuf {
@@ -86,4 +86,46 @@ async fn no_profile_means_no_database() {
             .await
             .is_none()
     );
+}
+
+/// The `@` list's tables are the cached schema's names, sorted, from no connection.
+#[tokio::test]
+async fn the_cached_tables_are_named_for_the_mention_list() {
+    let dir = tempfile::tempdir().expect("a fresh directory");
+    let root = dir.path().to_path_buf();
+    let store = SqliteStateStore::new(root.join("state-names.sqlite3"));
+    let runtime = runtime(&root, true);
+    assert!(table_names(&runtime, &store).await.is_empty(), "never read");
+    let identity =
+        crate::profile_identity::profile_identity("demo", &profile(), &runtime.cache_scope);
+    store
+        .upsert_schema(identity.as_str(), &tree(&["orders", "customers"]))
+        .await
+        .expect("the schema is cached");
+    assert_eq!(table_names(&runtime, &store).await, ["customers", "orders"]);
+    assert!(
+        table_names(&self::runtime(&root, false), &store)
+            .await
+            .is_empty()
+    );
+}
+
+/// A schema with more tables than the list holds is cut to the bound.
+#[tokio::test]
+async fn the_table_names_are_bounded() {
+    let dir = tempfile::tempdir().expect("a fresh directory");
+    let root = dir.path().to_path_buf();
+    let store = SqliteStateStore::new(root.join("state-names-bound.sqlite3"));
+    let runtime = runtime(&root, true);
+    let identity =
+        crate::profile_identity::profile_identity("demo", &profile(), &runtime.cache_scope);
+    let many: Vec<String> = (0..MAX_TABLE_NAMES + 20)
+        .map(|n| format!("t{n:04}"))
+        .collect();
+    let refs: Vec<&str> = many.iter().map(String::as_str).collect();
+    store
+        .upsert_schema(identity.as_str(), &tree(&refs))
+        .await
+        .expect("the schema is cached");
+    assert_eq!(table_names(&runtime, &store).await.len(), MAX_TABLE_NAMES);
 }

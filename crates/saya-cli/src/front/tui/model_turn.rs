@@ -7,6 +7,7 @@
 //! reads the press and the update carries the decision out.
 
 use super::model::Model;
+use crate::front::view::changed;
 
 impl Model {
     /// The message a running turn holds behind it, if any.
@@ -44,5 +45,13 @@ impl Model {
     /// Marks the running turn as ended.
     pub(crate) fn end_turn(&mut self) {
         self.busy = false;
+        // A turn that changed files outdates the `@` listing: the next open walks again.
+        if self
+            .turns()
+            .last()
+            .is_some_and(|turn| !changed(turn).is_empty())
+        {
+            self.outdate_mentions();
+        }
     }
 }

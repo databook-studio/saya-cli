@@ -100,7 +100,7 @@ impl Line {
 
     /// The message with the files its `@path` mentions name attached.
     fn mentioned(&self, message: String) -> String {
-        if crate::chat::mentions::mentioned(&message).is_empty()
+        if crate::chat::mention_attach::mentioned(&message).is_empty()
             || self.shape.workspace() == crate::chat::Workspace::None
         {
             return message;
@@ -111,7 +111,7 @@ impl Line {
         // The run's own contained workspace, opened the one way the file tools open
         // it, so the mention's read is the read tool's read.
         match saya_harness::workspace::Workspace::open(folder) {
-            Ok(workspace) => crate::chat::mentions::attach(&message, Some(&workspace)),
+            Ok(workspace) => crate::chat::mention_attach::attach(&message, Some(&workspace)),
             Err(_) => message,
         }
     }

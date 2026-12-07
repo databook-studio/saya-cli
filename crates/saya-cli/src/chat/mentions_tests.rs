@@ -1,32 +1,7 @@
-//! The reading of `@path` mentions: what a message names, what the composer is
-//! offering while a mention is typed, and how the list narrows.
+//! The reading of `@path` mentions: what the composer is offering while a
+//! mention is typed, and how a pick is written.
 
-use super::{MAX_MENTIONS, accepted, filtered, mentioned, query};
-
-/// A mention is a `@` that starts a word: an address inside a word is not a
-/// path, and the same path named twice is carried once.
-#[test]
-fn a_mention_starts_a_word_and_is_carried_once() {
-    let message = "compare @src/a.rs with @src/b.rs, not mail@saya.dev, and @src/a.rs again";
-    assert_eq!(mentioned(message), vec!["src/a.rs", "src/b.rs"]);
-    assert!(mentioned("no mentions here").is_empty());
-    assert!(mentioned("a bare @ names nothing").is_empty());
-}
-
-/// One message carries a bounded number of files, whatever it names.
-#[test]
-fn the_mentions_a_message_carries_are_bounded() {
-    let message: String = (0..MAX_MENTIONS + 4)
-        .map(|index| format!("@src/f{index}.rs "))
-        .collect();
-    let named = mentioned(&message);
-    assert_eq!(
-        named.len(),
-        MAX_MENTIONS,
-        "the mention bound is the one this module states"
-    );
-    assert_eq!(named[0], "src/f0.rs", "the first ones are the ones kept");
-}
+use super::{accepted, pattern_for, query};
 
 /// The list is open exactly while the composer's end is a mention being typed.
 #[test]
@@ -55,25 +30,10 @@ fn accepting_a_row_replaces_the_typed_token() {
     );
 }
 
-/// The list is the workspace's paths, fuzzy-matched on the path and bounded.
+/// A walk narrowed to what was typed names a path prefix or part of a file name.
 #[test]
-fn the_list_filters_on_the_path_fuzzily() {
-    let paths: Vec<String> = ["src/main.rs", "src/lib.rs", "docs/readme.md", "src/mail.rs"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
-    assert_eq!(
-        filtered(&paths, "main", 8),
-        vec!["src/main.rs"],
-        "a query keeps only the paths it matches"
-    );
-    let any = filtered(&paths, "", 2);
-    assert_eq!(any.len(), 2, "the list is cut to its own row bound");
-    assert_eq!(
-        filtered(&paths, "zzz", 8),
-        Vec::<String>::new(),
-        "a query that matches nothing offers nothing"
-    );
-    let matched = filtered(&paths, "lib", 8);
-    assert_eq!(matched, vec!["src/lib.rs"]);
+fn a_narrowed_walk_names_the_fragment() {
+    assert_eq!(pattern_for(""), "**/*");
+    assert_eq!(pattern_for("main"), "**/*main*");
+    assert_eq!(pattern_for("src/ma"), "**/src/ma*");
 }

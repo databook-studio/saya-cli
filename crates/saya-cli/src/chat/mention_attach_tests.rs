@@ -1,13 +1,12 @@
 //! What a message carries: the files its mentions name, bounded per file and in
-//! total, refused where the file tools refuse them — and the listing the popup
-//! offers, which is the file tools' own.
+//! total, refused where the file tools refuse them.
 
 use std::fs;
 use std::path::PathBuf;
 
 use saya_harness::workspace::Workspace;
 
-use super::{HEADER, MAX_FILE_BYTES, MAX_TOTAL_BYTES, attach, candidates, private_sentence};
+use super::{HEADER, MAX_FILE_BYTES, MAX_TOTAL_BYTES, attach, private_sentence};
 
 /// A workspace under the system temp directory, removed when it drops.
 struct Fixture {
@@ -138,28 +137,4 @@ fn a_private_path_is_refused_with_the_read_tools_sentence() {
         }
         .to_string()
     );
-}
-
-/// The list the popup offers is the file tools' listing: an ignored path and a
-/// private path are never offered.
-#[test]
-fn the_listing_offers_no_ignored_or_private_path() {
-    let fixture = Fixture::new("listing");
-    fixture.write(".gitignore", b"target/\n");
-    fixture.write("src/main.rs", b"fn main() {}\n");
-    fixture.write("target/generated.rs", b"fn generated() {}\n");
-    fixture.write(".env", b"TOKEN=placeholder\n");
-    fixture.write("id_rsa", b"placeholder key material\n");
-    let offered = candidates(&fixture.ws);
-    assert!(offered.contains(&"src/main.rs".to_owned()), "{offered:?}");
-    assert!(
-        offered.contains(&".gitignore".to_owned()),
-        "an ordinary file is offered: {offered:?}"
-    );
-    for path in ["target/generated.rs", ".env", "id_rsa"] {
-        assert!(
-            !offered.contains(&path.to_owned()),
-            "{path} is never offered: {offered:?}"
-        );
-    }
 }

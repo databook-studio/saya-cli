@@ -55,7 +55,7 @@ pub(crate) enum Msg {
     /// The paths the run's workspace offers, as the walk behind the `@` list
     /// returned them (`Cmd::Mentions`). They arrive on the queue like every
     /// other answer the surface waits for, so a slow walk never holds a frame.
-    Mentions(Vec<String>),
+    Mentions(super::model_mention::MentionAnswer),
     /// One background worker's answer. The panes that ask a worker — the
     /// result table, an export, a chart, a compaction, the clipboard — land in
     /// their own units; what this queue needs from the start is that a
@@ -165,10 +165,10 @@ pub(crate) enum Cmd {
     /// Open the saved session this id names: the operation `/resume <id>` and
     /// the picker's `↵` both state, performed on the live session.
     ResumeSession(String),
-    /// Gather the paths the `@` list offers: the run's workspace, walked the
-    /// way the file tools walk it, off the loop's thread. The answer comes back
-    /// as [`Msg::Mentions`].
-    Mentions,
+    /// Gather the files the `@` list offers, narrowed to this fragment (empty:
+    /// all): the run's workspace, walked the way the file tools walk it, off the
+    /// loop's thread. The answer comes back as [`Msg::Mentions`].
+    Mentions(String),
     /// Ring the terminal's bell once: a call took the card, and the operator
     /// may be looking elsewhere.
     Bell,
