@@ -160,7 +160,7 @@ pub enum CodingCommand {
         #[arg(long = "in-place")]
         in_place: bool,
         /// Create a managed checkout instead of editing this folder in place.
-        #[arg(long, conflicts_with = "in_place")]
+        #[arg(long, alias = "worktree", conflicts_with = "in_place")]
         managed: bool,
     },
     /// Send bounded steering to one child in this session's active job.
@@ -237,11 +237,11 @@ pub enum CodingCommand {
         #[arg(long = "in-place")]
         in_place: bool,
         /// Run the job in a managed checkout of the repository — the opt-in
-        /// isolation. `--checkout` is the same mode under the name it ships
-        /// with; with neither flag the configured default decides. A folder Git
+        /// isolation. `--checkout` and `--worktree` are the same mode under
+        /// other names; with neither flag the configured default decides. A folder Git
         /// does not root is refused rather than served in place. A follow-up
         /// follows the job's own recorded mode instead.
-        #[arg(long, alias = "checkout", conflicts_with = "in_place")]
+        #[arg(long, aliases = ["checkout", "worktree"], conflicts_with = "in_place")]
         managed: bool,
     },
     /// List durable jobs for the selected repository. A job a chat session

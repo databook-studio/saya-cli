@@ -40,7 +40,7 @@ pub struct StartCommand {
     #[arg(long = "in-place")]
     pub in_place: bool,
     /// Create a managed checkout instead of editing this folder in place.
-    #[arg(long, conflicts_with = "in_place")]
+    #[arg(long, visible_aliases = ["checkout", "worktree"], conflicts_with = "in_place")]
     pub managed: bool,
     /// Accepted for compatibility; the TUI owns the palette.
     #[arg(long, value_enum, hide = true, global = true)]
@@ -111,7 +111,7 @@ pub struct FollowUpCommand {
     #[arg(long = "in-place")]
     pub in_place: bool,
     /// Accepted and ignored: a follow-up follows the job's recorded mode.
-    #[arg(long, conflicts_with = "in_place")]
+    #[arg(long, alias = "worktree", conflicts_with = "in_place")]
     pub managed: bool,
 }
 
@@ -141,3 +141,6 @@ impl FollowUpCommand {
 #[cfg(test)]
 #[path = "agent_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "worktree_flag_tests.rs"]
+mod worktree_flag_tests;

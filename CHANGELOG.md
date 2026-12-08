@@ -3,6 +3,15 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **`--worktree` starts a job in its own checkout.** It is a shorter spelling of
+  `--managed` (and `--checkout`) on `saya start`, `saya job start`, `saya
+  follow-up` and the session's `/start`. It cannot be combined with
+  `--in-place`.
+
 ## 0.5.5 — 2026-12-08
 
 Point at files and tables with `@`, drop an image into a message, run a command
