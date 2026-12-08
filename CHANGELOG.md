@@ -11,6 +11,17 @@ All notable changes to SAYA CLI are recorded here. This project follows
   `--managed` (and `--checkout`) on `saya start`, `saya job start`, `saya
   follow-up` and the session's `/start`. It cannot be combined with
   `--in-place`.
+- The `/model` picker shows a model's context window from the provider's own
+  listing when the listing states one (for example OpenRouter's
+  `context_length`), instead of "window unknown". Built-in catalogue values
+  still take precedence, and unusual values in a listing are ignored.
+
+### Fixed
+
+- `saya config doctor` now warns when `SAYA_API_KEY` is set alongside the key
+  variable your provider names (for example `OPENROUTER_API_KEY`). It says
+  `SAYA_API_KEY` is in use instead and that `unset SAYA_API_KEY` stops it. Only
+  variable names are shown, never values. Which key wins has not changed.
 
 ## 0.5.5 — 2026-12-08
 

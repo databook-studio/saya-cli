@@ -12,6 +12,7 @@ mod hooks;
 mod input;
 mod instructions;
 mod jobs;
+mod key_shadow;
 mod key_store;
 mod layers;
 mod limits;
@@ -54,6 +55,7 @@ pub use instructions::{
     PROJECT_INSTRUCTIONS_FILE, ResolvedInstructions, personal_instructions_path,
 };
 pub use jobs::{ResolvedFetchJobs, ResolvedHostCommands, ResolvedJobs, ResolvedSessionDeny};
+pub use key_shadow::shadowed_preset_key;
 pub use key_store::{
     BackendKeyStore, KEY_NAME_MAX, KEYRING_SERVICE, KeyStore, KeyStoreError, MemoryKeyStore,
     os_key_store, validate_key_name, validate_new_key_name,

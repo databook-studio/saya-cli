@@ -76,6 +76,9 @@ and `gemini` are protocol names first: they resolve exactly as they always did,
 with no key or model filled in. An unknown name is refused with this list of
 accepted names. `saya config doctor` shows both the provider name and its
 protocol, and `saya setup` offers every provider in its provider question.
+A `SAYA_API_KEY` in the environment outranks the provider's key variable;
+`saya config doctor` warns when both are set, and `unset SAYA_API_KEY` lets the
+provider's variable apply.
 
 ### Local models
 
