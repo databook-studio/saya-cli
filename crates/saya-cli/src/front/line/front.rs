@@ -26,6 +26,7 @@ use async_trait::async_trait;
 use saya_agent::{AgentEventSink, CancellationToken};
 
 use super::ask;
+use super::notice_gate::LineGate;
 use super::signals::Signals;
 use super::turn::{StreamSink, TurnRecord, TurnStream};
 use crate::agent::question_scope::QuestionScope;
@@ -86,6 +87,9 @@ pub(crate) struct LineFront {
     /// The turn now running, read for the session as it is rendered: its usage
     /// and the words it says.
     stream: Arc<TurnStream>,
+    /// The stream's line, so a notice never lands inside an answer being
+    /// written.
+    gate: Arc<LineGate>,
     shared: Mutex<Shared>,
     /// The run's work, once composed: read to say what still runs when a turn
     /// is stopped.
@@ -102,6 +106,7 @@ impl LineFront {
             tally,
             signals: Signals::new(None),
             stream: Arc::new(TurnStream::default()),
+            gate: Arc::default(),
             shared: Mutex::new(Shared {
                 turn: CancellationToken::new(),
                 ended: None,
@@ -250,9 +255,11 @@ impl ChatFront for LineFront {
         }
         // A sink per turn: the terminal renderer's bracket state is one turn's.
         let terminal: Arc<dyn AgentEventSink> = match &self.surface {
-            Surface::Terminal(format) => {
-                Arc::new(TerminalSink::new(*format).with_tally(Arc::clone(&self.tally)))
-            }
+            Surface::Terminal(format) => Arc::new(
+                TerminalSink::new(*format)
+                    .with_tally(Arc::clone(&self.tally))
+                    .with_gate(Arc::clone(&self.gate)),
+            ),
             Surface::Given(sink) => Arc::clone(sink),
         };
         // The same stream, read for the session before it is rendered: the
@@ -313,6 +320,7 @@ impl ChatFront for LineFront {
     fn emit(&self, event: ChatEvent) {
         match event {
             ChatEvent::TurnEnded(outcome) => {
+                self.gate.finish();
                 self.say(&outcome);
                 self.lock().ended = Some(outcome);
             }
@@ -322,8 +330,7 @@ impl ChatFront for LineFront {
             ChatEvent::Notice { message } => {
                 let format = self.wording.unwrap_or(RenderFormat::Text);
                 let rendered = render_event(&TerminalEvent::Error { message }, format);
-                print!("{}", rendered.stdout);
-                eprint!("{}", rendered.stderr);
+                self.gate.notice(rendered);
             }
             // The rest is the sink's or the operator's: a question is put
             // through `ask`, a capture is the front's preview, a ready event
