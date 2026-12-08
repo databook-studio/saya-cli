@@ -1,6 +1,6 @@
 //! The Linux confinement builder: Landlock filesystem rules plus an
 //! unprivileged user+network namespace, written to the profile document
-//! (`docs/sandbox-profile-linux.md.draft`), over the raw syscall layer in
+//! (`docs/design/sandbox-profile-linux.md.draft`), over the raw syscall layer in
 //! `linux_sys` — no `landlock` dependency (see the dependency note below).
 //!
 //! **UNVERIFIED ON ANY LINUX HOST.** No Linux host has measured this code;

@@ -80,6 +80,9 @@ pub(crate) enum DirectOutcome {
     Notice(String),
     /// What ended a direct command in failure (`02` §3.7).
     Error(String),
+    /// A command the operator typed with `!`: the step a model `shell` call
+    /// would draw, for the command and what it printed.
+    Shell(crate::chat::bang::Ran),
 }
 
 /// What one submitted line comes to.
@@ -148,6 +151,7 @@ pub(crate) fn read(model: &Model, line: &str) -> Read {
 /// Files what a direct command handed back at its place in the newest turn.
 pub(crate) fn land(model: &mut Model, outcome: DirectOutcome) {
     let entry = match outcome {
+        DirectOutcome::Shell(ran) => Entry::Activity(super::direct_shell::block(&ran)),
         DirectOutcome::Result(preview) => Entry::ResultPreview(preview),
         DirectOutcome::Notice(message) => Entry::Notice(Notice { message }),
         DirectOutcome::Error(message) => Entry::Error(Error {

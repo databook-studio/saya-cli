@@ -18,7 +18,7 @@ pub(super) fn demo() -> Database {
     Database {
         name: "demo".to_owned(),
         dialect: "sqlite".to_owned(),
-        tables: 12,
+        tables: Some(12),
     }
 }
 

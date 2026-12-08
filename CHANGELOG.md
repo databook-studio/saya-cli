@@ -3,6 +3,119 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.5 — 2026-12-08
+
+Point at files and tables with `@`, drop an image into a message, run a command
+yourself with `!`, steer a running turn with `Ctrl+T`, and let `/init` and
+`/review` draft your project instructions and review your changes. Diffs read at
+a glance, with new themes for any terminal.
+
+### Changed
+
+- **A new README and a reorganised guide.** The README leads with what Saya does
+  every day, with short recordings of each part. The docs are split into getting
+  started, using Saya, capabilities and reference pages; the old page paths point
+  to their new homes.
+- **Diffs read at a glance, and the chrome is quieter.** Added and removed
+  lines now paint a tinted ground behind the whole line (the `+`/`−` sign keeps
+  its green or red), in the changes pane, the approval panel and the transcript's
+  edit blocks. The status line, borders and captions use neutral greys instead of
+  tinted ones (the violet accent stays on focus and titles), and the dark
+  palette's green, red, amber and blue are brighter so they read clearly on dark
+  grounds. Light colours keep at least 4.5:1 contrast on white, and every
+  foreground is checked against its ground in every theme.
+
+### Added
+
+- **More themes, and `auto` finds your terminal's background.** `[ui] theme` and
+  `--theme` accept `ansi` (only your terminal's own 16 colours, so its theme
+  decides the hues), `dark-colorblind` and `light-colorblind` (blue and orange
+  instead of green and red). `auto` now asks the terminal for its background
+  colour (waiting at most 100 ms, never in headless or piped runs and never
+  under `NO_COLOR`), then reads `COLORFGBG`, then falls back to dark.
+
+- **Ctrl+T steers a running turn.** While a turn works, `Ctrl+T` sends the text
+  you composed into it: the model reads it before its next request (after the
+  current tool results), and the transcript marks it `↳ steered` between the answer before it and the
+  answer after it (the saved session keeps it too). Enter still
+  queues a line for the turn after. At most four steers wait, a text that ends
+  up undelivered because the turn finished first is sent as the next turn once,
+  ahead of any queued line, and `Esc` still stops the turn. The line REPL does
+  not steer live.
+- **Put an image in a message.** Name a `png`, `jpg`, `gif` or `webp` file in a
+  message — `@path`, or a path your terminal inserts when you drop or paste a
+  file — and the image is sent with that message, shown as `image attached:
+  name (W×H, size)`. It uses the `read` tool's bounds (3 MiB each, at most 4,
+  private paths refused, relative paths kept inside the workspace). All four
+  provider interfaces carry it; a message with no image sends exactly the
+  request it did before. The model catalogue now records which models take
+  images where the vendor says so, and `[ai] accepts_images = true|false` states
+  it for a gateway or local model; a model known not to take images refuses the
+  message in one line before anything is sent.
+- **`!command` runs a command yourself.** A line that starts with `!` — `!git
+  status`, `!cargo test` — runs in the session's folder through the same `shell`
+  and policy the model uses (deny rules still refuse it; under `ask` typing it is
+  the approval; `plan` refuses), shows its exit code and bounded, redacted output
+  as a command block in the transcript, and rides your next message to the model
+  as a note. No model turn starts by itself. `!` alone hints, `\!` sends a
+  literal message, and `saya -p` does not read `!`.
+- **`/init` drafts your project's `AGENTS.md`.** The model looks at the folder's
+  layout, manifests and conventions with its normal read tools and writes a
+  concise `AGENTS.md` at the workspace root. Words after `/init` are added as
+  guidance; an existing file is improved in place, not replaced. The write goes
+  through the usual edit approvals, the prompt is sent only when you type
+  `/init`, and a session with no workspace refuses in one line.
+- **The `@` list shows tables and files together.** Rows are labelled, ranked
+  with matches at the start of a path segment first, and cut to 200. The file
+  walk is bounded and says `more files; keep typing` when it stops early; the
+  listing is kept for the session and refreshed after a turn that changed files.
+  Private paths (`.env*`, keys, private dot-directories) are never listed.
+- **`saya sessions export <id>` and `/sessions export` write a session as
+  Markdown.** The file has a header (session id, folder as `~/…`, times,
+  provider (the preset when one is set) and model, connection names), each turn with its tool steps as
+  one-line summaries, and a count of direct commands not replayed. Every string
+  is redacted, no database rows or connection strings are included, and it is
+  capped at 500 turns and 2 MiB with a footer when cut. It is written privately
+  to `./saya-session-<id>.md` (or `--output`) and never over an existing file
+  without `--overwrite`.
+- **`/review` reviews your working changes, read-only.** The model runs `git
+  diff`, `git diff --staged` and lists untracked files with its normal tools, then
+  reports findings ranked by severity with `file:line`, covering correctness,
+  security, tests and your repository's own conventions. Words after `/review`
+  are added as guidance. The turn runs read-only like `plan` mode and your mode
+  is back as it was when it ends, however it ends. The prompt is sent only when
+  you type `/review`, and a session outside a git workspace refuses in one line.
+
+### Fixed
+
+- **Text on either side of a tool call stays apart, and a small change keeps both
+  its lines on the approval card.** The words before and after a call were glued
+  into one run; they are now two answer blocks and, in the saved record and the
+  export, two paragraphs. A job's card for a one-line change no longer cuts the
+  added line: the context around it goes first.
+- **The session header names the database's dialect.** It read `demo (, 0 tables)`
+  for a profile the session had not read yet; it now shows `demo (sqlite)`, and
+  adds the table count once a cached schema states one.
+- **A multi-line query keeps its spaces in the step line.** Line breaks in SQL or
+  a command become one space instead of running the words together.
+- **`/investigation save` confirms instead of dumping the document.** It prints
+  the id, name, connection, the SQL on one line, where documents live and the
+  review note; `investigation show` still prints the whole document.
+- **`/model` filtering reaches every model a provider lists.** The picker holds up
+  to 2000 models, searches all of them, and shows at most 200 at a time.
+- **A resumed session is no longer empty.** The full-screen terminal now keeps
+  the model's settled turns in the saved session, so `/sessions`, `--continue`
+  and `--resume` show and count the conversation. Direct commands (`/sql`,
+  `/export`, `/chart`, `/investigation`) are kept as a count only, never their
+  results: the session list shows "3 commands" instead of "0 turns", and a
+  resume says how many it cannot replay.
+- **A job's file-change approval shows the diff.** The "Allow this file change?"
+  card for a job started with `/start` now carries the same bounded unified diff
+  a session's own file change card shows.
+- **`/diff` works without `/recovery on`.** When nothing is recorded, `/diff`
+  opens the last turn's changes (the `Ctrl+D` pane) instead of asking for
+  recovery, and the whole-session form says exactly what it needs.
+
 ## 0.5.4 — 2026-12-06
 
 Name a provider instead of looking up its URL, pick a model from a list, see

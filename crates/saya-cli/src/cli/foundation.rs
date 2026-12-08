@@ -28,6 +28,22 @@ pub enum SessionsCommand {
         #[arg(value_name = "SESSION_ID")]
         id: String,
     },
+    /// Write one saved session as a redacted Markdown transcript: its turns,
+    /// one-line tool steps and direct-command count, never a database row or
+    /// a connection string. Refuses to replace an existing file unless
+    /// `--overwrite` is given.
+    Export {
+        /// The id of the saved session to export.
+        #[arg(value_name = "SESSION_ID")]
+        id: String,
+        /// Where to write the Markdown file (default:
+        /// `./saya-session-<id>.md`).
+        #[arg(long, value_name = "PATH")]
+        output: Option<std::path::PathBuf>,
+        /// Replace the file if it already exists.
+        #[arg(long)]
+        overwrite: bool,
+    },
 }
 
 /// Project-preference subcommands: one explicit, bounded CRUD family over

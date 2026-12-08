@@ -158,6 +158,24 @@ pub(super) fn build_body(
                     "content": content
                 }));
             }
+        } else if super::images::rides_user_turn(&msg.role, &msg.images) {
+            // A user turn's images are content blocks ahead of its text.
+            let mut blocks: Vec<Value> = msg
+                .images
+                .iter()
+                .map(|image| {
+                    json!({
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": image.media_type,
+                            "data": image.data_base64
+                        }
+                    })
+                })
+                .collect();
+            blocks.push(json!({"type": "text", "text": msg.content}));
+            messages.push(json!({"role": "user", "content": blocks}));
         } else {
             messages.push(json!({
                 "role": msg.role,

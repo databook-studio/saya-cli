@@ -9,6 +9,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::model::Model;
+use super::model_mention::MentionAnswer;
 use super::msg::{Cmd, Msg};
 use super::update::update;
 use super::view::cards_fixture::shell_question;
@@ -39,11 +40,25 @@ fn paths() -> Vec<String> {
         .collect()
 }
 
+/// The texts of the rows the open list offers.
+fn texts(model: &Model) -> Vec<String> {
+    model
+        .mention_rows()
+        .into_iter()
+        .map(|row| row.text)
+        .collect()
+}
+
 /// A model with the list open on the paths a fixture walk returned.
 fn offering() -> Model {
     let mut model = Model::default();
     let _ = type_text(&mut model, "@");
-    assert!(update(&mut model, Msg::Mentions(paths())).is_empty());
+    let answer = MentionAnswer {
+        paths: paths(),
+        tables: Some(Vec::new()),
+        ..MentionAnswer::default()
+    };
+    assert!(update(&mut model, Msg::Mentions(answer)).is_empty());
     model
 }
 
@@ -54,7 +69,7 @@ fn typing_at_opens_the_list_and_asks_the_walk() {
     let cmds = type_text(&mut model, "@");
     assert_eq!(
         cmds,
-        vec![Cmd::Mentions],
+        vec![Cmd::Mentions(String::new())],
         "the paths are gathered off the loop's thread"
     );
     assert!(model.mention().is_some(), "the list is open");
@@ -63,12 +78,12 @@ fn typing_at_opens_the_list_and_asks_the_walk() {
     assert!(model.mention().is_some(), "the list stays open");
 }
 
-/// What is typed after the `@` narrows the list, fuzzily, on the path.
+/// What is typed after the `@` narrows the list, on the path.
 #[test]
 fn the_list_narrows_with_the_path_being_typed() {
     let mut model = offering();
     let _ = type_text(&mut model, "main");
-    assert_eq!(model.mention_rows(), vec!["src/main.rs"]);
+    assert_eq!(texts(&model), vec!["src/main.rs"]);
     let _ = type_text(&mut model, "zzz");
     assert!(
         model.mention_rows().is_empty(),
@@ -104,7 +119,7 @@ fn the_arrows_walk_the_list_and_choose_the_row() {
     let _ = update(&mut model, key(KeyCode::Up));
     assert_eq!(model.mention().map(|list| list.selected), Some(0));
     let _ = update(&mut model, key(KeyCode::Tab));
-    assert_eq!(model.composer(), format!("@{} ", rows[0]));
+    assert_eq!(model.composer(), format!("@{} ", rows[0].text));
 }
 
 /// Esc closes the list and keeps the draft exactly as it was typed.

@@ -53,6 +53,10 @@ pub struct AiFile {
     /// how a model the built-in table does not know — a private gateway serving
     /// a name of its own — gets a window at all. `None` defers to the table.
     pub context_window_tokens: Option<u64>,
+    /// Whether the model accepts images in a user message, as the user declares
+    /// it: how a gateway or local model the bundled table does not know (or
+    /// knows differently) is stated. `None` defers to the table.
+    pub accepts_images: Option<bool>,
     /// Your own price per million input tokens, in US dollars. Wins over the
     /// bundled list price, so a gateway user can state what they are charged.
     pub price_input_per_mtok: Option<f64>,

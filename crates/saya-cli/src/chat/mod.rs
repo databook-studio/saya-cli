@@ -7,13 +7,20 @@
 //! Presentation-free: a front decides how any of it looks, so nothing here
 //! names a terminal library, a widget, or the renderer.
 
+pub(crate) mod bang;
+pub(crate) mod bang_note;
 mod compact;
 mod compose;
 mod compose_plugins;
 mod event;
 mod front;
 mod headless;
+pub(crate) mod image_attach;
+mod image_dims;
+mod image_paths;
 mod link;
+pub(crate) mod mention_attach;
+pub(crate) mod mention_rank;
 pub(crate) mod mentions;
 mod operator;
 mod ops;
@@ -31,6 +38,7 @@ pub(crate) mod ops_usage;
 pub(crate) mod pick;
 mod port;
 mod queue;
+pub(crate) mod review_posture;
 mod rollover;
 mod session;
 mod session_facts;
@@ -55,8 +63,6 @@ pub(crate) use front::ChatFront;
 pub(crate) use headless::run_task as run_headless_task;
 #[allow(unused_imports)]
 pub(crate) use link::{Resume, RunFacts, after_prepare, decide};
-#[allow(unused_imports)]
-pub(crate) use mentions::{attach as attach_mentions, candidates as mention_candidates};
 #[allow(unused_imports)]
 pub(crate) use operator::SessionOperator;
 #[allow(unused_imports)]

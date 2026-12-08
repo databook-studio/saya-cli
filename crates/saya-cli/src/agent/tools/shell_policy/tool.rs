@@ -171,12 +171,26 @@ impl ShellTool {
     /// [`ToolExecutor::execute`] this type also implements, which carries the
     /// tool name this dispatches on.
     pub(crate) async fn run_call(&self, arguments: &Value) -> Result<Value, ToolError> {
+        self.run_in(arguments, self.policy.lane(arguments)).await
+    }
+
+    /// Runs one command the user typed, in the lane the policy names for a
+    /// command whose consent is the typing ([`ShellPolicy::user_lane`]): the
+    /// same run as a model call, never the operator's question.
+    pub(crate) async fn user_call(&self, command: &str) -> Result<Value, ToolError> {
+        let arguments = json!({ "command": command });
+        self.run_in(&arguments, self.policy.user_lane(&arguments))
+            .await
+    }
+
+    /// The one run, in the lane a caller decided.
+    async fn run_in(&self, arguments: &Value, lane: Lane) -> Result<Value, ToolError> {
         validate(arguments, self.background)?;
         let command = arguments
             .get("command")
             .and_then(Value::as_str)
             .ok_or(ToolError::UnsupportedProperty)?;
-        let (sandboxed, lane_notice) = match self.policy.lane(arguments) {
+        let (sandboxed, lane_notice) = match lane {
             Lane::Sandbox(notice) => (true, notice),
             Lane::Host(_) => (false, None),
             // `approve` refuses this call before `execute` is reached; one

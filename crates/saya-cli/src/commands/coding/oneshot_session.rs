@@ -63,6 +63,7 @@ impl HeadlessSession {
         let ai = &runtime.resolved.ai;
         let mut state = SessionState::new(id, None, ai.model.clone());
         state.provider = ai.provider.as_str().into();
+        state.provider_preset = ai.preset.map(str::to_owned);
         state.allow_data_sharing = ai.allow_data_sharing;
         state.approval_mode = recorded_mode(mode).to_owned();
         state.bind_runtime_endpoint(ai.base_url.as_deref());

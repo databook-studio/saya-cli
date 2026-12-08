@@ -58,6 +58,7 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
     let mut trusted_echo: Option<String> = None;
     if fresh {
         state.provider = runtime.resolved.ai.provider.as_str().into();
+        state.provider_preset = runtime.resolved.ai.preset.map(str::to_owned);
         state.model = runtime.resolved.ai.model.clone();
         state.allow_data_sharing = runtime.resolved.ai.allow_data_sharing;
         state.approval_mode = config::runtime::approval_name(&cli.options)?;

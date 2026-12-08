@@ -219,6 +219,16 @@ pub(super) async fn handle(
         ) {
             super::check_cancelled(&state.cancellation)?;
         }
+        // A steer that arrived while the model was answering has no later
+        // request to join unless the turn goes on: the answer stays in the
+        // conversation and the loop reads the mailbox before its next request.
+        if state
+            .mailbox
+            .as_ref()
+            .is_some_and(super::steering::AgentMailbox::has_pending)
+        {
+            return Ok(None);
+        }
         emit(&mut state.events, state.sink, AgentEvent::Complete).await;
         return Ok(Some(super::AgentOutput {
             answer: assistant.content,

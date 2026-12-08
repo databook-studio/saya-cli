@@ -203,6 +203,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         app_attribution: file.ai.app_attribution.unwrap_or(true),
         context_byte_budget,
         context_window_tokens: file.ai.context_window_tokens,
+        accepts_images: file.ai.accepts_images,
         prices,
         show_thinking: file.ai.show_thinking.unwrap_or(false),
         compaction: file.ai.compaction.unwrap_or_default(),

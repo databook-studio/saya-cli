@@ -1,0 +1,20 @@
+# clip-sessions.gif: resume a saved session, save a query as an investigation
+# and export its result.
+source [file join [file dirname [info script]] lib.exp]
+
+set ::env(MEDIA_PROJECT) [file join [file dirname $::env(MEDIA_PROJECT)] analytics]
+fast_begin
+seed_session "In the demo database, how many customers are in each region?" {*}[db_args]
+fast_end
+launch_saya {*}[db_args]
+pace 1000
+slash sessions
+pace 1800
+send "\r"
+pace 1200
+slash sql "SELECT region, count(*) AS customers FROM customers GROUP BY region" 0
+pace 900
+slash investigation "save customers-by-region" 0
+pace 1800
+slash export "--snapshot regions.csv" 0
+pace 2200

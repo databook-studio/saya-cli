@@ -46,22 +46,34 @@ pub(crate) fn decide_public(
 pub(crate) enum Theme {
     Dark,
     Light,
+    Ansi,
+    DarkColorblind,
+    LightColorblind,
 }
 
 impl Theme {
     const DARK_TAG: u8 = 0;
     const LIGHT_TAG: u8 = 1;
+    const ANSI_TAG: u8 = 2;
+    const DARK_COLORBLIND_TAG: u8 = 3;
+    const LIGHT_COLORBLIND_TAG: u8 = 4;
 
     fn to_tag(self) -> u8 {
         match self {
             Self::Dark => Self::DARK_TAG,
             Self::Light => Self::LIGHT_TAG,
+            Self::Ansi => Self::ANSI_TAG,
+            Self::DarkColorblind => Self::DARK_COLORBLIND_TAG,
+            Self::LightColorblind => Self::LIGHT_COLORBLIND_TAG,
         }
     }
 
     fn from_tag(tag: u8) -> Self {
         match tag {
             Self::LIGHT_TAG => Self::Light,
+            Self::ANSI_TAG => Self::Ansi,
+            Self::DARK_COLORBLIND_TAG => Self::DarkColorblind,
+            Self::LIGHT_COLORBLIND_TAG => Self::LightColorblind,
             _ => Self::Dark,
         }
     }
@@ -79,12 +91,15 @@ pub(crate) fn set_theme(theme: Theme) {
 /// `fg;bg` with ANSI colour indices, and a background of 7–15 is a light
 /// terminal, so that selects the light palette. A background of 0–6, an
 /// unparseable value, or `COLORFGBG` absent all fall back to dark — the common
-/// case — rather than silently guessing a user into the wrong theme. `Dark` and
-/// `Light` force a palette and ignore the environment.
+/// case — rather than silently guessing a user into the wrong theme. Every other
+/// choice forces its palette and ignores the environment.
 pub(super) fn resolve_theme(choice: ThemeChoice, colorfgbg: Option<&str>) -> Theme {
     match choice {
         ThemeChoice::Dark => Theme::Dark,
         ThemeChoice::Light => Theme::Light,
+        ThemeChoice::Ansi => Theme::Ansi,
+        ThemeChoice::DarkColorblind => Theme::DarkColorblind,
+        ThemeChoice::LightColorblind => Theme::LightColorblind,
         ThemeChoice::Auto => match colorfgbg.and_then(colorfgbg_background) {
             Some(bg) if bg >= 7 => Theme::Light,
             _ => Theme::Dark,
@@ -115,23 +130,32 @@ fn c(color: Color) -> Color {
     }
 }
 
-/// Selects the dark or light variant of an entry and routes it through the
-/// colour switch, so a call site never learns which palette is in force.
-fn pick(dark: Color, light: Color) -> Color {
-    c(match active_theme() {
-        Theme::Dark => dark,
-        Theme::Light => light,
-    })
-}
-
 /// saya's signature accent (iris violet): brand, assistant, emphasis.
 pub(in crate::interactive::tui) fn accent() -> Color {
-    pick(hue::ACCENT_DARK, hue::ACCENT_LIGHT)
+    c(accent_in(active_theme()))
+}
+
+/// The accent a theme paints.
+pub(super) fn accent_in(theme: Theme) -> Color {
+    match theme {
+        Theme::Dark | Theme::DarkColorblind => hue::ACCENT_DARK,
+        Theme::Light | Theme::LightColorblind => hue::ACCENT_LIGHT,
+        Theme::Ansi => Color::Magenta,
+    }
 }
 
 /// Inline `code` in assistant answers.
 pub(in crate::interactive::tui) fn code_color() -> Color {
-    pick(hue::CODE_DARK, hue::CODE_LIGHT)
+    c(code_in(active_theme()))
+}
+
+/// The inline-code colour a theme paints.
+pub(super) fn code_in(theme: Theme) -> Color {
+    match theme {
+        Theme::Dark | Theme::DarkColorblind => hue::CODE_DARK,
+        Theme::Light | Theme::LightColorblind => hue::CODE_LIGHT,
+        Theme::Ansi => Color::Cyan,
+    }
 }
 
 /// Primary foreground for body text on the terminal's default ground. The dark
@@ -141,5 +165,13 @@ pub(in crate::interactive::tui) fn code_color() -> Color {
 /// painted (the light palette is only ever chosen when the terminal is known
 /// to be light).
 pub(in crate::interactive::tui) fn foreground() -> Color {
-    pick(Color::Reset, hue::FOREGROUND_LIGHT)
+    c(foreground_in(active_theme()))
+}
+
+/// The body-text colour a theme paints.
+pub(super) fn foreground_in(theme: Theme) -> Color {
+    match theme {
+        Theme::Dark | Theme::DarkColorblind | Theme::Ansi => Color::Reset,
+        Theme::Light | Theme::LightColorblind => hue::FOREGROUND_LIGHT,
+    }
 }

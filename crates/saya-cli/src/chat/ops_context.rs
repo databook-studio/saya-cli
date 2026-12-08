@@ -154,6 +154,14 @@ pub(crate) enum SessionOp {
     /// (`chat::ops_continue`, `ChatSession::continue_turn`), and it refuses
     /// while a turn runs.
     ContinueTurn,
+    /// `/init [<guidance>]`: the built-in prompt that drafts `AGENTS.md`, sent
+    /// as an ordinary turn by the adapter that owns the session
+    /// (`slash::init::request` states the prompt or the refusal).
+    Init(String),
+    /// `/review [<guidance>]`: the built-in review prompt, sent as a turn by
+    /// the adapter that owns the session, under the read-only posture for that
+    /// turn (`slash::review::request` states the prompt or the refusal).
+    Review(String),
     /// `/exit`, `/quit`.
     Exit,
 }
@@ -200,6 +208,9 @@ pub(crate) enum ReadOp {
     SessionsList,
     /// `/sessions delete <id>` — the shared delete.
     SessionsDelete(String),
+    /// `/sessions export [<path>] [--overwrite]` — the current session as a
+    /// redacted Markdown file.
+    SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the worktree's project preferences.
     Preferences(PreferencesCommand),
     /// `/contracts <verb>` — the knowledge store: the one operation the

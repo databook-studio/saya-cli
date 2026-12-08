@@ -163,5 +163,20 @@ pub(crate) fn record_of(state: &SessionState) -> RedactedSession {
 pub(crate) fn resumed_notice(record: &RedactedSession) -> String {
     let turns = record.turns.len();
     let noun = if turns == 1 { "turn" } else { "turns" };
-    format!("resumed {} — {turns} {noun}", title(record))
+    let mut notice = format!("resumed {} — {turns} {noun}", title(record));
+    // Direct commands are kept as a count, never as results (a result is
+    // database or file content): the notice says so rather than call the
+    // session empty.
+    match record.direct_commands {
+        0 => {}
+        1 => notice.push_str(", 1 direct command (its result is not kept)"),
+        many => notice.push_str(&format!(
+            ", {many} direct commands (their results are not kept)"
+        )),
+    }
+    notice
 }
+
+#[cfg(test)]
+#[path = "session_resume_mid_tests.rs"]
+mod session_resume_mid_tests;

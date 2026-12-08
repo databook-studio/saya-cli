@@ -56,6 +56,13 @@ pub(crate) enum Asked {
     /// session op that states a turn: the port sends it through the chat
     /// session's own path, and it refuses while a turn runs.
     Continue,
+    /// `/init` — send the built-in prompt that drafts `AGENTS.md` as an ordinary
+    /// turn. The port sends it through the chat session's own path, behind the
+    /// same ceiling check a typed line meets; the approvals are the turn's.
+    Send(String),
+    /// `/review` — the built-in review prompt as an ordinary turn, run under
+    /// the read-only posture for that turn alone.
+    Review(String),
     /// A context change the chat layer's rollover performs, and what the
     /// session's own command layer said about it.
     Roll {
@@ -96,6 +103,22 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         // `/continue` is the one session op that states a turn: the adapter
         // that owns the session sends the paused turn's message.
         OpResult::Session(SessionOp::ContinueTurn) => Asked::Continue,
+        // `/init` states a turn too: the one built-in prompt, or the refusal
+        // the shared operation words for a session with no workspace.
+        OpResult::Session(SessionOp::Init(extra)) => {
+            match crate::slash::init::request(deps.root.as_deref(), &extra) {
+                Ok(prompt) => Asked::Send(prompt),
+                Err(refusal) => Asked::Error(refusal),
+            }
+        }
+        // `/review` states a turn too, to be run read-only: the prompt, or the
+        // refusal for a session with no git workspace.
+        OpResult::Session(SessionOp::Review(extra)) => {
+            match crate::slash::review::request(deps.root.as_deref(), &extra) {
+                Ok(prompt) => Asked::Review(prompt),
+                Err(refusal) => Asked::Error(refusal),
+            }
+        }
         // `/allow` seeds the session's one grant store, through the shared
         // behaviour the line front's loop runs.
         OpResult::Session(SessionOp::Allow(tokens)) => Asked::Work(Work::Allow(tokens)),

@@ -14,6 +14,10 @@ use super::entry::{Step, StepState};
 /// One step read as a short phrase: the tool's verb and the fact the operator
 /// needs to tell the call apart.
 pub(crate) fn step_line(step: &Step, root: Option<&Path>) -> String {
+    on_one_line(&step_line_words(step, root))
+}
+
+fn step_line_words(step: &Step, root: Option<&Path>) -> String {
     let arguments = &step.arguments;
     let line = match step.tool.as_str() {
         "schema_discovery" => "Read schema".to_owned(),
@@ -48,6 +52,16 @@ pub(crate) fn step_line(step: &Step, root: Option<&Path>) -> String {
 /// transcript shows it on a compact step line and wraps it whole in full
 /// detail, so a line is never the only place a call's own words survive.
 pub(crate) fn step_fact(step: &Step, root: Option<&Path>) -> String {
+    on_one_line(&step_fact_words(step, root))
+}
+
+/// `words` with every run of whitespace — newline, return, tab — as one space,
+/// so a multi-line query or command never runs its lines together.
+fn on_one_line(words: &str) -> String {
+    words.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn step_fact_words(step: &Step, root: Option<&Path>) -> String {
     let arguments = &step.arguments;
     match step.tool.as_str() {
         "schema_discovery" => named("Read schema", text(arguments, "connection")),

@@ -1,6 +1,14 @@
 # Providers
 
-SAYA currently supports four provider interfaces:
+Saya talks to a model through one of five wire protocols — `ollama`, `openai_compatible`, `openai`, `anthropic` and `gemini` — or through a **hosted provider name** that fills in the protocol, base URL, key variable and default model for you (for example `openrouter`, `deepseek`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `cerebras`, `zai`, `moonshot` and `huggingface`). The full table of presets is in [providers and endpoints](reference/config-providers.md#the-ai-table-choosing-a-provider).
+
+Pick one with `saya setup`, with `provider = "<name>"` under `[ai]`, with `--provider`, or with `SAYA_PROVIDER`; `/provider` and `/model` change them inside a session. With no provider stated and exactly one known API key in the environment, Saya uses that key's provider.
+
+- **Local models.** `saya setup` can look for Ollama, LM Studio, llama.cpp and vLLM on your machine, only when you ask. See [Local models](reference/config-providers.md#local-models).
+- **API keys.** Keep a key in an environment variable, a file reference or the OS keyring, never as a literal value in TOML. See [Keys in the OS keyring](reference/config-providers.md#keys-in-the-os-keyring).
+- **Model settings.** Timeouts, retries, reasoning effort, compaction and context windows are in [model requests](reference/config-model-requests.md).
+
+## The four basic interfaces
 
 | Provider | Runtime | Configuration |
 | --- | --- | --- |
@@ -29,6 +37,16 @@ Ollama is treated as local for this alpha. OpenAI-compatible, Anthropic, and
 Gemini requests are treated as cloud; with data sharing disabled, schema metadata
 may be available but SQL tools and rows are blocked. Provider failures return exit
 code 5.
+
+**Images in a message.** A message that names an image file sends the image on
+all four interfaces, in each provider's own shape for a user turn: Anthropic
+`image` content blocks with a base64 source, OpenAI-compatible `image_url` parts
+holding a data URL, Gemini `inline_data` parts, and Ollama's `images` field. An
+interface that could not carry one refuses the turn before any request, in one
+line naming the provider. Whether a *model* takes images is the model
+catalogue's `accepts_images` (stated only where the vendor's page says so) or
+your `[ai] accepts_images`; see [model requests](reference/config-model-requests.md). A tool result's
+image (from `read`) still rides the result where the interface allows it.
 
 Each agent tool carries typed capability flags (`ToolEffect { database_data,
 external_side_effect, requires_approval }`). Data sharing being disabled for a

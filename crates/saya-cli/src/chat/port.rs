@@ -51,6 +51,13 @@ pub(crate) trait RunPort: Send + Sync {
         prompt: String,
     ) -> Result<ChatOutcome, PortError>;
 
+    /// Steers `text` into the turn in flight, to be read before its next model
+    /// request. A refusal — no turn running, or the turn's mailbox full — leaves
+    /// the words with the caller. The default is a port with nothing to steer.
+    fn steer(&self, _text: &str) -> Result<(), saya_agent::SteeringError> {
+        Err(saya_agent::SteeringError::Closed)
+    }
+
     /// Asks the turn in flight to stop. The turn still reports how it ended, as
     /// [`ChatOutcome::Cancelled`].
     async fn cancel_turn(&self);

@@ -9,25 +9,20 @@
 /// the save — and the process's turn outcome.
 fn handle_message(
     line: &str,
+    review: bool,
     ctx: &mut TurnContext,
 ) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let format = ctx.format;
-    let terminal = ctx.terminal;
     let store = ctx.store;
-    let state_db = ctx.state_db;
-    let runtime = Arc::clone(&ctx.runtime);
-    let save_refused = &mut ctx.save_refused;
-    let state = &mut *ctx.state;
-    let session = &mut *ctx.session;
     // A turn starts only while the session's reported spend sits below its
     // ceiling. The check is at the boundary and reads spend the provider has
     // already reported: an unreported cost never trips it.
     if let Some(sentence) = crate::interactive::ceiling_stop(
-        state.usage.cost_micros(),
-        state.session_cost_limit_micros,
+        ctx.state.usage.cost_micros(),
+        ctx.state.session_cost_limit_micros,
     ) {
-        session_emit::emit_action(SessionAction::Message(sentence), format, state, store)?;
-        if let Some(outcome) = persist(state, store, format, save_refused)? {
+        session_emit::emit_action(SessionAction::Message(sentence), format, ctx.state, store)?;
+        if let Some(outcome) = persist(ctx.state, store, format, &mut ctx.save_refused)? {
             return Ok(outcome);
         }
         return Ok(TurnOutcome::Completed);
@@ -36,51 +31,20 @@ fn handle_message(
     // through. The record re-seeds it here, so a resumed session's list rides
     // its next request, and the cell is synced back after the turn however the
     // turn ended.
-    let tasks = session.universe().tasks();
-    tasks.replace(state.task_list.clone());
+    let tasks = ctx.session.universe().tasks();
+    tasks.replace(ctx.state.task_list.clone());
+    // The session's first message: the run it is a turn of.
+    if ctx.chat.is_none() {
+        ctx.open_chat(&tasks)?;
+    }
     let said = match ctx.chat.as_ref() {
+        Some(chat) if review => chat.send_review(line.to_owned())?,
         Some(chat) => chat.send(line.to_owned())?,
-        None => {
-            // The session's first message: the run it is a turn of. The loop
-            // composed one while the operator was still at the prompt; when it
-            // did not — a slash command made it stale, or there was none — the
-            // run is composed here, over the same facts.
-            let opened = match ctx.prepared.take() {
-                Some(prepared) => prepared.adopt(),
-                None => {
-                    let parts = first_message_parts(
-                        state, session, runtime, state_db, format, terminal, tasks.clone(),
-                    )?;
-                    // One opener for both surfaces: the loop's first line asks
-                    // the decision the full-screen launch asks, and enters the
-                    // run it opens.
-                    LineChat::begin(parts, surface_record(state))
-                }
-            };
-            let chat = match opened {
-                Ok(Begun::Open { chat, said }) => {
-                    if let Some(said) = said {
-                        session_emit::emit_action(
-                            SessionAction::Message(said),
-                            format,
-                            state,
-                            store,
-                        )?;
-                    }
-                    *chat
-                }
-                // One sentence, and the process leaves: the refusal is the
-                // job's, and this surface takes no further turn on it.
-                Ok(Begun::Refused { sentence }) => return Err(sentence.into()),
-                Err(error) => return Err(error.into()),
-            };
-            // The record names the run the session belongs to: lineage only.
-            state.run = chat.run_link();
-            let said = chat.send(line.to_owned())?;
-            ctx.chat = Some(chat);
-            said
-        }
+        None => None,
     };
+    let save_refused = &mut ctx.save_refused;
+    let state = &mut *ctx.state;
+    let session = &mut *ctx.session;
     let tally = ctx
         .chat
         .as_ref()

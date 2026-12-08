@@ -99,6 +99,7 @@ pub(crate) fn plan_reload(
 pub(crate) fn apply_plan(plan: &ReloadPlan, state: &mut SessionState) {
     if let Some(provider) = &plan.reseed.provider {
         state.provider = provider.clone();
+        state.provider_preset = None;
     }
     if let Some(model) = &plan.reseed.model {
         state.model = model.clone();

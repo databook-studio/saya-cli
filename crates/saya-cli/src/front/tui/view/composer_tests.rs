@@ -115,11 +115,11 @@ fn a_running_turn_states_the_table_row() {
     );
     assert_eq!(
         hint(&model, 100),
-        "Enter queue · Ctrl+O detail · Esc stop turn"
+        "Enter queue · Ctrl+T steer · Ctrl+O detail · Esc stop turn"
     );
     assert_eq!(
         hint(&model, 80),
-        "Enter queue · Ctrl+O detail · Esc stop turn",
+        "Enter queue · Ctrl+T steer · Ctrl+O detail · Esc stop turn",
         "the running hint names the steps' key and is short enough for 80 columns"
     );
 }
@@ -131,7 +131,10 @@ fn one_queued_line_states_the_table_row_and_is_drawn_dim() {
     assert_eq!(state(&model), State::OneQueued);
     assert_eq!(title(state(&model)), "Queued");
     assert_eq!(placeholder(&model), "second", "the queued text is the body");
-    assert_eq!(hint(&model, 80), "↑ edit queued · Ctrl+G drop");
+    assert_eq!(
+        hint(&model, 80),
+        "↑ edit queued · Ctrl+G drop · Ctrl+T steer"
+    );
 
     let rendered = rows(&model, 80, Charset::Utf8);
     let body = rendered.get(1).expect("the queued line is a body row");
@@ -147,7 +150,10 @@ fn one_queued_line_states_the_table_row_and_is_drawn_dim() {
     );
     let all = render(&model);
     assert!(all.contains("Queued"), "the title is drawn: {all}");
-    assert!(all.contains("↑ edit queued · Ctrl+G drop"), "{all}");
+    assert!(
+        all.contains("↑ edit queued · Ctrl+G drop · Ctrl+T steer"),
+        "{all}"
+    );
 }
 
 #[test]
@@ -203,7 +209,7 @@ fn ctrl_g_drops_the_queued_line_and_never_sends_it() {
         "the queued state's hint is gone with the line: {after}"
     );
     assert!(
-        after.contains("Enter queue · Ctrl+O detail · Esc stop turn"),
+        after.contains("Enter queue · Ctrl+T steer · Ctrl+O detail · Esc stop turn"),
         "the composer is back to the running turn's row: {after}"
     );
 }

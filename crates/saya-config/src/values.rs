@@ -62,16 +62,27 @@ pub enum ColorChoice {
 
 /// Which colour palette the TUI paints with.
 ///
-/// `Auto` resolves at session start: it honours `COLORFGBG` when the terminal
-/// publishes a background, and falls back to `Dark` otherwise. `Dark` and
-/// `Light` force a palette regardless of the terminal.
+/// `Auto` resolves at session start: it asks the terminal for its background,
+/// then honours `COLORFGBG`, and falls back to `Dark` otherwise. Every other
+/// value forces a palette regardless of the terminal: `Dark` and `Light`; `Ansi`
+/// (only the terminal's own 16 named colours, so the terminal's theme decides
+/// the hues); and the colour-blind variants, which tell ok from bad by blue and
+/// orange instead of green and red.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
 pub enum ThemeChoice {
     #[default]
+    #[serde(rename = "auto")]
     Auto,
+    #[serde(rename = "dark")]
     Dark,
+    #[serde(rename = "light")]
     Light,
+    #[serde(rename = "ansi")]
+    Ansi,
+    #[serde(rename = "dark-colorblind")]
+    DarkColorblind,
+    #[serde(rename = "light-colorblind")]
+    LightColorblind,
 }
 
 impl ThemeChoice {
@@ -80,6 +91,9 @@ impl ThemeChoice {
             "auto" => Some(Self::Auto),
             "dark" => Some(Self::Dark),
             "light" => Some(Self::Light),
+            "ansi" => Some(Self::Ansi),
+            "dark-colorblind" => Some(Self::DarkColorblind),
+            "light-colorblind" => Some(Self::LightColorblind),
             _ => None,
         }
     }

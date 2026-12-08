@@ -180,7 +180,8 @@ pub struct GlobalOptions {
     /// Disable colored output (overrides the detected terminal capability).
     #[arg(long, global = true)]
     pub no_color: bool,
-    /// TUI colour palette: dark|light|auto (default: config, then auto).
+    /// TUI colour theme: auto|dark|light|ansi|dark-colorblind|light-colorblind
+    /// (default: config, then auto).
     #[arg(long, value_enum, global = true)]
     pub theme: Option<ThemeArg>,
     /// Show the model's chain-of-thought in the transcript (off by default).
@@ -209,13 +210,16 @@ pub enum FormatArg {
 }
 
 /// CLI mirror of the `[ui] theme` config setting, parsed by clap from
-/// `--theme <dark|light|auto>`.
+/// `--theme <auto|dark|light|ansi|dark-colorblind|light-colorblind>`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
 pub enum ThemeArg {
     #[default]
     Auto,
     Dark,
     Light,
+    Ansi,
+    DarkColorblind,
+    LightColorblind,
 }
 
 impl ThemeArg {
@@ -224,6 +228,9 @@ impl ThemeArg {
             Self::Auto => saya_config::ThemeChoice::Auto,
             Self::Dark => saya_config::ThemeChoice::Dark,
             Self::Light => saya_config::ThemeChoice::Light,
+            Self::Ansi => saya_config::ThemeChoice::Ansi,
+            Self::DarkColorblind => saya_config::ThemeChoice::DarkColorblind,
+            Self::LightColorblind => saya_config::ThemeChoice::LightColorblind,
         }
     }
 }

@@ -7,8 +7,8 @@
 //! they paint no hue of their own.
 
 use crate::front::tui::theme::{
-    BYPASS_CHIP, FLOOR_DIM, FLOOR_ON_SURFACE, FLOOR_TEXT, Form, GROUND_DARK, GROUND_LIGHT, Scheme,
-    Token, bypass_chip, contrast_ratio, form, style,
+    BYPASS_CHIP, FLOOR_BORDER, FLOOR_DIM, FLOOR_ON_SURFACE, FLOOR_TEXT, Form, GROUND_DARK,
+    GROUND_LIGHT, Scheme, Token, bypass_chip, contrast_ratio, form, style,
 };
 use crate::interactive::tui::ui::theme::hue;
 use ratatui::style::{Color, Modifier};
@@ -19,7 +19,20 @@ fn the_token_set_is_the_one_02_12_names() {
     assert_eq!(
         names,
         [
-            "fg", "dim", "user", "accent", "info", "ok", "bad", "warn", "code", "surface", "focus",
+            "fg",
+            "dim",
+            "user",
+            "accent",
+            "info",
+            "ok",
+            "bad",
+            "warn",
+            "code",
+            "surface",
+            "focus",
+            "diff-add",
+            "diff-remove",
+            "border",
         ],
         "the token set drifted from the table in 02 §12"
     );
@@ -81,7 +94,7 @@ fn no_colour_markers_are_short_seven_bit_words() {
 fn light_and_dark_forms_meet_the_contrast_floor() {
     for token in Token::ALL {
         for (scheme, ground) in [(Scheme::Dark, GROUND_DARK), (Scheme::Light, GROUND_LIGHT)] {
-            if token == Token::Surface {
+            if token.is_ground() {
                 // A ground, not text: the next test measures what reads on it.
                 continue;
             }
@@ -94,10 +107,10 @@ fn light_and_dark_forms_meet_the_contrast_floor() {
                 // measure, which is exactly why the dark palette picks it.
                 continue;
             }
-            let floor = if token == Token::Dim {
-                FLOOR_DIM
-            } else {
-                FLOOR_TEXT
+            let floor = match token {
+                Token::Dim => FLOOR_DIM,
+                Token::Border => FLOOR_BORDER,
+                _ => FLOOR_TEXT,
             };
             let ratio = contrast_ratio(fg, ground).expect("every form is an RGB hue");
             assert!(
@@ -121,7 +134,7 @@ fn every_form_reads_against_the_surface_it_paints_on() {
             panic!("surface paints no ground in {scheme:?}");
         };
         for token in Token::ALL {
-            if token == Token::Surface {
+            if token.is_ground() {
                 continue;
             }
             let Some(fg) = form(token, scheme).fg else {

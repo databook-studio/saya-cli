@@ -142,3 +142,17 @@ fn recovery_commands_pass_through_to_the_loops() {
         );
     }
 }
+
+/// `/sessions export` maps to its own action carrying the request as typed.
+#[test]
+fn sessions_export_applies_to_its_action_carrying_the_request() {
+    let mut state = SessionState::new("test", None, "gpt-4o");
+    let request = crate::slash::SessionsExportRequest {
+        path: Some("out.md".into()),
+        overwrite: true,
+    };
+    assert_eq!(
+        state.apply(SlashCommand::SessionsExport(request.clone()), &[]),
+        SessionAction::SessionsExport(request)
+    );
+}

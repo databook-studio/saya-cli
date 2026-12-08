@@ -27,6 +27,7 @@ pub(crate) mod direct_chart_args;
 pub(crate) mod direct_export;
 pub(crate) mod direct_run;
 pub(crate) mod direct_save;
+mod direct_shell;
 pub(crate) mod direct_trust;
 pub(crate) mod focus;
 mod focus_text;
@@ -35,6 +36,7 @@ pub(crate) mod jobs;
 mod jobs_desk;
 pub(crate) mod jobs_open;
 pub(crate) mod keys;
+pub(crate) mod launch_database;
 pub(crate) mod live;
 pub(crate) mod model;
 pub(crate) mod model_card;
@@ -58,6 +60,7 @@ pub(crate) mod reload;
 pub(crate) mod run;
 pub(crate) mod run_clock;
 pub(crate) mod run_cmd;
+mod run_cmd_mentions;
 pub(crate) mod run_cmd_ops;
 pub(crate) mod run_cmd_port;
 pub(crate) mod run_draw;
@@ -78,6 +81,7 @@ pub(crate) mod theme;
 pub(crate) mod update;
 pub(crate) mod update_answer;
 pub(crate) mod update_keys;
+pub(crate) mod update_steer;
 pub(crate) mod update_submit;
 pub(crate) mod view;
 
@@ -157,6 +161,16 @@ mod a11y_samples;
 #[cfg(test)]
 #[path = "update_fixture.rs"]
 mod update_fixture;
+
+#[cfg(test)]
+#[path = "update_steer_blocks_tests.rs"]
+mod update_steer_blocks_tests;
+#[cfg(test)]
+#[path = "update_steer_tests.rs"]
+mod update_steer_tests;
+#[cfg(test)]
+#[path = "update_tool_blocks_tests.rs"]
+mod update_tool_blocks_tests;
 
 #[cfg(test)]
 #[path = "focus_fixture.rs"]

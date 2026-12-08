@@ -32,6 +32,8 @@ pub(crate) struct RootRun {
     /// The limits a surface set for this run's turns, how the turn that ended
     /// most recently ended, and the stop signal of the turn running now.
     inputs: TurnState,
+    /// The images staged for the messages this run is about to take.
+    pub(super) images: super::parent_images::StagedImages,
 }
 
 impl RootRun {
@@ -42,6 +44,7 @@ impl RootRun {
             turns: AtomicU64::new(0),
             session: Mutex::new(None),
             inputs: TurnState::default(),
+            images: super::parent_images::StagedImages::default(),
         }
     }
 
@@ -70,6 +73,16 @@ impl RootRun {
     /// as long as the turn runs.
     pub(super) fn begin_turn(&self, run: &CancellationToken) -> TurnToken<'_> {
         self.inputs.begin_turn(run)
+    }
+
+    /// States the mailbox sender of the turn that is starting.
+    pub(super) fn set_steering(&self, steering: saya_agent::AgentSteering) {
+        self.inputs.set_steering(steering);
+    }
+
+    /// Steers `text` into the turn running now; refused between turns.
+    pub(super) fn steer(&self, text: &str) -> Result<(), saya_agent::SteeringError> {
+        self.inputs.steer(text)
     }
 
     /// The stop signal of the turn running now, or `None` between turns.

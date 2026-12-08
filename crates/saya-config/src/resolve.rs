@@ -209,6 +209,14 @@ impl ResolvedAi {
             None => self.provider.as_str().to_owned(),
         }
     }
+
+    /// Whether the model takes images: the user's `[ai] accepts_images` when
+    /// stated, else the bundled table's row. `None` is unknown — the request is
+    /// sent and the provider answers.
+    pub fn model_accepts_images(&self) -> Option<bool> {
+        self.accepts_images
+            .or_else(|| crate::accepts_images(&self.model))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -260,6 +268,10 @@ pub struct ResolvedAi {
     /// a declared value is a fact about this deployment; an undeclared one is
     /// not a fact at all.
     pub context_window_tokens: Option<u64>,
+    /// `[ai] accepts_images`: the user's own statement about whether this
+    /// model takes images. `None` is the normal case; [`Self::model_accepts_images`]
+    /// then reads the bundled table.
+    pub accepts_images: Option<bool>,
     /// `[ai] price_*_per_mtok`, resolved to micro-USD per million tokens. Every
     /// field is `None` unless the user declared it; a declared price wins over
     /// the bundled list price in [`crate::cost`].

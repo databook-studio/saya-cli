@@ -55,7 +55,7 @@ pub(crate) enum Msg {
     /// The paths the run's workspace offers, as the walk behind the `@` list
     /// returned them (`Cmd::Mentions`). They arrive on the queue like every
     /// other answer the surface waits for, so a slow walk never holds a frame.
-    Mentions(Vec<String>),
+    Mentions(super::model_mention::MentionAnswer),
     /// One background worker's answer. The panes that ask a worker — the
     /// result table, an export, a chart, a compaction, the clipboard — land in
     /// their own units; what this queue needs from the start is that a
@@ -90,6 +90,10 @@ pub(crate) enum Msg {
     Pick(crate::chat::pick::PickList),
     /// The whole-session diff `/diff` asked for: the changes pane opens on it.
     SessionDiff(crate::commands::recovery::SessionDiff),
+    /// `/diff` found no recorded edit and recovery is off: the words it would
+    /// say. The last turn's changes need no recovery, so the pane opens on them
+    /// when the transcript holds some, and the words are said otherwise.
+    NoSessionEdits(String),
     /// The session a `/resume` opened in place of this one: the words the surface
     /// says, the turns the record carries, and the facts the status row names.
     Resumed(ResumedView),
@@ -122,6 +126,10 @@ pub(crate) enum Cmd {
     /// through the run's own checkpoints, then this message runs. The
     /// confirmation line says what the rewind changed.
     ReplaceLastTurn(String),
+    /// Steer this text into the turn in flight: it is delivered at the loop's
+    /// next safe point. The model keeps its own copy until the loop says it
+    /// arrived, so a turn that ends first sends it as the next turn.
+    Steer(String),
     /// Cancel the turn in flight; the run stays open.
     CancelTurn,
     /// Answer the call asked under this id.
@@ -139,6 +147,10 @@ pub(crate) enum Cmd {
     /// `/export`, `/chart`, `/investigation`. Performed off the loop's thread;
     /// its answer comes back as [`Msg::Worker`].
     Direct(Direct),
+    /// Run one command the operator typed with `!`, in the run's own shell under
+    /// the policy a model call meets. Its answer comes back as a
+    /// [`Msg::Worker`]; no turn starts.
+    Bang(String),
     /// Bind the launch folder as this session's workspace (`02` §9.4): the
     /// trust question's `y`, carried out through today's trust store, exactly
     /// like an explicit `--workspace`.
@@ -157,10 +169,10 @@ pub(crate) enum Cmd {
     /// Open the saved session this id names: the operation `/resume <id>` and
     /// the picker's `↵` both state, performed on the live session.
     ResumeSession(String),
-    /// Gather the paths the `@` list offers: the run's workspace, walked the
-    /// way the file tools walk it, off the loop's thread. The answer comes back
-    /// as [`Msg::Mentions`].
-    Mentions,
+    /// Gather the files the `@` list offers, narrowed to this fragment (empty:
+    /// all): the run's workspace, walked the way the file tools walk it, off the
+    /// loop's thread. The answer comes back as [`Msg::Mentions`].
+    Mentions(String),
     /// Ring the terminal's bell once: a call took the card, and the operator
     /// may be looking elsewhere.
     Bell,

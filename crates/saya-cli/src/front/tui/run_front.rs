@@ -89,6 +89,13 @@ impl Forward {
         Some(SettledTurn { outcome, record })
     }
 
+    /// A message the operator steered into the turn in flight: held with the
+    /// turn's stream until the loop reports it delivered, so the settled record
+    /// states it where it arrived.
+    pub(crate) fn note_steer(&self, text: &str) {
+        self.stream.note_steer(text);
+    }
+
     /// How the last settled turn ended, without taking it: the loop's own
     /// bookkeeping reads it after the boundary has crossed.
     pub(crate) fn last_outcome(&self) -> Option<ChatOutcome> {
@@ -166,6 +173,12 @@ impl Forward {
     /// pane opens on it.
     pub(crate) fn session_diff(&self, diff: crate::commands::recovery::SessionDiff) {
         let _ = self.msgs.send(Msg::SessionDiff(diff));
+    }
+
+    /// `/diff` found nothing recorded while recovery is off: the surface opens
+    /// the last turn's changes instead, or says `words`.
+    pub(crate) fn no_session_edits(&self, words: String) {
+        let _ = self.msgs.send(Msg::NoSessionEdits(words));
     }
 
     /// The session a `/resume` opened: the transcript is that conversation from

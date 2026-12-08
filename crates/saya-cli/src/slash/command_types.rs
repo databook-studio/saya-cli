@@ -63,6 +63,10 @@ pub enum SlashCommand {
     /// The loops pass the session's own id as the current one, so the
     /// session can never delete itself; the form never prompts.
     SessionsDelete(String),
+    /// `/sessions export [<path>] [--overwrite]` — the current session written
+    /// as a redacted Markdown transcript through the same shared operation the
+    /// headless `saya sessions export` runs.
+    SessionsExport(SessionsExportRequest),
     /// `/preferences …` — a project-preference command, already translated
     /// to the same `PreferencesCommand` the headless `saya preferences`
     /// parser produces. Both loops hand it to the shared `run_in_session`
@@ -148,6 +152,17 @@ pub enum SlashCommand {
     /// Show the session's workspace binding: the pinned canonical root, or
     /// the no-root shape where nothing binds.
     Workspace,
+    /// `/init [<guidance>]` — start an ordinary model turn that drafts the
+    /// workspace's `AGENTS.md` from a built-in prompt (`slash::init`). The
+    /// words typed after it are carried as stated and appended to that prompt
+    /// as additional guidance. One operation for every surface; the write goes
+    /// through the normal edit approvals.
+    Init(String),
+    /// `/review [<guidance>]` — start an ordinary model turn that reviews the
+    /// working diff from a built-in prompt (`slash::review`), under the
+    /// read-only posture for that turn alone. The words typed after it are
+    /// carried as stated and appended as additional guidance.
+    Review(String),
     Help(Option<String>),
     /// `/tasks [clear]` — the user's view of the session task list: bare
     /// shows it through the shared renderer, `clear` empties it. The model

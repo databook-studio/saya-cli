@@ -7,11 +7,13 @@ use std::fmt;
 pub(crate) mod catalog;
 mod contracts;
 mod help;
+pub(crate) mod init;
 mod investigation;
 mod job;
 mod job_request;
 pub(crate) mod param_redact;
 pub(crate) mod registry;
+pub(crate) mod review;
 pub(crate) mod user_commands;
 
 // The contract slash request (the one operation plus the note a deprecated
@@ -47,6 +49,7 @@ include!("slash/recovery_parser.rs");
 include!("slash/compact_parser.rs");
 include!("slash/rewind_parser.rs");
 include!("slash/usage_parser.rs");
+include!("slash/sessions_export_parser.rs");
 include!("slash/dispatch.rs");
 include!("slash/value_parsers.rs");
 #[cfg(test)]

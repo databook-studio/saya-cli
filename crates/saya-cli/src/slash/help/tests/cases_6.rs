@@ -18,6 +18,8 @@
 /// verbs under a one-release top-level spelling (row 171), so their seven rows
 /// fold into the `/job` row; bare `/continue` is the paused turn's command and
 /// moves to the Session section, where the conversation's commands live.
+/// The `/sessions` row names `export [path]` (the saved-session transcript
+/// export, one operation with `saya sessions export`).
 /// Any other difference is a regression.
 #[test]
 fn help_listing_is_byte_identical() {
@@ -54,13 +56,15 @@ Query & data
   /columns [name,name,… | all] — Choose which columns wide result tables show
 
 Session
+  /review [guidance] — Review the working diff read-only: findings ranked by severity with file:line
   /continue [<id> <agent>] — Continue the turn that paused: it sends the message Continue. The <id> <agent> spelling is the job control /job continue for this release
+  /init [guidance] — Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals
   /diff [session|turn] — What this session changed, net per file; /diff turn is the last turn's pane
   /clear — Clear current session context
   /undo — Undo the last turn's file edits: restore the run's checkpoint taken before that turn
   /rewind [<id>] — List the run's checkpoints, newest first, or restore the one you name
   /compact [--new-session] — Summarise older turns to shrink working memory; --new-session continues in a smaller successor
-  /sessions [list|delete <id>] — Browse saved sessions: list or delete; bare opens the picker, and choosing a row resumes it
+  /sessions [list|delete <id>|export [path]] — Browse saved sessions: list, delete or export one; bare opens the picker, and choosing a row resumes it
   /resume [<id>] — Resume a saved session by id, in a running session too; bare opens the picker (the recent ids on the line REPL)
   /setup — Run the guided setup (full-screen terminal only)
   /reload — Re-read the configuration between turns: applies what is safe now, says what needs a new session. Data sharing and host commands never change in a running session.

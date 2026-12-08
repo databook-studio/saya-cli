@@ -36,6 +36,7 @@ fn turn(user: &str, assistant: &str) -> RedactedTurn {
         assistant: assistant.into(),
         database_derived: false,
         tools: Vec::new(),
+        ..Default::default()
     }
 }
 

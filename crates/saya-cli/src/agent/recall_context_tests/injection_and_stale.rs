@@ -8,7 +8,7 @@ use super::*;
 // ---------------------------------------------------------------------------
 //
 // A stale claim must not be *included* in the block, however plainly labelled:
-// that is the exact behaviour `docs/memory.md` and ADR 0002 forbid (a stale
+// that is the exact behaviour `docs/capabilities/memory.md` and ADR 0002 forbid (a stale
 // claim — a column it depends on is gone — read as a current fact). A stale
 // claim is still plainly labelled wherever a human sees it, which the
 // human-path tests (`contracts show`/queue) prove: the model path excludes, the

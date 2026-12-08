@@ -14,6 +14,7 @@ fn picker_row(id: &str) -> crate::front::tui::view::SessionRow {
         title: "a session".to_owned(),
         database: None,
         turns: 1,
+        commands: 0,
         folder: String::new(),
         age: "just now".to_owned(),
         state: crate::front::tui::view::SessionState::Finished,

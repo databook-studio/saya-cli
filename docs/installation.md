@@ -1,6 +1,6 @@
 # Installation
 
-SAYA CLI ships prebuilt binaries for macOS (Apple Silicon + Intel), Linux
+Saya ships prebuilt binaries for macOS (Apple Silicon + Intel), Linux
 (x86_64, arm64; glibc and static musl builds), and Windows (x86_64) on every
 [release](https://github.com/databook-studio/saya-cli/releases), and is
 published on crates.io. Building from source requires Rust 1.89.0 or newer.
@@ -10,13 +10,13 @@ published on crates.io. Building from source requires Rust 1.89.0 or newer.
 macOS and Linux (x86_64, arm64):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.5/scripts/install.sh | sh
 ```
 
 Windows (x86_64), in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.5/scripts/install.ps1 | iex
 ```
 
 The scripts are fetched from the tagged ref, so they match the release you
@@ -30,12 +30,12 @@ path they wrote and, when the directory is not on your `PATH`, the line to add.
 To pin a release, download the script and pass the version:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh
-sh install.sh --version 0.5.3 --dir "$HOME/bin"
+curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.5/scripts/install.sh
+sh install.sh --version 0.5.5 --dir "$HOME/bin"
 ```
 
 ```powershell
-.\install.ps1 -Version 0.5.3 -InstallDir "$HOME\bin"
+.\install.ps1 -Version 0.5.5 -InstallDir "$HOME\bin"
 ```
 
 On Linux the script installs the glibc build, and the static musl build when the
@@ -43,7 +43,7 @@ machine has no glibc (Alpine) or one older than 2.39. Force a choice with
 `SAYA_LIBC=musl` or `SAYA_LIBC=gnu`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.3/scripts/install.sh | SAYA_LIBC=musl sh
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.5/scripts/install.sh | SAYA_LIBC=musl sh
 ```
 
 `saya update` keeps the build you run: a musl binary updates to the musl archive.
@@ -103,7 +103,7 @@ network, scripted and headless runs (`saya -p`, piped input, `--plain` without
 a terminal) never check, and the check adds nothing to any model request.
 
 Turn it off with `[ui] update_check = false` (see
-[configuration](configuration.md)) or `SAYA_NO_UPDATE_CHECK=1`. The only
+[configuration](reference/configuration.md)) or `SAYA_NO_UPDATE_CHECK=1`. The only
 host contacted is the release host; `SAYA_RELEASE_BASE_URL` points both
 `saya update` and the check at another release directory (https, or a loopback
 address for testing).

@@ -42,7 +42,7 @@ pub(super) fn body(diff: &SessionDiff, width: usize, charset: Charset) -> Vec<Ro
         rows.extend(
             file.rows()
                 .iter()
-                .map(|row| content(vec![signed(row.clone())], width, charset)),
+                .map(|row| content(signed(row.clone()), width, charset)),
         );
     }
     rows.extend(diff.withheld().map(dim));

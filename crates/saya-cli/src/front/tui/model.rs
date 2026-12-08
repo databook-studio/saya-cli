@@ -14,7 +14,7 @@ use super::focus::EntryPath;
 use super::model_card::Seat;
 use super::model_edit::Edit;
 use super::model_history::Search;
-use super::model_mention::Mention;
+use super::model_mention::{Mention, MentionCache};
 use super::model_overlay::Overlay;
 use super::notify::Notify;
 use super::view::jobs::Drawer;
@@ -78,6 +78,10 @@ pub(crate) struct Model {
     /// The one message a running turn holds behind it. One deep: the
     /// operator's last word wins, and a message it displaces is reported.
     pub(crate) queued: Option<String>,
+    /// The messages steered into the running turn that the loop has not yet
+    /// said it delivered, oldest first: delivered ones leave from the front,
+    /// and what is left when the turn ends is sent as the next turn.
+    pub(crate) steered: Vec<String>,
     /// The composer's submitted lines, as today's surface keeps them: the ring
     /// `Up`/`Down` walk, persisted to the `input_history` file, redacting
     /// `--param` values on the way in (`02` §7).
@@ -88,6 +92,10 @@ pub(crate) struct Model {
     /// paths the file tools list, narrowed by what is being typed after the
     /// `@` (`model_mention`).
     pub(crate) mention: Option<Mention>,
+    /// The full `@` listing kept for the session, and whether a turn has changed
+    /// files since it was walked (`model_mention`).
+    pub(crate) mention_cache: Option<MentionCache>,
+    pub(crate) mention_stale: bool,
     /// The last thing the surface said on its own — a refused key, a worker's
     /// word — until it expires or the next one replaces it. It lives on the
     /// tick ([`Toast`]): `02` §4 gives it four seconds, and a tick is the only

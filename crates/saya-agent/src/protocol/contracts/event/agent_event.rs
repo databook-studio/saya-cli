@@ -58,6 +58,13 @@ pub enum AgentEvent {
     /// here. A sink with nothing to roll back may ignore it; it carries no
     /// content and means nothing to a pipe.
     TurnStarted,
+    /// Steering messages the operator sent while the run worked reached the
+    /// model: `count` of them joined the conversation at this safe point,
+    /// after the tool results and before the next request. Content-free — the
+    /// sender already holds the words, in the order it sent them.
+    Steered {
+        count: u32,
+    },
     /// Typed, nonterminal progress for an attempt that did not produce a
     /// usable response. `limit` is the fixed total number of provider attempts
     /// allowed for this receive (four: the initial attempt plus three unchanged

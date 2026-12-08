@@ -1,4 +1,4 @@
-use super::{PROBE_TIMEOUT, Theme, detect_theme, resolve_startup_theme};
+use super::{PROBE_TIMEOUT, Theme, detect_theme, resolve_startup_theme, theme_for_background};
 use saya_config::ThemeChoice;
 use std::time::Duration;
 
@@ -62,6 +62,39 @@ fn an_enabled_tty_auto_queries_the_terminal() {
 }
 
 #[test]
-fn probe_timeout_is_150_milliseconds() {
-    assert_eq!(PROBE_TIMEOUT, Duration::from_millis(150));
+fn probe_timeout_is_100_milliseconds() {
+    assert_eq!(PROBE_TIMEOUT, Duration::from_millis(100));
+}
+
+#[test]
+fn a_light_background_selects_light_and_a_dark_one_dark() {
+    assert_eq!(theme_for_background((255, 255, 255)), Theme::Light);
+    assert_eq!(theme_for_background((240, 240, 242)), Theme::Light);
+    assert_eq!(theme_for_background((253, 246, 227)), Theme::Light);
+    assert_eq!(theme_for_background((0, 0, 0)), Theme::Dark);
+    assert_eq!(theme_for_background((28, 28, 30)), Theme::Dark);
+    assert_eq!(theme_for_background((0, 43, 54)), Theme::Dark);
+}
+
+#[test]
+fn the_luminance_threshold_is_one_half() {
+    // sRGB luma of a grey is the grey itself over 255: 127 is below half, 128 above.
+    assert_eq!(theme_for_background((127, 127, 127)), Theme::Dark);
+    assert_eq!(theme_for_background((128, 128, 128)), Theme::Light);
+    // Green carries most of the luma, blue almost none.
+    assert_eq!(theme_for_background((0, 255, 0)), Theme::Light);
+    assert_eq!(theme_for_background((0, 0, 255)), Theme::Dark);
+}
+
+#[test]
+fn a_forced_theme_never_queries() {
+    for choice in [
+        ThemeChoice::Ansi,
+        ThemeChoice::DarkColorblind,
+        ThemeChoice::LightColorblind,
+    ] {
+        let never = || -> Option<Theme> { panic!("a forced theme must never query") };
+        let theme = resolve_startup_theme(choice, true, true, never, Some("15;7"));
+        assert_ne!(theme, Theme::Light, "{choice:?} ignores COLORFGBG");
+    }
 }

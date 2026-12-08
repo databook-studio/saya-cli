@@ -30,6 +30,7 @@ pub(super) async fn execute(
                 &mut state.ordinary_history_pairs,
                 &mut state.protected_prefix_len,
                 &assistant.tool_calls,
+                &mut state.pending_steered,
                 &state.checkpoint,
                 state.limits.context_byte_budget,
                 state.request_preflight,

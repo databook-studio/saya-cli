@@ -9,8 +9,12 @@ use saya_config::{AiProvider, ModelInfo, PRESETS, models_for};
 use crate::slash::SlashCommand;
 
 /// The most entries a list holds. A provider that lists more is cut at this
-/// many and the list says so.
-pub(crate) const MAX_ENTRIES: usize = 200;
+/// many and the list says so. The filter searches all of them.
+pub(crate) const MAX_ENTRIES: usize = 2000;
+
+/// The most rows a view shows at once; the filter still searches every entry
+/// held.
+pub(crate) const DISPLAY_ENTRIES: usize = 200;
 
 /// The five wire-protocol names, in the order the list offers them first.
 const PROTOCOLS: [(&str, &str); 2] = [
@@ -86,7 +90,7 @@ pub(crate) struct ModelSource {
 }
 
 /// The model list: the catalogue rows for the protocol or preset first, then
-/// whatever the provider listed beyond them, cut at [`MAX_ENTRIES`].
+/// whatever the provider listed beyond them, cut at [`MAX_ENTRIES`] (a view shows [`DISPLAY_ENTRIES`] at a time).
 pub(crate) fn models(source: &ModelSource, listing: Listing) -> PickList {
     let mut entries: Vec<PickEntry> = models_for(source.protocol, source.preset)
         .into_iter()
@@ -116,7 +120,13 @@ pub(crate) fn models(source: &ModelSource, listing: Listing) -> PickList {
     if entries.len() > MAX_ENTRIES {
         entries.truncate(MAX_ENTRIES);
         note = Some(format!(
-            "more than {MAX_ENTRIES} models; showing the first {MAX_ENTRIES}"
+            "more than {MAX_ENTRIES} models; the first {MAX_ENTRIES} are searchable, \
+             {DISPLAY_ENTRIES} shown at a time"
+        ));
+    } else if entries.len() > DISPLAY_ENTRIES && note.is_none() {
+        note = Some(format!(
+            "{} models; {DISPLAY_ENTRIES} shown at a time, type to search all",
+            entries.len()
         ));
     }
     PickList {

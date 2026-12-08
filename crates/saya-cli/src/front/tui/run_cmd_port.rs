@@ -147,6 +147,17 @@ impl SessionPort {
                 Some(sentence) => self.front.say(sentence),
                 None => self.line.continue_turn(),
             },
+            // `/init` is an ordinary turn with a built-in prompt, sent the way a
+            // typed line is — and stopped by the same ceiling.
+            Asked::Send(prompt) => match self.ceiling_stop() {
+                Some(sentence) => self.front.say(sentence),
+                None => self.line.send(prompt),
+            },
+            // `/review` is the same turn, held read-only until it settles.
+            Asked::Review(prompt) => match self.ceiling_stop() {
+                Some(sentence) => self.front.say(sentence),
+                None => self.line.review(prompt),
+            },
             Asked::Job(request) => self.perform_job(request),
             // A rollover: the conversation's own two are the chat layer's
             // compaction and clear, which the session performs; the change
@@ -158,7 +169,7 @@ impl SessionPort {
             Asked::Work(work) => self.work(work),
             // The saved sessions (`/sessions`, bare `/resume`): the store's
             // listing, read off the loop's thread, opens the picker.
-            Asked::Sessions => self.list_sessions(),
+            Asked::Sessions => super::sessions_picker::open(&self.deps, &self.front),
             // `/model` or `/provider` typed bare: built off the loop's thread.
             Asked::Pick(kind) => super::pick_open::open(&self.deps, &self.front, kind),
             // `/resume <id>`: the one operation both surfaces share, performed on
@@ -182,32 +193,12 @@ impl SessionPort {
         crate::interactive::ceiling_stop(state.usage.cost_micros(), state.session_cost_limit_micros)
     }
 
-    /// The saved sessions, listed where a resume would read them: the store's
-    /// listing, each record's own facts, and the decision the picker's row
-    /// carries. Off the loop's thread, and handed back as the pane's rows.
-    fn list_sessions(&self) {
-        let deps = Arc::clone(&self.deps);
-        let front = Arc::clone(&self.front);
-        tokio::task::spawn_blocking(move || {
-            let rows = crate::interactive::session::lifecycle::resume::block_on(
-                super::sessions_picker::listed(&deps),
-            );
-            match rows {
-                Ok(rows) => front.sessions(rows),
-                Err(sentence) => front.deliver(Worker {
-                    direct: Some(super::direct::DirectOutcome::Error(sentence)),
-                    ..Worker::default()
-                }),
-            }
-        });
-    }
-
     /// `/resume`: an id opens that record in place of this session, and an empty
     /// one opens the picker that names the records. The operation is the line's
     /// own, so it is queued behind whatever the line is doing.
     pub(super) fn resume(&self, id: String) {
         if id.trim().is_empty() {
-            self.list_sessions();
+            super::sessions_picker::open(&self.deps, &self.front);
             return;
         }
         let state_root = match &self.state_root {
@@ -255,6 +246,11 @@ impl CmdPort for SessionPort {
         self.line.replace_last(message);
     }
 
+    fn steer(&self, message: String) {
+        self.front.note_steer(&message);
+        self.line.steer(&message);
+    }
+
     fn cancel(&self) {
         self.line.cancel();
     }
@@ -263,18 +259,9 @@ impl CmdPort for SessionPort {
         self.front.answer(id, answer);
     }
 
-    /// The `@` list's paths: the run's workspace, walked off the loop's thread
-    /// by the file tools' own bounded search, and handed back as a message — a
-    /// walk never holds a frame, and a surface with no workspace offers nothing.
-    fn mentions(&self) {
-        let Some(workspace) = self.deps.universe.workspace() else {
-            return;
-        };
-        let msgs = self.front.msgs.clone();
-        std::thread::spawn(move || {
-            let paths = crate::chat::mentions::candidates(&workspace);
-            let _ = msgs.send(super::msg::Msg::Mentions(paths));
-        });
+    /// The `@` list's files and tables, gathered off the loop's thread.
+    fn mentions(&self, fragment: String) {
+        self.gather_mentions(fragment);
     }
 
     fn switch_mode(&self, mode: PermissionMode) {
@@ -308,11 +295,21 @@ impl CmdPort for SessionPort {
         // A direct command is a query or a file write: it takes as long as it
         // takes, so it runs on a blocking task and hands its answer back through
         // the front — never on the loop's thread, which is painting the surface.
+        // The record keeps the count and nothing of the result: it is database
+        // or file content, which a saved session never holds.
+        {
+            let mut state = self.state();
+            state.direct_commands = state.direct_commands.saturating_add(1);
+        }
         let deps = Arc::clone(&self.direct);
         let front = Arc::clone(&self.front);
         tokio::task::spawn_blocking(move || {
             front.deliver(perform_direct(&deps, command));
         });
+    }
+
+    fn bang(&self, command: String) {
+        self.line.bang(command);
     }
 
     fn trust(&self) {

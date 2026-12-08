@@ -1,0 +1,13 @@
+# clip-database.gif: ask a question, see the SQL and the answer, then a direct
+# /sql result and its chart.
+source [file join [file dirname [info script]] lib.exp]
+
+set ::env(MEDIA_PROJECT) [file join [file dirname $::env(MEDIA_PROJECT)] analytics]
+launch_saya {*}[db_args]
+pace 1000
+say "In the demo database, which region has the most customers?" y 90 1200 16
+pace 600
+slash sql "SELECT region, count(*) AS customers FROM customers GROUP BY region" 0
+pace 500
+slash chart
+pace 1500

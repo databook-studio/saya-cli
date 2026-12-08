@@ -27,6 +27,7 @@ use super::pick_keys;
 use super::sessions_keys;
 use super::update_answer::{answer_at, answer_card};
 use super::update_keys;
+use super::update_steer;
 use super::update_submit::{send, submit};
 use crate::chat::ChatEvent;
 use crate::front::apply;
@@ -39,7 +40,11 @@ pub(crate) fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
         Msg::Key(key) => press(model, key, &mut cmds),
         // The `@` list's paths, from the walk the surface asked for: they fill
         // the list it asked on, and a list the operator has closed drops them.
-        Msg::Mentions(paths) => model.fill_mentions(paths),
+        Msg::Mentions(answer) => {
+            if let Some(fragment) = model.fill_mentions(answer) {
+                cmds.push(Cmd::Mentions(fragment));
+            }
+        }
         // A paste lands as text and nothing else: a `\r` inside a pasted block
         // must never send it. While a search owns the line, the text narrows the
         // query, exactly as the same characters typed would.
@@ -95,6 +100,13 @@ pub(crate) fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
         // The whole-session diff the command asked for: the changes pane opens
         // on it.
         Msg::SessionDiff(diff) => model.open_session_diff(diff),
+        Msg::NoSessionEdits(words) => {
+            if model.has_changes() {
+                model.open_changes();
+            } else {
+                direct::land(model, direct::DirectOutcome::Notice(words));
+            }
+        }
         // A session was resumed: the transcript is that conversation from here
         // on, and the row names the model and database it is on.
         Msg::Resumed(view) => resumed(model, view),
@@ -121,11 +133,12 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
             // on the mention's first character, narrows as the path is typed,
             // and goes away when a space ends the mention.
             if model.open_mention() {
-                cmds.push(Cmd::Mentions);
+                cmds.push(Cmd::Mentions(String::new()));
             }
             if crate::chat::mentions::query(model.composer()).is_none() {
                 model.close_mention();
             }
+            cmds.extend(model.renarrow().map(Cmd::Mentions));
         }
         Some(Intent::Newline) => {
             model.clear_choice();
@@ -138,6 +151,7 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
             if crate::chat::mentions::query(model.composer()).is_none() {
                 model.close_mention();
             }
+            cmds.extend(model.renarrow().map(Cmd::Mentions));
         }
         Some(Intent::MentionAccept) => {
             model.accept_mention();
@@ -145,6 +159,7 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
         Some(Intent::MentionClose) => model.close_mention(),
         Some(Intent::MentionMove(steps)) => model.move_mention(steps),
         Some(Intent::Submit) => submit(model, cmds),
+        Some(Intent::Steer) => update_steer::steer(model, cmds),
         // The queue is one deep, and Ctrl+G is how the operator takes the held
         // line back: it is dropped, never sent (`02` §7).
         Some(Intent::DropQueued) => model.drop_queued(),
@@ -290,9 +305,16 @@ fn session(model: &mut Model, event: ChatEvent, cmds: &mut Vec<Cmd>) {
         }
     }
     apply(&mut model.transcript, &event);
+    if let ChatEvent::Agent(agent) = &event {
+        update_steer::delivered(model, agent);
+    }
     if ended {
         model.end_turn();
-        if let Some(text) = model.take_queued() {
+        // Steers the turn never delivered go first, as a turn of their own; the
+        // queued line waits for that turn's end.
+        if !update_steer::undelivered(model, cmds)
+            && let Some(text) = model.take_queued()
+        {
             send(model, text, cmds);
         }
     }

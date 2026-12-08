@@ -1,6 +1,6 @@
 //! The `/model` and `/provider` picker: what it is, not how it paints.
 
-use crate::chat::pick::{MAX_ENTRIES, PickEntry, PickKind, PickList};
+use crate::chat::pick::{DISPLAY_ENTRIES, MAX_ENTRIES, PickEntry, PickKind, PickList};
 use crate::front::tui::theme::Charset;
 use crate::slash::SlashCommand;
 
@@ -46,13 +46,15 @@ impl PickPane {
     }
 
     /// The entries the filter leaves: those whose value holds the filter,
-    /// compared without case.
+    /// compared without case. Every entry held is searched; at most
+    /// [`DISPLAY_ENTRIES`] are shown.
     pub(crate) fn visible(&self) -> Vec<&PickEntry> {
         let needle = self.query.trim().to_lowercase();
         self.list
             .entries
             .iter()
             .filter(|entry| entry.value.to_lowercase().contains(&needle))
+            .take(DISPLAY_ENTRIES)
             .collect()
     }
 

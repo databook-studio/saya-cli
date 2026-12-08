@@ -31,12 +31,15 @@ pub(crate) fn asks_for_no_colour(env: &BTreeMap<String, String>) -> bool {
 }
 
 /// The token column for the ground the launch resolved: `[ui] theme`/`--theme`
-/// select light or dark (through the kept theme leaf, which asks the terminal
-/// when the choice is `auto`), and `NO_COLOR` still wins over either.
+/// select the theme (through the kept theme leaf, which asks the terminal when
+/// the choice is `auto`), and `NO_COLOR` still wins over any of them.
 pub(crate) fn scheme_for(ground: Theme, env: &BTreeMap<String, String>) -> Scheme {
     let chosen = match ground {
         Theme::Light => Scheme::Light,
         Theme::Dark => Scheme::Dark,
+        Theme::Ansi => Scheme::Ansi,
+        Theme::DarkColorblind => Scheme::DarkColourblind,
+        Theme::LightColorblind => Scheme::LightColourblind,
     };
     scheme(env, chosen)
 }

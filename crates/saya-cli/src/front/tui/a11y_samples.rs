@@ -67,8 +67,8 @@ pub(crate) fn mentioning() -> Model {
             String::from("src/main.rs"),
             String::from("src/orders.rs"),
         ],
-        waiting: false,
         selected: 1,
+        ..Default::default()
     });
     model
 }
@@ -127,6 +127,7 @@ fn session(id: &str, title: &str, state: SessionState) -> SessionRow {
         title: title.to_owned(),
         database: Some(String::from("demo")),
         turns: 3,
+        commands: 0,
         folder: String::new(),
         age: String::from("2h"),
         state,
@@ -171,7 +172,7 @@ pub(crate) fn empty_facts(scheme: Scheme, charset: Charset) -> EmptyFacts {
         database: Some(Database {
             name: String::from("demo"),
             dialect: String::from("sqlite"),
-            tables: 12,
+            tables: Some(12),
         }),
         workspace: Some(String::from("~/shop")),
         starter_questions: vec![String::from("What are the top channels?")],

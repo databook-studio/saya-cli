@@ -36,6 +36,9 @@ impl ChatProvider for OllamaProvider {
     fn name(&self) -> &str {
         "ollama"
     }
+    fn carries_user_images(&self) -> bool {
+        true
+    }
     fn retry_delays(&self) -> Vec<std::time::Duration> {
         self.settings.retry_delays.clone()
     }

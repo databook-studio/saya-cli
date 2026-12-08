@@ -23,6 +23,7 @@ fn ai(model: &str, explicit_window: Option<u64>, max_output_tokens: Option<u32>)
         reasoning_effort: None,
         context_byte_budget: 200_000,
         context_window_tokens: explicit_window,
+        accepts_images: None,
         prices: Default::default(),
         show_thinking: false,
         compaction: CompactionMode::Auto,

@@ -64,6 +64,7 @@ pub use steering::{
     agent_mailbox,
 };
 pub use tools::{MAX_TOOL_MESSAGE_BYTES, ShapedToolResult, shape_tool_result, tool_message_cap};
+pub use ui_output::ui_output as step_output;
 
 /// Re-instruction pushed as a user-role message after the provider caps a
 /// response mid-answer. The incomplete response is discarded, never replayed:
@@ -136,6 +137,7 @@ pub async fn run_agent_with_sink(
         context_preamble: crate::ContextPreamble::Database,
         progress_report: None,
         background_wait: None,
+        user_images: Vec::new(),
     })
     .await
 }
@@ -167,6 +169,7 @@ pub fn run_agent_with_control<'a>(
         context_preamble: control.context_preamble,
         progress_report: control.progress_report,
         background_wait: control.background_wait,
+        user_images: control.user_images,
     })
 }
 

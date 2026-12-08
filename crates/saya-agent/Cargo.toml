@@ -1,11 +1,11 @@
 [package]
 name = "saya-agent"
-version = "0.5.4"
+version = "0.5.5"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Agentic LLM loop and OpenAI-compatible provider clients for SAYA CLI."
+description = "Provider-neutral agent loop and model provider clients for SAYA CLI."
 
 [lints]
 workspace = true
@@ -16,7 +16,7 @@ bytes.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true
 serde.workspace = true
-saya-types = { path = "../saya-types", version = "0.5.4" }
+saya-types = { path = "../saya-types", version = "0.5.5" }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

@@ -193,6 +193,8 @@ mod parent_tests;
 mod parent_arming;
 #[path = "parent_control.rs"]
 mod parent_control;
+#[path = "parent_images.rs"]
+mod parent_images;
 #[path = "parent_loop.rs"]
 mod parent_loop;
 #[path = "parent_plugins.rs"]
@@ -207,6 +209,8 @@ mod parent_run;
 mod parent_setup;
 #[path = "parent_turn.rs"]
 mod parent_turn;
+#[path = "user_shell.rs"]
+mod user_shell;
 pub(super) use parent_run::RootRun;
 #[path = "parent_turn_limits.rs"]
 mod parent_turn_limits;
@@ -227,6 +231,10 @@ pub(crate) mod parent_turn_provider;
 #[cfg(all(test, unix))]
 #[path = "parent_turn_tests.rs"]
 mod parent_turn_tests;
+
+#[cfg(all(test, unix))]
+#[path = "parent_turn_steer_tests.rs"]
+mod parent_turn_steer_tests;
 
 #[cfg(all(test, unix))]
 #[path = "parent_turn_arming_tests.rs"]

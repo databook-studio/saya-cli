@@ -103,6 +103,10 @@ pub struct AgentRunControl<'a> {
     /// as it always did; a headless job sets it and waits, without a model
     /// request, for the next background run to end.
     pub(super) background_wait: Option<std::time::Duration>,
+    /// The images the operator's message carries, attached to the turn's user
+    /// message. Empty for every turn without one: the request is then exactly
+    /// what it was before.
+    pub(super) user_images: Vec<crate::ImageBlock>,
 }
 
 impl<'a> AgentRunControl<'a> {
@@ -133,6 +137,7 @@ impl<'a> AgentRunControl<'a> {
             authority_refusal_context: None,
             context_preamble: crate::ContextPreamble::Database,
             progress_report: None,
+            user_images: Vec::new(),
             background_wait: None,
         }
     }
@@ -175,6 +180,15 @@ impl<'a> AgentRunControl<'a> {
     #[must_use]
     pub fn with_deferred_budget(mut self, scope: DeferredAnsweringScope) -> Self {
         self.deferred_budget = Some(scope);
+        self
+    }
+
+    /// Attaches the images the operator's message carries to the turn's user
+    /// message. A provider that cannot send them refuses the turn before any
+    /// request is made.
+    #[must_use]
+    pub fn with_user_images(mut self, images: Vec<crate::ImageBlock>) -> Self {
+        self.user_images = images;
         self
     }
 

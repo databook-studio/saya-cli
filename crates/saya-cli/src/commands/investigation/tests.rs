@@ -117,6 +117,7 @@ fn expected_identity(runtime: &RuntimeConfig, name: &str) -> String {
 // -- save ------------------------------------------------------------------
 
 include!("tests/save.rs");
+include!("tests/save_summary.rs");
 
 // -- list ------------------------------------------------------------------
 

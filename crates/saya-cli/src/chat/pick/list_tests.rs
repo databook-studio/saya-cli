@@ -1,6 +1,6 @@
 use saya_config::AiProvider;
 
-use super::{Listing, MAX_ENTRIES, ModelSource, PickKind, models, providers};
+use super::{DISPLAY_ENTRIES, Listing, MAX_ENTRIES, ModelSource, PickKind, models, providers};
 use crate::slash::SlashCommand;
 
 fn source(protocol: AiProvider, preset: Option<&'static str>, current: &str) -> ModelSource {
@@ -69,7 +69,24 @@ fn the_list_is_capped_and_says_so() {
     let src = source(AiProvider::OpenaiCompatible, None, "m0");
     let list = models(&src, Listing::Listed(many));
     assert_eq!(list.entries.len(), MAX_ENTRIES);
-    assert!(list.note.unwrap().contains("first"), "the cap is stated");
+    let note = list.note.unwrap();
+    assert!(note.contains("more than"), "the cap is stated: {note}");
+    assert!(note.contains(&MAX_ENTRIES.to_string()), "{note}");
+}
+
+#[test]
+fn a_list_past_the_display_size_is_held_whole_and_says_how_many() {
+    let many = (0..DISPLAY_ENTRIES + 300)
+        .map(|n| format!("m{n}"))
+        .collect();
+    let src = source(AiProvider::OpenaiCompatible, None, "m0");
+    let list = models(&src, Listing::Listed(many));
+    let held = list.entries.len();
+    assert!(held >= DISPLAY_ENTRIES + 300, "every listed model is held");
+    assert!(list.entries.iter().any(|e| e.value == "m499"));
+    let note = list.note.expect("the display size is stated");
+    assert!(note.contains(&held.to_string()), "{note}");
+    assert!(note.contains(&DISPLAY_ENTRIES.to_string()), "{note}");
 }
 
 #[test]

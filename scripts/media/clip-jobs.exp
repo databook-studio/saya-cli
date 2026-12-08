@@ -1,0 +1,13 @@
+# clip-jobs.gif: start a job for a bounded piece of work, approve its edit, then list it.
+source [file join [file dirname [info script]] lib.exp]
+
+launch_saya --allow-command "python3 -m unittest" {*}[db_args 0]
+pace 1000
+slash start "Fix the failing tests in weather/convert.py --write weather/convert.py --approve" 0
+pace 1200
+fast_begin
+settle 90 y 1000 25 0
+fast_end
+pace 400
+slash job "list --all" 
+pace 1800

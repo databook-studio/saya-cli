@@ -25,6 +25,9 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Replace the last turn: rewind its file changes through the run's own
     /// checkpoints, say what changed, then run this message in its place.
     fn replace_last(&self, message: String);
+    /// Steer one message into the turn in flight. A port with no turn to steer
+    /// does nothing: the surface keeps the words until the turn ends.
+    fn steer(&self, _message: String) {}
     /// Ask the turn in flight to stop.
     fn cancel(&self);
     /// Answer the call put under `id`.
@@ -36,6 +39,10 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Run one command the surface answers itself (`03` §4.1): the query, the
     /// export, the chart, the investigation.
     fn direct(&self, command: Direct);
+    /// Run one command the operator typed with `!` through the run's own shell
+    /// and policy, and note it for the next request. A port with no run says
+    /// nothing, as it does for [`CmdPort::mentions`].
+    fn bang(&self, _command: String) {}
     /// Answer the workspace-trust question by binding the launch folder
     /// (`02` §9.4): today's `bind_trusted`, exactly like `--workspace`.
     fn trust(&self);
@@ -62,7 +69,9 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Gather the paths the composer's `@` list offers. A surface with no
     /// workspace — and every test's fake port — offers nothing, which is the
     /// right answer for both: there is no file a run without one may read.
-    fn mentions(&self) {}
+    fn mentions(&self, fragment: String) {
+        let _ = fragment;
+    }
 }
 
 /// Performs one command on the port that can.
@@ -70,18 +79,20 @@ pub(crate) fn perform(port: &dyn CmdPort, cmd: Cmd) {
     match cmd {
         Cmd::Send(message) => port.send(message),
         Cmd::ReplaceLastTurn(message) => port.replace_last(message),
+        Cmd::Steer(message) => port.steer(message),
         Cmd::CancelTurn => port.cancel(),
         Cmd::Answer(id, answer) => port.answer(id, answer),
         Cmd::SwitchMode(mode) => port.switch_mode(mode),
         Cmd::SetMode(mode) => port.switch_mode(mode),
         Cmd::Copy(text) => port.copy(text),
         Cmd::Direct(command) => port.direct(command),
+        Cmd::Bang(command) => port.bang(command),
         Cmd::Trust => port.trust(),
         Cmd::CancelJob(id) => port.cancel_job(id),
         Cmd::Job(request) => port.job(request),
         Cmd::Op(command) => port.op(command),
         Cmd::ResumeSession(id) => port.resume_session(id),
-        Cmd::Mentions => port.mentions(),
+        Cmd::Mentions(fragment) => port.mentions(fragment),
         // The bell is the terminal's, not the session's: the loop rings it on
         // the screen it owns ([`super::run::Runtime::fold`]), so a port has
         // nothing to perform here.

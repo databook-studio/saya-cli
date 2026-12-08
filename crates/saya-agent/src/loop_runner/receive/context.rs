@@ -38,6 +38,9 @@ pub(in crate::loop_runner) struct ReceiveContext<'a> {
     pub(in crate::loop_runner) sink: &'a dyn AgentEventSink,
     pub(in crate::loop_runner) cancellation: &'a CancellationToken,
     pub(in crate::loop_runner) events: &'a mut Vec<AgentEvent>,
+    /// Steers already in `messages` but not yet reported; reported (and
+    /// cleared) once the request carrying them is accepted for sending.
+    pub(in crate::loop_runner) steered: &'a mut u32,
     pub(in crate::loop_runner) admission: &'a mut Admission,
     /// The turn's deferred plugin budget: unarmed it admits and counts nothing;
     /// armed it counts the same request and settlement the supplied scope does.

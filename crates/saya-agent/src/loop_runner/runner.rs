@@ -1,18 +1,18 @@
 use crate::{
-    ActorCorrelationDigest, AgentEventSink, AgentMetric, AgentMetricOutcome, AgentMetricPhase,
-    AgentRequest, ApprovalDecider, CancellationToken, ChatMessage, ChatProvider, CorrelationId,
-    EffectAdmission, TokenUsage, ToolDefinition, ToolExecutor,
+    AgentMetric, AgentMetricOutcome, AgentMetricPhase, ChatMessage, CorrelationId, TokenUsage,
 };
 
 use super::{
-    AgentError, AgentLimits, AgentOutput, PartialOutput, ProgressHandle, ProgressStop, admission,
-    budget_output, control, invocation, progress::ProgressClassifier, salvage, turn,
+    AgentError, AgentOutput, PartialOutput, admission, budget_output, control, invocation,
+    progress::ProgressClassifier, salvage, turn,
 };
 
 pub(super) mod background;
 mod note;
+mod state;
 
 use note::refresh_turn_note;
+pub(super) use state::RunState;
 
 pub(super) async fn run_agent_inner(
     invocation: invocation::AgentRunInvocation<'_>,
@@ -51,7 +51,7 @@ async fn run_agent_loop(
     invocation_correlation: CorrelationId,
 ) -> Result<AgentOutput, AgentError> {
     let invocation::AgentRunInvocation {
-        mut mailbox,
+        mailbox,
         provider,
         tools,
         request,
@@ -70,11 +70,22 @@ async fn run_agent_loop(
         context_preamble,
         progress_report,
         background_wait,
+        user_images,
     } = invocation;
     let controlled = answering.is_some();
     admission.initialize(sink).await;
     if controlled {
         admission.check(&cancellation)?;
+    }
+    // An image the provider's adapter cannot send is refused here, before the
+    // first request and in one line naming the provider — never dropped.
+    if !user_images.is_empty() && !provider.carries_user_images() {
+        return Err(AgentError::Provider(crate::ProviderError::Request(
+            format!(
+                "{} cannot send images in a message; nothing was sent",
+                provider.name()
+            ),
+        )));
     }
     let assembly_started = std::time::Instant::now();
     let assembled = crate::history::build_messages_with_history_count(
@@ -95,9 +106,16 @@ async fn run_agent_loop(
         },
     })
     .await;
-    let (messages, ordinary_history_pairs, protected_prefix_len) = assembled?;
+    let (mut messages, ordinary_history_pairs, protected_prefix_len) = assembled?;
+    // The operator's images ride the turn's own user message, the last of the
+    // protected prefix; nothing else carries them.
+    if let Some(current) = messages.get_mut(protected_prefix_len - 1) {
+        current.images = user_images;
+    }
     let progress = limits.progress.map(ProgressClassifier::new);
     let mut state = RunState {
+        mailbox,
+        pending_steered: 0,
         progress,
         progress_report,
         background_wait,
@@ -146,10 +164,14 @@ async fn run_agent_loop(
         designation: super::designation::State::new(),
     };
     loop {
-        if let Some(mailbox) = mailbox.as_mut() {
-            mailbox
+        if let Some(mailbox) = state.mailbox.as_mut() {
+            let delivered = mailbox
                 .boundary(&state.cancellation, &mut state.messages, state.tools)
                 .await?;
+            // The words are in the conversation, but only an accepted request
+            // carries them: `receive` reports `Steered` once it is about to
+            // send, so a run that stops first leaves the front holding them.
+            state.pending_steered = state.pending_steered.saturating_add(delivered);
         }
         if let Err(error) = admission.check(&state.cancellation) {
             if let Some(dimension) = admission.stopped_dimension(&error, &state.cancellation) {
@@ -179,6 +201,7 @@ async fn run_agent_loop(
                 &mut state.ordinary_history_pairs,
                 &mut state.protected_prefix_len,
                 &[],
+                &mut state.pending_steered,
                 &state.checkpoint,
                 state.limits.context_byte_budget,
                 state.request_preflight,
@@ -256,139 +279,6 @@ async fn run_agent_loop(
                 continue;
             }
             return Err(AgentError::Progress(Box::new(stop)));
-        }
-    }
-}
-
-/// How many model turns the clean wind-down gets: one to update the
-/// checklist and one to write the summary. Bounded, so a model that ignores
-/// the instruction cannot keep the job alive.
-const FINAL_TURN_TURNS: u32 = 2;
-
-pub(super) struct FinalTurn {
-    stop: ProgressStop,
-    turns_left: u32,
-}
-
-pub(super) struct RunState<'a> {
-    pub(super) progress: Option<ProgressClassifier>,
-    pub(super) progress_report: Option<ProgressHandle>,
-    /// The per-slice wait for a background exit on a headless run. `None`
-    /// ends a no-tool-call turn as it always did.
-    pub(super) background_wait: Option<std::time::Duration>,
-    pub(super) final_turn: Option<FinalTurn>,
-    /// The last assistant text, kept so a forced wind-down can still return
-    /// something the model wrote.
-    pub(super) last_assistant_text: String,
-    pub(super) provider: &'a dyn ChatProvider,
-    pub(super) tools: &'a dyn ToolExecutor,
-    pub(super) request: AgentRequest,
-    pub(super) definitions: Vec<ToolDefinition>,
-    pub(super) limits: AgentLimits,
-    pub(super) approval: &'a dyn ApprovalDecider,
-    pub(super) sink: &'a dyn AgentEventSink,
-    pub(super) cancellation: CancellationToken,
-    pub(super) request_preflight: Option<super::RequestPreflightConfig>,
-    pub(super) effect_admission: Option<&'a dyn EffectAdmission>,
-    pub(super) require_physical_effect_admission: bool,
-    pub(super) conversation_correlation: CorrelationId,
-    pub(super) invocation_correlation: CorrelationId,
-    pub(super) actor_correlation: Option<ActorCorrelationDigest>,
-    pub(super) request_ordinal: u64,
-    /// An assistant reply has been committed to `messages` in this run. The
-    /// first request of a run (and a continuation after a discarded reply)
-    /// has none, which is the adaptive policy's "think hard" arm.
-    pub(super) assistant_replies_in_run: bool,
-    /// Cuts since the last completed reply. A cut answers with its own
-    /// continuation allowance, and a reply resets the count so cuts spread
-    /// over a long run never exhaust it.
-    pub(super) consecutive_stream_cuts: u32,
-    /// The trailing results of the previous request contained a diagnostic
-    /// failure. A second consecutive one thinks medium instead of high.
-    pub(super) previous_diagnostic_failure: bool,
-    pub(super) messages: Vec<ChatMessage>,
-    /// Where the history policy's settled region ends, remembered across
-    /// requests so a batch rewrite happens rarely.
-    pub(super) history_stub: super::output::HistoryStubState,
-    pub(super) checkpoint: super::coding_checkpoint::CodingCheckpoint,
-    pub(super) ordinary_history_pairs: usize,
-    pub(super) protected_prefix_len: usize,
-    pub(super) events: Vec<crate::AgentEvent>,
-    pub(super) used_bounded_sql_query: bool,
-    pub(super) tool_metadata: Vec<crate::ToolMetadata>,
-    pub(super) usage: TokenUsage,
-    pub(super) continuation_count: u32,
-    pub(super) pending_continuation: Option<super::receive::ContinuationProgress>,
-    pub(super) failed: super::failed_statements::FailedStatements,
-    pub(super) last_successful_sql: Option<String>,
-    pub(super) designation: super::designation::State,
-}
-
-impl RunState<'_> {
-    /// The adaptive policy's "think hard" arm: no assistant reply has been
-    /// committed, and no cut has already discarded one. A request after a cut
-    /// is not the run's first request — the model already planned once.
-    pub(super) fn first_request(&self) -> bool {
-        !self.assistant_replies_in_run && self.consecutive_stream_cuts == 0
-    }
-
-    /// Publishes the classifier's current view to the caller's handle.
-    fn publish_progress(&self, stop: Option<ProgressStop>) {
-        if let (Some(classifier), Some(handle)) = (&self.progress, &self.progress_report) {
-            handle.publish(classifier.report(), stop);
-        }
-    }
-
-    /// Ends one model turn for the progress guards and publishes the result.
-    fn finish_progress_turn(&mut self) -> Option<ProgressStop> {
-        let cost = self.usage.cost_micros;
-        let stop = self
-            .progress
-            .as_mut()
-            .and_then(|classifier| classifier.finish_turn(cost));
-        self.publish_progress(stop.clone());
-        stop
-    }
-
-    /// A repeat stop detected while the turn's tool batch settled.
-    fn take_pending_stop(&mut self) -> Option<ProgressStop> {
-        let stop = self
-            .progress
-            .as_mut()
-            .and_then(ProgressClassifier::take_stop);
-        if let Some(stop) = &stop {
-            self.publish_progress(Some(stop.clone()));
-        }
-        stop
-    }
-
-    /// Winds the job down cleanly: one bounded final phase in which only the
-    /// checklist is available, then the candidate is prepared as usual.
-    fn begin_final_turn(&mut self, stop: ProgressStop) {
-        self.final_turn = Some(FinalTurn {
-            stop: stop.clone(),
-            turns_left: FINAL_TURN_TURNS,
-        });
-        self.definitions
-            .retain(|definition| definition.name == "checklist");
-        self.messages.push(ChatMessage::text(
-            "user",
-            super::progress::final_turn_note(&stop),
-        ));
-    }
-
-    /// The output a forced wind-down returns when the model did not produce a
-    /// final answer within its bounded turns.
-    fn final_output(&mut self) -> AgentOutput {
-        AgentOutput {
-            answer: std::mem::take(&mut self.last_assistant_text),
-            events: std::mem::take(&mut self.events),
-            used_bounded_sql_query: self.used_bounded_sql_query,
-            tool_metadata: std::mem::take(&mut self.tool_metadata),
-            usage: self.usage,
-            learning_usage: None,
-            truncated: false,
-            answer_sql: self.designation.sql.clone(),
         }
     }
 }

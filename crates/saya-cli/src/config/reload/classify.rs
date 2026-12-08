@@ -80,6 +80,7 @@ pub(crate) const CLASS_TABLE: &[(&str, Class)] = &[
     ("compaction_trigger_percent", Class::Live),
     ("context_byte_budget", Class::Live),
     ("context_window_tokens", Class::Live),
+    ("accepts_images", Class::Live),
     ("price_input_per_mtok", Class::Live),
     ("price_output_per_mtok", Class::Live),
     ("price_cached_input_per_mtok", Class::Live),

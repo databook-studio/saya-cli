@@ -23,6 +23,9 @@ mod quirks;
 mod settings;
 mod stall;
 mod tool_assembly;
+#[cfg(test)]
+#[path = "user_image_tests.rs"]
+mod user_image_tests;
 mod wire;
 
 pub use anthropic::AnthropicProvider;

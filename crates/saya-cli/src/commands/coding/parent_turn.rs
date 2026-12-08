@@ -60,8 +60,8 @@ pub(super) struct RootSession {
     pub(super) root_facts: Option<String>,
     pub(super) model: String,
     /// The run's mailbox. The first turn takes it, because the loop consumes
-    /// the receiver; a later turn carries none, so steering a root between
-    /// turns arrives nowhere until an attached front end owns it.
+    /// the receiver; a later turn is given a fresh one, whose sender
+    /// [`NativeCodingJob::steer_turn`] reaches, so every turn can be steered.
     pub(super) mailbox: Mutex<Option<AgentMailbox>>,
     /// The turns this run has completed, in order: what a further turn
     /// replays as its history, bounded by the run's own context byte budget
@@ -214,6 +214,12 @@ impl NativeCodingJob {
         self.run_turn(&session, sink, prompt.to_owned()).await
     }
 
+    /// Holds the images a message carries for the turn that runs `prompt`, the
+    /// exact text the surface then sends.
+    pub(crate) fn stage_images(&self, prompt: &str, images: Vec<saya_agent::ImageBlock>) {
+        self.root_run.images.stage(prompt, images);
+    }
+
     /// Sets the limits every turn of this run applies, or clears them.
     ///
     /// An explicit input a surface states before the turn it applies to:
@@ -228,6 +234,13 @@ impl NativeCodingJob {
     /// simply finished.
     pub(crate) fn turn_stop(&self) -> Option<TurnStop> {
         self.root_run.turn_stop()
+    }
+
+    /// Steers `text` into the turn running right now: it reaches the model at
+    /// the loop's next safe point. A run with no turn in flight refuses it, so
+    /// the sender keeps the words.
+    pub(crate) fn steer_turn(&self, text: &str) -> Result<(), saya_agent::SteeringError> {
+        self.root_run.steer(text)
     }
 
     /// The stop signal of the turn running right now, or `None` between turns:

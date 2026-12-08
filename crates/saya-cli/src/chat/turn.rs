@@ -157,6 +157,10 @@ impl RunPort for JobPort {
         outcome
     }
 
+    fn steer(&self, text: &str) -> Result<(), saya_agent::SteeringError> {
+        self.job.steer_turn(text)
+    }
+
     async fn cancel_turn(&self) {
         // The turn's own stop signal, and never the run's: the run keeps its
         // epoch, its lease and its turns, so the next message is one of them.

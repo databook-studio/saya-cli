@@ -41,6 +41,9 @@ pub(crate) enum Intent {
     Backspace,
     /// Send the composer's text as a turn.
     Submit,
+    /// Send the composed text into the running turn, to be read before its next
+    /// model request (Ctrl+T). Enter keeps queueing it for the turn after.
+    Steer,
     /// Drop the line held behind the running turn: Ctrl+G drops, never sends
     /// (`02` §7).
     DropQueued,
@@ -311,6 +314,11 @@ fn composer_key(model: &Model, key: KeyEvent) -> Option<Intent> {
         // Only a held line can be dropped; with nothing queued the press is
         // not a request at all.
         KeyCode::Char('g') if ctrl && model.queued().is_some() => Some(Intent::DropQueued),
+        // Steering reaches only a turn that runs: with none, the press is not a
+        // request. Ctrl+Enter does not reach the app in common terminals and
+        // Alt+Enter is the newline, so the chord is a letter: Ctrl+T, free in
+        // the keymap and delivered as one byte everywhere.
+        KeyCode::Char('t') if ctrl && model.is_busy() => Some(Intent::Steer),
         KeyCode::BackTab => Some(Intent::CycleMode),
         KeyCode::Tab if modifiers.contains(KeyModifiers::SHIFT) => Some(Intent::CycleMode),
         // The jobs drawer has a chord of its own, so no word of a message has to

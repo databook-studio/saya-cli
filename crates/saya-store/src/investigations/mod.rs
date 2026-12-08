@@ -59,6 +59,11 @@ impl InvestigationRepository {
         }
     }
 
+    /// The directory the documents live in.
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
+    }
+
     /// The document path for `id`. The id is re-checked here — never
     /// trusted to have been validated upstream — so an unvalidated string
     /// can never become a path component (`..`, a separator, a `local/`

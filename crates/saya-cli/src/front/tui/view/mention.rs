@@ -1,5 +1,5 @@
-//! The `@` list's pane: the workspace paths the composer is offering, painted
-//! above the composer box.
+//! The `@` list's pane: the tables and workspace files the composer is
+//! offering, painted above the composer box.
 //!
 //! The rows are the model's ([`crate::front::tui::model_mention`]), which is
 //! where the filtering lives; this module only lays them out — a title row that
@@ -13,9 +13,19 @@ use crate::front::tui::theme::{Charset, Glyph, Token, glyph};
 use crate::interactive::tui::wrap::{cell_width, truncate_cells};
 
 use super::composer::{Row, Run};
+use crate::chat::mention_rank::MentionKind;
 
 /// The list's title, on its first row.
 pub(crate) const TITLE: &str = "Files";
+/// The title while the list also holds the connected database's tables.
+pub(crate) const TITLE_BOTH: &str = "Tables and files";
+
+/// The label before a row, so the two kinds read apart.
+pub(crate) const LABEL_TABLE: &str = "table ";
+pub(crate) const LABEL_FILE: &str = "file  ";
+
+/// The line under the rows when a bound stopped the walk before every file.
+pub(crate) const MORE: &str = "more files; keep typing";
 
 /// What the list says while the walk that fills it is still running.
 pub(crate) const FINDING: &str = "looking for files…";
@@ -41,7 +51,11 @@ pub(crate) fn rows(model: &Model, width: usize, charset: Charset) -> Vec<Row> {
         return Vec::new();
     };
     let offered = model.mention_rows();
-    let mut out = vec![title_row(list.waiting, width, charset)];
+    let both = model
+        .mention_cache
+        .as_ref()
+        .is_some_and(|cache| !cache.tables.is_empty());
+    let mut out = vec![title_row(both, list.waiting, width, charset)];
     if offered.is_empty() {
         let words = match list.waiting {
             true => match charset {
@@ -60,10 +74,16 @@ pub(crate) fn rows(model: &Model, width: usize, charset: Charset) -> Vec<Row> {
         ));
     }
     let selected = list.selected.min(offered.len().saturating_sub(1));
-    for (index, path) in offered.iter().take(MAX_VISIBLE).enumerate() {
+    // The window follows the selection, so a row past the sixth is never hidden.
+    let first = selected.saturating_sub(MAX_VISIBLE - 1);
+    for (index, row) in offered.iter().enumerate().skip(first).take(MAX_VISIBLE) {
         let mark = match index == selected {
             true => format!("{} ", glyph(Glyph::Selected, charset)),
             false => "  ".to_owned(),
+        };
+        let label = match row.kind {
+            MentionKind::Table => LABEL_TABLE,
+            MentionKind::File => LABEL_FILE,
         };
         out.push(body_row(
             &[
@@ -72,13 +92,27 @@ pub(crate) fn rows(model: &Model, width: usize, charset: Charset) -> Vec<Row> {
                     token: Token::Accent,
                 },
                 Run {
-                    text: path.clone(),
+                    text: label.to_owned(),
+                    token: Token::Dim,
+                },
+                Run {
+                    text: row.text.clone(),
                     token: match index == selected {
                         true => Token::Focus,
                         false => Token::Fg,
                     },
                 },
             ],
+            width,
+            charset,
+        ));
+    }
+    if list.more {
+        out.push(body_row(
+            &[Run {
+                text: MORE.to_owned(),
+                token: Token::Dim,
+            }],
             width,
             charset,
         ));
@@ -93,15 +127,16 @@ pub(crate) fn height(model: &Model) -> usize {
         return 0;
     }
     let offered = model.mention_rows().len().min(MAX_VISIBLE);
-    // The title, the footer, and the rows — or the one row that says why there
-    // are none.
-    offered.max(1) + 2
+    let more = model.mention().is_some_and(|list| list.more);
+    // The title, the footer, the rows — or the one row that says why there are
+    // none — and the line that says a bound left files out.
+    offered.max(1) + 2 + usize::from(more)
 }
 
 /// The title row: the list's name, and whether the walk is still running.
-fn title_row(waiting: bool, width: usize, charset: Charset) -> Row {
+fn title_row(both: bool, waiting: bool, width: usize, charset: Charset) -> Row {
     let mut runs = vec![Run {
-        text: TITLE.to_owned(),
+        text: if both { TITLE_BOTH } else { TITLE }.to_owned(),
         token: Token::Accent,
     }];
     if waiting {
@@ -171,12 +206,12 @@ fn framed(left: Glyph, right: Glyph, runs: &[Run], width: usize, charset: Charse
     });
     let mut row = vec![Run {
         text: format!("{} ", glyph(left, charset)),
-        token: Token::Dim,
+        token: Token::Border,
     }];
     row.extend(cut);
     row.push(Run {
         text: format!(" {}", glyph(right, charset)),
-        token: Token::Dim,
+        token: Token::Border,
     });
     Row { runs: row }
 }

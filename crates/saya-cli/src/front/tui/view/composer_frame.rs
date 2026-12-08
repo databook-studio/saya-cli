@@ -112,12 +112,12 @@ fn border(
         runs: vec![
             Run {
                 text: format!("{} ", glyph(left, charset)),
-                token: Token::Dim,
+                token: Token::Border,
             },
             Run { text: label, token },
             Run {
                 text: format!(" {}{}", rule.repeat(fill), glyph(right, charset)),
-                token: Token::Dim,
+                token: Token::Border,
             },
         ],
     }

@@ -1,4 +1,4 @@
-//! `docs/configuration.md`'s `[limits]` pages are executable claims:
+//! `docs/reference/config-limits.md`'s `[limits]` pages are executable claims:
 //!
 //! - every key a `[limits…]` example states is a key the config reads — the
 //!   `[limits]` tables refuse an unknown field, so a typo in the page fails
@@ -8,7 +8,7 @@
 
 use saya_config::{ConfigFile, ResolvedLimits};
 
-const PAGE: &str = include_str!("../../../../docs/configuration.md");
+const PAGE: &str = include_str!("../../../../docs/reference/config-limits.md");
 
 /// Every fenced ```toml block of the page that states a `[limits…]` title.
 fn limits_blocks(page: &str) -> Vec<String> {
@@ -66,7 +66,7 @@ fn every_limits_key_the_page_states_is_a_key_the_config_reads() {
     for block in &blocks {
         if let Err(error) = toml::from_str::<ConfigFile>(block) {
             panic!(
-                "docs/configuration.md states a [limits] key the config does not read:\n{block}\n{error}"
+                "docs/reference/config-limits.md states a [limits] key the config does not read:\n{block}\n{error}"
             );
         }
     }

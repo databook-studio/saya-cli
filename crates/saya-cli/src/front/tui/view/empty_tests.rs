@@ -2,7 +2,7 @@
 //! select, where the examples come from, and the two laws every row keeps —
 //! it fits the pane, and with colour off it says the same words.
 
-use super::empty::{EmptyFacts, State, state};
+use super::empty::{Database, EmptyFacts, State, state};
 use super::empty_fixture::{
     a_long_question, ascii, cells, colour_off, connected, first_run, no_database, no_workspace,
     rendered, words,
@@ -160,4 +160,32 @@ fn the_ascii_glyphs_are_the_fallback_ones() {
 fn a_short_pane_shows_only_its_rows() {
     assert_eq!(empty_rows(&no_database(), 100, 3).len(), 3);
     assert_eq!(empty_rows(&first_run(), 100, 2).len(), 2);
+}
+
+/// The header's database word: dialect and count when known, the dialect alone
+/// while the count is not, the name alone when neither is.
+#[test]
+fn the_database_word_never_states_what_it_does_not_know() {
+    let header = |tables, dialect: &str| {
+        let facts = EmptyFacts {
+            database: Some(Database {
+                name: "demo".to_owned(),
+                dialect: dialect.to_owned(),
+                tables,
+            }),
+            ..connected()
+        };
+        rendered(&empty_rows(&facts, 100, 30))[0].clone()
+    };
+    assert_eq!(header(None, "sqlite"), "  Saya · ~/shop · demo (sqlite)");
+    assert_eq!(
+        header(Some(1), "sqlite"),
+        "  Saya · ~/shop · demo (sqlite, 1 table)"
+    );
+    assert_eq!(
+        header(Some(0), "sqlite"),
+        "  Saya · ~/shop · demo (sqlite, 0 tables)"
+    );
+    assert_eq!(header(None, ""), "  Saya · ~/shop · demo");
+    assert_eq!(header(Some(3), ""), "  Saya · ~/shop · demo (3 tables)");
 }

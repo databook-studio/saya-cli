@@ -5,6 +5,7 @@ impl SessionState {
             profile,
             included_profiles: Vec::new(),
             provider: "ollama".into(),
+            provider_preset: None,
             model: model.into(),
             provider_endpoint: None,
             provider_endpoint_bound: false,
@@ -20,6 +21,7 @@ impl SessionState {
             run: None,
             messages: Vec::new(),
             turns: Vec::new(),
+            direct_commands: 0,
             compaction_summary: None,
             compacted_turns: 0,
             show_thinking: false,
@@ -100,6 +102,7 @@ impl SessionState {
                     }),
                 })
                 .collect(),
+            ..Default::default()
         });
     }
 

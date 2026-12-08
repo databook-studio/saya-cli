@@ -195,6 +195,10 @@ mod blocks_wrap_tests;
 mod blocks_tests;
 
 #[cfg(test)]
+#[path = "blocks_ground_tests.rs"]
+mod blocks_ground_tests;
+
+#[cfg(test)]
 #[path = "cards_tests.rs"]
 mod cards_tests;
 
@@ -207,9 +211,15 @@ mod cards_panel_tests;
 mod cards_place_tests;
 
 #[cfg(test)]
+#[path = "cards_diff_small_tests.rs"]
+mod cards_diff_small_tests;
+#[cfg(test)]
 #[path = "cards_diff_tests.rs"]
 mod cards_diff_tests;
 
+#[cfg(test)]
+#[path = "composer_steer_draft_tests.rs"]
+mod composer_steer_draft_tests;
 #[cfg(test)]
 #[path = "composer_tests.rs"]
 mod composer_tests;
@@ -363,6 +373,10 @@ mod transcript_detail_tests;
 #[cfg(test)]
 #[path = "transcript_output_tests.rs"]
 mod transcript_output_tests;
+
+#[cfg(test)]
+#[path = "transcript_bang_tests.rs"]
+mod transcript_bang_tests;
 
 #[cfg(test)]
 #[path = "detail_hint_tests.rs"]

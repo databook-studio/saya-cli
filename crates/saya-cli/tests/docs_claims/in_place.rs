@@ -5,8 +5,13 @@
 use clap::Parser;
 use saya_cli::Cli;
 
-const COMMANDS: &str = include_str!("../../../../docs/commands.md");
-const CAPABILITIES: &str = include_str!("../../../../docs/coding-capabilities.md");
+const COMMANDS: &str = include_str!("../../../../docs/capabilities/helpers-and-jobs.md");
+const CAPABILITIES: &str = concat!(
+    include_str!("../../../../docs/using/coding.md"),
+    include_str!("../../../../docs/capabilities/files-and-shell.md"),
+    include_str!("../../../../docs/capabilities/helpers-and-jobs.md"),
+    include_str!("../../../../docs/capabilities/jobs-lifecycle.md"),
+);
 
 fn parses(argv: &[&str]) -> bool {
     Cli::try_parse_from(argv).is_ok()

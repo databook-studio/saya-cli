@@ -75,10 +75,14 @@ pub(super) fn build<'a>(
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .take();
-    let control = match mailbox {
-        Some(mailbox) => control.with_mailbox(mailbox),
-        None => control,
+    // Every later turn carries a fresh one, so any turn can be steered; the
+    // sender of the mailbox the turn carries is what the surface reaches.
+    let (steering, mailbox) = match mailbox {
+        Some(mailbox) => (job.root_steering.clone(), mailbox),
+        None => saya_agent::agent_mailbox(),
     };
+    job.root_run.set_steering(steering);
+    let control = control.with_mailbox(mailbox);
     let control = control.with_request_preflight(
         crate::agent::preflight_config::request_preflight_config(&config.ai)
             .map_err(|_| CodingError::InvalidRequest)?,

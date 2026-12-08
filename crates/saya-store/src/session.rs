@@ -56,6 +56,11 @@ pub struct RedactedSession {
     pub included_profiles: Vec<String>,
     #[serde(default)]
     pub provider: String,
+    /// The provider preset in force (`openrouter`, `groq`, ...), when the
+    /// session's `provider` setting named one: `provider` stays the wire
+    /// protocol. Additive `#[serde(default)]`, absent from older records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_preset: Option<String>,
     #[serde(default)]
     pub model: String,
     /// The provider endpoint selected for the session, when known. Kept as a
@@ -93,6 +98,12 @@ pub struct RedactedSession {
     pub task_list: saya_types::SessionTaskList,
     #[serde(default)]
     pub turns: Vec<RedactedTurn>,
+    /// How many direct commands (`/sql`, `/export`, `/chart`, `/investigation`)
+    /// the session issued. Only the count is kept: a direct command's result
+    /// is database or file content and is never written to the record. Additive
+    /// `#[serde(default)]`, absent from records written before it existed.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub direct_commands: u32,
     #[serde(default)]
     pub profile_names: Vec<String>,
     #[serde(default)]
@@ -136,6 +147,7 @@ impl Default for RedactedSession {
             profile: None,
             included_profiles: Vec::new(),
             provider: String::new(),
+            provider_preset: None,
             model: String::new(),
             provider_endpoint: None,
             provider_endpoint_bound: false,
@@ -145,6 +157,7 @@ impl Default for RedactedSession {
             workspace_root: None,
             task_list: saya_types::SessionTaskList::default(),
             turns: Vec::new(),
+            direct_commands: 0,
             profile_names: Vec::new(),
             messages: Vec::new(),
             continuation: None,
@@ -155,11 +168,15 @@ impl Default for RedactedSession {
     }
 }
 
+fn is_zero(count: &u32) -> bool {
+    *count == 0
+}
+
 fn legacy_session_version() -> u32 {
     1
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct RedactedTurn {
     pub user: String,
     pub assistant: String,
@@ -167,6 +184,23 @@ pub struct RedactedTurn {
     pub database_derived: bool,
     #[serde(default)]
     pub tools: Vec<RedactedToolMetadata>,
+    /// The messages the operator steered into the turn while it ran, oldest
+    /// first. Additive `#[serde(default)]` and absent when empty: a record
+    /// written before steering existed loads with none and re-serializes
+    /// without the key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steers: Vec<RedactedSteer>,
+}
+
+/// One message steered into a turn, with where in the turn's answer it arrived.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct RedactedSteer {
+    /// The operator's words, bounded and redacted like every message.
+    pub text: String,
+    /// The byte offset in the turn's `assistant` text where the steer arrived:
+    /// what came before it answered the turn so far. Read clamped to the text.
+    #[serde(default)]
+    pub after: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]

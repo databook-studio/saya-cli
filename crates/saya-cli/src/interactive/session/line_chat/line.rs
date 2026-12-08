@@ -70,6 +70,9 @@ pub(crate) struct Line {
     /// surface already shows it, so the next message is composed from it too:
     /// it is tried again before that message runs, and fails in the same words.
     blocked: Option<PromptOverrides>,
+    /// The commands the user ran with `!` since their last message: they ride
+    /// the next message's request ([`Line::composed`]) and no other.
+    notes: crate::chat::bang_note::Notes,
 }
 
 impl Line {
@@ -104,6 +107,7 @@ impl Line {
             opened: 1,
             settled: 0,
             blocked: None,
+            notes: crate::chat::bang_note::Notes::default(),
         }
     }
 
@@ -141,6 +145,7 @@ impl Line {
             opened: 1,
             settled: 0,
             blocked: None,
+            notes: crate::chat::bang_note::Notes::default(),
         }
     }
 
@@ -183,7 +188,7 @@ impl Line {
         outcome: &ChatOutcome,
         output: Option<saya_agent::AgentOutput>,
         prompt: &str,
-        answer: &str,
+        record: &crate::front::TurnRecord,
     ) -> Said {
         let Some(next) = self.next() else {
             return Said::Nothing;
@@ -191,7 +196,7 @@ impl Line {
         let turn = Turn {
             outcome,
             prompt,
-            answer,
+            answer: &record.answer,
             output,
         };
         let bounded = boundary::after_turn(
@@ -203,6 +208,11 @@ impl Line {
             || next.compose(),
         )
         .await;
+        // The turn settled answered: what was steered into it is part of the
+        // turn the record now holds, on the transcript the boundary kept.
+        if matches!(outcome, ChatOutcome::Answered) {
+            self.transcript.attach_steers(record.steers.clone());
+        }
         self.take(bounded).await
     }
 

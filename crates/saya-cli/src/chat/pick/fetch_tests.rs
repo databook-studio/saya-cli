@@ -6,7 +6,7 @@ use std::time::Duration;
 use saya_config::AiProvider;
 
 use super::fake_endpoint::{json, serve};
-use super::{FetchSpec, Listing, MAX_ENTRIES, fetch_models};
+use super::{DISPLAY_ENTRIES, FetchSpec, Listing, MAX_ENTRIES, fetch_models};
 
 fn spec(protocol: AiProvider, base: String) -> FetchSpec {
     FetchSpec {
@@ -48,7 +48,7 @@ async fn an_ollama_listing_is_read_from_api_tags() {
 }
 
 #[tokio::test]
-async fn more_entries_than_the_cap_are_cut_at_the_cap() {
+async fn a_listing_past_the_old_display_size_is_kept_up_to_the_cap_and_cut_there() {
     let entries: Vec<String> = (0..MAX_ENTRIES * 3)
         .map(|n| format!(r#"{{"id":"m{n}"}}"#))
         .collect();
@@ -57,6 +57,10 @@ async fn more_entries_than_the_cap_are_cut_at_the_cap() {
     let Listing::Listed(ids) = fetch_models(&spec(AiProvider::Openai, base)).await else {
         panic!("a long listing is still a listing");
     };
+    assert!(
+        ids.len() > DISPLAY_ENTRIES,
+        "the fetch holds more than is shown"
+    );
     assert_eq!(ids.len(), MAX_ENTRIES);
     assert_eq!(ids[0], "m0");
 }

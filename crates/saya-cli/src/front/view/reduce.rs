@@ -32,6 +32,10 @@ pub(crate) fn apply(view: &mut TranscriptView, event: &ChatEvent) {
 
 /// Folds one event of the engine's own loop.
 fn apply_agent(turn: &mut TurnView, event: &AgentEvent) {
+    // A call the root made ends the response before it.
+    if let AgentEvent::ToolRequested { caller: None, .. } = event {
+        turn.close_response();
+    }
     match event {
         AgentEvent::ToolRequested {
             name,

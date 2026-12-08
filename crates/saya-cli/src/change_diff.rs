@@ -59,6 +59,13 @@ pub(crate) fn of(arguments: &Value) -> Option<Diff> {
     Some(diff_of(&before, &after))
 }
 
+/// The diff rows an approval card paints for a call, empty for a call that
+/// changes no file text. The one path a session's operator and a job's operator
+/// both build a card's preview through, so the two cards cannot differ.
+pub(crate) fn rows_of(arguments: &Value) -> Vec<String> {
+    of(arguments).map(|change| change.rows).unwrap_or_default()
+}
+
 /// The two sides of the call's change: what it takes away, and what it writes.
 ///
 /// Both are the call's own bytes. A shape the call does not fully state is

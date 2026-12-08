@@ -8,11 +8,22 @@ impl Line {
     /// with the turn's own report: the compaction reads the output the engine
     /// stated for this turn, never an earlier one.
     pub(super) async fn send(&mut self, message: String) -> Result<Option<Sent>, String> {
+        self.send_as(message, false).await
+    }
+
+    /// `/review`: the same turn, held read-only until it settles on every way out.
+    pub(super) async fn send_review(&mut self, message: String) -> Result<Option<Sent>, String> {
+        self.send_as(message, true).await
+    }
+
+    async fn send_as(&mut self, message: String, review: bool) -> Result<Option<Sent>, String> {
         self.unblocked().await?;
-        let message = self.composed(message);
+        let message = self.composed(message)?;
         let Some(run) = self.run.as_ref() else {
             return Err(ENDED.to_owned());
         };
+        // The cell of the run that is open now; dropped when the turn is over.
+        let _posture = self.review_posture(review).map_err(str::to_owned)?;
         // A surface that reads its own turn states it (`Line::settled`): this
         // path is the terminal front's, and needs the front it reads.
         let Some(front) = self.reads.as_ref().map(Arc::clone) else {
@@ -70,7 +81,7 @@ impl Line {
         let record = front.take_record();
         let output = self.run.as_ref().and_then(Run::take_output);
         let said = self
-            .boundary(&outcome, output.clone(), &message, &record.answer)
+            .boundary(&outcome, output.clone(), &message, &record)
             .await;
         self.settled += 1;
         Ok(Some(Sent {
@@ -89,8 +100,46 @@ impl Line {
     /// workspace attaches nothing — it has no file a run is allowed to read — and a
     /// message with no mention is returned exactly as it was typed, so a request
     /// that points at nothing costs what it always did.
-    fn composed(&self, message: String) -> String {
-        if crate::chat::mentions::mentioned(&message).is_empty()
+    ///
+    /// The commands the user ran with `!` since their last message ride ahead of
+    /// it, after the mentions are read: command output is data, and a path in it
+    /// is never a mention.
+    ///
+    /// The images the message names (`chat::image_attach`) are read from the
+    /// operator's own text, before the mentions and notes are added to it, so a
+    /// path in a file or in command output is never an image. They are staged for
+    /// the turn that runs the composed text and shown as one transcript line each.
+    /// A model known not to take images refuses the message here, in one line,
+    /// before anything is sent.
+    fn composed(&mut self, message: String) -> Result<String, String> {
+        let folder = match self.shape.workspace() {
+            crate::chat::Workspace::None => None,
+            _ => self.parts.folder.as_deref(),
+        };
+        let attached = crate::chat::image_attach::attach(&message, folder);
+        if !attached.images.is_empty() {
+            let ai = &self.parts.runtime.resolved.ai;
+            if let Some(refusal) =
+                crate::chat::image_attach::model_refusal(&ai.model, ai.model_accepts_images())
+            {
+                return Err(refusal);
+            }
+        }
+        for line in attached.lines {
+            self.front
+                .emit(crate::chat::ChatEvent::Notice { message: line });
+        }
+        let message = self.mentioned(message);
+        let message = self.notes.attach(message);
+        if let Some(run) = self.run.as_ref() {
+            run.job().stage_images(&message, attached.images);
+        }
+        Ok(message)
+    }
+
+    /// The message with the files its `@path` mentions name attached.
+    fn mentioned(&self, message: String) -> String {
+        if crate::chat::mention_attach::mentioned(&message).is_empty()
             || self.shape.workspace() == crate::chat::Workspace::None
         {
             return message;
@@ -101,7 +150,7 @@ impl Line {
         // The run's own contained workspace, opened the one way the file tools open
         // it, so the mention's read is the read tool's read.
         match saya_harness::workspace::Workspace::open(folder) {
-            Ok(workspace) => crate::chat::mentions::attach(&message, Some(&workspace)),
+            Ok(workspace) => crate::chat::mention_attach::attach(&message, Some(&workspace)),
             Err(_) => message,
         }
     }

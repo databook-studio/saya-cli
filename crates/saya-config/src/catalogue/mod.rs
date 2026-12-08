@@ -104,3 +104,9 @@ fn preset_models(name: &str, default: &'static str) -> Vec<ModelInfo> {
     }
     rows
 }
+
+/// Whether the catalogue states that a model accepts images, matched exactly.
+/// `None` is "not stated", never a guess.
+pub fn accepts_images(model: &str) -> Option<bool> {
+    model_info(model)?.accepts_images
+}

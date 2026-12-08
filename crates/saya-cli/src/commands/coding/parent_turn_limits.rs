@@ -5,7 +5,10 @@
 //! ended after it. Both belong to the run — it outlives its turns — and the run
 //! takes one turn at a time, so the two slots never describe different turns.
 
-use saya_agent::{CancellationReason, CancellationToken, PluginRegistry, RunContext, TurnPolicy};
+use saya_agent::{
+    AgentSteering, CancellationReason, CancellationToken, PluginRegistry, RunContext,
+    SteeringError, TurnPolicy,
+};
 use std::sync::Mutex;
 
 use crate::commands::coding::TurnStop;
@@ -63,6 +66,9 @@ pub(crate) struct TurnState {
     /// cleared: a budget stop latches there and never on the run, so this is
     /// the only place the finished turn's cause survives for the job surface.
     ended: Mutex<Option<CancellationReason>>,
+    /// The sending end of the turn running now, for the surface that steers it:
+    /// present from the turn's start to its end, never between turns.
+    steering: Mutex<Option<AgentSteering>>,
 }
 
 impl TurnState {
@@ -97,6 +103,25 @@ impl TurnState {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
+    }
+
+    /// States the sending end of the mailbox the turn that is starting carries.
+    pub(super) fn set_steering(&self, steering: AgentSteering) {
+        *self
+            .steering
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(steering);
+    }
+
+    /// Sends `text` to the turn running now. With none running the words are
+    /// refused, so the sender keeps them.
+    pub(super) fn steer(&self, text: &str) -> Result<(), SteeringError> {
+        self.steering
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .ok_or(SteeringError::Closed)?
+            .send(text)
     }
 
     /// Starts a turn on `run`: the turn's stop signal is a child of the run's,
@@ -168,6 +193,11 @@ impl Drop for TurnToken<'_> {
         *self
             .state
             .turn
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *self
+            .state
+            .steering
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }

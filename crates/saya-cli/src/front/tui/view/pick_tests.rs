@@ -2,7 +2,7 @@
 //! the choice being the typed command.
 
 use super::pick::{PickPane, QUERY_MAX};
-use crate::chat::pick::{MAX_ENTRIES, PickEntry, PickKind, PickList};
+use crate::chat::pick::{DISPLAY_ENTRIES, MAX_ENTRIES, PickEntry, PickKind, PickList};
 use crate::slash::{SlashCommand, parse_slash_command};
 
 fn entry(value: &str, current: bool) -> PickEntry {
@@ -80,7 +80,31 @@ fn a_list_longer_than_the_cap_is_cut_when_the_pane_takes_it() {
     let values: Vec<String> = (0..MAX_ENTRIES + 50).map(|n| format!("m{n}")).collect();
     let refs: Vec<&str> = values.iter().map(String::as_str).collect();
     let pane = pane(PickKind::Model, &refs, None);
-    assert_eq!(pane.visible().len(), MAX_ENTRIES);
+    assert_eq!(pane.list.entries.len(), MAX_ENTRIES);
+}
+
+#[test]
+fn the_filter_reaches_entries_past_the_displayed_rows() {
+    let values: Vec<String> = (0..DISPLAY_ENTRIES + 100)
+        .map(|n| format!("m{n}"))
+        .collect();
+    let refs: Vec<&str> = values.iter().map(String::as_str).collect();
+    let mut pane = pane(PickKind::Model, &refs, None);
+    assert_eq!(pane.visible().len(), DISPLAY_ENTRIES, "display is capped");
+    let last = format!("m{}", DISPLAY_ENTRIES + 99);
+    typed(&mut pane, &last);
+    assert_eq!(shown(&pane), [last.as_str()]);
+}
+
+#[test]
+fn a_filter_never_shows_more_than_the_display_size() {
+    let values: Vec<String> = (0..DISPLAY_ENTRIES + 100)
+        .map(|n| format!("m{n}"))
+        .collect();
+    let refs: Vec<&str> = values.iter().map(String::as_str).collect();
+    let mut pane = pane(PickKind::Model, &refs, None);
+    typed(&mut pane, "m");
+    assert_eq!(pane.visible().len(), DISPLAY_ENTRIES);
 }
 
 #[test]

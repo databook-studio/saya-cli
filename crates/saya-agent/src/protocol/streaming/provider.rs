@@ -9,6 +9,13 @@ use std::time::Duration;
 #[async_trait]
 pub trait ChatProvider: Send + Sync {
     fn name(&self) -> &str;
+    /// Whether this adapter can send images on a user message. The four
+    /// built-in adapters can; a double or an adapter that cannot says `false`,
+    /// and a turn that carries an image is then refused before any request is
+    /// sent, naming [`Self::name`].
+    fn carries_user_images(&self) -> bool {
+        false
+    }
     /// The backoff the loop sleeps between turn-level retries of a failed
     /// attempt, in order. A provider built from `ProviderSettings` reports its
     /// configured schedule; the default is the built-in 250/500/1000 ms one.

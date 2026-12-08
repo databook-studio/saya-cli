@@ -52,6 +52,7 @@ pub(crate) fn state_from_redacted(
     state.provider = if value.version < saya_store::SESSION_VERSION || value.provider.is_empty() {
         defaults.provider.clone()
     } else {
+        state.provider_preset = value.provider_preset;
         value.provider
     };
     state.allow_data_sharing = if value.version < saya_store::SESSION_VERSION {
@@ -113,6 +114,7 @@ pub(crate) fn state_from_redacted(
             content: line.content,
         })
         .collect();
+    state.direct_commands = value.direct_commands;
     state.turns = if value.turns.is_empty() {
         legacy_turns(&state.messages)
     } else {
@@ -167,6 +169,7 @@ fn legacy_turns(messages: &[SessionLine]) -> Vec<saya_store::RedactedTurn> {
             assistant: pair[1].content.clone(),
             database_derived: false,
             tools: Vec::new(),
+            ..Default::default()
         })
         .collect()
 }
@@ -211,7 +214,7 @@ fn new_id_from(now: SystemTime) -> String {
 
 /// Howard Hinnant's `civil_from_days` algorithm: days since 1970-01-01 to
 /// (year, month, day) with no external date dependency.
-fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
+pub(crate) fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
     let z = days_since_epoch + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;

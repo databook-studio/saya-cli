@@ -1,5 +1,26 @@
 fn command_help_session(name: &str) -> Option<&'static str> {
     match name {
+        "init" => Some(
+            "init [guidance] — draft this workspace's AGENTS.md, the project instructions file \
+             saya reads. It starts an ordinary model turn with a short built-in prompt: the \
+             model looks at the layout, the manifests and the conventions with its normal \
+             read tools and writes a concise AGENTS.md at the workspace root. If one already \
+             exists the model proposes improvements and edits it in place, never replacing it \
+             wholesale. The write asks for approval like any edit in your current mode. Words \
+             after /init are added to the prompt as extra guidance. Refused when the session \
+             has no workspace. Example: /init   or   /init focus on the test commands",
+        ),
+        "review" => Some(
+            "review [guidance] — review the working diff without changing anything. It starts \
+             an ordinary model turn with a short built-in prompt: the model runs git diff, git \
+             diff --staged and lists the untracked files with its normal tools, then reports \
+             findings ranked by severity with file:line, covering correctness, security, tests \
+             and the repository's own conventions (AGENTS.md if present). The turn runs read-only \
+             like plan mode, so no file is edited; your mode is back as it was when the turn \
+             ends, however it ends. Words after /review are added as extra guidance. Refused \
+             when the session is not in a git workspace. Example: /review   or   /review focus \
+             on error handling",
+        ),
         "clear" => Some("clear — clear the conversation and context. Example: /clear"),
         "compact" => Some(
             "compact [--new-session] — summarise the older turns into a short summary the model \
@@ -19,7 +40,9 @@ fn command_help_session(name: &str) -> Option<&'static str> {
             "sessions — browse saved sessions: `/sessions list` prints the saved-session \
                  listing the headless `saya sessions list` shows, `/sessions delete <id>` \
                  deletes one saved session the same way (never prompts; the current session \
-                 and any live session are refused), and bare `/sessions` opens a picker in \
+                 and any live session are refused), `/sessions export [<path>] [--overwrite]` \
+                 writes this session as a redacted Markdown transcript (default \
+                 `./saya-session-<id>.md`; never over an existing file unasked), and bare `/sessions` opens a picker in \
                  the TUI. Example: /sessions list",
         ),
         "preferences" => Some(

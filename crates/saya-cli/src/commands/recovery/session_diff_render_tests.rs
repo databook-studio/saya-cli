@@ -77,8 +77,9 @@ fn nothing_changed_says_so_and_names_recovery_when_it_is_off() {
     assert!(ok, "{text}");
     assert_eq!(
         text,
-        "This session has changed no recorded file. Recovery is off, so file edits are not \
-         recorded: /recovery on starts recording."
+        "This session has changed no recorded file. /diff session shows only edits recorded \
+         while recovery was on, and recovery is off: /recovery on starts recording. The last \
+         turn's changes need no recovery: /diff turn (Ctrl+D) in the full-screen terminal."
     );
 }
 

@@ -15,9 +15,12 @@ fn a_user_command_expands_with_its_arguments() {
         commands.route("/review src/lib.rs"),
         UserLine::Prompt("Review src/lib.rs and report only real problems.".into())
     );
+    // `review` is a default a file replaces, and the replacement is said — the
+    // only thing a clean load of this file reports.
+    assert_eq!(commands.notices().len(), 1, "{:?}", commands.notices());
     assert!(
-        commands.notices().is_empty(),
-        "a clean load says nothing: {:?}",
+        commands.notices()[0].contains("/review replaces the built-in command"),
+        "{:?}",
         commands.notices()
     );
 }

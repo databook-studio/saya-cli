@@ -37,6 +37,7 @@ include!("action_lifecycle.rs");
 include!("action_dispatch.rs");
 include!("headless_entry.rs");
 include!("action_message.rs");
+include!("action_bang.rs");
 include!("session_facts_sync.rs");
 include!("launch_prepare.rs");
 include!("launch_surface.rs");
@@ -44,6 +45,9 @@ include!("launch_terminal.rs");
 include!("launch_headless.rs");
 include!("launch_entry.rs");
 
+#[cfg(all(test, unix))]
+#[path = "bang_line_tests.rs"]
+mod session_bang_line_tests;
 #[cfg(test)]
 #[path = "headless_checklist_delta_tests.rs"]
 mod session_headless_checklist_delta_tests;

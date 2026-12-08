@@ -14,3 +14,5 @@ include!("tests/cases_3.rs");
 include!("tests/cases_4.rs");
 include!("tests/cases_5.rs");
 include!("tests/cases_6.rs");
+include!("tests/init.rs");
+include!("tests/review.rs");

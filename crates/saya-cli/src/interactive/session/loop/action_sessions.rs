@@ -64,3 +64,34 @@ fn handle_sessions_delete(
     }
     Ok(outcome)
 }
+
+fn handle_sessions_export(
+    request: crate::slash::SessionsExportRequest,
+    ctx: &mut TurnContext,
+) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
+    let ActionParts {
+        state,
+        store,
+        format,
+        save_refused,
+        ..
+    } = action_parts(ctx);
+    // `/sessions export` — the same shared export the headless `saya
+    // sessions export` runs, over this session's own record; a refusal
+    // (an existing file, a bad path) is an errored turn like any other.
+    let (ok, message) = crate::interactive::session::commands::sessions_export_text(
+        &state.redacted(),
+        &default_session_dir(),
+        &request,
+    );
+    let (outcome, emitted) = if ok {
+        (TurnOutcome::Completed, SessionAction::Message(message))
+    } else {
+        (TurnOutcome::Errored, SessionAction::Error(message))
+    };
+    session_emit::emit_action(emitted, format, state, store)?;
+    if let Some(outcome) = persist(state, store, format, save_refused)? {
+        return Ok(outcome);
+    }
+    Ok(outcome)
+}

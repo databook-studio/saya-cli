@@ -23,6 +23,7 @@ const USER_FACING_DIAGNOSTICS: &[(&str, &str)] = &[
     ("retry_delays_ms", "ai.retry_delays_ms"),
     ("context_byte_budget", "ai.context_byte_budget"),
     ("context_window_tokens", "ai.context_window_tokens"),
+    ("accepts_images", "ai.accepts_images"),
     ("price_input_per_mtok", "ai.price_input_per_mtok"),
     ("price_output_per_mtok", "ai.price_output_per_mtok"),
     (

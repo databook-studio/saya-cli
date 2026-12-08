@@ -193,6 +193,7 @@ impl SessionState {
             SlashCommand::Context => SessionAction::Context,
             SlashCommand::SessionsList => SessionAction::SessionsList,
             SlashCommand::SessionsDelete(id) => SessionAction::SessionsDelete(id),
+            SlashCommand::SessionsExport(request) => SessionAction::SessionsExport(request),
             SlashCommand::Preferences(command) => SessionAction::Preferences(command),
             SlashCommand::Recovery(command) => SessionAction::Recovery(command),
             SlashCommand::Setup => SessionAction::Setup,
@@ -203,6 +204,12 @@ impl SessionState {
             // instead of pretending to undo something it never checkpointed.
             SlashCommand::Undo | SlashCommand::Rewind(_) => {
                 SessionAction::Message(UNDO_NEEDS_A_RUN.into())
+            }
+            // `/init` is a turn, not a state change: the surface that sends
+            // turns resolves it (`slash::init::request`) before this layer.
+            SlashCommand::Init(_) => SessionAction::Error(crate::slash::init::NOT_A_STATE.into()),
+            SlashCommand::Review(_) => {
+                SessionAction::Error(crate::slash::review::NOT_A_STATE.into())
             }
             SlashCommand::Exit => SessionAction::Exit,
         }

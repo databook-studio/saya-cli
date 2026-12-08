@@ -99,6 +99,7 @@ fn the_plumbings_own_call_question_is_read_as_a_card_too() {
         CodingMessage::Question {
             subject: String::from("the shell tool"),
             target: String::from("$ cargo test"),
+            change: Vec::new(),
             respond,
         },
     );
@@ -113,6 +114,34 @@ fn the_plumbings_own_call_question_is_read_as_a_card_too() {
 
     assert!(front.answer(question.id, Answer::Deny));
     assert_eq!(answer.blocking_recv(), Ok(ApprovalChoice::Deny));
+}
+
+#[test]
+fn a_file_change_question_keeps_the_diff_rows_the_job_sent() {
+    let (front, mut queue) = front();
+    let (respond, _answer) = oneshot::channel();
+    let rows = vec![
+        String::from("@@ -1,1 +1,1 @@"),
+        String::from("-old"),
+        String::from("+new"),
+    ];
+    front.deliver_job(
+        "fix-flaky",
+        CodingMessage::Question {
+            subject: String::from("the write tool"),
+            target: String::from("path: notes.md"),
+            change: rows.clone(),
+            respond,
+        },
+    );
+    let Some(Msg::Worker(worker)) = queue.try_recv().ok() else {
+        panic!("a call lands on the queue");
+    };
+    let Some(JobReport::Ask { question, .. }) = worker.job else {
+        panic!("a call is asked");
+    };
+    assert_eq!(question.facts, "path: notes.md");
+    assert_eq!(question.change, rows);
 }
 
 #[test]

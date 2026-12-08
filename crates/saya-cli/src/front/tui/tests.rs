@@ -62,6 +62,9 @@ mod jobs_tests;
 #[path = "jobs_unbound_tests.rs"]
 mod jobs_unbound_tests;
 #[cfg(test)]
+#[path = "mention_files_tests.rs"]
+mod mention_files_tests;
+#[cfg(test)]
 #[path = "mention_keys_tests.rs"]
 mod mention_keys_tests;
 #[cfg(test)]
@@ -73,6 +76,15 @@ mod run_draw_calm_tests;
 #[cfg(test)]
 #[path = "run_draw_card_tests.rs"]
 mod run_draw_card_tests;
+
+#[path = "diff_ground_tests.rs"]
+mod diff_ground_tests;
+
+#[path = "border_tests.rs"]
+mod border_tests;
+#[cfg(test)]
+#[path = "run_draw_header_tests.rs"]
+mod run_draw_header_tests;
 #[cfg(test)]
 #[path = "run_draw_meter_tests.rs"]
 mod run_draw_meter_tests;
@@ -104,6 +116,9 @@ mod status_restate_tests;
 #[path = "surface_rewind_tests.rs"]
 mod surface_rewind_tests;
 #[cfg(test)]
+#[path = "update_bang_tests.rs"]
+mod update_bang_tests;
+#[cfg(test)]
 #[path = "update_bell_tests.rs"]
 mod update_bell_tests;
 #[cfg(test)]
@@ -133,6 +148,12 @@ mod update_seat_tests;
 #[path = "ops_catalog_tests.rs"]
 mod ops_catalog_tests;
 #[cfg(test)]
+#[path = "ops_init_tests.rs"]
+mod ops_init_tests;
+#[cfg(test)]
+#[path = "ops_review_tests.rs"]
+mod ops_review_tests;
+#[cfg(test)]
 #[path = "ops_tests.rs"]
 mod ops_tests;
 #[cfg(test)]
@@ -151,6 +172,15 @@ mod run_draw_pick_tests;
 #[cfg(all(test, unix))]
 #[path = "surface_resume_tests.rs"]
 mod surface_resume_tests;
+#[cfg(all(test, unix))]
+#[path = "surface_saved_tests.rs"]
+mod surface_saved_tests;
+#[cfg(all(test, unix))]
+#[path = "surface_steer_record_tests.rs"]
+mod surface_steer_record_tests;
+#[cfg(all(test, unix))]
+#[path = "surface_steer_tests.rs"]
+mod surface_steer_tests;
 #[cfg(test)]
 #[path = "update_pick_tests.rs"]
 mod update_pick_tests;

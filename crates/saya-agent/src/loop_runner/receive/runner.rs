@@ -36,6 +36,7 @@ pub(in crate::loop_runner) async fn receive(
         sink,
         cancellation,
         events,
+        steered,
         admission,
         deferred_budget,
         effect_admission,
@@ -179,6 +180,13 @@ pub(in crate::loop_runner) async fn receive(
         error,
         usage: recovered_usage,
     })?;
+    // Every refusal point is behind us: this request carries the steers.
+    if *steered > 0 {
+        sink.emit(AgentEvent::Steered {
+            count: std::mem::take(steered),
+        })
+        .await;
+    }
     let mut reported_usage = effect_admission.map(|_| None);
     let mut usage_complete = true;
     let mut response_received = false;
