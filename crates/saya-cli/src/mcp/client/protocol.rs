@@ -14,8 +14,6 @@
 
 use serde_json::{Value, json};
 
-use super::bounds::PROTOCOL_VERSION;
-
 /// One outbound request: a JSON-RPC call with a numeric id. The line is what
 /// the transport writes, `\n` included, so the transport never has to know
 /// the framing.
@@ -46,9 +44,9 @@ pub(crate) fn notification(method: &str, params: Value) -> Vec<u8> {
 /// The `initialize` parameters. The client states no capabilities: it makes
 /// three plain requests and needs no sampling, roots, or elicitation from the
 /// server, so it claims none.
-pub(crate) fn initialize_params() -> Value {
+pub(crate) fn initialize_params(version: &str) -> Value {
     json!({
-        "protocolVersion": PROTOCOL_VERSION,
+        "protocolVersion": version,
         "capabilities": {},
         "clientInfo": { "name": "saya", "version": env!("CARGO_PKG_VERSION") },
     })

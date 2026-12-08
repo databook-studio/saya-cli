@@ -1,4 +1,4 @@
-//! One connected MCP server: its process, the tools it advertises, and the
+//! One connected MCP server: its transport, the tools it advertises, and the
 //! two requests the client makes of it after `initialize`.
 //!
 //! Everything a server says is untrusted. The listing pass applies every bound
@@ -28,8 +28,8 @@ use super::bounds::{
     MAX_TOOLS_PER_SERVER,
 };
 use super::name;
-use super::process::ServerProcess;
 use super::protocol;
+use super::transport::Transport;
 
 /// One tool a connected server offers, as this client advertises it.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,7 +48,7 @@ pub(crate) struct McpTool {
 /// One live server.
 pub(crate) struct McpServer {
     name: String,
-    process: ServerProcess,
+    transport: Box<dyn Transport>,
     tools: Vec<McpTool>,
     call_timeout: Duration,
     /// The values this server was handed in its environment, kept for the
@@ -66,19 +66,18 @@ pub(crate) struct McpServer {
 }
 
 impl McpServer {
-    /// Starts `server` and completes the handshake, or refuses with the reason
-    /// the server could not be used. A refusal is not fatal to the surface: the
-    /// caller reports it and the server's tools are simply absent.
+    /// Completes the handshake over `transport` and lists the tools, or refuses
+    /// with the reason the server could not be used. A refusal is not fatal to
+    /// the surface: the caller reports it and the server's tools are simply
+    /// absent.
     pub(crate) fn connect(
         server: &ResolvedMcpServer,
-        env: Vec<(String, String)>,
+        transport: Box<dyn Transport>,
         secrets: Vec<String>,
     ) -> Result<Self, String> {
-        let process = ServerProcess::spawn(server.command(), server.args(), &env)
-            .map_err(|error| format!("mcp server {:?}: {error}", server.name()))?;
         let mut connected = Self {
             name: server.name().to_owned(),
-            process,
+            transport,
             tools: Vec::new(),
             call_timeout: server.call_timeout(),
             secrets,
@@ -115,16 +114,18 @@ impl McpServer {
     /// follows it.
     fn handshake(&mut self, timeout: Duration) -> Result<(), String> {
         let id = self.next_id();
-        let frame = protocol::request(id, "initialize", protocol::initialize_params());
-        let reply = self.process.exchange(&frame, id, timeout)?;
+        let version = self.transport.protocol_version();
+        let frame = protocol::request(id, "initialize", protocol::initialize_params(version));
+        let reply = self.transport.exchange(&frame, id, timeout)?;
         let reply: Value = serde_json::from_slice(&reply)
             .map_err(|_| "the initialize reply was not JSON".to_owned())?;
-        protocol::read_initialize(&reply)?;
+        let negotiated = protocol::read_initialize(&reply)?;
+        self.transport.negotiated(&negotiated);
         // The notification carries no id, so there is nothing to wait for: the
         // server may not answer it at all, which is correct.
         let frame = protocol::notification("notifications/initialized", json!({}));
-        self.process
-            .write(&frame)
+        self.transport
+            .notify(&frame, timeout)
             .map_err(|error| format!("could not complete the handshake: {error}"))
     }
 
@@ -136,7 +137,7 @@ impl McpServer {
             let id = self.next_id();
             let frame =
                 protocol::request(id, "tools/list", protocol::list_params(cursor.as_deref()));
-            let reply = self.process.exchange(&frame, id, timeout)?;
+            let reply = self.transport.exchange(&frame, id, timeout)?;
             let reply: Value = serde_json::from_slice(&reply)
                 .map_err(|_| "a tools/list reply was not JSON".to_owned())?;
             let page = protocol::read_tool_page(&reply)?;
@@ -219,7 +220,7 @@ impl McpServer {
         let id = self.next_id();
         let frame = protocol::request(id, "tools/call", protocol::call_params(tool, arguments));
         let reply = self
-            .process
+            .transport
             .exchange(&frame, id, self.call_timeout)
             .inspect_err(|reason| self.note_failure(reason.clone()))?;
         let reply: Value = serde_json::from_slice(&reply)
@@ -228,7 +229,9 @@ impl McpServer {
         let structured = protocol::read_structured(&reply);
         let ring = OutputRing::new(MAX_RESULT_BYTES);
         ring.push(outcome.text.as_bytes());
-        let captured = capture(&ring, &self.secrets);
+        let mut secrets = self.secrets.clone();
+        secrets.extend(self.transport.live_secrets());
+        let captured = capture(&ring, &secrets);
         let mut result = Map::new();
         result.insert("server".to_owned(), Value::String(self.name.clone()));
         result.insert("tool".to_owned(), Value::String(tool.to_owned()));
@@ -252,7 +255,7 @@ impl McpServer {
     /// Why this server stopped answering, once it has: the reason the
     /// transport recorded, plus the tail of its own stderr.
     fn note_failure(&self, reason: String) {
-        let tail = self.process.stderr_tail();
+        let tail = self.transport.diagnostics();
         let full = if tail.is_empty() {
             reason
         } else {

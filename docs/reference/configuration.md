@@ -96,5 +96,5 @@ enforces bounded read-only SQL regardless of the setting.
 | [Limits](config-limits.md) | `[limits]` for sessions, databases, runs and jobs, and the job root |
 | [Tools, permissions and helpers](config-tools.md) | `[tools] allow`, `[permissions]`, saved rules, `[agents]` |
 | [Interface, state and instruction files](config-interface-and-state.md) | `[ui]`, `[run]`, state paths, instruction files, settings removed in 0.5.0 |
-| [MCP servers](../capabilities/mcp.md#loading-mcp-servers-mcp_servers) | `[mcp_servers]` |
+| [MCP servers](../capabilities/mcp.md#loading-mcp-servers-mcp_servers) | `[mcp_servers]`: a stdio `command`, or a remote [`url`](../capabilities/mcp.md#remote-servers) with `headers` and `auth` |
 | [Hooks](../capabilities/hooks.md) | `[hooks]` |

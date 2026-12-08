@@ -63,3 +63,27 @@ pub(crate) const MAX_STDERR_BYTES: usize = 8 * 1024;
 /// a config with eight slow servers still cannot hold a session's start longer
 /// than this.
 pub(crate) const MAX_CONNECT_TOTAL: Duration = Duration::from_secs(30);
+
+/// The revision a remote server is asked for. Streamable HTTP, the transport
+/// remote servers speak, is defined from this revision on; the server's answer
+/// is accepted whatever it states and echoed back in `MCP-Protocol-Version`.
+pub(crate) const REMOTE_PROTOCOL_VERSION: &str = "2025-06-18";
+
+/// What one request to a remote server may weigh. A call's arguments are
+/// already capped at [`MAX_ARGUMENT_BYTES`]; this is the whole frame.
+pub(crate) const MAX_REMOTE_REQUEST_BYTES: usize = 1024 * 1024;
+
+/// What one remote response may weigh in total, across every event of a
+/// stream. One frame is separately capped at [`MAX_FRAME_BYTES`].
+pub(crate) const MAX_REMOTE_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+
+/// How many same-origin redirects one request may follow. A redirect to any
+/// other origin is never followed.
+pub(crate) const MAX_REMOTE_REDIRECTS: usize = 3;
+
+/// A session id's byte ceiling. It is echoed on every request, so it is held
+/// to what a header can sensibly carry.
+pub(crate) const MAX_SESSION_ID_BYTES: usize = 256;
+
+/// How long dropping a connection waits to tell the server its session is over.
+pub(crate) const SESSION_END_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);

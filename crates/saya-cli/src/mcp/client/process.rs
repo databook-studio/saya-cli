@@ -239,6 +239,20 @@ impl ServerProcess {
     }
 }
 
+impl super::transport::Transport for ServerProcess {
+    fn exchange(&self, frame: &[u8], id: u64, timeout: Duration) -> Result<Vec<u8>, String> {
+        ServerProcess::exchange(self, frame, id, timeout)
+    }
+
+    fn notify(&self, frame: &[u8], _timeout: Duration) -> Result<(), String> {
+        self.write(frame)
+    }
+
+    fn diagnostics(&self) -> String {
+        self.stderr_tail()
+    }
+}
+
 impl Drop for ServerProcess {
     fn drop(&mut self) {
         self.kill();

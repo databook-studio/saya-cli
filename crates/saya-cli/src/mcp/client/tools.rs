@@ -145,18 +145,7 @@ impl McpTools {
                 ));
                 continue;
             }
-            let env = match resolve_env(server, resolver) {
-                Ok(env) => env,
-                Err(reason) => {
-                    reports.push(format!("mcp server {:?}: {reason}", server.name()));
-                    continue;
-                }
-            };
-            let secrets = env
-                .iter()
-                .map(|(_, value)| value.clone())
-                .collect::<Vec<_>>();
-            match McpServer::connect(server, env, secrets) {
+            match super::launch::connect(server, resolver) {
                 Ok(started) => {
                     reports.extend(
                         started
@@ -266,22 +255,4 @@ impl McpTools {
             .find(|candidate| candidate.tool == tool)?;
         Some((owner, entry))
     }
-}
-
-/// Resolves one server's `env` references into the values the child is handed,
-/// in name order. A reference that cannot be resolved fails the whole server:
-/// starting it without a credential it asked for would run a program in a
-/// state its configuration never described.
-fn resolve_env(
-    server: &saya_config::ResolvedMcpServer,
-    resolver: &dyn SecretResolver,
-) -> Result<Vec<(String, String)>, String> {
-    let mut env = Vec::with_capacity(server.env().len());
-    for (key, reference) in server.env() {
-        let value = resolver
-            .resolve(reference)
-            .map_err(|error| format!("env {key} could not be resolved: {error}"))?;
-        env.push((key.clone(), value.expose().to_owned()));
-    }
-    Ok(env)
 }
