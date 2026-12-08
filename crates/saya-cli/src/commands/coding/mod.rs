@@ -21,6 +21,8 @@ pub(crate) use doctor_probe::READINESS_PROBE_TOOL;
 pub(crate) use worktrees::verify_root_checkout;
 mod background;
 mod background_launch;
+mod background_writer;
+mod background_writer_operator;
 pub(crate) use background::view::{HelperRow, HelperState};
 mod child_composition;
 mod child_controls;
@@ -236,6 +238,22 @@ mod task_flow_background_tests;
 #[cfg(all(test, unix))]
 #[path = "background_user_tests.rs"]
 mod background_user_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_fixture.rs"]
+mod background_writer_fixture;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_apply_tests.rs"]
+mod background_writer_apply_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_type_tests.rs"]
+mod background_writer_type_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_tests.rs"]
+mod background_writer_tests;
 
 #[cfg(all(test, unix))]
 #[path = "parent_turn_background_tests.rs"]

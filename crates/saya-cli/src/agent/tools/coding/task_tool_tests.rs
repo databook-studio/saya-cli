@@ -173,7 +173,10 @@ fn a_file_description_is_the_only_text_a_file_adds() {
 /// Reviewed budget change: the helpers-advertised request grows by exactly this
 /// many bytes on an interactive surface and by none anywhere else, because a
 /// background call is only worth offering where its result can come back.
-const BACKGROUND_ADDED_BYTES: usize = 173;
+/// Writing helpers are admitted in a Git folder, so the text stopped saying
+/// "read-only": the sentence is ten bytes shorter and the argument's own
+/// description five bytes longer, 173 -> 168.
+const BACKGROUND_ADDED_BYTES: usize = 168;
 
 fn wire_bytes(task: &saya_agent::ToolDefinition) -> usize {
     task.description.len() + serde_json::to_string(&task.parameters).unwrap().len()
@@ -203,13 +206,13 @@ fn a_delivering_surface_advertises_background_with_one_short_sentence() {
     let text = argument["description"].as_str().unwrap();
     assert_eq!(
         text,
-        "Return at once; result arrives later. Read-only types only."
+        "Return at once; result arrives later. Writers need a Git folder."
     );
     assert!(text.len() <= 80, "{} bytes", text.len());
     assert_eq!(
         task.description,
         format!(
-            "{} Set background=true for slow read-only work you do not need yet.",
+            "{} Set background=true for slow work you do not need yet.",
             plain.description
         )
     );

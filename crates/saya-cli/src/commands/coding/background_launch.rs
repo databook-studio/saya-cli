@@ -45,6 +45,13 @@ impl NativeCodingJob {
         self: &Arc<Self>,
         task: CodingTask,
     ) -> Result<Value, CodingError> {
+        if self
+            .helper_agents()
+            .get(&task.subagent_type)
+            .is_some_and(|agent| agent.allow_write)
+        {
+            return self.background_launch_writer(task).await;
+        }
         let place = self.background.reserve()?;
         let id = task.agent_id.clone();
         let kind = task.subagent_type.clone();
@@ -87,29 +94,45 @@ impl NativeCodingJob {
             .and_then(|value| value.as_str().map(str::to_owned));
         let body = serde_json::to_string(&summary).unwrap_or_default();
         let finished = self.background.finish(&agent, done, body, class);
-        if let Some(finished) = &finished
-            && finished.stopped
-            && finished.by_user
-        {
-            self.background
-                .notify(format!("{} stopped by user", agent.as_str()));
-        } else if let Some(finished) = finished
-            && !finished.stopped
-        {
-            let how = if finished.done { "finished" } else { "failed" };
-            let then = if self.turn_cancellation().is_some() {
-                "result queued"
-            } else {
-                "result will be sent with your next message"
-            };
-            self.background.notify(format!(
-                "{agent} {how} ({}, {}) \u{2014} {then}",
-                finished.kind,
-                elapsed_text(finished.elapsed),
-                agent = agent.as_str()
-            ));
-        }
+        self.announce(&agent, finished);
         self.release_helpers(1).await;
+    }
+
+    /// The one transcript notice a helper's end earns: who stopped it, or that
+    /// it finished or failed and where its result goes. A writing helper's
+    /// notice also says its changes are ready.
+    pub(super) fn announce(&self, agent: &AgentId, finished: Option<super::background::Finished>) {
+        let Some(finished) = finished else { return };
+        if finished.stopped {
+            if finished.by_user {
+                self.background
+                    .notify(format!("{} stopped by user", agent.as_str()));
+            }
+            return;
+        }
+        let how = if finished.done { "finished" } else { "failed" };
+        let then = if self.turn_cancellation().is_some() {
+            "result queued"
+        } else {
+            "result will be sent with your next message"
+        };
+        let ready = self
+            .background
+            .changes_of(agent)
+            .filter(|changes| changes.files > 0)
+            .map(|changes| {
+                format!(
+                    " \u{b7} changes ready ({})",
+                    super::background::writer_state::file_count(changes.files)
+                )
+            })
+            .unwrap_or_default();
+        self.background.notify(format!(
+            "{agent} {how} ({}, {}){ready} \u{2014} {then}",
+            finished.kind,
+            elapsed_text(finished.elapsed),
+            agent = agent.as_str()
+        ));
     }
 
     /// Stops one background helper at the user's word: it is cancelled, queues
@@ -201,6 +224,19 @@ impl NativeCodingJob {
         }
         if !parts.is_empty() {
             self.background.notify(parts.join("; "));
+        }
+        // A writer's checkout is never deleted with the session: each one that
+        // holds changes is listed once, with where it is and how to bring it in.
+        for kept in self.background.take_kept() {
+            let checkout = kept.changes.checkout.as_deref().unwrap_or("its checkout");
+            self.background.notify(format!(
+                "{}'s changes are kept at {checkout} ({}); review with {}, then \
+                 apply with `/job apply {job} {job}-review --source-sha256 <digest> --approve`",
+                kept.agent.as_str(),
+                super::background::writer_state::file_count(kept.changes.files),
+                super::background_writer::review_command(&kept.job),
+                job = kept.job,
+            ));
         }
     }
 }

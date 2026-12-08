@@ -102,10 +102,10 @@ pub(crate) fn definition_for(
 }
 
 /// The one description sentence a delivering surface adds.
-const BACKGROUND_SENTENCE: &str =
-    " Set background=true for slow read-only work you do not need yet.";
+const BACKGROUND_SENTENCE: &str = " Set background=true for slow work you do not need yet.";
 /// The `background` argument's own description, at most 80 bytes.
-const BACKGROUND_ARGUMENT: &str = "Return at once; result arrives later. Read-only types only.";
+const BACKGROUND_ARGUMENT: &str =
+    "Return at once; result arrives later. Writers need a Git folder.";
 
 /// The advertised types with their shapes, in registry order, as the tool
 /// description states them: one sentence per type, in full.

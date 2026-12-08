@@ -94,28 +94,6 @@ async fn a_background_call_returns_started_at_once_and_the_helper_keeps_running(
 }
 
 #[tokio::test]
-async fn a_writer_type_is_refused_in_the_background_and_leaves_no_state() {
-    let provider = Gated::start();
-    let (f, _) = job("background-writer", &provider, "", true).await;
-    let refused = f
-        .job
-        .task_run(call("general", "helper-1", Some(json!(true))))
-        .await
-        .expect_err("a writer cannot run in the background");
-    assert!(
-        matches!(refused, CodingError::BackgroundWriter),
-        "{refused:?}"
-    );
-    assert_eq!(
-        refused.to_string(),
-        "background helpers are read-only here; use subagent_type explore or run it in the foreground"
-    );
-    assert_eq!(task_records(&f), 0, "no helper was staged");
-    assert_eq!(f.job.background.running(), 0);
-    assert_eq!(f.job.active_helpers().await, 0);
-}
-
-#[tokio::test]
 async fn a_launch_over_the_cap_is_refused_and_leaves_no_state() {
     let provider = Gated::start();
     let (f, _) = job(

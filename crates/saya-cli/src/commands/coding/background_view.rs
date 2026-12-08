@@ -34,6 +34,11 @@ pub(crate) enum HelperState {
     Failed {
         class: Option<String>,
     },
+    /// A writing helper ended with `files` changed in its own checkout, which
+    /// stay there until the user applies them.
+    Written {
+        files: usize,
+    },
 }
 
 /// One background helper as a surface lists it.
@@ -63,6 +68,10 @@ impl HelperRow {
             HelperState::Waiting => "waiting for your approval".to_owned(),
             HelperState::Done { queued: true } => "done \u{b7} result queued".to_owned(),
             HelperState::Done { queued: false } => "done \u{b7} result sent".to_owned(),
+            HelperState::Written { files } => format!(
+                "done \u{b7} changes ready ({})",
+                super::writer_state::file_count(*files)
+            ),
             HelperState::Stopped => "stopped".to_owned(),
             HelperState::Failed { class: Some(class) } => format!("failed: {class}"),
             HelperState::Failed { class: None } => "failed".to_owned(),
@@ -129,11 +138,14 @@ impl BackgroundHelpers {
                 let state = match row.state {
                     State::Running if row.waiting > 0 => HelperState::Waiting,
                     State::Running => HelperState::Running,
-                    State::Done => HelperState::Done {
-                        queued: results
-                            .iter()
-                            .position(|order| *order == row.order)
-                            .is_some_and(|at| at >= first_queued),
+                    State::Done => match inner.written_files(&row.id) {
+                        Some(files) => HelperState::Written { files },
+                        None => HelperState::Done {
+                            queued: results
+                                .iter()
+                                .position(|order| *order == row.order)
+                                .is_some_and(|at| at >= first_queued),
+                        },
                     },
                     State::Failed => HelperState::Failed {
                         class: row.class.clone(),
@@ -175,11 +187,16 @@ impl BackgroundHelpers {
     /// says so when it is read, and so does the result of every helper still
     /// running now: what they saw is not what is on disk. Helpers that start
     /// after the rewind are untouched. The rewind itself is not refused for
-    /// them: a background helper only reads.
+    /// them: a reading helper only reads, and a writer never touches the folder.
     pub(crate) fn note_rewind(&self) {
         self.results.mark_rewound();
-        for row in &mut self.lock().rows {
-            if row.state == State::Running {
+        let mut inner = self.lock();
+        let Inner { rows, writers, .. } = &mut *inner;
+        for row in rows {
+            // A writing helper works in a checkout of its own: the folder's
+            // rewind changes nothing it saw or wrote.
+            let writes = writers.iter().any(|writer| writer.id == row.id);
+            if row.state == State::Running && !writes {
                 row.rewound = true;
             }
         }

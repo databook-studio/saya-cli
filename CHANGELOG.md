@@ -35,12 +35,20 @@ start every kind of detached work as a job.
 ### Added
 
 - **Background helpers.** In an interactive session the model can launch a
-  read-only helper with `background: true` on `helpers`: the call returns at
-  once and the helper's result joins the conversation at the next safe point,
-  as untrusted input, once. `[agents] max_background` (default 3) bounds them;
-  Esc leaves them running, and quit, `/clear` and `/resume` stop them. Other
-  surfaces (`saya -p`, `--non-interactive`, `--turn-file`, job runs) do not
-  offer the argument and send the same requests as before.
+  helper with `background: true` on `helpers`: the call returns at once and the
+  helper's result joins the conversation at the next safe point, as untrusted
+  input, once. `[agents] max_background` (default 3) bounds them; Esc leaves
+  them running, and quit, `/clear` and `/resume` stop them. A writing helper is
+  admitted when the session's folder is a Git working tree: it works in a
+  managed checkout of its own, your folder stays byte-identical, and nothing is
+  applied automatically. Its result names the changed files, its row reads
+  "done · changes ready (N files)", and `/job review` and `/job apply` bring the
+  changes in with the same fresh approval and the same check that your folder
+  has not changed under it as any job's apply. Ending the session keeps the
+  checkout and lists it once. A folder Git does not root refuses a writing
+  helper and says so. Other surfaces (`saya -p`, `--non-interactive`,
+  `--turn-file`, job runs) do not offer the argument and send the same requests
+  as before.
 - **Remote MCP servers, with sign-in.** `[mcp_servers.<name>]` accepts a `url`
   (HTTPS, or `http` on the loopback interface) instead of a `command`, with
   optional `headers` that are secret references and `auth = "oauth"`. Remote
