@@ -20,7 +20,21 @@ use std::sync::Arc;
 /// description states each one's shape from that same registry, so what the
 /// model is offered and what it is told cannot disagree. A job with no
 /// `[agents]` advertises the two built-ins.
+#[cfg(test)]
 pub(crate) fn definition(agents: &saya_config::HelperAgents) -> ToolDefinition {
+    definition_for(agents, false)
+}
+
+/// The same definition for a surface that may deliver a background result
+/// later (`delivers_background`). Only there — and only when the registry holds
+/// a read-only type a background call may name — does the schema carry the
+/// optional `background` argument and the description its one sentence; every
+/// other surface gets the bytes `definition` always produced.
+pub(crate) fn definition_for(
+    agents: &saya_config::HelperAgents,
+    delivers_background: bool,
+) -> ToolDefinition {
+    let background = delivers_background && agents.iter().any(|(_, agent)| !agent.allow_write);
     let mut definition = super::definition(
         "helpers",
         &format!(
@@ -29,10 +43,11 @@ pub(crate) fn definition(agents: &saya_config::HelperAgents) -> ToolDefinition {
              call a separate piece of the work and keep their edits apart. The helper has not \
              seen this conversation, so its prompt must stand alone: say what to do, which \
              paths, and whether to edit or only report — do not restate the specification. \
-             {} {}",
+             {} {}{}",
             super::OPTIONAL_DELEGATION,
             agent_types(agents),
-            super::REQUEST_AUTHORITY_RULE
+            super::REQUEST_AUTHORITY_RULE,
+            if background { BACKGROUND_SENTENCE } else { "" }
         ),
         json!({
             "type": "object",
@@ -64,6 +79,12 @@ pub(crate) fn definition(agents: &saya_config::HelperAgents) -> ToolDefinition {
         }),
         true,
     );
+    if background && let Some(properties) = definition.parameters["properties"].as_object_mut() {
+        properties.insert(
+            "background".into(),
+            json!({"type": "boolean", "description": BACKGROUND_ARGUMENT}),
+        );
+    }
     // Launching a helper is not itself a workspace write — each helper's own
     // writes and shell calls go through its own approvals — and the coding root
     // auto-approves its advertised `helpers` definition, so a per-call approval
@@ -76,6 +97,12 @@ pub(crate) fn definition(agents: &saya_config::HelperAgents) -> ToolDefinition {
     definition.effect.requires_approval = false;
     definition
 }
+
+/// The one description sentence a delivering surface adds.
+const BACKGROUND_SENTENCE: &str =
+    " Set background=true for slow read-only work you do not need yet.";
+/// The `background` argument's own description, at most 80 bytes.
+const BACKGROUND_ARGUMENT: &str = "Return at once; result arrives later. Read-only types only.";
 
 /// The advertised types with their shapes, in registry order, as the tool
 /// description states them: one sentence per type, in full.

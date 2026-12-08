@@ -83,6 +83,7 @@ pub struct ResolvedDiagnostics {
     pub limits_job_max_cost_usd: Option<f64>,
     /// The two `[agents]` bounds, effective: the helper lane this job opens.
     pub agents_max_children: usize,
+    pub agents_max_background: usize,
     pub agents_max_concurrent_model_requests: usize,
     pub job_program_dir: Option<String>,
     /// The effective root mode: `in_place` unless `[job] root_mode` says
@@ -189,6 +190,7 @@ impl ResolvedConfig {
                 .max_cost_micros
                 .map(|micros| micros as f64 / 1_000_000.0),
             agents_max_children: self.agents.max_children,
+            agents_max_background: self.agents.max_background,
             agents_max_concurrent_model_requests: self.agents.max_concurrent_model_requests,
             job_program_dir: self
                 .coding

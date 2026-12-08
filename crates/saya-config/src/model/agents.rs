@@ -20,6 +20,9 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct AgentsFile {
     pub max_children: Option<usize>,
+    /// How many helpers may run in the background at once, counted with
+    /// `max_children`. Absent means the default of three.
+    pub max_background: Option<usize>,
     pub max_concurrent_model_requests: Option<usize>,
     /// The helper types a `helpers` call may name, keyed by the `subagent_type`
     /// it sends. Absent — the default — leaves the job with the two built-ins,

@@ -33,6 +33,11 @@ pub(super) struct LiveSession {
     handle: Option<JoinHandle<Result<ScheduleReport, CodingError>>>,
     controls: BTreeMap<AgentId, ChildControl>,
     in_flight: usize,
+    /// The stop signal this session was opened on, when it is the session's own
+    /// (a child of the run's token) rather than the turn's: a surface that can
+    /// hold background helpers cannot let Esc end the session, so Esc ends it
+    /// through here only while no background helper is running.
+    own_stop: Option<saya_agent::CancellationToken>,
 }
 
 /// A completion waiter whose sender is already gone: awaiting it resolves to
@@ -157,9 +162,17 @@ impl NativeCodingJob {
         // stop) ends the helper it launched, and the run's stop ends it too,
         // because the turn's token follows the run's. Between turns — a
         // continuation's repair batch — the caller is the run itself.
-        let caller = self
-            .turn_cancellation()
-            .unwrap_or_else(|| self.cancellation.clone());
+        // Where background helpers can exist the session follows the run, not
+        // the turn: Esc must never reach them (`collect_guarded` cancels the
+        // foreground helpers of a stopped turn on their own).
+        let own_stop = self
+            .background
+            .delivers()
+            .then(|| self.cancellation.child());
+        let caller = own_stop.clone().unwrap_or_else(|| {
+            self.turn_cancellation()
+                .unwrap_or_else(|| self.cancellation.clone())
+        });
         let (session, run, waiters) = ScheduleSession::open(
             nodes.into_iter().map(|(_, node)| node).collect(),
             ScheduleLimits {
@@ -195,6 +208,7 @@ impl NativeCodingJob {
                 handle: Some(handle),
                 controls,
                 in_flight,
+                own_stop,
             },
             waiters,
         ))
@@ -254,10 +268,23 @@ impl NativeCodingJob {
         }
     }
 
+    /// Ends the live session through its own stop signal, as the turn's stop
+    /// ended it before background helpers existed. False when the session is
+    /// not on one (a surface that holds no background helper) or none is live.
+    pub(super) async fn stop_session(&self, reason: saya_agent::CancellationReason) -> bool {
+        let stop = self
+            .active
+            .lock()
+            .await
+            .as_ref()
+            .and_then(|live| live.own_stop.clone());
+        stop.is_some_and(|stop| stop.cancel_with_reason(reason))
+    }
+
     /// How many helpers the live schedule still holds: the count a surface's
     /// jobs drawer states (`02` §8). Zero between batches, and zero once every
     /// helper a batch admitted has ended.
-    #[allow(dead_code)] // read only by the helper tests: no drawer asks the count yet
+    #[allow(dead_code)] // read by the helper tests; the running-work panel reads it next
     pub(crate) async fn active_helpers(&self) -> usize {
         self.active
             .lock()

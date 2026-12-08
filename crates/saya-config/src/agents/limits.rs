@@ -17,5 +17,8 @@ pub(super) const MAX_HELPER_AGENT_NAME_CHARS: usize = 32;
 /// `max_children` would make it mean two. Enforced twice — once on the text, so
 /// the refusal names the reserved key, and once on the registry, so a
 /// programmatically built table cannot slip one past.
-pub(crate) const RESERVED_AGENT_SETTINGS: [&str; 2] =
-    ["max_children", "max_concurrent_model_requests"];
+pub(crate) const RESERVED_AGENT_SETTINGS: [&str; 3] = [
+    "max_children",
+    "max_concurrent_model_requests",
+    "max_background",
+];

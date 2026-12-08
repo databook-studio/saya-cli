@@ -37,6 +37,7 @@ pub(in crate::loop_runner) async fn receive(
         cancellation,
         events,
         steered,
+        background,
         admission,
         deferred_budget,
         effect_admission,
@@ -186,6 +187,12 @@ pub(in crate::loop_runner) async fn receive(
             count: std::mem::take(steered),
         })
         .await;
+    }
+    if let Some(background) = background {
+        let count = background.confirm();
+        if count > 0 {
+            sink.emit(AgentEvent::BackgroundDelivered { count }).await;
+        }
     }
     let mut reported_usage = effect_admission.map(|_| None);
     let mut usage_complete = true;

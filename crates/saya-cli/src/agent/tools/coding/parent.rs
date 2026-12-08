@@ -107,6 +107,8 @@ fn tool_failure(error: crate::commands::coding::CodingError) -> ToolError {
             | crate::commands::coding::CodingError::AssignmentTooLong
             | crate::commands::coding::CodingError::UnknownSubagentType { .. }
             | crate::commands::coding::CodingError::InvalidRequest
+            | crate::commands::coding::CodingError::BackgroundWriter
+            | crate::commands::coding::CodingError::BackgroundCap { .. }
     ) {
         coding_refusal(error)
     } else {
@@ -132,6 +134,8 @@ mod tests {
                 known: "explore, general".into(),
             },
             CodingError::InvalidRequest,
+            CodingError::BackgroundWriter,
+            CodingError::BackgroundCap { running: 3 },
         ] {
             let rendered = refusal.to_string();
             assert!(

@@ -252,6 +252,7 @@ by the `subagent_type` a call sends.
 [agents]
 max_children = 3                     # helper children running at once
 max_concurrent_model_requests = 4    # model requests in flight at once
+max_background = 3                   # helpers running in the background at once
 
 [agents.reviewer]
 role = "analyst"        # read-only; the default for a new type
@@ -268,7 +269,13 @@ how many model requests the job may have in flight at once, root and helpers
 together, so it must admit at least the two a coordinator needs. Both are whole
 numbers; anything outside its range is a typed resolve error naming the key.
 `--agents-max-children` and `--agents-max-concurrent-model-requests` override
-them for one invocation. The two names are reserved: a key in `[agents]` that is
+them for one invocation. `max_background` (default `3`, `1..=3`) is how many
+helpers may run in the background at once (see
+[Background helpers](../capabilities/helpers-and-jobs.md#background-helpers)).
+Background helpers hold child slots, so it is counted together with
+`max_children` and can never exceed it. Like the rest of `[agents]` it is read
+from your own config only; a project layer cannot change it. The three names
+are reserved: a key in `[agents]` that is
 not one of them is a helper type, and one of them written as a table is refused
 rather than read as a type.
 

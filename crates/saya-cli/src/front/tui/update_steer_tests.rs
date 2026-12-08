@@ -3,9 +3,10 @@
 //! the next turn, once, ahead of the queued line.
 
 use super::model::Model;
-use super::msg::Cmd;
+use super::msg::{Cmd, Msg};
 use super::update::update;
 use super::update_fixture::{ctrl_t, enter, steered, turn_ended, typed};
+use crate::chat::ChatEvent;
 use crate::front::Entry;
 
 /// A model with a turn running.
@@ -37,6 +38,36 @@ fn ctrl_t_steers_the_composed_text_into_the_running_turn() {
     assert_eq!(model.composer(), "");
     assert_eq!(model.queued(), None, "a steer is not a queued line");
     assert_eq!(model.steered, vec!["use the orders table".to_owned()]);
+}
+
+/// A background helper's result that rode a request is said once, in the turn
+/// it reached, and never touches the steers waiting to be delivered.
+#[test]
+fn delivered_background_results_are_noted_in_the_turn() {
+    let mut model = running();
+    typed(&mut model, "use the orders table");
+    update(&mut model, ctrl_t());
+    update(
+        &mut model,
+        Msg::Chat(ChatEvent::Agent(
+            saya_agent::AgentEvent::BackgroundDelivered { count: 2 },
+        )),
+    );
+    assert_eq!(
+        notices(&model),
+        vec!["\u{21b3} sent 2 background helper results to the model".to_owned()]
+    );
+    assert_eq!(model.steered, vec!["use the orders table".to_owned()]);
+    update(
+        &mut model,
+        Msg::Chat(ChatEvent::Agent(
+            saya_agent::AgentEvent::BackgroundDelivered { count: 1 },
+        )),
+    );
+    assert_eq!(
+        notices(&model).last().unwrap(),
+        "\u{21b3} sent 1 background helper result to the model"
+    );
 }
 
 #[test]

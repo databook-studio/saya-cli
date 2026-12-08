@@ -27,6 +27,12 @@ pub enum CodingError {
     )]
     ToolsOutsideSession { names: String, session: String },
     #[error(
+        "background helpers are read-only here; use subagent_type explore or run it in the foreground"
+    )]
+    BackgroundWriter,
+    #[error("{running} background {} already running", if *running == 1 { "helper is" } else { "helpers are" })]
+    BackgroundCap { running: usize },
+    #[error(
         "child task assignment exceeds the assignment byte cap; every child already receives the operator request verbatim, so reference requirement files by path instead of restating them"
     )]
     AssignmentTooLong,

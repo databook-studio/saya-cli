@@ -65,6 +65,12 @@ pub enum AgentEvent {
     Steered {
         count: u32,
     },
+    /// Finished background helpers' results reached the model: `count` entries
+    /// joined the conversation at this safe point and an accepted request
+    /// carried them. Content-free: the surface already holds the text.
+    BackgroundDelivered {
+        count: u32,
+    },
     /// Typed, nonterminal progress for an attempt that did not produce a
     /// usable response. `limit` is the fixed total number of provider attempts
     /// allowed for this receive (four: the initial attempt plus three unchanged

@@ -83,6 +83,16 @@ pub(super) fn build<'a>(
     };
     job.root_run.set_steering(steering);
     let control = control.with_mailbox(mailbox);
+    // Where background helpers can exist, their results join the turn at the
+    // same safe point as a steer, read at the turn the run is on.
+    let control = if job.delivers_background() {
+        job.background
+            .results()
+            .set_turn(job.root_run.turns().max(1));
+        control.with_background_results(job.background_results())
+    } else {
+        control
+    };
     let control = control.with_request_preflight(
         crate::agent::preflight_config::request_preflight_config(&config.ai)
             .map_err(|_| CodingError::InvalidRequest)?,

@@ -19,6 +19,8 @@ pub use cli::dispatch as dispatch_coding;
 #[cfg(test)]
 pub(crate) use doctor_probe::READINESS_PROBE_TOOL;
 pub(crate) use worktrees::verify_root_checkout;
+mod background;
+mod background_launch;
 mod child_composition;
 mod child_controls;
 mod controls;
@@ -217,6 +219,18 @@ mod task_merge_summary_tests;
 #[cfg(all(test, unix))]
 #[path = "task_flow_concurrency_tests.rs"]
 mod task_flow_concurrency_tests;
+
+#[cfg(all(test, unix))]
+#[path = "task_flow_background_fixture.rs"]
+mod task_flow_background_fixture;
+
+#[cfg(all(test, unix))]
+#[path = "task_flow_background_tests.rs"]
+mod task_flow_background_tests;
+
+#[cfg(all(test, unix))]
+#[path = "parent_turn_background_tests.rs"]
+mod parent_turn_background_tests;
 
 #[cfg(all(test, unix))]
 #[path = "root_retained_tests.rs"]

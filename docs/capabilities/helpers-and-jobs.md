@@ -160,6 +160,35 @@ retarget a built-in, nor raise either bound. The shape is never a
 grant: every child's authority is still narrowed from the job's own scope, so a
 configured `implementer` writes only where the job already could.
 
+### Background helpers
+
+In an interactive session, `helpers` accepts one more argument, `background`.
+`background: true` launches a read-only helper (`explore`, or any type that
+cannot write) and returns at once with `{"agent": "helper-1", "status":
+"started", "background": true}`; the model carries on and the helper's result
+arrives later. A writer type is refused with a message that names the
+alternative, and so is a launch while `[agents] max_background` (default 3,
+counted with `max_children`) helpers already run. Nothing is created when a
+call is refused.
+
+The argument is offered only where a result can come back: not in `saya -p`,
+`--non-interactive`, `--turn-file` or a job run, and not when no read-only type
+exists. Everywhere else the tool is exactly what it was.
+
+When a background helper ends, the transcript says so ("helper-2 finished
+(explore, 1m12s) — result queued") and its redacted, capped summary joins the
+conversation at the next safe point of the running turn — the same point a
+steer joins — as untrusted input headed `[background helper helper-2 · explore ·
+done · read at turn N]`. Up to eight results wait; a ninth replaces the oldest
+with a one-line note that names it. A result is reported delivered only once a
+request carrying it was accepted, and is never sent twice. If no turn is running
+nothing starts: the notice says the result will be sent with your next message.
+
+Esc ends the turn and leaves background helpers running. Quitting, `/clear`
+and `/resume` stop them, wait for them, and drop any undelivered result with
+one note; a stopped helper reports nothing and is not resumed. A panel for
+running work comes later.
+
 ### Custom helper types from a file
 
 A team can share reviewers and explorers as Markdown files instead of config:

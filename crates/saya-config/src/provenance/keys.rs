@@ -53,6 +53,7 @@ const USER_FACING_DIAGNOSTICS: &[(&str, &str)] = &[
     ("limits_ask_known_tokens", "limits.ask.known_tokens"),
     ("limits_job_budget_mode", "limits.job.budget_mode"),
     ("agents_max_children", "agents.max_children"),
+    ("agents_max_background", "agents.max_background"),
     (
         "agents_max_concurrent_model_requests",
         "agents.max_concurrent_model_requests",

@@ -103,6 +103,7 @@ const JOB: &[&str] = &[
 /// The `[agents]` settings and the registry, on the same value-free fill.
 const AGENTS: &[&str] = &[
     "agents.max_children",
+    "agents.max_background",
     "agents.max_concurrent_model_requests",
     "agents",
 ];

@@ -226,6 +226,10 @@ pub(super) async fn handle(
             .mailbox
             .as_ref()
             .is_some_and(super::steering::AgentMailbox::has_pending)
+            || state
+                .background
+                .as_ref()
+                .is_some_and(super::background_results::BackgroundResults::has_unread)
         {
             return Ok(None);
         }

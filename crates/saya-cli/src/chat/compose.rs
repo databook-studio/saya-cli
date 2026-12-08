@@ -151,6 +151,8 @@ impl RunComposition {
         // asks: a front with nobody to ask cannot reach a write-shaped call, so
         // the run advertises none of them (see `saya_agent::mode_advertises`).
         let can_obtain_approval = front.can_obtain_approval();
+        let delivers_background = front.delivers_background();
+        let notices = Arc::clone(&front);
         let operator = Arc::new(SessionOperator::new(front));
         let application = Launch::Attached(mode).compose(application);
         application.with_approval_surface(can_obtain_approval);
@@ -168,6 +170,13 @@ impl RunComposition {
         let job = application
             .create(request, &approval, CancellationToken::new())
             .await?;
+        // A front that can deliver later takes the background helpers' notices
+        // and, with that, the `background` argument of `helpers`.
+        if delivers_background {
+            job.deliver_background_through(Arc::new(move |message| {
+                notices.emit(super::ChatEvent::Notice { message });
+            }));
+        }
         // The session's "always allow" answer saves into the launch project's
         // store; a session whose directory cannot be read offers none.
         if let Ok(cwd) = std::env::current_dir() {
