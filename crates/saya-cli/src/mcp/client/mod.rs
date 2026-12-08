@@ -35,6 +35,7 @@ pub(crate) mod bounds;
 mod name;
 mod process;
 mod protocol;
+pub(crate) mod search;
 mod server;
 mod tools;
 

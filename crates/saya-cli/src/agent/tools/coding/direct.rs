@@ -185,6 +185,9 @@ impl RootTools {
         // advertisement and the dispatch gate (`advertises`), so one filter
         // covers both and they cannot drift.
         crate::agent::tools::narrow(&mut direct.defs, job.tools());
+        // Past the lane's threshold the family is found by `mcp_search`; the
+        // count is of what survived the list, so it follows what is offered.
+        direct.attach_mcp_search();
         Ok((
             RootTools::WorkingCheckout(Box::new(direct)),
             Some(workspace.verified),
@@ -255,7 +258,7 @@ impl ToolExecutor for RootTools {
             RootTools::WorkingCheckout(direct) => {
                 let name = crate::agent::tools::workspace::canonical_name(name);
                 if !direct.advertises(name) {
-                    return Err(ToolError::UnsupportedTool);
+                    return Err(direct.refusal_for(name));
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);
@@ -276,7 +279,7 @@ impl ToolExecutor for RootTools {
             RootTools::WorkingCheckout(direct) => {
                 let name = crate::agent::tools::workspace::canonical_name(name);
                 if !direct.advertises(name) {
-                    return Err(ToolError::UnsupportedTool);
+                    return Err(direct.refusal_for(name));
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);

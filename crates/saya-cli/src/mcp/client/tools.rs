@@ -107,6 +107,9 @@ pub(crate) struct McpTools {
     consent: Consent,
     caller: Caller,
     cancellation: CancellationToken,
+    /// How many tools a surface that can search advertises in full; see
+    /// [`McpTools::search_threshold`].
+    search_threshold: usize,
 }
 
 impl McpTools {
@@ -173,6 +176,7 @@ impl McpTools {
             consent: operator.map_or(Consent::Absent, Consent::Operator),
             caller: caller.clone(),
             cancellation,
+            search_threshold: servers.search_threshold,
         }))
     }
 
@@ -211,6 +215,14 @@ impl McpTools {
     /// The definitions this client advertises, in server-then-listing order.
     pub(crate) fn definitions(&self) -> Vec<ToolDefinition> {
         self.tools().map(definition).collect()
+    }
+
+    /// How many tools a surface that can search advertises in full before it
+    /// offers `mcp_search` instead (`[tools] mcp_search_threshold`). A surface
+    /// whose tool list is fixed at composition ignores it and advertises every
+    /// definition, as it always did.
+    pub(crate) fn search_threshold(&self) -> usize {
+        self.search_threshold
     }
 
     /// Every tool this client offers, in advertisement order.

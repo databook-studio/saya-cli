@@ -15,6 +15,7 @@ mod readonly;
 mod root_approval;
 mod root_db_lane;
 mod root_mcp;
+mod root_mcp_search;
 pub(crate) use root_mcp::build_for_helper;
 mod root_progress;
 mod root_rewind;
@@ -34,6 +35,10 @@ pub(crate) use root_rewind::RootRewind;
 #[cfg(test)]
 #[path = "direct_allow_tests.rs"]
 mod direct_allow_tests;
+
+#[cfg(test)]
+#[path = "direct_mcp_search_tests.rs"]
+mod direct_mcp_search_tests;
 
 #[cfg(test)]
 #[path = "direct_ask_tests.rs"]

@@ -15,6 +15,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   listing when the listing states one (for example OpenRouter's
   `context_length`), instead of "window unknown". Built-in catalogue values
   still take precedence, and unusual values in a listing are ignored.
+- **MCP tools can be found by search.** When the configured MCP servers offer
+  more tools than `[tools] mcp_search_threshold` (default 10), a job or session
+  advertises one short `mcp_search` tool instead of every `mcp__` definition.
+  The model searches the already-fetched tool list by words, and each match is
+  advertised in full from the next request on (up to 20 at a time). A call to a
+  tool that was not found yet is refused with a line pointing to `mcp_search`.
+  At or below the threshold nothing changes, and approvals are unchanged.
 
 ### Fixed
 
