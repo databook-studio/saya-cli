@@ -70,9 +70,10 @@ pub use limits::{
 pub use mcp::{
     DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_SEARCH_THRESHOLD, DEFAULT_MCP_STARTUP_TIMEOUT_MS,
     MAX_MCP_ARG_BYTES, MAX_MCP_ARGS, MAX_MCP_CALL_TIMEOUT_MS, MAX_MCP_COMMAND_BYTES,
-    MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_SEARCH_THRESHOLD, MAX_MCP_SERVER_NAME_CHARS,
-    MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, McpServerFile, McpServersFile, ResolvedMcpServer,
-    ResolvedMcpServers, is_valid_server_name,
+    MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_HEADERS, MAX_MCP_SEARCH_THRESHOLD,
+    MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_URL_BYTES,
+    McpAuthFile, McpServerFile, McpServersFile, McpTransport, RemoteMcpServer, ResolvedMcpServer,
+    ResolvedMcpServers, StdioMcpServer, check_mcp_url, is_valid_server_name,
 };
 pub use memory::ResolvedMemory;
 pub use model::{

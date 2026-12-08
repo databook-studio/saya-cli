@@ -22,8 +22,21 @@ pub(in crate::loop_runner) fn invalid_reason(
         .map(|tool| tool.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-    Some(format!(
-        "unknown tool '{}'; available tools: {available}",
-        call.name
-    ))
+    let mut reason = format!("unknown tool '{}'; available tools: {available}", call.name);
+    // A name from a searchable family that was not advertised is not a
+    // hallucination to give up on: the tool exists, and the search finds it.
+    if call.name.starts_with(MCP_NAME_PREFIX)
+        && definitions.iter().any(|tool| tool.name == MCP_SEARCH)
+    {
+        reason.push_str(". Find it with mcp_search first.");
+    }
+    Some(reason)
 }
+
+/// The prefix every MCP tool name carries, and the tool that finds one.
+const MCP_NAME_PREFIX: &str = "mcp__";
+const MCP_SEARCH: &str = "mcp_search";
+
+#[cfg(test)]
+#[path = "validity_tests.rs"]
+mod tests;

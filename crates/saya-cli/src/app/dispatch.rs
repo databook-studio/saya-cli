@@ -132,6 +132,18 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
         return crate::mcp::serve(&cli.options, profile.clone());
     }
+    // Signing in to or out of a remote MCP server is a small command with its
+    // own stdout, so it dispatches beside `mcp serve` and shares its guards.
+    if let Command::Mcp {
+        command: auth @ (McpCommand::Login { .. } | McpCommand::Logout { .. }),
+    } = &command
+    {
+        refuse_workspace_on_subcommand(Some(&command), cli.options.workspace.as_deref())?;
+        refuse_turn_file_on_subcommand(cli.options.turn_file.as_deref())?;
+        refuse_permission_mode_on_subcommand(cli.options.permission_mode.as_deref())?;
+        refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
+        return crate::mcp::auth_command::run(&cli.options, auth);
+    }
     warn_interrupted_setup();
     if let Command::Config {
         command: ConfigCommand::Init { project },

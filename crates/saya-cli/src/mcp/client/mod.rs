@@ -32,12 +32,15 @@
 //! could not serve.
 
 pub(crate) mod bounds;
+mod launch;
 mod name;
 mod process;
 mod protocol;
+pub(crate) mod remote;
 pub(crate) mod search;
 mod server;
 mod tools;
+mod transport;
 
 pub(crate) use tools::McpTools;
 

@@ -2,7 +2,8 @@
 //! resolved server carries.
 
 use saya_config::{
-    ConfigFile, ConnectionsFile, MAX_MCP_ARGS, MAX_MCP_SERVERS, ResolutionInput, resolve,
+    ConfigFile, ConnectionsFile, MAX_MCP_ARGS, MAX_MCP_SERVERS, McpTransport, ResolutionInput,
+    resolve,
 };
 
 fn resolved(toml: &str) -> saya_config::ResolvedConfig {
@@ -38,9 +39,12 @@ fn a_stated_server_resolves_with_its_defaults() {
     );
     let server = &resolved.mcp_servers.servers[0];
     assert_eq!(server.name(), "files");
-    assert_eq!(server.command(), "mcp-files");
-    assert_eq!(server.args(), ["--root", "."]);
-    assert_eq!(server.env().len(), 1);
+    let McpTransport::Stdio(stdio) = server.transport() else {
+        panic!("a command entry is a stdio server");
+    };
+    assert_eq!(stdio.command(), "mcp-files");
+    assert_eq!(stdio.args(), ["--root", "."]);
+    assert_eq!(stdio.env().len(), 1);
     assert_eq!(
         server.startup_timeout(),
         std::time::Duration::from_millis(saya_config::DEFAULT_MCP_STARTUP_TIMEOUT_MS)
@@ -64,18 +68,6 @@ fn servers_resolve_in_name_order() {
         .map(|server| server.name())
         .collect();
     assert_eq!(names, ["alpha", "zulu"]);
-}
-
-/// A remote server is out of scope for this release. The refusal names the
-/// field and the fix, rather than parsing the entry into a server that would
-/// never start.
-#[test]
-fn a_remote_server_is_refused_by_name() {
-    let reason = refusal("[mcp_servers.remote]\nurl = \"https://mcp.example/sse\"\n");
-    assert!(
-        reason.contains("mcp_servers.remote.url") && reason.contains("command"),
-        "the refusal must name the field and the fix: {reason}"
-    );
 }
 
 /// An entry with no command names nothing to start.

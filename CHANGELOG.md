@@ -37,6 +37,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
   Esc leaves them running, and quit, `/clear` and `/resume` stop them. Other
   surfaces (`saya -p`, `--non-interactive`, `--turn-file`, job runs) do not
   offer the argument and send the same requests as before.
+- **Remote MCP servers, with sign-in.** `[mcp_servers.<name>]` accepts a `url`
+  (HTTPS, or `http` on the loopback interface) instead of a `command`, with
+  optional `headers` that are secret references and `auth = "oauth"`. Remote
+  tools join the same `mcp__<name>__<tool>` family and `mcp_search`. `saya mcp
+  login <name>` signs in through your browser (OAuth with PKCE; tokens live in
+  the OS key store) and `saya mcp logout <name>` forgets it. A call to an
+  unadvertised `mcp__` name now says to find it with `mcp_search` first. See
+  `docs/capabilities/mcp.md`.
 - **Custom helper types from a file.** A Markdown file in `agents/<name>.md`
   (config home) or `.saya/agents/<name>.md` (workspace) declares a helper type
   with `description`, `role`, `allow_write` and `model` front matter and a body

@@ -1,0 +1,41 @@
+//! `saya mcp login <server>` / `saya mcp logout <server>`: loading the
+//! configuration, finding the server, and running the sign-in.
+//!
+//! Sign-in itself is [`super::oauth`]; this is only the adapter that reads the
+//! user's resolved `[mcp_servers]` (never a project file's — the table is
+//! protected, so a repository cannot name the server being signed in to) and
+//! reports to the terminal.
+
+use std::path::Path;
+
+use crate::cli::{GlobalOptions, McpCommand};
+use crate::config;
+
+use super::oauth::{self, SystemOpener};
+
+pub(crate) fn run(
+    options: &GlobalOptions,
+    command: &McpCommand,
+) -> Result<i32, Box<dyn std::error::Error>> {
+    let runtime = config::runtime::load(options, Path::new("."))?;
+    let servers = &runtime.resolved.mcp_servers;
+    let keys = saya_config::os_key_store();
+    let mut out = std::io::stdout();
+    match command {
+        McpCommand::Login { server } => tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(oauth::login(
+                servers,
+                server,
+                keys,
+                &SystemOpener,
+                oauth::LOGIN_WAIT,
+                &mut out,
+            )),
+        McpCommand::Logout { server } => oauth::sign_out(servers, server, keys, &mut out),
+        McpCommand::Serve { .. } => unreachable!("`mcp serve` is dispatched on its own"),
+    }
+    .map(|()| 0)
+    .map_err(Into::into)
+}

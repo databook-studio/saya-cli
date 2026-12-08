@@ -16,6 +16,21 @@ pub enum McpCommand {
         #[arg(long = "profile", value_name = "P")]
         profile: Vec<String>,
     },
+    /// Sign in to a remote MCP server that states `auth = "oauth"`: opens
+    /// your browser to the server's own sign-in page, waits for it to finish
+    /// on a local port, and keeps the tokens in the OS key store — never in a
+    /// file. Sessions and jobs then refresh them on their own.
+    Login {
+        /// The server's name in `[mcp_servers.<name>]`.
+        #[arg(value_name = "SERVER")]
+        server: String,
+    },
+    /// Forget the stored sign-in for a remote MCP server.
+    Logout {
+        /// The server's name in `[mcp_servers.<name>]`.
+        #[arg(value_name = "SERVER")]
+        server: String,
+    },
 }
 
 #[derive(Debug, Clone, Subcommand)]
