@@ -82,6 +82,7 @@ pub struct RedactedDiagnostics {
     /// they are the helper lane a coding job opens, and a top-level section in
     /// their own right.
     pub agents_max_children: Option<usize>,
+    pub agents_max_background: Option<usize>,
     pub agents_max_concurrent_model_requests: Option<usize>,
     pub job_program_dir: Option<String>,
     /// The declared `[job] root_mode`; `None` means the file left the default
@@ -174,6 +175,7 @@ impl RedactedDiagnostics {
             limits_job_wall_clock_seconds: file.limits.job.wall_clock_seconds.clone(),
             limits_job_max_cost_usd: file.limits.job.max_cost_usd.clone(),
             agents_max_children: file.agents.max_children,
+            agents_max_background: file.agents.max_background,
             agents_max_concurrent_model_requests: file.agents.max_concurrent_model_requests,
             job_program_dir: file
                 .job
