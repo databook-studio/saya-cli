@@ -13,6 +13,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   of extra instructions for that type's helpers. Files follow the `[agents]`
   rules: a project file can only add a read-only type or narrow one, and the
   config wins a name clash. Bad files are skipped with a note.
+- **Skills.** A folder with a `SKILL.md` in your config home's `skills/` or the
+  workspace's `.saya/skills/` is offered to the model by name and description,
+  and its instructions load only when the model asks for them through one new
+  `skill` tool. A session with no skills sends the same requests as before.
+  Project skills are untrusted text and grant nothing. `/skills` lists what
+  loaded and what was skipped. See `docs/capabilities/skills.md`.
 - **`--worktree` starts a job in its own checkout.** It is a shorter spelling of
   `--managed` (and `--checkout`) on `saya start`, `saya job start`, `saya
   follow-up` and the session's `/start`. It cannot be combined with

@@ -54,6 +54,7 @@ is not in this table.
 | `/usage` | `[--limit <usd>]` | This session's requests, prompt, cached and completion tokens, reported cost and context share; --limit <usd> sets a cost ceiling | — |
 | `/thinking` | `[on\|off]` | Toggle display of the model's chain-of-thought | — |
 | `/tasks` | `[clear]` | Show the session's task list, or clear it with /tasks clear | — |
+| `/skills` | — | List the skills this session loaded: your own and the workspace's, and any it skipped | — |
 | `/diff` | `[session\|turn]` | What this session changed, net per file; /diff turn is the last turn's pane | — |
 | `/init` | `[guidance]` | Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals | — |
 | `/review` | `[guidance]` | Review the working diff read-only: findings ranked by severity with file:line | — |
@@ -204,6 +205,10 @@ Neither template grants anything: staging, committing, pushing, and opening a
 pull request each go through the same `shell` approval every other call does,
 and under a mode that refuses a call the command reports the refusal rather
 than working around it.
+
+A command is a message you send. For instructions the model should load itself, only
+when a task needs them, write a [skill](../capabilities/skills.md) instead; `/skills`
+lists the ones a session loaded.
 
 ## Reloading configuration: `/reload`
 

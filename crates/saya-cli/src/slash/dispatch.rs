@@ -326,6 +326,14 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
                 )));
             }
         },
+        "skills" => {
+            if !arg.is_empty() {
+                return Err(SlashParseError(
+                    "/skills takes no argument: it lists the loaded skills".into(),
+                ));
+            }
+            SlashCommand::Skills
+        }
         "exit" | "quit" => SlashCommand::Exit,
         other => {
             let msg = match registry::closest_command(other) {

@@ -142,6 +142,9 @@ impl SessionState {
                     &self.task_list,
                 )),
             },
+            SlashCommand::Skills => {
+                SessionAction::Message(crate::plugins::skills::list_text(&self.skills))
+            }
             SlashCommand::Notes(command) => {
                 // `/notes …` — the user's own notes on the session's typed
                 // continuation record, through the one shared `run_notes`

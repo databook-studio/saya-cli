@@ -49,6 +49,8 @@ pub(super) struct PluginSetup {
     /// that learns nothing: the plugin then attaches no learning source and
     /// `on_turn_finish` announces nothing.
     pub(super) learning: Option<Arc<dyn saya_agent::ChatProvider>>,
+    /// The session's skills. A session with none registers no skills plugin.
+    pub(super) skills: Arc<crate::plugins::skills::Skills>,
 }
 
 /// The registry a session's run activates its plugins out of, and the context
@@ -66,6 +68,7 @@ pub(super) async fn run_plugins(
         capture,
         learning,
         budget,
+        skills,
     } = setup;
     let runtime = job.runtime_config();
     // The section is composed from the connection set the run resolved, once,
@@ -148,12 +151,16 @@ pub(super) async fn run_plugins(
             runtime.resolved.ai.model.clone(),
         ));
     }
-    let plugin = Arc::new(plugin) as Arc<dyn RunPlugin>;
-    // The chat's plugin declares database names only, and the core root's own
-    // names are composed after this point by the run itself; the plugin filters
-    // the core's workspace names out of its own definitions, so no core name can
-    // be taken by it.
-    let registry = PluginRegistry::new(vec![plugin], &[]).map_err(CodingError::owner)?;
+    let mut plugins = vec![Arc::new(plugin) as Arc<dyn RunPlugin>];
+    // The skills plugin comes after the database plugin, so its one tool is the
+    // last name of the list — and a session with no skill registers nothing, so
+    // its requests carry no byte of it (`plugins::skills`).
+    plugins.extend(crate::plugins::skills::plugin(&skills));
+    // The chat's plugins declare their own names only, and the core root's names
+    // are composed after this point by the run itself; the database plugin
+    // filters the core's workspace names out of its own definitions, so no core
+    // name can be taken by either.
+    let registry = PluginRegistry::new(plugins, &[]).map_err(CodingError::owner)?;
     Ok(RunPlugins {
         registry,
         context,

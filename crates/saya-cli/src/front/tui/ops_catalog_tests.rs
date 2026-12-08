@@ -69,6 +69,7 @@ fn line_for(name: &str) -> &'static str {
         "usage" => "/usage",
         "thinking" => "/thinking",
         "tasks" => "/tasks",
+        "skills" => "/skills",
         "recovery" => "/recovery",
         "init" => "/init",
         "review" => "/review",

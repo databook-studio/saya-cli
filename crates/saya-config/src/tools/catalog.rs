@@ -40,6 +40,7 @@ pub const GOVERNED_TOOLS: &[&str] = &[
     "shell",
     "shell_kill",
     "shell_output",
+    "skill",
     "submit_plan",
     "web_fetch",
     "web_search",

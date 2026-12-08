@@ -24,6 +24,7 @@ Saya is your everyday AI agent in the terminal, with your databases built in. Th
 - [MCP](capabilities/mcp.md): loading MCP servers and serving Saya over MCP.
 - [Hooks](capabilities/hooks.md): your own commands around tool calls.
 - [Helpers and jobs](capabilities/helpers-and-jobs.md) and [running a job to completion](capabilities/jobs-lifecycle.md).
+- [Skills](capabilities/skills.md): folders of instructions the model loads only when needed.
 - [Memory](capabilities/memory.md): what Saya remembers, and the trust model behind it.
 
 ## Providers and models

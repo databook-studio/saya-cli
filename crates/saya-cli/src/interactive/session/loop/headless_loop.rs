@@ -60,6 +60,10 @@ fn run_plain_loop(ctx: &mut TurnContext) -> Result<(), Box<dyn std::error::Error
     for notice in ctx.state.user_commands.notices() {
         eprintln!("{notice}");
     }
+    // The skills loader's one line, when it skipped a file: `/skills` says why.
+    if let Some(note) = ctx.state.skills.startup_note() {
+        eprintln!("{note}");
+    }
     if let Some(line) = crate::interactive::session::permissions::activation::line_if_bypass(
         ctx.state,
         &ctx.session.universe(),

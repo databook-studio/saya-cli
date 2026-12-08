@@ -209,6 +209,7 @@ pub(crate) fn surface_parts(
                 session.universe().workspace(),
             )),
             seed: state.replayed_pairs(),
+            skills: std::sync::Arc::clone(&state.skills),
         },
     }
 }

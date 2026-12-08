@@ -28,5 +28,7 @@ mod limits_docs;
 mod preferences;
 #[path = "docs_claims/quick_start.rs"]
 mod quick_start;
+#[path = "docs_claims/skills.rs"]
+mod skills;
 #[path = "docs_claims/support.rs"]
 mod support;

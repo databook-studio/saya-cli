@@ -180,6 +180,13 @@ pub struct SessionState {
     /// command only ever expands to a user message (`slash::user_commands`).
     #[serde(skip)]
     pub(crate) user_commands: crate::slash::user_commands::UserCommands,
+    /// The skills loaded at launch: the user's own `skills/` folders under the
+    /// config home, then the workspace's `.saya/skills/`. In-memory only
+    /// (`#[serde(skip)]`, the `user_commands` precedent): a resumed session
+    /// re-reads them from disk. They are text the model may load; they carry no
+    /// authority (`plugins::skills`).
+    #[serde(skip)]
+    pub(crate) skills: std::sync::Arc<crate::plugins::skills::Skills>,
     /// The one-release alias notes this session has already said: `/usage`,
     /// `/workspace`, `/context`, `/history`, `/rotate` each say theirs once
     /// (`chat::ops_status`). In-memory only (`#[serde(skip)]`, the

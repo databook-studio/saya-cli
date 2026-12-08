@@ -88,6 +88,9 @@ pub(crate) struct SessionRun {
     /// database, and a surface says so rather than naming a profile it does
     /// not hold (`/connect` opens a new run over one that is there).
     pub(crate) skipped_primary: Option<String>,
+    /// The skills this session loaded: the plugin that offers them is part of
+    /// the run's registry only when there is at least one.
+    pub(crate) skills: Arc<crate::plugins::skills::Skills>,
 }
 
 /// One session's composed run: the job that runs it, what its one open is given,
@@ -142,6 +145,7 @@ impl RunComposition {
             tasks,
             facts,
             skipped_primary,
+            skills,
         } = run;
         // The surface's own fact, stated beside the operator that answers its
         // asks: a front with nobody to ask cannot reach a write-shaped call, so
@@ -187,6 +191,7 @@ impl RunComposition {
                 capture,
                 learning,
                 budget,
+                skills,
             },
         )
         .await?;
@@ -225,6 +230,7 @@ impl RunComposition {
                 capture: run.capture,
                 learning: run.learning,
                 budget: run.budget,
+                skills: run.skills,
             },
         )
         .await

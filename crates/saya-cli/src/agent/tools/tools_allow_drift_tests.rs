@@ -150,6 +150,8 @@ fn composed_names() -> Vec<String> {
     names.extend(coding_root_names());
     names.extend(crate::commands::run::tools_tests::widest_composed_names());
     names.extend(mcp_names());
+    // The skills plugin's one tool, offered by the chat once a skill exists.
+    names.push(crate::plugins::skills::tool_definition().name);
     names.push(crate::commands::coding::READINESS_PROBE_TOOL.to_string());
     names
 }
