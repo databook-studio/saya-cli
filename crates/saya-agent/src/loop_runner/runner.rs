@@ -115,6 +115,7 @@ async fn run_agent_loop(
     let progress = limits.progress.map(ProgressClassifier::new);
     let mut state = RunState {
         mailbox,
+        pending_steered: 0,
         progress,
         progress_report,
         background_wait,
@@ -167,13 +168,10 @@ async fn run_agent_loop(
             let delivered = mailbox
                 .boundary(&state.cancellation, &mut state.messages, state.tools)
                 .await?;
-            // The front learns the words reached the model; it holds the words.
-            if delivered > 0 {
-                state
-                    .sink
-                    .emit(crate::AgentEvent::Steered { count: delivered })
-                    .await;
-            }
+            // The words are in the conversation, but only an accepted request
+            // carries them: `receive` reports `Steered` once it is about to
+            // send, so a run that stops first leaves the front holding them.
+            state.pending_steered = state.pending_steered.saturating_add(delivered);
         }
         if let Err(error) = admission.check(&state.cancellation) {
             if let Some(dimension) = admission.stopped_dimension(&error, &state.cancellation) {
@@ -203,6 +201,7 @@ async fn run_agent_loop(
                 &mut state.ordinary_history_pairs,
                 &mut state.protected_prefix_len,
                 &[],
+                &mut state.pending_steered,
                 &state.checkpoint,
                 state.limits.context_byte_budget,
                 state.request_preflight,

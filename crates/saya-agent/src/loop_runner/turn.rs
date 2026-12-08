@@ -65,6 +65,7 @@ pub(super) async fn run(
         sink: state.sink,
         cancellation: &state.cancellation,
         events: &mut state.events,
+        steered: &mut state.pending_steered,
         admission,
         deferred_budget,
         effect_admission: state.effect_admission,
