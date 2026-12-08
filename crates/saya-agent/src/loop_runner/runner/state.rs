@@ -19,9 +19,11 @@ pub(in crate::loop_runner) struct FinalTurn {
 }
 
 pub(in crate::loop_runner) struct RunState<'a> {
+    /// Steers drained into `messages` but not yet reported to the front; the
+    /// next request accepted for sending reports them as `Steered`.
+    pub(in crate::loop_runner) pending_steered: u32,
     /// The steering the surface sends into this turn, read before every request
     /// and once more when the model answers, so a steer is never left behind.
-    pub(in crate::loop_runner) pending_steered: u32,
     pub(in crate::loop_runner) mailbox: Option<crate::loop_runner::steering::AgentMailbox>,
     pub(in crate::loop_runner) progress: Option<ProgressClassifier>,
     pub(in crate::loop_runner) progress_report: Option<ProgressHandle>,
