@@ -95,6 +95,9 @@ pub(crate) fn definition_for(
     // that does not permit workspace writes still refuses it at the workspace
     // gate, exactly as before.
     definition.effect.requires_approval = false;
+    // The step text follows the call (`saya-agent` shapes it): started in the
+    // background, or finished. Not sent to the model.
+    definition.completion = Some("helper finished".into());
     definition
 }
 

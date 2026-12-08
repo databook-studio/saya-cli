@@ -3,11 +3,14 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use saya_agent::{ContextBlock, RunContext, RunPlugin, RunSurface, ToolDefinition, ToolExecutor};
+use saya_agent::{
+    ContextBlock, PluginRegistry, RunContext, RunPlugin, RunSurface, ToolDefinition, ToolExecutor,
+};
 
 use super::Skills;
 use super::listing::context_block;
 use super::tool::{self, SkillTool};
+use crate::commands::coding::RunPlugins;
 
 /// The plugin for `skills`, or `None` when there are none: a session with no
 /// skill registers nothing, so its requests carry no byte of this feature.
@@ -17,6 +20,22 @@ pub(crate) fn plugin(skills: &Arc<Skills>) -> Option<Arc<dyn RunPlugin>> {
             skills: Arc::clone(skills),
             executor: Arc::new(SkillTool::new(Arc::clone(skills))),
         }) as Arc<dyn RunPlugin>
+    })
+}
+
+/// The registry a job's root run is supplied, or `None` when there are no
+/// skills: a job with none consults no registry at all, so its requests are
+/// byte-for-byte what they were.
+pub(crate) fn job_plugins(skills: &Arc<Skills>) -> Option<RunPlugins> {
+    let plugin = plugin(skills)?;
+    let registry = PluginRegistry::new(vec![plugin], &[]).ok()?;
+    Some(RunPlugins {
+        registry,
+        context: RunContext {
+            surface: RunSurface::Headless,
+            database_profiles: 0,
+        },
+        primary: None,
     })
 }
 
@@ -35,10 +54,12 @@ impl RunPlugin for SkillsPlugin {
         &[tool::NAME]
     }
 
-    /// The interactive chat only: a job, a helper and a one-shot run say what
-    /// they were asked and load nothing the user did not put in front of them.
+    /// The interactive chat and a job's root run (`saya -p`, `saya start`,
+    /// `saya run`). A helper a tool starts and a background run nobody watches
+    /// say what they were asked and load nothing the user did not put in front
+    /// of them.
     fn activate(&self, ctx: &RunContext) -> bool {
-        ctx.surface == RunSurface::Chat
+        matches!(ctx.surface, RunSurface::Chat | RunSurface::Headless)
     }
 
     fn definitions(&self, _ctx: &RunContext) -> Vec<ToolDefinition> {

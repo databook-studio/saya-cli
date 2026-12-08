@@ -40,12 +40,10 @@ impl NativeCodingJob {
             .await
             .take()
             .ok_or(CodingError::Busy)?;
-        self.drive(Box::pin(self.open_root(
-            sink,
-            mailbox,
-            TurnInputs::default(),
-        )))
-        .await
+        // A job's root run offers the same skills a session does.
+        let inputs = TurnInputs::for_job(Vec::new(), &self.load_skills());
+        self.drive(Box::pin(self.open_root(sink, mailbox, inputs)))
+            .await
     }
 
     /// The run around one root turn, whoever drives that turn: the run's

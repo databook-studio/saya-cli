@@ -24,14 +24,11 @@ fn with_no_skills_there_is_no_plugin_at_all() {
 }
 
 #[test]
-fn the_plugin_serves_the_chat_surface_only() {
+fn the_plugin_serves_the_chat_and_the_job_root_surfaces_only() {
     let (_folders, plugin) = one();
     assert!(plugin.activate(&ctx(RunSurface::Chat)));
-    for other in [
-        RunSurface::Headless,
-        RunSurface::Background,
-        RunSurface::Helper,
-    ] {
+    assert!(plugin.activate(&ctx(RunSurface::Headless)));
+    for other in [RunSurface::Background, RunSurface::Helper] {
         assert!(!plugin.activate(&ctx(other)), "{other:?}");
     }
 }
@@ -53,6 +50,10 @@ fn it_declares_and_delivers_the_one_skill_tool() {
         serde_json::json!(["name"])
     );
     assert!(definition.parameters["properties"]["file"].is_object());
+    assert!(
+        definition.completion.is_some(),
+        "the step must not read as the generic database wording"
+    );
     assert_eq!(definition.parameters["additionalProperties"], false);
 }
 

@@ -46,7 +46,10 @@ pub(super) fn completion_summaries(
 /// (`notes.md written`); `edit` names the file from `path` plus
 /// the edit's own completion (`notes.md edited`); `run_command` names the
 /// program from `program` plus the outcome from the tool result's `exit_code`
-/// (`pytest exited 1`).
+/// (`pytest exited 1`); `skill` names the skill from `name`
+/// (`release-notes skill loaded`) and, when the call read one of its files,
+/// that file from `file` (`style.md read from release-notes skill`), each
+/// echoed at most [`MAX_ECHOED_CHARS`] characters.
 /// The failure arm never carries the success completion text: with a key
 /// fact it reads `failed <key fact>` (e.g. `failed notes.md`,
 /// `failed pytest`), and without one it reads `failed <name>` — both keep
@@ -85,13 +88,14 @@ fn completion_detail(
                 .and_then(Value::as_str)
                 .filter(|value| !value.is_empty())
                 .map(str::to_owned),
+            "skill" => echoed(arguments, "name"),
             _ => None,
         };
         return match (name, key) {
-            ("write" | "edit" | "run_command", Some(key)) => {
+            ("write" | "edit" | "run_command" | "skill", Some(key)) => {
                 format!("failed {key}")
             }
-            ("write" | "edit" | "run_command", None) => {
+            ("write" | "edit" | "run_command" | "skill" | "helpers", None) => {
                 format!("failed {name}")
             }
             (_, _) => format!("failed to complete: {base}"),
@@ -122,10 +126,51 @@ fn completion_detail(
                 };
                 format!("{program} {outcome}")
             }),
+        "skill" => echoed(arguments, "name").map(|skill| match echoed(arguments, "file") {
+            Some(file) => format!("{file} read from {skill} skill"),
+            None => format!("{skill} skill loaded"),
+        }),
+        "helpers" => Some(helpers_detail(arguments, result)),
         _ => None,
     };
     match key {
         Some(key) => key,
         None => base.to_owned(),
+    }
+}
+
+/// The most characters of a model-supplied name a completion line echoes.
+const MAX_ECHOED_CHARS: usize = 64;
+
+/// The string argument `key`, when present and non-empty, cut to
+/// [`MAX_ECHOED_CHARS`] characters (with an ellipsis when cut).
+fn echoed(arguments: &Value, key: &str) -> Option<String> {
+    let text = arguments
+        .get(key)
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())?;
+    let mut shown: String = text.chars().take(MAX_ECHOED_CHARS).collect();
+    if text.chars().nth(MAX_ECHOED_CHARS).is_some() {
+        shown.push('…');
+    }
+    Some(shown)
+}
+
+/// The `helpers` step: a background call says it started (naming the agent when
+/// the result does); a foreground call says it finished, counting the helpers
+/// when the result lists several.
+fn helpers_detail(arguments: &Value, result: Option<&Value>) -> String {
+    if arguments.get("background").and_then(Value::as_bool) == Some(true) {
+        let agent = result.map(|value| echoed(value, "agent")).unwrap_or(None);
+        return match agent {
+            Some(agent) => format!("{agent} started in background"),
+            None => "helper started in background".to_owned(),
+        };
+    }
+    match result {
+        Some(Value::Array(items)) if items.len() > 1 => {
+            format!("{} helpers finished", items.len())
+        }
+        _ => "helper finished".to_owned(),
     }
 }

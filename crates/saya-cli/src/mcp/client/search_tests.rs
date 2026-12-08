@@ -152,3 +152,10 @@ fn the_definition_is_short_local_and_unconsented() {
         definition.description
     );
 }
+
+#[test]
+fn the_search_step_states_its_own_completion_not_the_database_wording() {
+    let definition = McpSearch::definition();
+    assert!(definition.read_only);
+    assert_eq!(definition.completion.as_deref(), Some("MCP tools searched"));
+}
