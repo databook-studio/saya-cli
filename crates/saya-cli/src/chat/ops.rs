@@ -29,10 +29,10 @@ use super::ops_status::Section;
 use crate::interactive::session::permissions::mode;
 use crate::slash::SlashCommand;
 
-/// The wording a `/run` in a chat session gets: the run engine is a separate
-/// engine, and a chat session does not drive it.
-const RUN_ELSEWHERE: &str = "`/run` drives the separate `saya run` engine, which a chat session \
-     does not: run `saya run` from your shell.";
+/// The wording a `/run` in a chat session gets: `saya run` starts a job from
+/// the shell, and a chat session does not start one that way.
+const RUN_ELSEWHERE: &str = "`/run` is not available in a chat session: start a job with `/start`, \
+     or run `saya run` from your shell.";
 
 /// The class of operation one command maps to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,7 +170,7 @@ impl ChatOps {
                 Op::Read(ReadOp::Investigation(command.clone()))
             }
             SlashCommand::Runs(id) => Op::Read(ReadOp::Runs(id.clone())),
-            // The run engine is separate, and a chat session does not drive it.
+            // `saya run` is a shell command, and a chat session does not start jobs that way.
             SlashCommand::Run(_) | SlashCommand::RunCancel(_) => Op::Unavailable(RUN_ELSEWHERE),
             SlashCommand::Allow(tokens) => Op::Session(SessionOp::Allow(tokens.clone())),
             // One read-only view of the session's permissions, and the alias

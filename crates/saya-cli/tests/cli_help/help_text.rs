@@ -65,11 +65,11 @@ fn start_help_states_the_headless_approval_default() {
     );
 }
 
-/// `saya run`'s summary names the run-management grammar. The words are
-/// subcommands, so a stray space inside `resume|cancel|list|show|log` reads as
-/// a command named ` list` — a name the binary does not have.
+/// `saya run`'s summary names the old-run reads. The words are subcommands, so
+/// a stray space inside `list|show|log` reads as a command named ` show` — a
+/// name the binary does not have.
 #[test]
-fn run_help_spells_the_run_management_grammar_without_gaps() {
+fn run_help_spells_the_old_run_reads_without_gaps() {
     let mut cmd = Cli::command();
     let help = cmd
         .find_subcommand_mut("run")
@@ -79,8 +79,8 @@ fn run_help_spells_the_run_management_grammar_without_gaps() {
     let flat = help.split_whitespace().collect::<Vec<_>>().join(" ");
 
     assert!(
-        flat.contains("resume|cancel|list|show|log"),
-        "the run-management grammar is stated: {flat}"
+        flat.contains("list|show|log") && flat.contains("saya job list"),
+        "the old-run reads and the job listing are stated: {flat}"
     );
     assert!(
         !flat.contains("list| show"),

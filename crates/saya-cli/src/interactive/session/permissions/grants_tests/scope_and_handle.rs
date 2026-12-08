@@ -95,20 +95,3 @@ fn a_seeded_grant_pre_answers_like_a_prompted_one() {
         "and nothing on a different connection"
     );
 }
-
-/// The primary handle is the suggester's fact about the turn: bound from
-/// the registry, it names the primary's real registry name — never a magic
-/// word — and an empty registry binds nothing.
-#[test]
-fn the_primary_handle_names_the_registry_s_primary() {
-    let primary = TurnPrimary::default();
-    assert_eq!(primary.get(), None, "unbound, nothing to suggest");
-    primary.bind(&registry_with_primary("analytics"));
-    assert_eq!(primary.get().as_deref(), Some("analytics"));
-    primary.bind(&crate::connection::ConnectionRegistry::new(""));
-    assert_eq!(
-        primary.get(),
-        None,
-        "an empty registry resolves no primary, so the handle binds nothing"
-    );
-}

@@ -7,13 +7,3 @@
 mod grammar;
 #[path = "host_red_tests/shell_grant.rs"]
 mod shell_grant;
-
-use crate::approval_facts::{ApprovalFacts, HostFacts};
-
-/// The fixed facts the host prompt states.
-fn host_facts() -> ApprovalFacts {
-    ApprovalFacts {
-        host: Some(HostFacts),
-        ..ApprovalFacts::default()
-    }
-}

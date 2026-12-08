@@ -138,7 +138,5 @@ pub(super) fn live_shell(
 mod catalog;
 #[path = "perm_core_twins/deny.rs"]
 mod deny;
-#[path = "perm_core_twins/facts.rs"]
-mod facts;
 #[path = "perm_core_twins/grants.rs"]
 mod grants;

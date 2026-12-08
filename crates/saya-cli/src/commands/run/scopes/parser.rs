@@ -23,21 +23,6 @@ pub(crate) struct Approved {
 pub(crate) const REMOVED_DOOR_REFUSAL: &str =
     "runner and interpreter scopes were removed; plan steps run commands with the shell tool";
 
-/// The stated tokens that are per-call grant words — the families that bind
-/// no run capability (`Capabilities` has no field for them), so they ride
-/// the approval's tokens verbatim: the frozen decider seeds them and the
-/// journal's `PlanApproved` payload carries them, in stated order, deduped.
-/// Today that family is `sql:` only.
-pub(crate) fn carried_tokens(tokens: &[String]) -> Vec<String> {
-    let mut carried = Vec::new();
-    for token in tokens {
-        if token.starts_with("sql:") && !carried.contains(token) {
-            carried.push(token.clone());
-        }
-    }
-    carried
-}
-
 /// Parses the `--allow` tokens. An empty list is the caller's refusal
 /// decision, not a silently-empty approval; anything here that does not
 /// match the grammar is a typed usage error. `none` is the grammar's

@@ -29,7 +29,6 @@ mod knowledge;
 pub(crate) mod lean;
 /// The one place a surface applies `[tools] allow` / `--tools`.
 mod narrow;
-mod run_tools;
 /// The one bounded, stripped shape a `shell` call's detail rides.
 mod shell_command;
 /// The one `shell` tool: schema, lane decision, and sandbox composition,
@@ -62,15 +61,8 @@ mod write_ask_mode_tests;
 mod write_ask_tests;
 
 pub(crate) use database_tools::DatabaseTools;
-// The write bound the tool enforces, which the approval prompt states.
-pub(crate) use database_tools::WORKSPACE_WRITE_MAX_BYTES;
 pub(crate) use narrow::{admits, narrow};
-pub(crate) use run_tools::RunTools;
 pub(crate) use write_ask::WriteAsk;
-// Whether the workspace holds a notebook, and the removal a surface whose list
-// is fixed for its run applies to the notebook edit: the run's per-step
-// toolsets decide by them exactly as the coding root does.
-pub(crate) use workspace::notebook::{drop_notebook_edit, present as notebook_present};
 // Re-exported through `tools` (not the private `database_tools` module) so the
 // agent runtime's learning wiring and tests can reach the observation types.
 // `ToolObservation` is consumed only by tests; the others by `agent::learning`.

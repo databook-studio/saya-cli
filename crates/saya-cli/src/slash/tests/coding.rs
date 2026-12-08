@@ -46,6 +46,7 @@ fn start_removes_recognised_flags_from_the_task() {
         task,
         write_paths,
         database_profiles,
+        fetch: _,
         tools,
         plan,
         approve,

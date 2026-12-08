@@ -82,14 +82,14 @@ is reported at start and its tools are simply absent — never silently mistaken
 for a server with nothing to offer.
 
 Which surfaces advertise MCP tools: the interactive session, the coding root
-and its helpers, a `saya run` step, and `saya ask`. Each narrows the family
+and its helpers, and `saya ask`. Each narrows the family
 through its own `[tools] allow` list and applies the consent rule above. A
-helper puts a call to the job's operator, exactly as the root does. A run step
-and a headless `ask` have no operator, so under `ask` they refuse with the same
+helper puts a call to the job's operator, exactly as the root does. A headless `ask`
+has no operator, so under `ask` they refuse with the same
 typed reason naming `--approval-mode bypass`; a helper of a job with no
 operator does the same. A helper's servers are its own connection, started when
-the helper is composed and closed when it ends; a run's lane is built once for
-the run and a one-shot `ask`'s once for its turn.
+the helper is composed and closed when it ends; a one-shot `ask`'s lane is
+built once for its turn.
 
 **Many tools: `mcp_search`.** Every advertised tool definition is sent again on
 every request, so a long tool list slows each turn. When the servers offer more
@@ -112,8 +112,8 @@ that has not been found is refused with a line naming `mcp_search`. The count
 against the threshold is of the tools `[tools] allow` leaves, the search covers
 only those, and every call to a found tool is consented exactly as before.
 At or below the threshold nothing changes: every definition is advertised as
-it always was. Helper agents and `saya run` steps fix their tool list when
-they start, so they keep advertising the whole family.
+it always was. Helper agents fix their tool list when they start, so they keep
+advertising the whole family.
 
 ## MCP: `saya mcp serve`
 

@@ -145,8 +145,9 @@ provider a layer states always wins over the environment.
 
 ## Named endpoints: `[[ai.endpoints]]`
 
-The `[[ai.endpoints]]` array declares the named endpoints a run's roles can
-bind to (`saya run --allow endpoint:<role>=<endpoint>`). Each entry is a delta
+The `[[ai.endpoints]]` array declares named endpoints. Per-step role binding
+(`saya run --allow endpoint:<role>=<endpoint>`) is refused: a job calls the one
+configured endpoint. Each entry is a delta
 over the plain `[ai]` block: a field the entry declares wins, an unset field
 inherits `[ai]`'s resolved value, and `name` never inherits. The resolved pool
 is keyed by name and always contains `orchestrator` — the plain `[ai]` block

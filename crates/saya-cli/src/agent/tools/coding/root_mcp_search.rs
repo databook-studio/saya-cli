@@ -9,9 +9,9 @@
 //! the model has loaded in load order: a load only ever appends, so the
 //! request prefix a provider caches moves once per load and never reorders.
 //!
-//! A helper child and a `saya run` step keep the full advertisement: their
-//! lists are fixed when they are composed and nothing re-reads them, so a tool
-//! loaded mid-run could never be called there.
+//! A helper child keeps the full advertisement: its list is fixed when it is
+//! composed and nothing re-reads it, so a tool loaded mid-run could never be
+//! called there.
 
 use saya_agent::{ToolDefinition, ToolError};
 

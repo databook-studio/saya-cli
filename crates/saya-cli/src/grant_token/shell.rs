@@ -23,29 +23,16 @@
 use saya_config::{CommandDecision, CommandRule, CommandRules, decide};
 use serde_json::Value;
 
-use crate::approval_facts::HostFacts;
-
 /// The `cd` word: a leading `cd` states a directory the token does not name,
 /// so everything after it is the command and the token would name the
 /// directory change instead.
 const LEADING_CD: &str = "cd";
 
 /// `shell:<w1> <w2>` for a `shell` call: the command's first two words, or the
-/// one word a one-word command has. Suggested only when the host route
-/// composed — the same gate `command:` has, and for the same reason: a token
-/// for a route the composition cannot carry would record a grant that silences
-/// the ask and refuses at execution. A command that is missing, not a string,
-/// empty, or not one plain segment yields `None` — never a guessed prefix.
-pub(super) fn shell_token(arguments: &Value, host: Option<&HostFacts>) -> Option<String> {
-    host?;
-    shell_token_for_host_route(arguments)
-}
-
-/// [`shell_token`] for a caller that knows the host route composed without
-/// holding the route's facts: a shell policy decides the lane itself, so the
-/// one thing the gate says — this host may run the command — is the caller's
-/// own answer. The key is the same one; a caller with no host route names
-/// none.
+/// one word a one-word command has. The shell policy decides the lane itself,
+/// so a caller that reaches here has already answered that this host may run
+/// the command. A command that is missing, not a string, empty, or not one
+/// plain segment yields `None` — never a guessed prefix.
 pub(crate) fn shell_token_for_host_route(arguments: &Value) -> Option<String> {
     let command = arguments.get("command")?.as_str()?;
     Some(format!("shell:{}", normalised_prefix(command)?))

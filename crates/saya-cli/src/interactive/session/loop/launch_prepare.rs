@@ -235,7 +235,7 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
         // scope type reaches both checks.
         let seeded = crate::interactive::session::permissions::grants::seed_launch_allow(
             &cli.options.allow,
-            &session.universe().approval_facts(&runtime),
+            &session.universe().approval_facts(),
             session.policy().grants(),
         )
         .map_err(|error| format!("invalid --allow seed: {error}"))?;

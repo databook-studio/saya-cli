@@ -50,40 +50,15 @@ impl SessionUniverse {
         self.session_hooks = previous;
     }
 
-    /// The approval prompts' facts, read off this universe's composed
-    /// members and the resolved config. The prompt states what these
-    /// enforce and nothing else: a member that was not composed contributes
-    /// no fact lines, and every stated number is the enforcement's own.
+    /// The grant grammar's facts, read off this universe's composed members.
     /// The deny list rides along: it gates every program-named door even
-    /// with the host lane off, so the deciders read it from here too.
-    pub(crate) fn approval_facts(
-        &self,
-        runtime: &crate::config::runtime::RuntimeConfig,
-    ) -> crate::approval_facts::ApprovalFacts {
-        // The fetch member was composed with exactly these lane bounds
-        // (`compose`: `FetchLimits::for_tool_lane()`), and the same
-        // constructor here is the same numbers by construction.
-        let lane = saya_harness::fetch::FetchLimits::for_tool_lane();
+    /// with the host lane off.
+    pub(crate) fn approval_facts(&self) -> crate::approval_facts::ApprovalFacts {
         crate::approval_facts::ApprovalFacts {
-            row_cap: crate::agent::state_tools::model_row_cap(runtime.resolved.max_rows),
-            sql_timeout_seconds: runtime.resolved.query_timeout_seconds,
-            // The session composes no runner or interpreter door, so no prompt
-            // states a runner fact.
-            fetch: self
-                .fetch
-                .as_ref()
-                .map(|fetch| crate::approval_facts::FetchFacts {
-                    fetch_body_bytes: lane.max_total_bytes,
-                    fetch_seconds: lane.time_budget.as_secs(),
-                    fetch_redirects: lane.max_redirect_hops,
-                    download: Some(fetch.download_budget().clone()),
-                }),
+            fetch: self.fetch.as_ref().map(|_| crate::approval_facts::FetchFacts),
             workspace_root: self.root().map(|root| root.to_path_buf()),
             host: self.host.as_ref().map(|host| host.facts.clone()),
             denied_programs: self.deny.programs(),
-            // The deciders bind this from the journal they hold; the
-            // composition itself has no session state directory.
-            approval_dir: None,
         }
     }
 

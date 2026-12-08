@@ -55,9 +55,8 @@ pub(crate) use super::workspace::{MAX_IMAGE_BYTES, WORKSPACE_READ_MAX_BYTES};
 pub(crate) use super::workspace::{
     WORKSPACE_GREP_MAX_FILE_BYTES, WORKSPACE_GREP_MAX_LINE_BYTES, WORKSPACE_GREP_MAX_MATCHES,
 };
-// `WORKSPACE_WRITE_MAX_BYTES` is not test-gated: the approval prompt states
-// the exact per-write bound the tool enforces (`approval_facts`), so the
-// prompt's number is this constant, never a copy of it.
+
+#[cfg(test)]
 pub(crate) use super::workspace::WORKSPACE_WRITE_MAX_BYTES;
 
 /// Agent tools for inspecting and querying configured database connections.
@@ -118,7 +117,7 @@ pub(crate) struct DatabaseTools {
     /// The session's checkpoint recorder for direct file-tool edits. The
     /// session wiring attaches one per turn wherever the session has a
     /// bound workspace and a recovery handle; `None` — the one-shot `ask`
-    /// path, `saya run`, and every non-session construction — leaves
+    /// path and every non-session construction — leaves
     /// behaviour identical: no capture, no cleanup, no `recovery` field
     /// in any result. With a recorder attached but the flag off (the
     /// default) behaviour is identical too.

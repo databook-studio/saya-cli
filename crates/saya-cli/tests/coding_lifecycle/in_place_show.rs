@@ -45,6 +45,7 @@ async fn start(fixture: &Fixture, id: &str) -> Value {
         task: "write the two assigned files".into(),
         write_paths: vec![".".into()],
         database_profiles: vec![],
+        fetch: Vec::new(),
         tools: vec![],
         plan: false,
         approve: true,

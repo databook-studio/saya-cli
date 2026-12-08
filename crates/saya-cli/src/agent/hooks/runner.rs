@@ -62,8 +62,7 @@ pub(super) const MAX_REASON_BYTES: usize = 1024;
 pub(super) const MAX_SESSION_CONTEXT_BYTES: usize = MAX_REASON_BYTES;
 
 /// Who a hook is running for: the identity its input carries, so one script
-/// can tell a coding job's calls from its helpers', a `saya run`'s, or a
-/// session's.
+/// can tell a coding job's calls from its helpers' or a session's.
 #[derive(Debug, Clone)]
 pub(crate) enum HookCaller {
     /// A coding job's root, by id.
@@ -73,9 +72,6 @@ pub(crate) enum HookCaller {
     /// blocks one blocks it for the helper too — and the script can still tell
     /// which helper made it.
     Helper { agent_id: String, job_id: String },
-    /// A `saya run`, by id. Every step of the run is the same caller: the
-    /// hooks cover the run, not one step of it.
-    Run(String),
     /// An interactive session, by record id where it has one. A universe
     /// with no acquisition behind it has none, and a hook then reads no id
     /// rather than a made-up one.

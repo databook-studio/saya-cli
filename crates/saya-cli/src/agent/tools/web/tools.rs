@@ -40,6 +40,8 @@ use crate::agent::tools::consent::{Caller, Operator, OwnApproval};
 pub(crate) struct WebTools {
     fetch: Option<WebFetchTool>,
     search: Option<search::WebSearchTool>,
+    /// The job stated the destinations its fetch may reach.
+    scoped: bool,
 }
 
 impl WebTools {
@@ -61,13 +63,20 @@ impl WebTools {
             return None;
         }
         let fetch = super::compose(
-            egress.client(FetchLimits::for_tool_lane()),
+            egress.fetch_client(FetchLimits::for_tool_lane()),
             policy,
             operator
                 .clone()
                 .map(|ask| super::prompt(ask, caller.clone())),
             cancellation.clone(),
-        );
+        )
+        .map(|tool| {
+            if egress.fetch_scoped() {
+                tool.scoped()
+            } else {
+                tool
+            }
+        });
         let search = egress.search().map(|configured| {
             search::WebSearchTool::new(
                 // The search lane's own client: the same wire and the same
@@ -81,19 +90,23 @@ impl WebTools {
                 cancellation,
             )
         });
-        (fetch.is_some() || search.is_some()).then_some(Self { fetch, search })
+        (fetch.is_some() || search.is_some()).then_some(Self {
+            fetch,
+            search,
+            scoped: egress.fetch_scoped(),
+        })
+    }
+
+    /// Whether the operator enabled web: a search backend in configuration, or
+    /// destinations the job's fetch was limited to. The web lane's presence
+    /// says the mode reaches a host; this says someone asked for it, which is
+    /// what advertises the web tools without a URL in the request.
+    pub(crate) fn web_stated(&self) -> bool {
+        self.search.is_some() || self.scoped
     }
 
     /// The definitions this lane advertises, in one list: the fetch tool's
     /// when it was composed, the search tool's when a backend was configured.
-    /// Whether the user configured a search backend. The web lane's presence
-    /// says the mode reaches a host; this says the operator enabled web in
-    /// configuration, which is what advertises the web tools without a URL in
-    /// the request.
-    pub(crate) fn search_configured(&self) -> bool {
-        self.search.is_some()
-    }
-
     pub(crate) fn definitions(&self) -> Vec<ToolDefinition> {
         let mut definitions = Vec::new();
         if self.fetch.is_some() {

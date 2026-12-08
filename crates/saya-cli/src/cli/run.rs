@@ -2,8 +2,7 @@ use clap::Subcommand;
 
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum RunCommand {
-    /// Continue a paused (or crashed) run at its first incomplete step. The
-    /// run's journal is the authority; a run with a live holder refuses.
+    /// Refused: an old run is read, never continued. Start its goal as a job.
     Resume {
         /// The id of the run to resume (`saya run list` prints them).
         run_id: String,
@@ -12,13 +11,12 @@ pub enum RunCommand {
         #[arg(long)]
         retry_incomplete: bool,
     },
-    /// Record a run cancelled. A run with a live holder refuses — cancel the
-    /// process that owns it (Ctrl-C) instead; a finished run changes nothing.
+    /// Refused: an old run is read, never changed.
     Cancel {
         /// The id of the run to cancel.
         run_id: String,
     },
-    /// List every run, most recent first.
+    /// List the runs made before runs became jobs, most recent first.
     List,
     /// Show one run's status, goal, scopes, pause reason, and the
     /// deliverables its steps recorded.

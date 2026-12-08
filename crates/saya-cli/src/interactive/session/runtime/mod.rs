@@ -72,15 +72,6 @@ pub(crate) struct SessionRuntime {
     recovery: RecoveryHandle,
 }
 
-impl Drop for SessionRuntime {
-    fn drop(&mut self) {
-        // The session's end sweeps any over-bound approval command an
-        // abandoned ask left beside the journal; an answered ask removes its
-        // own file as it answers.
-        crate::approval_facts::remove_saved_commands(self.journal.state_dir());
-    }
-}
-
 enum QuestionLifecycle {
     Idle,
     // The old surface was this seam's only caller; X1 deleted it. The code here

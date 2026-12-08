@@ -107,6 +107,7 @@ fn saya_start_builds_the_start_request() {
             task: "change one file".into(),
             write_paths: vec!["tracked.txt".into()],
             database_profiles: vec!["analytics".into(), "warehouse".into()],
+            fetch: Vec::new(),
             tools: Vec::new(),
             plan: true,
             approve: true,

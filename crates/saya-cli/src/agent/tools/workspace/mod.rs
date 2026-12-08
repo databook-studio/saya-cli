@@ -44,6 +44,7 @@ pub(crate) use grep::{
 #[cfg(test)]
 pub(crate) use list::WORKSPACE_LIST_MAX_ENTRIES;
 pub(crate) use read::{MAX_IMAGE_BYTES, WORKSPACE_READ_MAX_BYTES, media_type};
+#[cfg(test)]
 pub(crate) use write::WORKSPACE_WRITE_MAX_BYTES;
 
 pub(in crate::agent::tools) use write::MISSING_FILE_NOT_A_REPLACE;

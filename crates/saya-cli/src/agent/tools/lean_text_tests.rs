@@ -1,6 +1,6 @@
 //! The lean, model-facing text and advertised schemas for the seven shared
 //! coding tools, pinned exactly: one copy serves the coding root, a helper,
-//! the session and a `saya run` step, so a surface cannot drift.
+//! and the session, so a surface cannot drift.
 //!
 //! The executors keep accepting every parameter they accepted before the
 //! advertisement shrank. The acceptance tests below are the proof: the model

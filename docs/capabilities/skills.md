@@ -53,4 +53,4 @@ The `[tools] allow` list can remove `skill` like any other tool.
 
 `/skills` lists the loaded skills — name, `user` or `project`, and a shortened description — and anything the loader skipped. It reads only; there is nothing to enable. Skills are read when the session starts, so add or edit one and start a new session to pick it up.
 
-Skills are offered in an interactive session. One-shot `saya ask`, jobs and `saya run` do not load them.
+Skills are offered in an interactive session. One-shot `saya ask` and jobs (including `saya run`) do not load them.
