@@ -287,3 +287,22 @@ way the root is. It never changes a helper's authority.
 bound nor add or retarget a type, and a reverted attempt is reported as
 `agents`. It is a top-level table rather than a `[job]` key because a helper
 type is not coding-only — the same shape a session or a run would advertise.
+
+### Helper types from a file
+
+A helper type may also be a Markdown file: `agents/<name>.md` in the config
+home (yours, trusted) or `.saya/agents/<name>.md` in the workspace (the
+repository's, untrusted). Front matter keys are `name`, `description` (up to 160
+characters), `role`, `allow_write` and `model`, with the meanings above; any
+other key skips the file. The body is the type's extra instructions, up to 8
+KiB, and is handed to that type's helpers as user context that grants nothing.
+
+A file follows the `[agents]` rules: it may add a read-only type or narrow one
+that exists, never widen. A project file is held to one rule more: it cannot
+choose a `model`, cannot add a writing type, and cannot redefine a type your
+config or your own files declare. When `[agents]` and a file declare the same
+name, the config wins and one note says so. At most 16 declared types load
+across config and files together. A malformed, oversized or symlinked file is
+skipped with one note and never stops the run. `saya config show` lists each
+file type with its source and description. With no `agents/` directory present,
+nothing changes.

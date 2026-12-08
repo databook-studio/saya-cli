@@ -14,8 +14,8 @@ pub mod child {
     pub use factory::{ChildComponents, ChildFactory, ChildFactoryError, OwnerFailureSnapshot};
     pub use spec::{
         ChildExecutionSpec, ChildSpecError, MAX_CHILD_FOLLOW_UP_CONTEXT_BYTES,
-        MAX_CHILD_PROFILE_NAMES, MAX_CHILD_REQUEST_BYTES, MAX_CHILD_REQUEST_ITEMS,
-        MAX_CHILD_REQUEST_MODEL_CHARS,
+        MAX_CHILD_HELPER_INSTRUCTION_BYTES, MAX_CHILD_PROFILE_NAMES, MAX_CHILD_REQUEST_BYTES,
+        MAX_CHILD_REQUEST_ITEMS, MAX_CHILD_REQUEST_MODEL_CHARS,
     };
 }
 

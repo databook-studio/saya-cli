@@ -19,6 +19,10 @@ pub struct ResolvedAgents {
     /// the harness narrows every child against the job's own scope whatever the
     /// registry says.
     pub types: HelperAgents,
+    /// One note per helper-type file that was skipped or lost a clash to the
+    /// `[agents]` config. Filled by the loader that reads the files; resolution
+    /// itself reads none, so it starts empty.
+    pub file_notes: Vec<String>,
 }
 
 impl Default for ResolvedAgents {
@@ -27,6 +31,7 @@ impl Default for ResolvedAgents {
             max_children: MAX_CHILDREN,
             max_concurrent_model_requests: MAX_CONCURRENT_MODEL_REQUESTS,
             types: HelperAgents::builtin(),
+            file_notes: Vec::new(),
         }
     }
 }
@@ -50,6 +55,7 @@ pub(crate) fn resolve(file: &AgentsFile) -> Result<ResolvedAgents, ConfigError> 
         max_children,
         max_concurrent_model_requests,
         types: super::registry::resolve(&file.types)?,
+        file_notes: Vec::new(),
     })
 }
 

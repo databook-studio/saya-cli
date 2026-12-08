@@ -1,3 +1,4 @@
+pub(crate) mod agent_files;
 pub(crate) mod auto_provider;
 pub(crate) mod doctor;
 pub(crate) mod doctor_task;

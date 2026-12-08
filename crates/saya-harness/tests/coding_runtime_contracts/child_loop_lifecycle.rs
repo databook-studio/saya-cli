@@ -1,5 +1,5 @@
 #[path = "child_loop_lifecycle_support.rs"]
-mod support;
+pub(super) mod support;
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

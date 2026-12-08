@@ -83,12 +83,18 @@ fn agent_types(agents: &saya_config::HelperAgents) -> String {
     agents
         .iter()
         .map(|(name, agent)| {
-            if agent.allow_write {
+            let shape = if agent.allow_write {
                 format!("subagent_type `{name}` implements one piece.")
             } else {
                 format!(
                     "subagent_type `{name}` reads only: it can read and search, and it never edits."
                 )
+            };
+            // A type a file declared may carry a short description; no other
+            // type adds a byte.
+            match agents.description(name) {
+                Some(description) => format!("{shape} {description}"),
+                None => shape,
             }
         })
         .collect::<Vec<_>>()
