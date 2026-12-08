@@ -98,7 +98,7 @@ fn bounded_id(id: &str) -> Value {
 
 impl HookCaller {
     /// Adds this caller's identity to a payload: `job_id` for a coding job,
-    /// `run_id` for a `saya run`, `session_id` for an interactive session. A
+    /// `session_id` for an interactive session. A
     /// helper adds both its job and its own agent id, so a script can block a
     /// job's helpers without blocking the job's root. A caller that owns no
     /// record — the one-shot `ask` path, or a session universe with no
@@ -111,7 +111,6 @@ impl HookCaller {
                 payload["job_id"] = bounded_id(job_id);
                 payload["agent_id"] = bounded_id(agent_id);
             }
-            HookCaller::Run(id) => payload["run_id"] = bounded_id(id),
             HookCaller::Session(Some(id)) => payload["session_id"] = bounded_id(id),
             HookCaller::Session(None) => {}
         }

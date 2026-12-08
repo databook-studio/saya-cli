@@ -134,10 +134,11 @@ fn the_old_engine_is_deleted() {
     );
 }
 
-/// The two surviving definitions modules are fixtures, not a surface: the crate
-/// declares both under `#[cfg(test)]`, so no shipping build advertises them.
+/// The two definitions modules the session once advertised from are deleted
+/// with the last surface that read them: neither the files nor a declaration of
+/// them may come back.
 #[test]
-fn the_old_definitions_are_test_only() {
+fn the_old_definitions_are_gone() {
     let mod_rs = std::fs::read_to_string(crate_root().join("src/interactive/mod.rs"))
         .expect("the interactive module file reads");
     let mut offenders = Vec::new();
@@ -145,27 +146,19 @@ fn the_old_definitions_are_test_only() {
         ["session", "_definitions"].concat(),
         ["session", "_file_definitions"].concat(),
     ] {
-        let declaration = format!("pub(crate) mod {name};");
-        let Some(index) = mod_rs.lines().position(|line| line.trim() == declaration) else {
-            offenders.push(format!(
-                "{name} is no longer declared in interactive/mod.rs"
-            ));
-            continue;
-        };
-        let lines: Vec<&str> = mod_rs.lines().take(index).collect();
-        let gated = lines
-            .iter()
-            .rev()
-            .find(|line| line.trim().starts_with("#["))
-            .is_some_and(|line| line.trim() == "#[cfg(test)]");
-        if !gated {
-            offenders.push(format!("{name} is declared without #[cfg(test)] above it"));
+        if mod_rs.contains(&format!("mod {name};")) {
+            offenders.push(format!("{name} is declared in interactive/mod.rs"));
+        }
+        if crate_root()
+            .join(format!("src/interactive/{name}.rs"))
+            .exists()
+        {
+            offenders.push(format!("src/interactive/{name}.rs exists"));
         }
     }
     assert!(
         offenders.is_empty(),
-        "the old session definitions may exist only as test fixtures ({} \
-         offender(s)):\n{}",
+        "the old session definitions are deleted ({} offender(s)):\n{}",
         offenders.len(),
         offenders.join("\n")
     );

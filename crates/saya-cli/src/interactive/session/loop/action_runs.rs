@@ -19,11 +19,8 @@ fn handle_runs(
         Some(run_id) => crate::cli::RunCommand::Show { run_id },
         None => crate::cli::RunCommand::List,
     };
-    let approval = state
-        .approval_mode_parsed()
-        .map_err(|error: saya_agent::ApprovalPolicyParseError| error.to_string())?;
     let code = block_on(crate::commands::run_management(
-        command, runtime, format, approval, state_db,
+        command, runtime, format, state_db,
     ))?;
     if let Some(outcome) = persist(state, store, format, save_refused)? {
         return Ok(outcome);
@@ -49,16 +46,12 @@ fn handle_run_cancel(
         ..
     } = action_parts(ctx);
     let runtime: &RuntimeConfig = &runtime;
-    // `/run cancel <id>` is the same engine path `saya run cancel` uses —
-    // the shared dispatcher, not a second cancellation implementation.
-    let approval = state
-        .approval_mode_parsed()
-        .map_err(|error: saya_agent::ApprovalPolicyParseError| error.to_string())?;
+    // `/run cancel <id>` is answered by the shared dispatcher, like
+    // `saya run cancel`: an old run is read, never changed.
     let code = block_on(crate::commands::run_management(
         crate::cli::RunCommand::Cancel { run_id },
         runtime,
         format,
-        approval,
         state_db,
     ))?;
     if let Some(outcome) = persist(state, store, format, save_refused)? {

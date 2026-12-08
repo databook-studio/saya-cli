@@ -1,11 +1,11 @@
 use super::*;
 
 /// A real SQLite query is kept alive through cancellation: the same token the
-/// loop receives reaches `RunTools` and the connector, the native future
+/// loop receives reaches the toolset and the connector, the native future
 /// settles before the owner returns, and the second requested effect never
 /// starts or promotes a capture/completion.
 #[tokio::test]
-async fn cancelled_run_tools_query_waits_for_real_sqlite_settlement() {
+async fn cancelled_database_tools_query_waits_for_real_sqlite_settlement() {
     const SLOW: &str = "WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM cnt \
         WHERE x < 500000000) SELECT count(*) FROM cnt";
     struct Provider {
@@ -105,7 +105,7 @@ async fn cancelled_run_tools_query_waits_for_real_sqlite_settlement() {
         Some(hook),
         saya_agent::AgentLimits::default().context_byte_budget,
     );
-    let tools = RunTools::compose(Arc::new(database), None);
+    let tools = database;
     let events: AgentEvents = Arc::new(Mutex::new(Vec::new()));
     let sink = RecordingSink(events.clone());
     let cancellation = saya_agent::CancellationToken::new();

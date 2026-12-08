@@ -5,6 +5,29 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Changed
+
+- **`saya run` now starts a job.** `saya run "<goal>" --allow <scopes>` is the
+  job `saya start` starts, with the scopes as its approval, so there is one
+  kind of background work: it shows in `saya job list`, `saya job show` and the
+  session panel, and no run directory is created. `none` is a read-only job,
+  `workspace-write` lets it write in the folder, `fetch:<scheme>+<host>` limits
+  its web fetch to that host, and `sql:<connection>` names a database profile.
+  `--budget wall-clock`, `turns` and `tokens.orchestrator` map onto the job's
+  limits (`--coding-max-elapsed-seconds`, `--coding-max-logical-model-requests`,
+  `--coding-max-job-tokens`); `tool-calls` is refused with the `[limits.job]`
+  key to set. The command prints one line on stderr saying it started a job.
+  **Migration:** `saya run list`, `show` and `log` still read runs made
+  earlier, with a one-line note; `saya run resume` and `saya run cancel` refuse
+  with a line saying to start the goal as a job (`saya run show <id>` prints
+  it). `[limits.run]` and `[jobs.fetch]` are still accepted and no longer read;
+  move ceilings to `[limits.job]`. Per-step endpoint binding (`--allow
+  endpoint:`) is refused.
+- **`saya start --fetch <scheme>+<host>`** (repeatable) limits a job's
+  `web_fetch` to the stated hosts. Stating a host approves it, so the job
+  fetches it with no prompt and no operator, and every other host is refused,
+  redirects included. A read-only job with a stated host can fetch it.
+
 ### Added
 
 - **Custom helper types from a file.** A Markdown file in `agents/<name>.md`

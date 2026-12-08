@@ -184,17 +184,6 @@ pub enum TerminalEvent {
     Error {
         message: String,
     },
-    /// Resume refused to repeat a journaled incomplete step because its
-    /// declared effects may already have happened.
-    ResumeUncertain {
-        run_id: String,
-        /// One-based plan step number.
-        step: usize,
-        /// Unique effect codes returned by the harness; at most one per code.
-        effects: Vec<ResumeEffectCode>,
-        /// Redacted, character-bounded plan goal.
-        goal: String,
-    },
     ContractList {
         contracts: Vec<ContractView>,
     },

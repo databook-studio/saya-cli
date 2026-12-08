@@ -17,7 +17,7 @@ mod user;
 /// answer it and no sandbox is proven to fall back to. The way to the host from
 /// a driver that cannot be asked is named, so the refusal is actionable rather
 /// than merely true — and named for the surfaces that have it: `saya run`
-/// refuses `bypass` outright, so a run is not promised a lane it cannot take.
+/// refuses `bypass` outright, so it is not promised a lane it cannot take.
 pub(crate) const HOST_APPROVAL_UNAVAILABLE: &str = "running on the host needs the user's approval \
      and no operator is available here: reach it with --approval-mode bypass, or allow this \
      command with --allow-command <prefix>";

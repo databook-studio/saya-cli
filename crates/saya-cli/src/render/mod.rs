@@ -45,17 +45,6 @@ pub enum RenderFormat {
     Ndjson,
 }
 
-/// Stable machine label for one possible effect of an incomplete run step.
-#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
-#[serde(rename_all = "snake_case")]
-pub enum ResumeEffectCode {
-    #[serde(rename = "write")]
-    WorkspaceWrite,
-    Fetch,
-    ExternalSideEffect,
-    LocalStateWrite,
-    Unknown,
-}
 impl From<crate::cli::FormatArg> for RenderFormat {
     fn from(value: crate::cli::FormatArg) -> Self {
         match value {
@@ -89,9 +78,6 @@ include!("render_mod/terminal_event.rs");
 include!("render_mod/render_entry.rs");
 include!("render_mod/text_adapter.rs");
 include!("render_mod/recovery_labels.rs");
-#[cfg(test)]
-#[path = "resume_event_tests.rs"]
-mod resume_event_tests;
 
 include!("render_mod/query_and_schema.rs");
 #[cfg(test)]

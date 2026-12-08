@@ -19,8 +19,6 @@ mod demo;
 mod front;
 mod grant_token;
 #[cfg(test)]
-mod grant_token_tests;
-#[cfg(test)]
 mod host_h3_red_tests;
 #[cfg(test)]
 mod host_parity_tests;
@@ -58,8 +56,6 @@ mod privacy_tests;
 mod profile_identity;
 mod prompt_approval;
 mod prompt_approval_metrics;
-#[cfg(test)]
-mod prompt_approval_tests;
 mod state_path;
 mod update;
 
@@ -87,14 +83,12 @@ pub use config::runtime::{RuntimeConfig, approval_name, load_with_sources};
 // contract views do.
 pub use config::doctor_task::{CheckStatus, TaskCheck};
 
-#[cfg(test)]
-mod approval_facts_tests;
 pub use interactive::session::lifecycle::paths::{default_session_dir, resolve_session_dir};
 pub use interactive::{Session, SessionAction, SessionState};
 pub use profile_identity::profile_identity;
 pub use render::{
     ContractClaimView, ContractConflictView, ContractQueueItemView, ContractView, RenderFormat,
-    ResumeEffectCode, TerminalEvent, render_event,
+    TerminalEvent, render_event,
 };
 // The run event renderer's public seam: the equivalence test renders `RunEvent`
 // lines with it, and `run_management` is the one dispatcher the slash

@@ -3,8 +3,6 @@
 //! operation, two adapters.
 
 use crate::approval_facts::ApprovalFacts;
-use crate::grant_token::TurnPrimary;
-use crate::grant_token_tests::registry_with_primary;
 use crate::interactive::session::permissions::grants::{allow, listing};
 use saya_agent::{ApprovalPolicy, SessionGrants, SessionPolicy};
 use saya_store::{GrantSource, JournalEvent, SessionJournal};
@@ -24,12 +22,7 @@ fn store_with(token: &str) -> SessionGrants {
 fn composed_facts() -> ApprovalFacts {
     ApprovalFacts {
         workspace_root: Some(PathBuf::from("/home/user/proj")),
-        fetch: Some(crate::approval_facts::FetchFacts {
-            fetch_body_bytes: 61_440,
-            fetch_seconds: 30,
-            fetch_redirects: 5,
-            download: None,
-        }),
+        fetch: Some(crate::approval_facts::FetchFacts),
         ..ApprovalFacts::default()
     }
 }

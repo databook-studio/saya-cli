@@ -5,7 +5,7 @@ Reading, editing and running commands in a project, with the approval model that
 ## The `shell` tool
 
 The `shell` tool runs commands in the working checkout. The coding root, its
-helpers, every `saya run` step, and the interactive session all advertise it,
+helpers, and the interactive session all advertise it,
 and each builds it from the same implementation, so what a call costs the
 operator cannot differ between them. A surface advertises it unless the mode is
 `never`, and `[tools] allow` is the one switch that takes it away — for the
@@ -259,7 +259,7 @@ touched. It changes file content only.
 
 The model can reach the same store with the `rewind` tool. It is offered from
 the run's first request — before the first checkpoint it lists an empty set —
-and only to the job's root: a helper and a `saya run` step advertise no rewind.
+and only to the job's root: a helper advertises no rewind.
 Called without `checkpoint` it lists the newest 20 checkpoints with their id,
 turn, and changed paths;
 `checkpoint` takes one of those ids or `last`, and `paths` restricts the

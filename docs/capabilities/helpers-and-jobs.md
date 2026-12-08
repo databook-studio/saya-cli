@@ -9,12 +9,13 @@ state, ids, and paths are unchanged, so a job started by an earlier binary
 still lists, resumes, reviews, and applies.
 
 - `saya start [<id>] <task> [--write <path>]... [--database-profile <name>]...
-  [--plan] [--in-place | --managed] [--approve] [--repository <path>]
-  [--program-dir <path>]` starts a job. One positional is the task and the job
+  [--fetch <scheme>+<host>]... [--plan] [--in-place | --managed] [--approve]
+  [--repository <path>] [--program-dir <path>]` starts a job. One positional is the task and the job
   gets a fresh id; two positionals are an exact durable `<id> <task>`. `--write` is repeatable and states the
   repository-relative paths the job may edit (pass `.` to cover the whole
   repository); `--database-profile` selects existing bounded, non-whitespace
-  profile names for read-only queries; `--plan` starts plan-first, needs an
+  profile names for read-only queries; `--fetch` limits the job's `web_fetch`
+  to the stated hosts (see below); `--plan` starts plan-first, needs an
   interactive operator to answer, and needs at least one `--write` path to
   open. By default a Git repository is edited
   **in place**: tool edits land in the working tree and are captured as
@@ -224,6 +225,48 @@ the approval is put to the session's own surface — the TUI's approval modal or
 the REPL's terminal prompt. The one difference is that the session's approval
 belongs to one plan: leaving `plan` closes the gate again, so re-entering it
 asks afresh.
+
+## Start a job from a goal: `saya run`
+
+`saya run "<goal>" --allow <scopes>` is `saya start` for a goal and a stated
+scope: the goal is the job's task, and the scopes are its approval, in a
+terminal and headless alike, because a command-line job has no operator to
+answer a plan. The job is an ordinary job: it appears in `saya job list`,
+`saya job show` and the session panel, and no run directory is created. The
+command prints one line on stderr, `saya run now starts a job; see saya job
+list`.
+
+| `--allow` scope | The job |
+| --- | --- |
+| `none` | is read-only: no write path (must stand alone) |
+| `workspace-write` | may write in the folder, as `--write .` |
+| `fetch:<scheme>+<host>` | fetches those hosts without a prompt, as `--fetch` |
+| `sql:<connection>` | may query that database profile, as `--database-profile` |
+
+A run states its scopes or does not start, refuses `bypass`, and refuses the
+scopes that name unconfined host execution (`command:`, `shell:`, `runner:`,
+`interpreter:`) or per-step endpoints (`endpoint:`). `--budget KEY=VALUE` maps
+onto the job's own limits: `wall-clock=<seconds>` is
+`--coding-max-elapsed-seconds`, `turns=<n>` is
+`--coding-max-logical-model-requests`, and `tokens.orchestrator=<n>` is
+`--coding-max-job-tokens`. `tool-calls` has no flag and is refused with the
+`[limits.job]` key to set; a zero is refused as a typo.
+
+Runs from before this change stay readable: `saya run list`, `show` and `log`
+read them, with a one-line note, and `resume` and `cancel` refuse in one line
+that says to start the goal as a job. `[limits.run]` is still accepted in
+config so existing files load, and nothing reads it.
+
+## Limit a job's web fetch
+
+`--fetch <scheme>+<host>` (repeatable) on `saya start`, or a `fetch:` scope on
+`saya run`, limits the job's `web_fetch` to those hosts. Stating a host is the
+approval for it: the job fetches it without asking, even with no operator
+present, and every other host is refused before anything connects, redirects
+included. The job's root, read-only or not, and its helpers share the one
+list. Stating none leaves `web_fetch` as the approval mode gives it. The list
+is part of the start proposal and is persisted, so a resume fetches exactly
+what was approved.
 
 ## Narrow the job's tools
 

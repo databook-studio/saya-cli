@@ -5,7 +5,7 @@ What the model may call, what asks first, and the helper lane. MCP servers are i
 ## Model tool allow list
 
 `[tools] allow` is one list that governs every agent surface — the interactive
-session, `saya ask`, `saya run`, and jobs with their helpers:
+session, `saya ask`, and jobs (`saya start`, `saya run`) with their helpers:
 
 ```toml
 [tools]

@@ -1,30 +1,22 @@
 //! The `/run` child: one nested `saya run` invocation, streamed unmangled.
 //!
-//! The session's `/run <tail…>` starts a headless run by spawning the real
-//! `saya run` command as a child process and handing it the slash tail after
-//! its small no-shell argv tokenizer. The child's own CLI parser stays the
-//! authority on `--allow`, `--budget`, and the `resume`/`show`/`log`/`list`
-//! subcommands — the slash adapter parses no command grammar twice, so the two
-//! surfaces cannot drift.
+//! The session's `/run <tail…>` starts a job by spawning the real `saya run`
+//! command as a child process and handing it the slash tail after its small
+//! no-shell argv tokenizer. The child's own CLI parser stays the authority on
+//! `--allow`, `--budget`, and the `show`/`log`/`list` reads (and the
+//! `resume`/`cancel` refusals) — the slash adapter parses no command grammar
+//! twice, so the two surfaces cannot drift.
 //!
-//! **The dual-tag hazard, and what this module does about it.** A nested
-//! `saya` emits its own event stream — `TerminalEvent` lines tagged
-//! `"event"` and `RunEvent` lines tagged `"type"` — inside the parent's
-//! stdout. When the parent session is itself on a wire (`--format ndjson`),
-//! that puts a complete child stream inside a parent stream. The parent must
-//! neither re-tag the child's lines (wrapping them in the parent's envelope
-//! would change bytes a harness has already learned to parse) nor swallow
-//! them (a parent-side filter that drops what it does not recognize would
-//! lose the run's record). The answer here is to pass the file descriptors
-//! through untouched: the child's stdout and stderr are `Stdio::inherit`, so
-//! its bytes land on the parent's real stdout byte-for-byte, unobserved by
-//! the parent's renderer. The parent's own lines simply continue when the
-//! child exits. The cost is deliberate: the parent cannot decorate, filter,
-//! or re-render a nested run — a run's stream is the run's own.
+//! A nested `saya` writes its own event stream into the parent's stdout. The
+//! parent must neither re-tag the child's lines nor swallow them, so the file
+//! descriptors pass through untouched: the child's stdout and stderr are
+//! `Stdio::inherit`, its bytes land on the parent's real stdout byte-for-byte,
+//! and the parent's own lines simply continue when the child exits. The cost
+//! is deliberate: the parent cannot decorate, filter, or re-render the
+//! child's stream.
 //!
-//! The child reads the same process env (config home, state database, runs
-//! root, provider settings), so `/runs` in the session and the child's
-//! journal describe the same runs on disk. Explicit `--config` /
+//! The child reads the same process env (config home, state database,
+//! provider settings), so the job it starts is the session's own to list. Explicit `--config` /
 //! `--connections` overrides and the session's active profile and approval
 //! mode are forwarded so the child resolves what the session resolved.
 

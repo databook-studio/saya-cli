@@ -11,16 +11,6 @@ pub fn render_event(event: &TerminalEvent, format: RenderFormat) -> Rendered {
     }
 }
 
-fn resume_effect_label(effect: ResumeEffectCode) -> &'static str {
-    match effect {
-        ResumeEffectCode::WorkspaceWrite => "workspace mutation",
-        ResumeEffectCode::Fetch => "fetch or download",
-        ResumeEffectCode::ExternalSideEffect => "external side effect",
-        ResumeEffectCode::LocalStateWrite => "local state mutation",
-        ResumeEffectCode::Unknown => "unknown tool effect",
-    }
-}
-
 pub(crate) fn sanitize_terminal(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

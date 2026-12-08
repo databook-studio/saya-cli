@@ -54,7 +54,7 @@ The hook reads one JSON object on stdin: `hook_event_name`, `tool_name`,
 `tool_input` (the call's arguments as a redacted, bounded **string**), and
 `tool_succeeded` for `post_tool_use`, plus the caller's ids — `job_id` for a
 job's root, `job_id` and `agent_id` for one of that job's helpers,
-`run_id` for a `saya run`, or `session_id` for an interactive session.
+or `session_id` for an interactive session.
 `session_start` and `session_end` carry `hook_event_name` and the caller's
 ids only.
 
@@ -67,13 +67,12 @@ mode hides, changes nothing — the surface still refuses that call, and
 
 `pre_tool_use` and `post_tool_use` run on every surface that runs tools: the
 interactive session, `saya ask`, a job — its root **and** every helper it
-delegates to — and every step of a `saya run`. `permission_request` runs where
+delegates to. `permission_request` runs where
 a surface can put a call to you: the interactive session and `saya ask`. A
-headless job or run asks nobody, so it has no ask to pre-empt.
+headless job asks nobody, so it has no ask to pre-empt.
 `session_start` and `session_end` run for an interactive session and a job
 root. `stop` runs when any of those loops ends: the interactive session,
-`saya ask`, a job's root and each of its helpers, and each step of a `saya run`
-(a retried step fires it per attempt, because each attempt is its own loop).
+`saya ask`, and a job's root and each of its helpers.
 
 A hook is your own command, so it runs on the host with the same environment
 scrubbing a host `shell` call gets, through the same bounded capture and

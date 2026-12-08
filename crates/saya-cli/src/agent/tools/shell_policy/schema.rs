@@ -73,7 +73,9 @@ impl BackgroundOwner {
 
 /// The `shell` definition every surface advertises, byte-identical wherever
 /// it appears. It runs one command and waits for it: the shell that owns
-/// background runs advertises [`background_definitions`] instead.
+/// background runs advertises [`background_definitions`] instead. Read by the
+/// tests that pin the definition's bytes.
+#[cfg(test)]
 pub(crate) fn definition() -> ToolDefinition {
     shell_definition(None)
 }
@@ -214,12 +216,4 @@ fn reader_effect() -> ToolEffect {
         requires_approval: false,
         local_state: LocalStateEffect::None,
     }
-}
-
-/// Whether a model's tool name is the shell itself: the canonical name is
-/// `shell` (a model may say `bash`). The one spelling rule every surface that
-/// dispatches the foreground shell shares; the background family's names are
-/// [`operation`]'s.
-pub(crate) fn is_shell_name(name: &str) -> bool {
-    crate::agent::tools::workspace::canonical_name(name) == "shell"
 }

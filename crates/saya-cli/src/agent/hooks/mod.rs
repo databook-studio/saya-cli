@@ -35,18 +35,17 @@
 //! multiple adapters). Every surface that runs tools is wired: the interactive
 //! session and `saya ask` (both through the chat session's job turn), a
 //! coding job's root (`commands::coding::parent`) and each of its helpers
-//! (`agent::tools::child::compose`), and every step of a `saya run`
-//! (`commands::run`). A surface with no hook configured, or a mode that keeps
+//! (`agent::tools::child::compose`). A surface with no hook configured, or a mode that keeps
 //! no host lane, composes nothing at all.
 //!
 //! `stop` fires wherever a turn loop ends: the session, `ask`, a coding job's
-//! root and each of its helpers, and every step of a `saya run`. A helper's
-//! and a run step's loops end inside the run engine, which tells the same hook
-//! gate — through [`HookGate`]'s loop-end observer — that its turn finished.
+//! root and each of its helpers. A helper's loop ends inside the job runtime,
+//! which tells the same hook gate — through [`HookGate`]'s loop-end observer —
+//! that its turn finished.
 //!
 //! `permission_request` is wired where a call can reach an operator: the
 //! interactive session and `saya ask`, through [`HookApprovalGate`]. A
-//! headless job or run asks nobody, so it has no ask to pre-empt.
+//! headless job asks nobody, so it has no ask to pre-empt.
 //! `session_start` and `session_end` are wired to the two roots that own a
 //! session's life: the interactive session ([`SessionHooks`], carried across a
 //! recomposition) and a coding job's root.
@@ -73,7 +72,8 @@ mod tests;
 #[path = "tests_windows.rs"]
 mod tests_windows;
 
-#[cfg(test)]
+// Every consumer composes a hook lane, which only unix builds.
+#[cfg(all(test, unix))]
 pub(crate) mod test_support;
 
 pub(crate) use gate::{HookApprovalGate, HookGate};

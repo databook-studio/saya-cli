@@ -1,10 +1,10 @@
 use super::*;
 
 /// The agent loop assigns each serial call its per-call cap before it calls
-/// the production `RunTools` wrapper. Capture uses that exact cap, so it
+/// the database toolset itself. Capture uses that exact cap, so it
 /// refuses a result the provider receives cut.
 #[tokio::test]
-async fn run_tools_forwards_serial_turn_share_to_capture() {
+async fn database_tools_forward_serial_turn_share_to_capture() {
     struct Provider {
         requests: Arc<Mutex<Vec<ChatRequest>>>,
         turn: Mutex<usize>,
@@ -52,7 +52,7 @@ async fn run_tools_forwards_serial_turn_share_to_capture() {
     let (hook, observed) = observing_hook();
     let database =
         DatabaseTools::new(Some(connector), 100, true).with_capture(Some(hook), 300 * 1024);
-    let tools = RunTools::compose(Arc::new(database), None);
+    let tools = database;
     let requests = Arc::new(Mutex::new(Vec::new()));
     let output = run_agent_with_sink(
         &Provider {

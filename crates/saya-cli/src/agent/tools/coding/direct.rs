@@ -178,7 +178,7 @@ impl RootTools {
         );
         // The root's model-facing rewind over this job's own checkpoint store.
         // Attached here and nowhere else: helpers compose their own child
-        // toolset and `saya run` composes `RunTools`, so neither advertises it.
+        // toolset, so it advertises none.
         direct.attach_rewind(super::root_rewind::RootRewind::new(Arc::clone(job)));
         // The job's `[tools] allow` list, applied after the composition above
         // so it can only ever take a tool away. `direct.defs` is both the

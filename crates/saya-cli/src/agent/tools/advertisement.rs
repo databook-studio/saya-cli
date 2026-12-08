@@ -11,7 +11,7 @@
 //! The rule is a pure function of the request text, whether the web lane is
 //! configured, and the stated allow list. Every surface that composes these
 //! tools applies it at the same point — after composition, before
-//! advertisement — so the coding root, a helper and a `saya run` step cannot
+//! advertisement — so the coding root and a helper cannot
 //! disagree about what a model sees.
 
 use saya_config::ResolvedTools;

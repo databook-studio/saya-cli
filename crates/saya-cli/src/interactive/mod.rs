@@ -13,13 +13,7 @@ mod session_narrative_feed_tests;
 #[cfg(test)]
 #[path = "session/permissions/deny_red_tests.rs"]
 mod session_deny_red_tests;
-// The old session surface's tool definitions, kept as test fixtures: the
-// approval, deny and prompt-facts tests pin the exact shape of each old door.
-#[cfg(test)]
-pub(crate) mod session_definitions;
 mod session_emit;
-#[cfg(test)]
-pub(crate) mod session_file_definitions;
 pub(crate) mod session_host;
 // `/allow` and `/grants`: the session grant store's one behaviour, shared
 // by the headless loop and the TUI dispatch — and the journal-warning
