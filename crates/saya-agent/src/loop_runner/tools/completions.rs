@@ -95,7 +95,7 @@ fn completion_detail(
             ("write" | "edit" | "run_command" | "skill", Some(key)) => {
                 format!("failed {key}")
             }
-            ("write" | "edit" | "run_command" | "skill", None) => {
+            ("write" | "edit" | "run_command" | "skill" | "helpers", None) => {
                 format!("failed {name}")
             }
             (_, _) => format!("failed to complete: {base}"),
@@ -130,6 +130,7 @@ fn completion_detail(
             Some(file) => format!("{file} read from {skill} skill"),
             None => format!("{skill} skill loaded"),
         }),
+        "helpers" => Some(helpers_detail(arguments, result)),
         _ => None,
     };
     match key {
@@ -153,4 +154,23 @@ fn echoed(arguments: &Value, key: &str) -> Option<String> {
         shown.push('…');
     }
     Some(shown)
+}
+
+/// The `helpers` step: a background call says it started (naming the agent when
+/// the result does); a foreground call says it finished, counting the helpers
+/// when the result lists several.
+fn helpers_detail(arguments: &Value, result: Option<&Value>) -> String {
+    if arguments.get("background").and_then(Value::as_bool) == Some(true) {
+        let agent = result.map(|value| echoed(value, "agent")).unwrap_or(None);
+        return match agent {
+            Some(agent) => format!("{agent} started in background"),
+            None => "helper started in background".to_owned(),
+        };
+    }
+    match result {
+        Some(Value::Array(items)) if items.len() > 1 => {
+            format!("{} helpers finished", items.len())
+        }
+        _ => "helper finished".to_owned(),
+    }
 }

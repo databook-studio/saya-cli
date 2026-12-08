@@ -224,3 +224,9 @@ fn a_delivering_surface_advertises_background_with_one_short_sentence() {
         "the reviewed delta moved: update the constant and its reason together"
     );
 }
+
+#[test]
+fn the_helpers_step_states_its_own_completion() {
+    let agents = saya_config::HelperAgents::default();
+    assert!(definition(&agents).completion.is_some());
+}

@@ -84,3 +84,39 @@ async fn skill_completion_bounds_what_it_echoes() {
     assert!(summary.starts_with("xxx"), "{summary}");
     assert!(summary.ends_with("skill loaded"), "{summary}");
 }
+
+/// A `helpers` completion says whether the helper ran to its end or was
+/// started in the background, and names the agent when the result does.
+#[tokio::test]
+async fn helpers_completion_follows_the_call() {
+    for (arguments, result, expected) in [
+        (
+            serde_json::json!({"background": true}),
+            serde_json::json!({"agent": "helper-2", "status": "started", "background": true}),
+            "helper-2 started in background",
+        ),
+        (
+            serde_json::json!({"background": true}),
+            serde_json::json!({"status": "started"}),
+            "helper started in background",
+        ),
+        (
+            serde_json::json!({}),
+            serde_json::json!([{"agent": "helper-1"}]),
+            "helper finished",
+        ),
+        (
+            serde_json::json!({}),
+            serde_json::json!([{"agent": "a"}, {"agent": "b"}, {"agent": "c"}]),
+            "3 helpers finished",
+        ),
+        (
+            serde_json::json!({}),
+            serde_json::json!({"ok": true}),
+            "helper finished",
+        ),
+    ] {
+        let events = run_one(helpers_tool(), arguments, &OkExecutor { result }).await;
+        assert_eq!(completed_summary(&events), Some(expected));
+    }
+}

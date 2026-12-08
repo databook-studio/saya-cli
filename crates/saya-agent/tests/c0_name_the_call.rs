@@ -148,6 +148,23 @@ fn skill_tool() -> ToolDefinition {
     }
 }
 
+fn helpers_tool() -> ToolDefinition {
+    ToolDefinition {
+        name: "helpers".into(),
+        description: "launch a helper".into(),
+        read_only: false,
+        parameters: serde_json::json!({"type":"object"}),
+        effect: ToolEffect {
+            database_data: false,
+            external_side_effect: false,
+            requires_approval: false,
+            local_state: LocalStateEffect::WriteWorkspace,
+        },
+        concurrency: saya_agent::ToolConcurrency::Concurrent,
+        completion: Some("helper finished".into()),
+    }
+}
+
 fn uncovered_tool() -> ToolDefinition {
     ToolDefinition {
         name: "list".into(),
