@@ -119,6 +119,8 @@ impl NativeCodingJob {
     /// done, so a session's rollover settles its children exactly as `run()`
     /// does.
     pub(super) async fn settle_implicit_join(&self) {
+        // Background helpers end with the session, never by waiting for them.
+        self.stop_background().await;
         if self.active.lock().await.is_none() {
             return;
         }

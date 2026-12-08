@@ -282,6 +282,12 @@ impl ChatFront for LineFront {
         self.can_prompt
     }
 
+    /// A line session with a live terminal says a helper's notice as it
+    /// happens and sends its result with the next message.
+    fn delivers_background(&self) -> bool {
+        self.can_prompt
+    }
+
     fn emit(&self, event: ChatEvent) {
         match event {
             ChatEvent::TurnEnded(outcome) => {

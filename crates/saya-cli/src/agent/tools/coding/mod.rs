@@ -69,6 +69,10 @@ mod direct_web_tests;
 mod direct_write_ask_tests;
 
 #[cfg(test)]
+#[path = "background_advertisement_tests.rs"]
+mod background_advertisement_tests;
+
+#[cfg(test)]
 #[path = "evidence_append_tests.rs"]
 mod evidence_append_tests;
 

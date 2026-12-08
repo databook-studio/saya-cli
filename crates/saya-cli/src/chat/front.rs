@@ -35,6 +35,14 @@ pub(crate) trait ChatFront: Send + Sync {
         false
     }
 
+    /// Whether this front is an interactive session that can show a helper's
+    /// notice and carry its result into a later message: the fact the `helpers`
+    /// tool's `background` argument is offered from. Closed by default, so
+    /// `saya -p`, a non-interactive run and a turn file never offer it.
+    fn delivers_background(&self) -> bool {
+        false
+    }
+
     /// Delivers one session event to the surface.
     fn emit(&self, event: ChatEvent);
 }

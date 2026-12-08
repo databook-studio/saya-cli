@@ -191,7 +191,10 @@ impl DirectCodingTools {
         // (`evidence_append_tests`). Its description says to use it only when
         // the user asked for a helper, and it advertises exactly the helper
         // types this job's registry holds.
-        defs.push(super::task_tool::definition(agents));
+        defs.push(super::task_tool::definition_for(
+            agents,
+            coordinator.job.delivers_background(),
+        ));
         // The notebook edit — the one workspace tool added after this list's
         // order was fixed — goes last, after the shell, web, MCP and plan
         // lanes above: every tool that existed before it keeps the position it

@@ -1,0 +1,154 @@
+//! Launching a background helper and ending the ones that still run.
+//!
+//! A background call is admitted exactly like a foreground one (`delegate`),
+//! then handed to a waiter task instead of the caller: the call returns at
+//! once, and the task queues the helper's redacted summary when it ends.
+
+use super::background::elapsed_text;
+use super::delegate::CodingTask;
+use super::task_flow::not_started_summary;
+use super::task_merge_record::ChildSummary;
+use super::{CodingError, NativeCodingJob};
+use saya_harness::coding::coordinator::ChildOutcome;
+use saya_types::{AgentId, CodingResultOutcome};
+use serde_json::{Value, json};
+use std::sync::Arc;
+use tokio::sync::oneshot;
+
+impl NativeCodingJob {
+    /// States that this session can deliver a background helper's result
+    /// later, and where its notices go. Called once by the interactive session
+    /// that owns the run, before the run's tools are composed: from then on the
+    /// `helpers` tool offers `background`.
+    pub(crate) fn deliver_background_through(&self, notifier: Arc<dyn Fn(String) + Send + Sync>) {
+        self.background.deliver_through(notifier);
+    }
+
+    /// Whether a result can come back on this surface.
+    pub(crate) fn delivers_background(&self) -> bool {
+        self.background.delivers()
+    }
+
+    /// The queue the loop reads background results from.
+    pub(crate) fn background_results(&self) -> saya_agent::BackgroundResults {
+        self.background.results().clone()
+    }
+
+    /// Runs one `helpers` call that asked for `background`: takes a place under
+    /// the cap, admits the helper, and returns `started` without waiting for
+    /// it. Nothing is created when the call is refused: the place is given back
+    /// and admission stages nothing on an error.
+    pub(super) async fn background_launch(
+        self: &Arc<Self>,
+        task: CodingTask,
+    ) -> Result<Value, CodingError> {
+        let place = self.background.reserve()?;
+        let id = task.agent_id.clone();
+        let kind = task.subagent_type.clone();
+        let description = task.task.lines().next().unwrap_or_default().to_owned();
+        let (agent, waiter) = self
+            .delegate(vec![task])
+            .await?
+            .into_iter()
+            .next()
+            .ok_or(CodingError::InvalidRequest)?;
+        let control = self.control(&agent).await?;
+        // Registered before the waiter runs, so a helper that ends at once
+        // still finds its row.
+        self.background
+            .register(place, id.clone(), kind, description, control);
+        let owner = Arc::clone(self);
+        let task = tokio::spawn(async move { owner.background_wait(agent, waiter).await });
+        self.background.attach_task(&id, task);
+        Ok(json!({"agent": id.as_str(), "status": "started", "background": true}))
+    }
+
+    /// The waiter of one background helper: its own completion, then its
+    /// summary into the result queue, then its slot back to the session.
+    async fn background_wait(
+        self: Arc<Self>,
+        agent: AgentId,
+        waiter: oneshot::Receiver<ChildOutcome>,
+    ) {
+        let summary = match waiter.await {
+            Ok(_) => self
+                .child_summary(&agent)
+                .await
+                .unwrap_or_else(|_| unreadable_summary(&agent)),
+            Err(_) => not_started_summary(&agent),
+        };
+        let done = summary.outcome == CodingResultOutcome::Completed;
+        let body = serde_json::to_string(&summary).unwrap_or_default();
+        let finished = self.background.finish(&agent, done, body);
+        if let Some(finished) = &finished
+            && finished.stopped
+            && finished.by_user
+        {
+            self.background
+                .notify(format!("{} stopped by user", agent.as_str()));
+        } else if let Some(finished) = finished
+            && !finished.stopped
+        {
+            let how = if finished.done { "finished" } else { "failed" };
+            let then = if self.turn_cancellation().is_some() {
+                "result queued"
+            } else {
+                "result will be sent with your next message"
+            };
+            self.background.notify(format!(
+                "{agent} {how} ({}, {}) \u{2014} {then}",
+                finished.kind,
+                elapsed_text(finished.elapsed),
+                agent = agent.as_str()
+            ));
+        }
+        self.release_helpers(1).await;
+    }
+
+    /// Stops one background helper at the user's word: it is cancelled, queues
+    /// no result and says "stopped by user" once. False when none such runs.
+    #[allow(dead_code)] // the `/stop` command calls it in the next slice
+    pub(crate) fn stop_background_helper(&self, id: &AgentId) -> bool {
+        self.background.stop_one(id)
+    }
+
+    /// Ends the session's background helpers: cancels each, joins its waiter,
+    /// and drops what was never delivered, with one note. Esc never comes
+    /// here; quit, `/clear` and `/resume` do, through the run's end.
+    pub(crate) async fn stop_background(&self) {
+        let (tasks, running) = self.background.begin_stop();
+        for task in tasks {
+            let _ = task.await;
+        }
+        let dropped = self.background.results().clear();
+        let mut parts = Vec::new();
+        if running > 0 {
+            parts.push(format!(
+                "stopped {running} background helper{}",
+                if running == 1 { "" } else { "s" }
+            ));
+        }
+        if dropped > 0 {
+            parts.push(format!(
+                "dropped {dropped} undelivered result{}",
+                if dropped == 1 { "" } else { "s" }
+            ));
+        }
+        if !parts.is_empty() {
+            self.background.notify(parts.join("; "));
+        }
+    }
+}
+
+/// The summary of a helper that ended but whose completion could not be read.
+fn unreadable_summary(agent: &AgentId) -> ChildSummary {
+    ChildSummary {
+        agent: agent.clone(),
+        outcome: CodingResultOutcome::Failed,
+        failure_class: None,
+        summary: "the helper ended but its result could not be read".into(),
+        summary_truncated: false,
+        assignment_added: Vec::new(),
+        authority: "none",
+    }
+}

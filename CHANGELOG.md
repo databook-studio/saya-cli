@@ -7,6 +7,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Background helpers.** In an interactive session the model can launch a
+  read-only helper with `background: true` on `helpers`: the call returns at
+  once and the helper's result joins the conversation at the next safe point,
+  as untrusted input, once. `[agents] max_background` (default 3) bounds them;
+  Esc leaves them running, and quit, `/clear` and `/resume` stop them. Other
+  surfaces (`saya -p`, `--non-interactive`, `--turn-file`, job runs) do not
+  offer the argument and send the same requests as before.
 - **Custom helper types from a file.** A Markdown file in `agents/<name>.md`
   (config home) or `.saya/agents/<name>.md` (workspace) declares a helper type
   with `description`, `role`, `allow_write` and `model` front matter and a body

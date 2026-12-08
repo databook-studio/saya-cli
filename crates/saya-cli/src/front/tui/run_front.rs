@@ -254,6 +254,12 @@ impl ChatFront for Forward {
         true
     }
 
+    /// The panel session shows a helper's notice and keeps its result for the
+    /// turn that follows, so it offers a background launch.
+    fn delivers_background(&self) -> bool {
+        true
+    }
+
     fn emit(&self, event: ChatEvent) {
         // The turn's end is the settlement's own fact: recorded before the event
         // is handed on, so the boundary that follows the turn reads it.
