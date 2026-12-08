@@ -90,7 +90,7 @@ generated unless `--id` states one (the session names the id it chose). With
 no `--write`, a session start may edit the whole workspace (`.`), exactly like
 `saya -p`; an explicit `--write` narrows it. A job shares the session's own
 folder by default: it runs there, alongside the session, and no checkout is
-made. `--checkout` (the older spelling is `--managed`) asks for a separate
+made. `--checkout` (also spelled `--worktree`, or the older `--managed`) asks for a separate
 checkout of the repository instead — it needs a Git working tree — and what the
 job changes there reaches this folder only when you apply it: `/job review
 <id>` prints the candidate, and `/job apply <id> <candidate>` writes it, the
