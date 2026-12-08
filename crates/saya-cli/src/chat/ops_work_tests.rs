@@ -1,5 +1,5 @@
 //! The words `/work`, `/bg` and `/stop` say, and the rows `/work` prints.
-use super::{NOTHING_RUNNING, listing, stop_words};
+use super::{NOTHING_RUNNING, background_subject, listing, stop_words};
 use crate::commands::coding::{HelperRow, HelperState};
 use crate::slash::StopTarget;
 use std::time::Duration;
@@ -65,4 +65,29 @@ fn stop_words_name_what_was_stopped_or_why_nothing_was() {
         stop_words(&StopTarget::Helper("helper-9".into()), 0).unwrap_err(),
         "no background helper helper-9 is running"
     );
+}
+
+#[test]
+fn a_helpers_ask_is_put_under_its_id_and_the_verb_it_asked() {
+    assert_eq!(
+        background_subject("Helper helper-2 wants to run a shell command for job j-1"),
+        Some((
+            "helper-2".to_owned(),
+            "helper-2: run a shell command".to_owned()
+        ))
+    );
+    assert_eq!(
+        background_subject("Helper helper-10 wants to fetch a web page for job j-1"),
+        Some((
+            "helper-10".to_owned(),
+            "helper-10: fetch a web page".to_owned()
+        ))
+    );
+}
+
+#[test]
+fn a_line_that_is_not_a_helpers_is_left_alone() {
+    assert_eq!(background_subject("Run a shell command for job j-1"), None);
+    assert_eq!(background_subject("Run a shell command"), None);
+    assert_eq!(background_subject("Helper wants to"), None);
 }

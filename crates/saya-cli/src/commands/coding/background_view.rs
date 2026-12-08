@@ -13,6 +13,10 @@ use std::time::{Duration, Instant};
 pub(crate) const KEEP_FINISHED: Duration = Duration::from_secs(5 * 60);
 /// How many finished rows stay listed, whatever their age.
 pub(crate) const MAX_FINISHED: usize = 20;
+/// What a result says when the working files were rewound after its helper
+/// began: said in the result's own body, and in the header of one already
+/// queued when the rewind came.
+const REWOUND_NOTE: &str = "files were rewound since this ran";
 /// The longest task a row shows, in characters.
 const MAX_DESCRIPTION: usize = 80;
 
@@ -48,7 +52,6 @@ pub(crate) struct HelperRow {
 
 impl HelperRow {
     /// Whether the helper still works.
-    #[allow(dead_code)] // the approvals slice reads it
     pub(crate) fn is_running(&self) -> bool {
         matches!(self.state, HelperState::Running | HelperState::Waiting)
     }
@@ -168,9 +171,22 @@ impl BackgroundHelpers {
         rows.into_iter().map(|(_, _, row)| row).collect()
     }
 
+    /// States that the working files were rewound. Every result already queued
+    /// says so when it is read, and so does the result of every helper still
+    /// running now: what they saw is not what is on disk. Helpers that start
+    /// after the rewind are untouched. The rewind itself is not refused for
+    /// them: a background helper only reads.
+    pub(crate) fn note_rewind(&self) {
+        self.results.mark_rewound();
+        for row in &mut self.lock().rows {
+            if row.state == State::Running {
+                row.rewound = true;
+            }
+        }
+    }
+
     /// States that one of `id`'s own calls waits for the operator (or no
     /// longer does), so its row says so.
-    #[allow(dead_code)] // the approvals slice calls it
     pub(crate) fn note_waiting(&self, id: &str, waiting: bool) {
         if let Some(row) = self
             .lock()
@@ -196,6 +212,18 @@ impl BackgroundHelpers {
             .map(|row| row.id.clone())
             .collect();
         running.iter().filter(|id| self.stop_one(id)).count()
+    }
+}
+
+/// `body` with the rewind note added: a key of the summary's own object, or a
+/// trailing line for a body that is not one.
+pub(super) fn rewound_body(body: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(body) {
+        Ok(serde_json::Value::Object(mut object)) => {
+            object.insert("note".to_owned(), REWOUND_NOTE.into());
+            serde_json::Value::Object(object).to_string()
+        }
+        _ => format!("{body}\n[{REWOUND_NOTE}]"),
     }
 }
 
@@ -232,7 +260,7 @@ fn prune(inner: &mut Inner, now: Instant) {
 #[cfg(test)]
 impl BackgroundHelpers {
     /// A running row without a child behind it, for the view's own tests.
-    pub(super) fn push_for_test(&self, id: AgentId, kind: &str, description: &str) {
+    pub(crate) fn push_for_test(&self, id: AgentId, kind: &str, description: &str) {
         let mut inner = self.lock();
         inner.live += 1;
         inner
@@ -241,7 +269,7 @@ impl BackgroundHelpers {
     }
 
     /// Makes `id` have ended `by` ago.
-    pub(super) fn age_for_test(&self, id: &AgentId, by: Duration) {
+    pub(crate) fn age_for_test(&self, id: &AgentId, by: Duration) {
         if let Some(row) = self.lock().rows.iter_mut().find(|row| &row.id == id) {
             row.ended = Some(Instant::now() - by);
         }

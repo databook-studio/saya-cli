@@ -39,3 +39,29 @@ fn the_meter_goes_before_the_count_on_a_narrow_row() {
         "the count outlives the meter: {first_without_meter}"
     );
 }
+
+#[test]
+fn a_waiting_approval_is_said_with_the_key_that_shows_it() {
+    let one = StatusFacts {
+        approvals_waiting: 1,
+        ..full()
+    };
+    assert!(row(&status_line(&one, 120)).contains("1 approval waiting (Ctrl+J)"));
+    let two = StatusFacts {
+        approvals_waiting: 2,
+        ..full()
+    };
+    assert!(row(&status_line(&two, 120)).contains("2 approvals waiting (Ctrl+J)"));
+    assert!(!row(&status_line(&full(), 120)).contains("approval"));
+}
+
+#[test]
+fn a_waiting_approval_outlives_every_other_segment_that_can_go() {
+    let facts = StatusFacts {
+        approvals_waiting: 1,
+        background: 1,
+        ..metered()
+    };
+    let line = row(&status_line(&facts, 60));
+    assert!(line.contains("1 approval waiting"), "{line}");
+}

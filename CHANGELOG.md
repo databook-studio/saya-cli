@@ -23,6 +23,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   helper through the same admission and cap as the model's call, and `/stop
   <id|all>` stops them. The line surface now says when helper results are sent
   to the model.
+- **Background helpers and approvals, rewinds and quitting.** A background
+  helper's approval card is titled with its id, never opens over a half-typed
+  line (it waits, rings once and shows "1 approval waiting (Ctrl+J)" until the
+  composer is empty or you press `a` on its row), and results read after a
+  rewind say the files were rewound. Esc says how many helpers still run, and
+  quitting joins them before the folder lease is released.
 - **Custom helper types from a file.** A Markdown file in `agents/<name>.md`
   (config home) or `.saya/agents/<name>.md` (workspace) declares a helper type
   with `description`, `role`, `allow_write` and `model` front matter and a body

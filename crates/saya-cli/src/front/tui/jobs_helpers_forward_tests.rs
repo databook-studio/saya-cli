@@ -23,6 +23,8 @@ struct FakeWork {
     stopped: Mutex<Vec<StopTarget>>,
     refuse_stop: bool,
     started: Mutex<Vec<String>>,
+    background: Vec<String>,
+    waiting: Mutex<Vec<(String, bool)>>,
     start_answer: Mutex<Option<Result<String, String>>>,
 }
 
@@ -41,6 +43,12 @@ impl Work for FakeWork {
             .unwrap()
             .clone()
             .unwrap_or_else(|| Err(String::new()))
+    }
+    fn is_background(&self, id: &str) -> bool {
+        self.background.iter().any(|known| known == id)
+    }
+    fn note_waiting(&self, id: &str, waiting: bool) {
+        self.waiting.lock().unwrap().push((id.to_owned(), waiting));
     }
     fn stop(&self, target: &StopTarget) -> Result<String, String> {
         self.stopped.lock().unwrap().push(target.clone());
@@ -290,4 +298,72 @@ async fn work_as_a_line_prints_the_one_listing() {
         said(&mut queue),
         (false, "Running work:\n  helper-2 \u{b7} explore".to_owned())
     );
+}
+
+/// The question one helper asks, in the words the operator gives the caller.
+fn helper_question(id: u64) -> crate::chat::Question {
+    crate::chat::Question {
+        id,
+        caller: "Helper helper-2 wants to run a shell command for job j-1".to_owned(),
+        facts: "$ ls".to_owned(),
+        ..Default::default()
+    }
+}
+
+/// The question the loop was handed.
+fn asked_of(queue: &mut mpsc::UnboundedReceiver<Msg>) -> crate::chat::Question {
+    match queue.try_recv() {
+        Ok(Msg::Chat(crate::chat::ChatEvent::Question(question))) => question,
+        other => panic!("expected a question, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_background_helpers_ask_is_tagged_renamed_and_marks_its_row_waiting() {
+    let (front, mut queue) = front();
+    let front = Arc::new(front);
+    let work = Arc::new(FakeWork {
+        background: vec!["helper-2".to_owned()],
+        ..FakeWork::default()
+    });
+    front.attach_work(work.clone());
+    let asker = Arc::clone(&front);
+    let pending = tokio::spawn(async move { asker.ask(&helper_question(7)).await });
+    settle().await;
+    let question = asked_of(&mut queue);
+    assert_eq!(question.background.as_deref(), Some("helper-2"));
+    assert_eq!(question.caller, "helper-2: run a shell command");
+    assert_eq!(
+        work.waiting.lock().unwrap().as_slice(),
+        [("helper-2".to_owned(), true)]
+    );
+    front.answer(7, crate::agent::tools::consent::Answer::Once);
+    assert_eq!(
+        pending.await.unwrap(),
+        crate::agent::tools::consent::Answer::Once
+    );
+    assert_eq!(
+        work.waiting.lock().unwrap().as_slice(),
+        [
+            ("helper-2".to_owned(), true),
+            ("helper-2".to_owned(), false)
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_foreground_helpers_ask_is_exactly_what_it_was() {
+    let (front, mut queue) = front();
+    let front = Arc::new(front);
+    let work = Arc::new(FakeWork::default());
+    front.attach_work(work.clone());
+    let asker = Arc::clone(&front);
+    let pending = tokio::spawn(async move { asker.ask(&helper_question(8)).await });
+    settle().await;
+    let question = asked_of(&mut queue);
+    assert_eq!(question.background, None);
+    assert_eq!(question.caller, helper_question(8).caller);
+    assert!(work.waiting.lock().unwrap().is_empty());
+    front.answer(8, crate::agent::tools::consent::Answer::Deny);
+    pending.await.unwrap();
 }

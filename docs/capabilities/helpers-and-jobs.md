@@ -220,6 +220,21 @@ Three commands work on both surfaces, through the same operation:
 - `/stop <id|all>` — stops one background helper by the id `/work` lists, or all
   of them. A stopped helper queues no result and says "stopped by user" once.
 
+A background helper's call for approval never opens a card while you are typing
+or while another card is open. The card is titled with the helper
+(`helper-2: run a shell command`); it waits, the terminal rings once, and the
+status row says "1 approval waiting (Ctrl+J)". The card appears the next time the
+composer is empty and no card is open, or at once when you press `a` on the
+helper's row in the drawer. The `read-only` and `never` modes deny such calls
+exactly as they do for any helper.
+
+`/undo` and `/rewind` stay available while read-only helpers run. A result that
+is read after a rewind says "files were rewound since this ran", because what
+the helper saw is no longer on disk. When Esc stops a turn the transcript adds
+"turn stopped — N background helpers still running (Ctrl+J)" (the line surface
+says `/work`); quitting stops the helpers and waits for them before the folder is
+released.
+
 On the line surface the notices print as they happen, including "sent N
 background helper results to the model" when results reach the model.
 

@@ -46,6 +46,8 @@ pub(crate) struct Row {
     class: Option<String>,
     /// Calls the helper has put to the operator that nobody answered yet.
     waiting: usize,
+    /// The working files were rewound while it ran: its result says so.
+    rewound: bool,
     pub(crate) state: State,
     control: Option<ChildControl>,
     /// Stopped by the user, not by the session's end: the one stop that is
@@ -84,6 +86,7 @@ impl Row {
             order: 0,
             class: None,
             waiting: 0,
+            rewound: false,
             state: State::Running,
             control,
             by_user: false,
@@ -203,6 +206,11 @@ impl BackgroundHelpers {
         let kind = row.kind.clone();
         let stopped = row.state == State::Stopped;
         let by_user = row.by_user;
+        let body = if row.rewound {
+            view::rewound_body(&body)
+        } else {
+            body
+        };
         if !stopped {
             row.state = if done { State::Done } else { State::Failed };
             row.result = Some(body.clone());

@@ -24,6 +24,7 @@ use std::sync::Arc;
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
 
 use super::jobs_desk::JobDesk;
+use super::jobs_helpers::Waiting;
 use super::msg::{Msg, Worker};
 use crate::agent::tools::consent::Answer;
 use crate::chat::{ChatEvent, ChatFront, ChatOutcome, Question};
@@ -237,6 +238,10 @@ impl ChatFront for Forward {
     }
 
     async fn ask(&self, question: &Question) -> Answer {
+        let (question, helper) = self.tag_background(question);
+        let question = &question;
+        // A background helper's own call is what its row waits on.
+        let _waiting = helper.map(|(work, id)| Waiting::begin(work, id));
         let (respond, answer) = oneshot::channel();
         self.pending().insert(question.id, respond);
         if !self.send(ChatEvent::Question(question.clone())) {

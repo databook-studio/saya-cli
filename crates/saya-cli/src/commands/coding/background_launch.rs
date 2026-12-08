@@ -132,14 +132,12 @@ impl NativeCodingJob {
 
     /// How many background helpers run now: what a stopped turn says still
     /// works, and what the status row counts.
-    #[allow(dead_code)] // the Esc receipt reads it in the approvals slice
     pub(crate) fn background_running(&self) -> usize {
         self.background.running()
     }
 
     /// States that a call of `agent`'s own waits for the operator, or no
     /// longer does, so its row in the panel says so.
-    #[allow(dead_code)] // the approvals slice calls it
     pub(crate) fn note_background_waiting(&self, agent: &str, waiting: bool) {
         self.background.note_waiting(agent, waiting);
     }

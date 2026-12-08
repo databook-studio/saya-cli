@@ -33,6 +33,7 @@ pub(crate) mod focus;
 mod focus_text;
 pub(crate) mod history_keys;
 pub(crate) mod jobs;
+mod jobs_approval;
 mod jobs_desk;
 mod jobs_helpers;
 pub(crate) mod jobs_open;

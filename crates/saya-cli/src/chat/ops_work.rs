@@ -44,6 +44,18 @@ pub(crate) trait Work: Send + Sync {
     /// `/stop <id|all>`: background helpers stopped at the user's word. Each
     /// stopped helper says "stopped by user" itself, once, when it has ended.
     fn stop(&self, target: &StopTarget) -> Result<String, String>;
+
+    /// Whether `id` names a background helper that still works.
+    fn is_background(&self, id: &str) -> bool;
+
+    /// States that a call of `id`'s own waits for the operator, or no longer
+    /// does, so its row says so.
+    fn note_waiting(&self, id: &str, waiting: bool);
+
+    /// How many background helpers still work.
+    fn running(&self) -> usize {
+        self.rows().iter().filter(|row| row.is_running()).count()
+    }
 }
 
 /// The work of one run's job.
@@ -88,6 +100,30 @@ impl Work for RunWork {
         };
         stop_words(target, stopped)
     }
+
+    fn is_background(&self, id: &str) -> bool {
+        self.rows()
+            .iter()
+            .any(|row| row.id == id && row.is_running())
+    }
+
+    fn note_waiting(&self, id: &str, waiting: bool) {
+        self.job.note_background_waiting(id, waiting);
+    }
+
+    fn running(&self) -> usize {
+        self.job.background_running()
+    }
+}
+
+/// A helper's ask line, `Helper <id> wants to <verb> for job <job>`, as the
+/// id and the subject a background helper's card carries: `<id>: <verb>`.
+pub(crate) fn background_subject(caller: &str) -> Option<(String, String)> {
+    let rest = caller.strip_prefix("Helper ")?;
+    let (id, rest) = rest.split_once(" wants to ")?;
+    let verb = rest.rsplit_once(" for job ").map_or(rest, |(verb, _)| verb);
+    (!id.is_empty() && !id.contains(' ') && !verb.is_empty())
+        .then(|| (id.to_owned(), format!("{id}: {verb}")))
 }
 
 /// The rows as printed lines, under one heading.

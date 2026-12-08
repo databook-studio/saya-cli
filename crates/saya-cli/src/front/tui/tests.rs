@@ -50,6 +50,9 @@ mod history_tests;
 #[path = "jobs_desk_tests.rs"]
 mod jobs_desk_tests;
 #[cfg(test)]
+#[path = "jobs_helpers_approval_tests.rs"]
+mod jobs_helpers_approval_tests;
+
 #[path = "jobs_helpers_forward_tests.rs"]
 mod jobs_helpers_forward_tests;
 

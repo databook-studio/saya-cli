@@ -136,6 +136,7 @@ impl JobDesk {
             grant: None,
             always: None,
             change: Vec::new(),
+            background: None,
         }
     }
 

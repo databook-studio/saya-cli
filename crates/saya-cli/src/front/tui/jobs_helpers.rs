@@ -140,3 +140,50 @@ impl Forward {
         tokio::spawn(async move { front.say_result(Ok(work.listing().await)) });
     }
 }
+
+/// The run's work and the id of the background helper that asked.
+pub(super) type HelperAsk = (Arc<dyn Work>, String);
+
+/// A helper's row says it waits on the operator for as long as this lives.
+pub(super) struct Waiting {
+    work: Arc<dyn Work>,
+    id: String,
+}
+
+impl Waiting {
+    pub(super) fn begin(work: Arc<dyn Work>, id: String) -> Self {
+        work.note_waiting(&id, true);
+        Self { work, id }
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.work.note_waiting(&self.id, false);
+    }
+}
+
+impl Forward {
+    /// The question as the card shows it: when a background helper asks, its
+    /// id travels with it and the card names it (`helper-2: run a shell
+    /// command`). Any other asker's question is returned as it came.
+    pub(super) fn tag_background(
+        &self,
+        question: &crate::chat::Question,
+    ) -> (crate::chat::Question, Option<HelperAsk>) {
+        let mut tagged = question.clone();
+        let Some(work) = self.work() else {
+            return (tagged, None);
+        };
+        let Some((id, subject)) = crate::chat::ops_work::background_subject(&question.caller)
+        else {
+            return (tagged, None);
+        };
+        if !work.is_background(&id) {
+            return (tagged, None);
+        }
+        tagged.caller = subject;
+        tagged.background = Some(id.clone());
+        (tagged, Some((work, id)))
+    }
+}

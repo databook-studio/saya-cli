@@ -122,6 +122,7 @@ impl SessionOperator {
             // The change the call makes, from its own bytes: the panel paints
             // it under the path, so the operator answers for what they read.
             change: crate::change_diff::rows_of(arguments),
+            background: None,
         })
     }
 }

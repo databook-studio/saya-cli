@@ -123,6 +123,7 @@ impl Model {
             self.jobs.selected = at;
         }
         self.jobs.selected = self.jobs.selected();
+        self.mark_waiting_rows();
     }
 
     /// Puts one call to the operator: on the card when none is open, and behind
@@ -264,7 +265,7 @@ fn approve(model: &mut Model) {
     let Some(call) = model.jobs().selected_row().and_then(|row| row.call) else {
         return;
     };
-    if model.card().map(|card| card.id) == Some(call) {
+    if model.card().map(|card| card.id) == Some(call) || model.open_deferred(call) {
         model.close_overlay();
         return;
     }

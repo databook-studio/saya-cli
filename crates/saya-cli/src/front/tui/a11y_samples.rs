@@ -32,6 +32,7 @@ pub(crate) fn status_facts(scheme: Scheme, charset: Charset) -> StatusFacts {
         activity: ActivityState::Working { seconds: 6 },
         meters: super::view::Meters::default(),
         background: 0,
+        approvals_waiting: 0,
         scheme,
         charset,
     }

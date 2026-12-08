@@ -157,3 +157,45 @@ fn slash_work_opens_the_drawer_and_sends_nothing() {
     assert!(model.jobs_open());
     assert_eq!(model.composer(), "");
 }
+
+fn cancelled() -> Msg {
+    Msg::Chat(crate::chat::ChatEvent::TurnEnded(
+        crate::chat::ChatOutcome::Cancelled,
+    ))
+}
+
+#[test]
+fn esc_says_how_many_background_helpers_still_run() {
+    let mut model = model();
+    update(
+        &mut model,
+        helpers(vec![helper_running(), helper_waiting(), helper_done()]),
+    );
+    update(&mut model, cancelled());
+    assert!(
+        notices(&model).contains(
+            &"turn stopped \u{2014} 2 background helpers still running (Ctrl+J)".to_owned()
+        ),
+        "{:?}",
+        notices(&model)
+    );
+}
+
+#[test]
+fn the_receipt_is_singular_for_one_and_silent_for_none() {
+    let mut model = model();
+    update(&mut model, helpers(vec![helper_running()]));
+    update(&mut model, cancelled());
+    assert!(
+        notices(&model).contains(
+            &"turn stopped \u{2014} 1 background helper still running (Ctrl+J)".to_owned()
+        )
+    );
+    let mut quiet = super::jobs_fixture::model();
+    update(&mut quiet, cancelled());
+    assert!(
+        !notices(&quiet)
+            .iter()
+            .any(|line| line.contains("background helper"))
+    );
+}

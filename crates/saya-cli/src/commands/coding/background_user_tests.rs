@@ -136,3 +136,31 @@ async fn stopping_all_stops_each_running_helper_and_counts_them() {
     assert_eq!(f.job.stop_background_helpers(), 0);
     until("both to end", || f.job.background_running() == 0).await;
 }
+
+#[tokio::test]
+async fn ending_a_prepared_run_joins_its_helpers_before_the_folder_is_given_back() {
+    let provider = Gated::start();
+    let (f, notes) = job("bg-end-prepared", &provider, "", true).await;
+    f.job.start_background_helper("one").await.unwrap();
+    // The one note `stop_background` says is the join's end: the folder's lease
+    // must still be held when it is said, and gone once the run has ended.
+    let held = Arc::new(Mutex::new(Vec::new()));
+    let (seen, job) = (Arc::clone(&held), Arc::clone(&f.job));
+    f.job.deliver_background_through(Arc::new(move |_| {
+        seen.lock().unwrap().push(job.folder_lease_held());
+    }));
+    tokio::time::timeout(RUN, f.job.end_prepared_run())
+        .await
+        .expect("ending does not wait for the helper to finish")
+        .ok();
+    assert_eq!(f.job.background_running(), 0);
+    assert_eq!(f.job.background_rows()[0].state, HelperState::Stopped);
+    let held = held.lock().unwrap();
+    assert!(!held.is_empty(), "the join was said: {notes:?}");
+    assert!(held.iter().all(|held| *held != Some(false)), "{held:?}");
+    assert_ne!(
+        f.job.folder_lease_held(),
+        Some(true),
+        "the lease is given back"
+    );
+}

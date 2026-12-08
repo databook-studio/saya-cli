@@ -38,6 +38,9 @@ pub(crate) struct Model {
     /// card in that order as it is answered (T9/A5 — a job's ask queues behind
     /// the session's and never replaces it).
     pub(crate) held: Vec<Question>,
+    /// Background helpers' asks that arrived while the operator was typing or
+    /// a card was open: they take the card at the next free moment.
+    pub(crate) deferred: Vec<Question>,
     /// The run's jobs, as the job plumbing reports them (`02` §8): the drawer's
     /// rows, kept current whether or not the drawer is open.
     pub(crate) jobs: Drawer,

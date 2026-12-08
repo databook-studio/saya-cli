@@ -103,6 +103,7 @@ pub(crate) fn status_facts(model: &Model, facts: &Facts) -> StatusFacts {
         activity: activity(model, facts),
         meters: model.meters(),
         background: model.running_helpers(),
+        approvals_waiting: model.approvals_waiting(),
         scheme: facts.scheme,
         charset: facts.charset,
     }
