@@ -16,6 +16,8 @@ mod checkout_creation;
 mod checkout_write_authority;
 #[path = "coding_runtime_contracts/child_effect_authorization.rs"]
 mod child_effect_authorization;
+#[path = "coding_runtime_contracts/child_helper_instructions.rs"]
+mod child_helper_instructions;
 #[path = "coding_runtime_contracts/child_loop_lifecycle.rs"]
 mod child_loop_lifecycle;
 #[path = "coding_runtime_contracts/confined_program_runner.rs"]

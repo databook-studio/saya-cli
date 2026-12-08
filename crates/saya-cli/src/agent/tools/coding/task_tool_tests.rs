@@ -136,3 +136,33 @@ const EXPECTED_DEFAULT_DESCRIPTION: &str = "Optional. Use this only when the use
              requirements: do not invent requirements, formats or conventions where it leaves room, \
              prefer the most conventional reading, and mark any interpretation you add as 'my \
              reading' with the request sentence it interprets.";
+
+/// A type a file declared may carry a short description in the tool text; with
+/// no file the text is exactly what the built-ins always produced, and a file
+/// adds only its own description.
+#[test]
+fn a_file_description_is_the_only_text_a_file_adds() {
+    use saya_config::{AgentFileSource, AgentMarkdown, HelperAgents};
+    let base = definition(&HelperAgents::builtin());
+    let mut agents = HelperAgents::builtin();
+    agents.add_files(AgentFileSource::User, &[]);
+    assert_eq!(definition(&agents).description, base.description);
+    agents.add_files(
+        AgentFileSource::User,
+        &[AgentMarkdown {
+            name: "explore".to_owned(),
+            description: Some("Fast scout.".to_owned()),
+            role: None,
+            allow_write: None,
+            model: None,
+            instructions: Some("never advertised".to_owned()),
+        }],
+    );
+    let with = definition(&agents);
+    assert_eq!(
+        with.description.len(),
+        base.description.len() + " Fast scout.".len()
+    );
+    assert!(!with.description.contains("never advertised"));
+    assert_eq!(with.parameters, base.parameters);
+}

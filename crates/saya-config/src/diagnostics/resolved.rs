@@ -208,14 +208,19 @@ impl ResolvedConfig {
                 .types
                 .iter()
                 .map(|(name, agent)| {
-                    (
-                        name.to_owned(),
-                        serde_json::json!({
-                            "role": agent.role.as_str(),
-                            "allow_write": agent.allow_write,
-                            "model": agent.model,
-                        }),
-                    )
+                    let mut shape = serde_json::json!({
+                        "role": agent.role.as_str(),
+                        "allow_write": agent.allow_write,
+                        "model": agent.model,
+                    });
+                    // A type a file declared says so; the keys are absent for
+                    // every other type, so a job with no agent file lists what
+                    // it always listed.
+                    if let Some(source) = self.agents.types.file_source(name) {
+                        shape["source"] = source.as_str().into();
+                        shape["description"] = self.agents.types.description(name).into();
+                    }
+                    (name.to_owned(), shape)
                 })
                 .collect(),
             limits_run_wall_clock_seconds: self.limits.run.wall_clock_seconds.value(),

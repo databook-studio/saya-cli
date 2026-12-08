@@ -33,7 +33,11 @@ mod tools;
 mod values;
 mod web_search;
 
-pub use agents::{EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents, ResolvedAgents};
+pub use agents::{
+    AgentFileSource, AgentMarkdown, EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents,
+    MAX_AGENT_DESCRIPTION_CHARS, MAX_AGENT_FILE_BYTES, MAX_AGENT_INSTRUCTION_BYTES, ResolvedAgents,
+    parse_agent_markdown,
+};
 pub use catalogue::{
     CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, accepts_images,
     all_models, context_window_tokens, cost, default_model, model_info, models_for,
