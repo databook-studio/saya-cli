@@ -42,4 +42,9 @@ pub struct ToolsFile {
     /// nothing. The whole table is on the protected list, so an untrusted
     /// project layer cannot state it.
     pub allow: Option<Vec<String>>,
+    /// How many MCP tools a surface advertises in full before it offers one
+    /// `mcp_search` tool instead. `None` means the default (10). Protected
+    /// with the rest of the table: it decides what the model is told about a
+    /// server, so an untrusted layer cannot state it.
+    pub mcp_search_threshold: Option<usize>,
 }
