@@ -35,7 +35,7 @@ mod tests;
 use std::path::PathBuf;
 
 pub(crate) use listing::list_text;
-pub(crate) use plugin::plugin;
+pub(crate) use plugin::{job_plugins, plugin};
 #[cfg(test)]
 pub(crate) use tool::definition as tool_definition;
 

@@ -92,6 +92,10 @@ mod host;
 mod host_mode_tests;
 pub(crate) use host::mode::Launch;
 mod host_root;
+mod job_skills;
+#[cfg(all(test, unix))]
+#[path = "job_skills_tests.rs"]
+mod job_skills_tests;
 // A run's shape reads the folder's root identity and its lease before any job
 // exists, and must never take the lease to ask about it: `chat::workspace_shape`
 // is their one reader outside this module.

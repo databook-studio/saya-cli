@@ -53,4 +53,6 @@ The `[tools] allow` list can remove `skill` like any other tool.
 
 `/skills` lists the loaded skills — name, `user` or `project`, and a shortened description — and anything the loader skipped. It reads only; there is nothing to enable. Skills are read when the session starts, so add or edit one and start a new session to pick it up.
 
-Skills are offered in an interactive session. One-shot `saya ask` and jobs (including `saya run`) do not load them.
+Skills are offered wherever a job's root run is composed: the interactive session and every job — `saya -p`, `saya start`, `saya run` (which starts a job), a job started from the TUI and a resumed job. They are read the same way (your config home, then the workspace's `.saya/skills/`), with the same limits, and a project skill is untrusted in a job as it is in a session. A job with no workspace reads only your own skills. A helper a job starts for itself and a background run do not load them. `saya ask` does not either: it answers the question it was given and nothing else, so the same question always sends the same request.
+
+On `saya -p`, a single line on stderr says how many skill files were skipped; stdout is untouched. Use `/skills` in a session to see why.

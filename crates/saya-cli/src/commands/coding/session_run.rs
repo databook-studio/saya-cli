@@ -19,7 +19,9 @@ impl NativeCodingJob {
         sink: Arc<dyn AgentEventSink>,
     ) -> Result<AgentOutput, CodingError> {
         let task = self.request.task.clone();
-        self.run_as_session_seeded(sink, Vec::new(), task).await
+        let skills = self.load_skills();
+        self.run_as_session_seeded(sink, Vec::new(), task, skills)
+            .await
     }
 
     /// The same, with the conversation the run begins with — the settled
@@ -31,16 +33,14 @@ impl NativeCodingJob {
         sink: Arc<dyn AgentEventSink>,
         seed: Vec<(String, String)>,
         task: String,
+        skills: Arc<crate::plugins::skills::Skills>,
     ) -> Result<AgentOutput, CodingError> {
         // The one open of this run: a job whose mailbox is gone is already
         // running or ran, and is refused before the run is set up.
         if self.root_mailbox.lock().await.is_none() {
             return Err(CodingError::Busy);
         }
-        let inputs = TurnInputs {
-            seed,
-            ..TurnInputs::default()
-        };
+        let inputs = TurnInputs::for_job(seed, &skills);
         self.drive(Box::pin(crate::chat::run_headless_task(
             self, sink, inputs, task,
         )))

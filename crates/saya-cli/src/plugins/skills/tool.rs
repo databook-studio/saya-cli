@@ -49,7 +49,7 @@ pub(crate) fn definition() -> ToolDefinition {
             local_state: LocalStateEffect::Read,
         },
         concurrency: ToolConcurrency::Serial,
-        completion: None,
+        completion: Some("skill loaded".into()),
     }
 }
 
