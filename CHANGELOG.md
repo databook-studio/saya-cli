@@ -3,10 +3,19 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.5.5 — 2026-12-08
+
+Point at files and tables with `@`, drop an image into a message, run a command
+yourself with `!`, steer a running turn with `Ctrl+T`, and let `/init` and
+`/review` draft your project instructions and review your changes. Diffs read at
+a glance, with new themes for any terminal.
 
 ### Changed
 
+- **A new README and a reorganised guide.** The README leads with what Saya does
+  every day, with short recordings of each part. The docs are split into getting
+  started, using Saya, capabilities and reference pages; the old page paths point
+  to their new homes.
 - **Diffs read at a glance, and the chrome is quieter.** Added and removed
   lines now paint a tinted ground behind the whole line (the `+`/`−` sign keeps
   its green or red), in the changes pane, the approval panel and the transcript's
