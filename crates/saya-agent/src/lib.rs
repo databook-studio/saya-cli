@@ -16,8 +16,9 @@ pub use history::{build_messages, turn_bytes};
 pub use history_context::{ContextPreamble, render_untrusted_block};
 pub use loop_runner::{
     AgentError, AgentLimits, AgentMailbox, AgentOutput, AgentRunControl, AgentSteering,
-    AnsweringLimits, AnsweringScope, AuthorityRefusalContext, DEFAULT_COMPACTION_TRIGGER_PERCENT,
-    DESIGNATE_ANSWER_TOOL, DeferredAnsweringScope, DeferredCounts, EnvBudgets,
+    AnsweringLimits, AnsweringScope, AuthorityRefusalContext, BackgroundOutcome, BackgroundResult,
+    BackgroundResults, DEFAULT_COMPACTION_TRIGGER_PERCENT, DESIGNATE_ANSWER_TOOL,
+    DeferredAnsweringScope, DeferredCounts, EnvBudgets, MAX_BACKGROUND_RESULTS,
     MAX_CLARIFICATION_OPTION_CHARS, MAX_CLARIFICATION_OPTIONS, MAX_CLARIFICATION_QUESTION_CHARS,
     MAX_STEERING_MESSAGE_BYTES, MAX_STEERING_MESSAGES, MAX_TOOL_MESSAGE_BYTES, ProgressCheck,
     ProgressHandle, ProgressLimits, ProgressObserver, ProgressReport, ProgressSnapshot,

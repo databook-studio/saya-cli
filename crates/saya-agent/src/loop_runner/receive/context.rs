@@ -41,6 +41,10 @@ pub(in crate::loop_runner) struct ReceiveContext<'a> {
     /// Steers already in `messages` but not yet reported; reported (and
     /// cleared) once the request carrying them is accepted for sending.
     pub(in crate::loop_runner) steered: &'a mut u32,
+    /// Background results already in `messages`; confirmed (and reported) once
+    /// the request carrying them is accepted for sending.
+    pub(in crate::loop_runner) background:
+        Option<&'a crate::loop_runner::background_results::BackgroundResults>,
     pub(in crate::loop_runner) admission: &'a mut Admission,
     /// The turn's deferred plugin budget: unarmed it admits and counts nothing;
     /// armed it counts the same request and settlement the supplied scope does.
