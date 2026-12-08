@@ -4,7 +4,7 @@
 //! [`Listing`], already fetched (or not) by the caller — so every rule here is
 //! asserted without a socket.
 
-use saya_config::{AiProvider, ModelInfo, PRESETS, models_for};
+use saya_config::{AiProvider, ListPrice, ModelInfo, PRESETS, models_for};
 
 use crate::slash::SlashCommand;
 
@@ -73,12 +73,35 @@ pub(crate) struct PickList {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Listing {
     /// The identifiers it serves, in its order.
-    Listed(Vec<String>),
+    Listed(Vec<ListedModel>),
     /// This protocol has no listing the session can ask: the catalogue is all
     /// there is, which is not a failure.
     Unsupported,
     /// The listing could not be had; the reason is one line.
     Failed(String),
+}
+
+/// One model the provider listed: its identifier and, when the listing
+/// stated a usable one, its context window in tokens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ListedModel {
+    pub(crate) id: String,
+    pub(crate) context_window_tokens: Option<u64>,
+}
+
+impl From<String> for ListedModel {
+    fn from(id: String) -> Self {
+        Self {
+            id,
+            context_window_tokens: None,
+        }
+    }
+}
+
+impl From<&str> for ListedModel {
+    fn from(id: &str) -> Self {
+        id.to_owned().into()
+    }
 }
 
 /// What decides which catalogue rows apply, and which one is current.
@@ -99,9 +122,10 @@ pub(crate) fn models(source: &ModelSource, listing: Listing) -> PickList {
     let mut note = None;
     match listing {
         Listing::Listed(ids) => {
-            for id in ids {
-                if !entries.iter().any(|entry| entry.value == id) {
-                    entries.push(row_with(&id, catalogue_detail(None), &source.current));
+            for model in ids {
+                if !entries.iter().any(|entry| entry.value == model.id) {
+                    let detail = listed_detail(model.context_window_tokens);
+                    entries.push(row_with(&model.id, detail, &source.current));
                 }
             }
         }
@@ -173,16 +197,26 @@ fn row_with(value: &str, detail: String, current: &str) -> PickEntry {
     }
 }
 
+/// A provider-only row: the window the listing stated, if any, and no price.
+fn listed_detail(window: Option<u64>) -> String {
+    catalogue_detail_parts(window, None)
+}
+
 /// `128K ctx · $2.50/$10.00 per 1M`, each half `unknown` when the catalogue
 /// does not state it.
 fn catalogue_detail(info: Option<&ModelInfo>) -> String {
-    let window = info
-        .and_then(|info| info.context_window_tokens)
-        .map_or_else(
-            || "window unknown".to_owned(),
-            |tokens| format!("{} ctx", short(tokens)),
-        );
-    let price = info.and_then(|info| info.price).map_or_else(
+    catalogue_detail_parts(
+        info.and_then(|info| info.context_window_tokens),
+        info.and_then(|info| info.price),
+    )
+}
+
+fn catalogue_detail_parts(window: Option<u64>, price: Option<ListPrice>) -> String {
+    let window = window.map_or_else(
+        || "window unknown".to_owned(),
+        |tokens| format!("{} ctx", short(tokens)),
+    );
+    let price = price.map_or_else(
         || "price unknown".to_owned(),
         |price| {
             format!(

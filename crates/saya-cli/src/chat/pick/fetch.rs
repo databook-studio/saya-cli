@@ -10,7 +10,7 @@ use std::time::Duration;
 use saya_config::AiProvider;
 use serde::Deserialize;
 
-use super::{Listing, MAX_ENTRIES};
+use super::{ListedModel, Listing, MAX_ENTRIES};
 
 /// The most body bytes read; a larger answer is refused, not truncated.
 pub(crate) const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -34,6 +34,34 @@ struct OpenAiList {
 #[derive(Deserialize)]
 struct OpenAiModel {
     id: String,
+    /// A context window, when the listing states one. OpenRouter, Together
+    /// and Fireworks spell it `context_length`, Groq `context_window`, Mistral
+    /// `max_context_length`. Held as raw JSON so an odd value is dropped
+    /// rather than failing the whole listing.
+    /// Separate fields, not aliases: a listing that carries two spellings must
+    /// not fail as a duplicate.
+    #[serde(default)]
+    context_length: Option<serde_json::Value>,
+    #[serde(default)]
+    context_window: Option<serde_json::Value>,
+    #[serde(default)]
+    max_context_length: Option<serde_json::Value>,
+}
+
+impl From<OpenAiModel> for ListedModel {
+    fn from(model: OpenAiModel) -> Self {
+        Self {
+            id: model.id,
+            context_window_tokens: [
+                &model.context_length,
+                &model.context_window,
+                &model.max_context_length,
+            ]
+            .into_iter()
+            .flatten()
+            .find_map(|value| value.as_u64().filter(|tokens| *tokens > 0)),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -83,7 +111,7 @@ fn url(spec: &FetchSpec) -> Option<String> {
     Some(format!("{base}/{suffix}"))
 }
 
-async fn get(spec: &FetchSpec, url: &str) -> Result<Vec<String>, String> {
+async fn get(spec: &FetchSpec, url: &str) -> Result<Vec<ListedModel>, String> {
     let bearer = match (&spec.key, spec.protocol) {
         (Some(key), AiProvider::Openai | AiProvider::OpenaiCompatible) => Some(key.as_str()),
         _ => None,
@@ -169,25 +197,25 @@ pub(crate) async fn fetch_bytes(fetch: &Fetch<'_>) -> Result<Vec<u8>, String> {
     Ok(body)
 }
 
-fn parse(protocol: AiProvider, body: &[u8]) -> Result<Vec<String>, String> {
+fn parse(protocol: AiProvider, body: &[u8]) -> Result<Vec<ListedModel>, String> {
     let unexpected = |_| "unexpected response".to_owned();
-    let ids: Vec<String> = match protocol {
+    let ids: Vec<ListedModel> = match protocol {
         AiProvider::Ollama => serde_json::from_slice::<OllamaList>(body)
             .map_err(unexpected)?
             .models
             .into_iter()
-            .map(|model| model.name)
+            .map(|model| model.name.into())
             .collect(),
         _ => serde_json::from_slice::<OpenAiList>(body)
             .map_err(unexpected)?
             .data
             .into_iter()
-            .map(|model| model.id)
+            .map(ListedModel::from)
             .collect(),
     };
     Ok(ids
         .into_iter()
-        .filter(|id| !id.is_empty())
+        .filter(|model| !model.id.is_empty())
         .take(MAX_ENTRIES)
         .collect())
 }

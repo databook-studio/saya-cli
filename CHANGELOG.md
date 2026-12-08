@@ -3,6 +3,22 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- `saya config doctor` now warns when `SAYA_API_KEY` is set alongside the key
+  variable your provider names (for example `OPENROUTER_API_KEY`). It says
+  `SAYA_API_KEY` is in use instead and that `unset SAYA_API_KEY` stops it. Only
+  variable names are shown, never values. Which key wins has not changed.
+
+### Added
+
+- The `/model` picker shows a model's context window from the provider's own
+  listing when the listing states one (for example OpenRouter's
+  `context_length`), instead of "window unknown". Built-in catalogue values
+  still take precedence, and unusual values in a listing are ignored.
+
 ## 0.5.5 — 2026-12-08
 
 Point at files and tables with `@`, drop an image into a message, run a command

@@ -62,7 +62,7 @@ async fn a_listing_past_the_old_display_size_is_kept_up_to_the_cap_and_cut_there
         "the fetch holds more than is shown"
     );
     assert_eq!(ids.len(), MAX_ENTRIES);
-    assert_eq!(ids[0], "m0");
+    assert_eq!(ids[0].id, "m0");
 }
 
 #[tokio::test]
@@ -140,4 +140,64 @@ async fn a_refused_preset_listing_leaves_only_that_presets_models_and_the_reason
     let names: Vec<&str> = list.entries.iter().map(|e| e.value.as_str()).collect();
     assert_eq!(names, vec!["llama-3.3-70b-versatile"]);
     assert!(list.note.expect("the reason").contains("HTTP 401"));
+}
+
+fn windows(listing: Listing) -> Vec<(String, Option<u64>)> {
+    match listing {
+        Listing::Listed(models) => models
+            .into_iter()
+            .map(|model| (model.id, model.context_window_tokens))
+            .collect(),
+        other => panic!("expected a listing, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_listed_context_length_is_carried_with_its_model() {
+    let body = r#"{"data":[
+        {"id":"vendor/a","context_length":200000},
+        {"id":"vendor/b","context_window":32768},
+        {"id":"vendor/c","max_context_length":131072},
+        {"id":"vendor/d"}]}"#;
+    let (base, _server) = serve(json("200 OK", body), false);
+    let got = windows(fetch_models(&spec(AiProvider::OpenaiCompatible, base)).await);
+    assert_eq!(
+        got,
+        vec![
+            ("vendor/a".to_owned(), Some(200_000)),
+            ("vendor/b".to_owned(), Some(32_768)),
+            ("vendor/c".to_owned(), Some(131_072)),
+            ("vendor/d".to_owned(), None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn odd_context_values_are_dropped_not_fatal() {
+    let body = r#"{"data":[
+        {"id":"a","context_length":null},
+        {"id":"b","context_length":"big"},
+        {"id":"c","context_length":-5},
+        {"id":"d","context_length":0},
+        {"id":"e","context_length":1.5},
+        {"id":"f","context_length":[1]},
+        {"id":"g","context_length":99999999999999999999},
+        {"id":"h","context_length":4096}]}"#;
+    let (base, _server) = serve(json("200 OK", body), false);
+    let got = windows(fetch_models(&spec(AiProvider::OpenaiCompatible, base)).await);
+    let ids: Vec<&str> = got.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, ["a", "b", "c", "d", "e", "f", "g", "h"]);
+    assert!(
+        got[..7].iter().all(|(_, window)| window.is_none()),
+        "{got:?}"
+    );
+    assert_eq!(got[7].1, Some(4096));
+}
+
+#[tokio::test]
+async fn two_context_spellings_on_one_model_do_not_fail_the_listing() {
+    let body = r#"{"data":[{"id":"a","context_length":8192,"context_window":4096}]}"#;
+    let (base, _server) = serve(json("200 OK", body), false);
+    let got = windows(fetch_models(&spec(AiProvider::OpenaiCompatible, base)).await);
+    assert_eq!(got, vec![("a".to_owned(), Some(8192))]);
 }
