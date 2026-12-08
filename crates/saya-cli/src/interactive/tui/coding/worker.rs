@@ -224,6 +224,7 @@ async fn work(
         task,
         write_paths,
         database_profiles,
+        fetch,
         tools,
         plan,
         approve,
@@ -244,6 +245,7 @@ async fn work(
         write_paths,
     )?
     .with_database_profiles(database_profiles)?
+    .with_fetch_scope(fetch)?
     .with_tools_allow(application.stated_tools(&tools)?)?
     .with_plan(plan)?;
     let (application, proposed, plan, fallback) =

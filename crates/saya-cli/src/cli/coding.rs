@@ -212,6 +212,11 @@ pub enum CodingCommand {
         /// Existing bounded, non-whitespace database profile name for read-only queries (repeatable).
         #[arg(long = "database-profile")]
         database_profiles: Vec<String>,
+        /// Web destinations the job's `web_fetch` is limited to, as
+        /// `<scheme>+<host>` (repeatable). Stating one is the approval for
+        /// that host: no prompt follows, and every other host is refused.
+        #[arg(long = "fetch", value_name = "SCHEME+HOST")]
+        fetch: Vec<String>,
         /// The session-only `--tools` words a `/start` states, filled by
         /// the session's slash parser.
         ///
@@ -332,31 +337,13 @@ impl CodingCommand {
     /// still shows this exact scope for approval. Other verbs, and the
     /// headless `saya start` (which builds its request in `dispatch`), keep
     /// the scope they were given.
-    pub(crate) fn with_session_write_scope(self) -> Self {
-        match self {
-            Self::Start {
-                id,
-                task,
-                write_paths,
-                database_profiles,
-                tools,
-                plan,
-                approve,
-                in_place,
-                managed,
-            } if write_paths.is_empty() => Self::Start {
-                id,
-                task,
-                write_paths: vec![".".to_owned()],
-                database_profiles,
-                tools,
-                plan,
-                approve,
-                in_place,
-                managed,
-            },
-            other => other,
+    pub(crate) fn with_session_write_scope(mut self) -> Self {
+        if let Self::Start { write_paths, .. } = &mut self
+            && write_paths.is_empty()
+        {
+            *write_paths = vec![".".to_owned()];
         }
+        self
     }
 
     /// The job id a lifecycle verb names, or `None` for a verb that names

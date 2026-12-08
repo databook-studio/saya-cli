@@ -158,6 +158,7 @@ pub(super) fn parse_start(tail: &str) -> Result<SlashCommand, SlashParseError> {
             task: task.join(" "),
             write_paths: start.write_paths,
             database_profiles: start.database_profiles,
+            fetch: Vec::new(),
             tools: start.tools,
             plan: start.plan,
             approve: start.approve,

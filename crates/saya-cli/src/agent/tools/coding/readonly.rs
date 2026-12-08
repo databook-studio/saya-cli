@@ -18,6 +18,8 @@ use saya_agent::{
 use serde_json::Value;
 
 use crate::agent::tools::DatabaseTools;
+use crate::agent::tools::consent::Caller;
+use crate::agent::tools::web::{WebTools, is_web_tool};
 use crate::commands::coding::{CodingError, NativeCodingJob};
 
 use super::parent::CodingTools;
@@ -28,6 +30,11 @@ pub(crate) struct ReadOnlyTools {
     /// folder that cannot root a job, and it reads nothing.
     workspace: Option<DatabaseTools>,
     defs: Vec<ToolDefinition>,
+    /// The web lane, present only for a job whose request limited its fetch to
+    /// stated destinations: that statement is the approval, so a read-only job
+    /// may read those pages and nothing else. Every other read-only job has
+    /// none, as it always had.
+    web: Option<Arc<WebTools>>,
     /// The plugin's database lane, when this run put the plugin on the chat
     /// surface: `None` — every job surface — decides database calls the way
     /// this surface always did.
@@ -57,11 +64,31 @@ impl ReadOnlyTools {
         if let Some(databases) = coordinator.databases.as_ref() {
             defs.extend(databases.definitions(None));
         }
+        let web = job
+            .web_egress()
+            .filter(|egress| egress.fetch_scoped())
+            .and_then(|egress| {
+                WebTools::compose(
+                    &egress,
+                    job.approval_policy(),
+                    job.operator(),
+                    &Caller::Root {
+                        job_id: job.job_id().clone(),
+                    },
+                    job.cancellation(),
+                )
+            })
+            .map(Arc::new);
+        if let Some(web) = &web {
+            defs.extend(web.definitions());
+        }
         // The same evidence rule every coding surface applies: `list` is
         // covered by the search tools unless the request or `[tools] allow`
-        // asks for it.
-        let evidence =
-            crate::agent::tools::advertisement::Evidence::new(job.task().to_owned(), false);
+        // asks for it; stated fetch destinations are the request for the web.
+        let evidence = crate::agent::tools::advertisement::Evidence::new(
+            job.task().to_owned(),
+            web.as_ref().is_some_and(|web| web.web_stated()),
+        );
         defs.retain(|definition| {
             crate::agent::tools::advertisement::advertised(&evidence, job.tools(), &definition.name)
         });
@@ -70,6 +97,7 @@ impl ReadOnlyTools {
             coordinator,
             workspace,
             defs,
+            web,
             db_lane: None,
         })
     }
@@ -112,6 +140,9 @@ impl ToolExecutor for ReadOnlyTools {
         if !self.advertises(name) {
             return Err(ToolError::UnsupportedTool);
         }
+        if let Some(web) = self.web.as_ref().filter(|_| is_web_tool(name)) {
+            return web.call(name, &arguments).await;
+        }
         if crate::commands::coding::database::routes_here(name) {
             return self
                 .coordinator
@@ -132,6 +163,9 @@ impl ToolExecutor for ReadOnlyTools {
         if !self.advertises(name) {
             return Err(ToolError::UnsupportedTool);
         }
+        if let Some(web) = self.web.as_ref().filter(|_| is_web_tool(name)) {
+            return web.call(name, &arguments).await;
+        }
         if crate::commands::coding::database::routes_here(name) {
             return self.coordinator.execute(name, arguments).await;
         }
@@ -146,6 +180,9 @@ impl ToolExecutor for ReadOnlyTools {
 #[async_trait]
 impl ApprovalDecider for ReadOnlyTools {
     async fn approve(&self, tool: &ToolDefinition, arguments: &Value) -> bool {
+        if let Some(web) = self.web.as_ref().filter(|_| is_web_tool(&tool.name)) {
+            return self.advertises(&tool.name) && web.approve(tool, arguments).await;
+        }
         if self.advertises(&tool.name) {
             return true;
         }
@@ -155,6 +192,9 @@ impl ApprovalDecider for ReadOnlyTools {
     }
 
     fn refusal_detail(&self, tool: &ToolDefinition, arguments: &Value) -> Option<String> {
+        if let Some(web) = self.web.as_ref().filter(|_| is_web_tool(&tool.name)) {
+            return web.refusal_detail(tool, arguments);
+        }
         self.coordinator.refusal_detail(tool, arguments)
     }
 

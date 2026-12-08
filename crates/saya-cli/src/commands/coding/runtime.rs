@@ -237,8 +237,18 @@ impl NativeCodingJob {
     }
     /// The job's one web egress, shared by the root and every helper, or
     /// `None` where none could be composed.
+    ///
+    /// A job that stated fetch destinations gets its egress limited to them,
+    /// so the root and every helper read one scope from the request.
     pub(crate) fn web_egress(&self) -> Option<Arc<crate::agent::tools::web::WebEgress>> {
-        self.web_egress.clone()
+        let egress = self.web_egress.clone()?;
+        let destinations = self.request.fetch_destinations();
+        if destinations.is_empty() {
+            return Some(egress);
+        }
+        Some(Arc::new(
+            egress.as_ref().clone().with_fetch_scope(destinations),
+        ))
     }
     /// The job's plan gate, or `None` for a job that never entered plan mode.
     /// Carried on the job, not read from the runtime, so a resumed plan-first

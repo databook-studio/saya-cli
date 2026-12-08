@@ -77,6 +77,7 @@ async fn an_in_place_job_runs_a_helper_and_reports_its_edits() {
         task: "delegate one file and write another".into(),
         write_paths: vec![".".into()],
         database_profiles: vec![],
+        fetch: Vec::new(),
         tools: vec!["helpers".into(), "write".into()],
         plan: false,
         approve: true,

@@ -30,6 +30,10 @@ pub struct StartCommand {
     /// Existing database profiles for read-only queries (repeatable).
     #[arg(long = "database-profile")]
     pub database_profiles: Vec<String>,
+    /// Web destinations `web_fetch` is limited to, as `<scheme>+<host>`
+    /// (repeatable); stating one approves that host and no other.
+    #[arg(long = "fetch", value_name = "SCHEME+HOST")]
+    pub fetch: Vec<String>,
     /// Start plan-first: read tools only until an operator approves a plan.
     #[arg(long)]
     pub plan: bool,
@@ -68,6 +72,7 @@ impl StartCommand {
             task,
             write_paths: self.write_paths,
             database_profiles: self.database_profiles,
+            fetch: self.fetch,
             tools: Vec::new(),
             plan: self.plan,
             approve: self.approve,

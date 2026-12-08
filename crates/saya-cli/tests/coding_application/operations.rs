@@ -30,6 +30,7 @@ async fn command_and_application_refuse_unapproved_job_without_durable_effects()
                 task: "bounded task".into(),
                 write_paths: vec!["tracked.txt".into()],
                 database_profiles: vec![],
+                fetch: Vec::new(),
                 tools: Vec::new(),
                 plan: false,
                 approve: false,

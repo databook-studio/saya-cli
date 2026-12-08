@@ -7,6 +7,8 @@
 //! - `egress` — the bounds and the refusals: an address the policy refuses
 //!   never reaches the wire, a page over the call's bound comes back cut with
 //!   the elision marker, and a result names what it fetched.
+//! - `scope` — a job's stated destinations are the approval for those hosts
+//!   and no others.
 //! - `conversion` — HTML rendered as text, and everything else passed through.
 //!
 //! The wire is the hermetic [`fixture`](super::fixture): no test here opens a
@@ -20,3 +22,5 @@ mod consent;
 mod conversion;
 #[path = "tests/egress.rs"]
 mod egress;
+#[path = "tests/scope.rs"]
+mod scope;

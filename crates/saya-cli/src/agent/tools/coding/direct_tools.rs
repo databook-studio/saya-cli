@@ -135,7 +135,7 @@ impl DirectCodingTools {
     ) -> Self {
         let evidence = crate::agent::tools::advertisement::Evidence::new(
             request,
-            web.as_ref().is_some_and(|web| web.search_configured()),
+            web.as_ref().is_some_and(|web| web.web_stated()),
         );
         let mut workspace = workspace;
         workspace.apply_evidence(evidence.clone());
