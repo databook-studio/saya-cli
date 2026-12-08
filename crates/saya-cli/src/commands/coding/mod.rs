@@ -21,6 +21,7 @@ pub(crate) use doctor_probe::READINESS_PROBE_TOOL;
 pub(crate) use worktrees::verify_root_checkout;
 mod background;
 mod background_launch;
+pub(crate) use background::view::{HelperRow, HelperState};
 mod child_composition;
 mod child_controls;
 mod controls;
@@ -227,6 +228,10 @@ mod task_flow_background_fixture;
 #[cfg(all(test, unix))]
 #[path = "task_flow_background_tests.rs"]
 mod task_flow_background_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_user_tests.rs"]
+mod background_user_tests;
 
 #[cfg(all(test, unix))]
 #[path = "parent_turn_background_tests.rs"]

@@ -155,6 +155,15 @@ pub(crate) fn terminal_event(event: AgentEvent) -> Option<TerminalEvent> {
         AgentEvent::ClarificationNeeded { question, options } => {
             TerminalEvent::ClarificationNeeded { question, options }
         }
+        // Finished background helpers' results reached the model at a safe
+        // point. The line surface says so on its diagnostic channel, as the
+        // full-screen transcript does, so a pipe's answer stays clean.
+        AgentEvent::BackgroundDelivered { count } => TerminalEvent::Diagnostic {
+            message: format!(
+                "sent {count} background helper {} to the model",
+                if count == 1 { "result" } else { "results" }
+            ),
+        },
         // AgentEvent is #[non_exhaustive]; a future variant this renderer does not
         // yet understand must not silently terminate the stream (Complete) — surface
         // it as an unimplemented event instead.

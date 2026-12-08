@@ -61,6 +61,14 @@ pub(crate) fn checkpoints(&self) -> Option<crate::chat::RunCheckpoints> {
         .map(|run| crate::chat::RunCheckpoints::new(Arc::clone(run.job())))
 }
 
+/// The run's running work: what `/work`, `/bg` and `/stop` list, start and
+/// stop, through the one operation both surfaces share.
+pub(crate) fn work(&self) -> Option<crate::chat::RunWork> {
+    self.run
+        .as_ref()
+        .map(|run| crate::chat::RunWork::new(Arc::clone(run.job())))
+}
+
 /// One operator message, as a turn of the run the session is on now, and the
 /// boundary that follows it: the turn's own report is what the surface's front
 /// read from it, never a second read of the engine.

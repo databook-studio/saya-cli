@@ -193,6 +193,11 @@ impl ChatOps {
             // The run's own checkpoints: the session's to restore, never a turn
             // of the run, so both are session ops and neither runs mid-turn.
             SlashCommand::Undo => Op::Session(SessionOp::Undo),
+            // Running work: listed, started and stopped through the run's
+            // one `RunWork`, by whichever surface owns the run.
+            SlashCommand::Work => Op::Session(SessionOp::Work),
+            SlashCommand::Bg(task) => Op::Session(SessionOp::Bg(task.clone())),
+            SlashCommand::Stop(target) => Op::Session(SessionOp::Stop(target.clone())),
             SlashCommand::Rewind(request) => Op::Session(SessionOp::Rewind(request.clone())),
             // Continue a paused turn: a session op that states the one message,
             // sent by the adapter through the typed line's own path.

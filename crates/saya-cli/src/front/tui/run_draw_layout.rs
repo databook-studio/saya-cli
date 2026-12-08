@@ -102,6 +102,7 @@ pub(crate) fn status_facts(model: &Model, facts: &Facts) -> StatusFacts {
         sharing: facts.sharing,
         activity: activity(model, facts),
         meters: model.meters(),
+        background: model.running_helpers(),
         scheme: facts.scheme,
         charset: facts.charset,
     }

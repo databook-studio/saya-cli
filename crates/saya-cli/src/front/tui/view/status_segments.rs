@@ -49,6 +49,14 @@ pub(super) fn segments(facts: &StatusFacts) -> Vec<Segment> {
             .shortening(format!("{mark} sharing")),
         );
     }
+    // Helpers working in the background: one short count, only while some do.
+    if facts.background > 0 {
+        segments.push(Segment::new(
+            format!("bg {}", facts.background),
+            style(Token::Info, facts.scheme),
+            Some(Step::Background),
+        ));
+    }
     // The meter is one short segment — `41k tok · 42% ctx · ~$0.03` — and it is the first
     // thing the row gives up: the mode, the model and the database are what the
     // row exists for, and this is the newest, least urgent fact it can carry.

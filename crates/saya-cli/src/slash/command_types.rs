@@ -199,6 +199,16 @@ pub enum SlashCommand {
     /// against the listing, so an id the run never checkpointed is refused by
     /// name.
     Rewind(RewindRequest),
+    /// `/work` — the running work: jobs and background helpers. The
+    /// full-screen terminal opens its drawer on them; the line surface prints
+    /// the same rows.
+    Work,
+    /// `/bg <task>` — start a read-only explore helper in the background,
+    /// through the same admission and cap as the model's `helpers` call. The
+    /// task is carried as typed.
+    Bg(String),
+    /// `/stop <id|all>` — stop background helpers at the user's word.
+    Stop(StopTarget),
     Exit,
 }
 

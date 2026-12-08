@@ -34,6 +34,7 @@ mod focus_text;
 pub(crate) mod history_keys;
 pub(crate) mod jobs;
 mod jobs_desk;
+mod jobs_helpers;
 pub(crate) mod jobs_open;
 pub(crate) mod keys;
 pub(crate) mod launch_database;

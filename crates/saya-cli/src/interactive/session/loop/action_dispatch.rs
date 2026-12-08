@@ -5,6 +5,15 @@ fn finish_action(
     if let SessionAction::Coding(command) = action {
         return handle_coding(command, ctx);
     }
+    if let SessionAction::Work = action {
+        return handle_work(WorkAsk::List, ctx);
+    }
+    if let SessionAction::Bg(task) = action {
+        return handle_work(WorkAsk::Start(task), ctx);
+    }
+    if let SessionAction::Stop(target) = action {
+        return handle_work(WorkAsk::Stop(target), ctx);
+    }
     if let SessionAction::Setup = action {
         return handle_setup(ctx);
     }

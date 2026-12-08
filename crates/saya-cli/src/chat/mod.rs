@@ -35,6 +35,7 @@ pub(crate) mod ops_status;
 mod ops_status_facts;
 mod ops_status_notes;
 pub(crate) mod ops_usage;
+pub(crate) mod ops_work;
 pub(crate) mod pick;
 mod port;
 mod queue;
@@ -86,6 +87,8 @@ pub(crate) use ops_status::{Note, Section, StatusFacts, StatusNotes, StatusPanel
 pub(crate) use ops_usage::answer as usage_answer;
 #[allow(unused_imports)]
 pub(crate) use ops_usage::window_tokens;
+#[allow(unused_imports)]
+pub(crate) use ops_work::{RunWork, Work};
 #[allow(unused_imports)]
 pub(crate) use port::{PortError, Prepared, RunPort};
 #[allow(unused_imports)]

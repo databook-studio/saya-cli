@@ -31,6 +31,7 @@ pub(crate) fn status_facts(scheme: Scheme, charset: Charset) -> StatusFacts {
         sharing: true,
         activity: ActivityState::Working { seconds: 6 },
         meters: super::view::Meters::default(),
+        background: 0,
         scheme,
         charset,
     }

@@ -42,6 +42,8 @@ pub(crate) struct Forward {
     pub(super) desk: Mutex<JobDesk>,
     /// The panel a job of this run reports through, once one is running.
     pub(super) panel: Mutex<Option<CodingPanel>>,
+    /// The run's background helpers: its work, and the list last handed on.
+    pub(super) helpers: Mutex<super::jobs_helpers::Helpers>,
     /// This turn's stream, read the way the line front reads its own: the
     /// answer the operator saw and what the turn spent, taken once at the
     /// turn's settlement for the session's transcript and books.
@@ -67,6 +69,7 @@ impl Forward {
             pending: Mutex::new(HashMap::new()),
             desk: Mutex::new(JobDesk::default()),
             panel: Mutex::new(None),
+            helpers: Mutex::new(super::jobs_helpers::Helpers::default()),
             stream: Arc::new(TurnStream::default()),
             ended: Mutex::new(None),
             state: Mutex::new(None),
@@ -258,6 +261,10 @@ impl ChatFront for Forward {
     /// turn that follows, so it offers a background launch.
     fn delivers_background(&self) -> bool {
         true
+    }
+
+    fn attach_work(&self, work: Arc<dyn crate::chat::Work>) {
+        self.take_work(work);
     }
 
     fn emit(&self, event: ChatEvent) {

@@ -232,6 +232,11 @@ impl Forward {
     /// Cancels the job this id names through today's panel (`02` §8's `x`), and
     /// says what the panel said when it could not.
     pub(crate) fn cancel_job(&self, id: &str) {
+        // A background helper is stopped through the one `/stop` operation; a
+        // job's id names nothing there, and goes on to the panel.
+        if self.stop_helper(id) {
+            return;
+        }
         let refused = match self.panel().as_mut() {
             Some(panel) => panel.cancel(id).err(),
             None => Some(NO_SUCH_JOB),

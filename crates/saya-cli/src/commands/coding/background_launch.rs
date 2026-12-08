@@ -5,7 +5,7 @@
 //! once, and the task queues the helper's redacted summary when it ends.
 
 use super::background::elapsed_text;
-use super::delegate::CodingTask;
+use super::delegate::{CodingTask, MAX_HELPER_DESCRIPTION_BYTES};
 use super::task_flow::not_started_summary;
 use super::task_merge_record::ChildSummary;
 use super::{CodingError, NativeCodingJob};
@@ -14,6 +14,9 @@ use saya_types::{AgentId, CodingResultOutcome};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::oneshot;
+
+/// The helper type `/bg` starts: the read-only one.
+const BACKGROUND_TYPE: &str = "explore";
 
 impl NativeCodingJob {
     /// States that this session can deliver a background helper's result
@@ -78,8 +81,12 @@ impl NativeCodingJob {
             Err(_) => not_started_summary(&agent),
         };
         let done = summary.outcome == CodingResultOutcome::Completed;
+        let class = summary
+            .failure_class
+            .and_then(|class| serde_json::to_value(class).ok())
+            .and_then(|value| value.as_str().map(str::to_owned));
         let body = serde_json::to_string(&summary).unwrap_or_default();
-        let finished = self.background.finish(&agent, done, body);
+        let finished = self.background.finish(&agent, done, body, class);
         if let Some(finished) = &finished
             && finished.stopped
             && finished.by_user
@@ -107,9 +114,69 @@ impl NativeCodingJob {
 
     /// Stops one background helper at the user's word: it is cancelled, queues
     /// no result and says "stopped by user" once. False when none such runs.
-    #[allow(dead_code)] // the `/stop` command calls it in the next slice
     pub(crate) fn stop_background_helper(&self, id: &AgentId) -> bool {
         self.background.stop_one(id)
+    }
+
+    /// Stops every running background helper at the user's word, one notice
+    /// each. How many were running.
+    pub(crate) fn stop_background_helpers(&self) -> usize {
+        self.background.stop_all()
+    }
+
+    /// The rows the running-work panel and `/work` list: every background
+    /// helper still running and the finished ones kept for a while.
+    pub(crate) fn background_rows(&self) -> Vec<super::background::view::HelperRow> {
+        self.background.rows()
+    }
+
+    /// How many background helpers run now: what a stopped turn says still
+    /// works, and what the status row counts.
+    #[allow(dead_code)] // the Esc receipt reads it in the approvals slice
+    pub(crate) fn background_running(&self) -> usize {
+        self.background.running()
+    }
+
+    /// States that a call of `agent`'s own waits for the operator, or no
+    /// longer does, so its row in the panel says so.
+    #[allow(dead_code)] // the approvals slice calls it
+    pub(crate) fn note_background_waiting(&self, agent: &str, waiting: bool) {
+        self.background.note_waiting(agent, waiting);
+    }
+
+    /// Starts one read-only explore helper in the background at the user's
+    /// word (`/bg`): the same admission, the same cap and the same refusals as
+    /// the model's `helpers` call with `background: true`, because it is that
+    /// call. Returns the helper's id.
+    pub(crate) async fn start_background_helper(
+        self: &Arc<Self>,
+        task: &str,
+    ) -> Result<String, CodingError> {
+        let task = task.trim();
+        if task.is_empty() || !self.background.delivers() {
+            return Err(CodingError::InvalidRequest);
+        }
+        // The first line, cut to the bytes the helper tool allows a description.
+        let mut description = String::new();
+        for character in task.lines().next().unwrap_or_default().chars() {
+            if description.len() + character.len_utf8() > MAX_HELPER_DESCRIPTION_BYTES {
+                break;
+            }
+            description.push(character);
+        }
+        let started = self
+            .task_run(json!({
+                "description": description,
+                "prompt": task,
+                "subagent_type": BACKGROUND_TYPE,
+                "background": true,
+            }))
+            .await?;
+        started
+            .get("agent")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or(CodingError::InvalidRequest)
     }
 
     /// Ends the session's background helpers: cancels each, joins its waiter,

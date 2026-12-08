@@ -43,6 +43,11 @@ pub(crate) trait ChatFront: Send + Sync {
         false
     }
 
+    /// Hands the surface the run's running work once the run is composed, so
+    /// its panel can list helpers and stop them. A surface with no panel keeps
+    /// the default: nothing to hold.
+    fn attach_work(&self, _work: Arc<dyn super::Work>) {}
+
     /// Delivers one session event to the surface.
     fn emit(&self, event: ChatEvent);
 }

@@ -14,6 +14,15 @@ All notable changes to SAYA CLI are recorded here. This project follows
   Esc leaves them running, and quit, `/clear` and `/resume` stop them. Other
   surfaces (`saya -p`, `--non-interactive`, `--turn-file`, job runs) do not
   offer the argument and send the same requests as before.
+- **Running-work panel and `/work`, `/bg`, `/stop`.** `Ctrl+J` and `/job` now
+  open a "Running work" drawer that lists background helpers beside your jobs
+  (running, waiting for your approval, done, stopped, failed) with `↑`/`↓`,
+  `Enter` to read a finished helper's summary and `x` then `y` to stop one; the
+  status row shows `bg N` only while helpers work. `/work` opens the same drawer
+  (the line surface prints the rows), `/bg <task>` starts a read-only explore
+  helper through the same admission and cap as the model's call, and `/stop
+  <id|all>` stops them. The line surface now says when helper results are sent
+  to the model.
 - **Custom helper types from a file.** A Markdown file in `agents/<name>.md`
   (config home) or `.saya/agents/<name>.md` (workspace) declares a helper type
   with `description`, `role`, `allow_write` and `model` front matter and a body

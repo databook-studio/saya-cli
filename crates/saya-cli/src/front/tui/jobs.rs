@@ -17,7 +17,7 @@ use super::keys::Intent;
 use super::model::Model;
 use super::model_overlay::Overlay;
 use super::msg::Cmd;
-use super::view::jobs::{CARD_FIRST, Drawer, Job, State, WAITING_FOR_OPERATOR};
+use super::view::jobs::{CARD_FIRST, Drawer, Job, Kind, State, WAITING_FOR_OPERATOR};
 use crate::agent::tools::consent::Answer;
 use crate::chat::Question;
 use crate::interactive::tui::NO_PENDING;
@@ -27,6 +27,9 @@ use crate::interactive::tui::NO_PENDING;
 pub(crate) enum JobReport {
     /// The run's jobs as the plumbing now states them: the drawer's rows.
     Listed(Vec<Job>),
+    /// The run's background helpers as the registry now states them: their
+    /// rows, which replace the ones the drawer held.
+    Helpers(Vec<Job>),
     /// One call a job puts to the operator. It enters the same card slot as the
     /// session's and queues behind the card that is open (T9/A5).
     Ask {
@@ -65,8 +68,13 @@ impl Model {
     pub(crate) fn note_jobs(&mut self, report: JobReport) -> bool {
         match report {
             JobReport::Listed(rows) => {
-                self.jobs.rows = rows;
-                self.jobs.selected = self.jobs.selected();
+                let helpers = self.helper_rows();
+                self.settle_rows(rows.into_iter().chain(helpers).collect());
+                false
+            }
+            JobReport::Helpers(helpers) => {
+                let jobs = self.job_rows();
+                self.settle_rows(jobs.into_iter().chain(helpers).collect());
                 false
             }
             JobReport::Ask { job, question } => {
@@ -74,6 +82,47 @@ impl Model {
                 self.ask(question)
             }
         }
+    }
+
+    /// How many background helpers work now, running or waiting on the
+    /// operator: the status row's `bg N`.
+    pub(crate) fn running_helpers(&self) -> usize {
+        self.jobs
+            .rows
+            .iter()
+            .filter(|row| {
+                row.kind == Kind::Helper && matches!(row.state, State::Running | State::Paused)
+            })
+            .count()
+    }
+
+    fn helper_rows(&self) -> Vec<Job> {
+        let mut rows = self.jobs.rows.clone();
+        rows.retain(|row| row.kind == Kind::Helper);
+        rows
+    }
+
+    fn job_rows(&self) -> Vec<Job> {
+        let mut rows = self.jobs.rows.clone();
+        rows.retain(|row| row.kind == Kind::Job);
+        rows
+    }
+
+    /// Takes `rows` as the drawer's list, in the order the panel states: what
+    /// runs, then what waits on somebody, then what ended — each group in the
+    /// order it arrived. The selected row stays selected by its id.
+    fn settle_rows(&mut self, mut rows: Vec<Job>) {
+        let keep = self.jobs.selected_row().map(|row| row.id.clone());
+        rows.sort_by_key(|row| match row.state {
+            State::Running if row.call.is_none() => 0_u8,
+            State::Running | State::Paused => 1,
+            State::Finished | State::Stopped | State::Failed => 2,
+        });
+        self.jobs.rows = rows;
+        if let Some(at) = keep.and_then(|id| self.jobs.rows.iter().position(|row| row.id == id)) {
+            self.jobs.selected = at;
+        }
+        self.jobs.selected = self.jobs.selected();
     }
 
     /// Puts one call to the operator: on the card when none is open, and behind

@@ -159,6 +159,7 @@ impl Forward {
     /// card — and the words the job settled with, on the look after it ended.
     /// False once the loop is gone.
     pub(crate) fn pump(&self) -> bool {
+        self.look_at_helpers();
         let (job, said, settled) = {
             let mut panel = self.panel();
             match panel.as_mut() {

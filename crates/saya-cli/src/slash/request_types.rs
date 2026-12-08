@@ -252,3 +252,12 @@ impl UsageRequest {
         }
     }
 }
+
+/// What `/stop` names: one background helper by id, or every running one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StopTarget {
+    /// Every background helper that still runs.
+    All,
+    /// The background helper this id names, carried as stated.
+    Helper(String),
+}

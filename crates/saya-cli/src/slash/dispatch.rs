@@ -212,6 +212,12 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
                 .trim_start();
             SlashCommand::Rewind(parse_rewind(tail)?)
         }
+        "work" => {
+            parse_work(trimmed.strip_prefix("/work").unwrap_or(""))?;
+            SlashCommand::Work
+        }
+        "bg" => SlashCommand::Bg(parse_bg(trimmed.strip_prefix("/bg").unwrap_or(""))?),
+        "stop" => SlashCommand::Stop(parse_stop(trimmed.strip_prefix("/stop").unwrap_or(""))?),
         "doctor" => SlashCommand::Doctor,
         "status" => SlashCommand::Status,
         "usage" => {

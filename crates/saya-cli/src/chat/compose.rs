@@ -173,9 +173,12 @@ impl RunComposition {
         // A front that can deliver later takes the background helpers' notices
         // and, with that, the `background` argument of `helpers`.
         if delivers_background {
+            let panel = Arc::clone(&notices);
             job.deliver_background_through(Arc::new(move |message| {
                 notices.emit(super::ChatEvent::Notice { message });
             }));
+            // The same front lists and stops the helpers the run holds.
+            panel.attach_work(Arc::new(super::RunWork::new(Arc::clone(&job))));
         }
         // The session's "always allow" answer saves into the launch project's
         // store; a session whose directory cannot be read offers none.

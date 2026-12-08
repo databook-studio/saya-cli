@@ -162,6 +162,14 @@ pub(crate) enum SessionOp {
     /// the adapter that owns the session, under the read-only posture for that
     /// turn (`slash::review::request` states the prompt or the refusal).
     Review(String),
+    /// `/work`: the running jobs and background helpers. The full-screen
+    /// surface opens its drawer; the line surface prints the rows.
+    Work,
+    /// `/bg <task>`: a read-only explore helper in the background, through
+    /// the run's one `RunWork`.
+    Bg(String),
+    /// `/stop <id|all>`: background helpers stopped at the user's word.
+    Stop(crate::slash::StopTarget),
     /// `/exit`, `/quit`.
     Exit,
 }

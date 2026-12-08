@@ -66,19 +66,21 @@ fn sample_line(name: &str) -> String {
         "contracts" => " list",
         "remember" => " analytics.public.orders description one row per order",
         "forget" => " c-1",
+        "bg" => " map the auth module",
+        "stop" => " all",
         _ => "",
     };
     format!("/{name}{tail}")
 }
 
-/// Both directions, counted: the parser answers 67 command names, the
-/// catalogue lists the same 67, and every catalogued name parses.
+/// Both directions, counted: the parser answers 70 command names, the
+/// catalogue lists the same 70, and every catalogued name parses.
 #[test]
 fn catalogue_and_parser_name_the_same_commands() {
     let arms = parser_arm_names();
-    assert_eq!(arms.len(), 67, "the parser's match has 67 command arms");
+    assert_eq!(arms.len(), 70, "the parser's match has 70 command arms");
     let catalogued: Vec<&str> = catalog::names().collect();
-    assert_eq!(catalogued.len(), 67, "the catalogue has 67 names");
+    assert_eq!(catalogued.len(), 70, "the catalogue has 70 names");
 
     let missing: Vec<&String> = arms
         .iter()
@@ -260,11 +262,11 @@ fn the_help_listing_is_one_ranked_view_of_the_catalogue() {
         }
         ranks.push(rank);
     }
-    assert_eq!(ranks.len(), 44, "the listing shows 44 of today's 67 names");
+    assert_eq!(ranks.len(), 47, "the listing shows 47 of today's 70 names");
     assert_eq!(
         catalog::names().count(),
-        67,
-        "with the folded aliases, the parser answers 67 names"
+        70,
+        "with the folded aliases, the parser answers 70 names"
     );
     ranks.sort_unstable();
     let mut unique = ranks.clone();
