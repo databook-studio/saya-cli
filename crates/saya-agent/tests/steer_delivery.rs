@@ -96,6 +96,9 @@ struct Run {
     task: tokio::task::JoinHandle<Result<AgentOutput, AgentError>>,
 }
 fn start(mailbox: AgentMailbox) -> Run {
+    start_with_requests(mailbox, 3)
+}
+fn start_with_requests(mailbox: AgentMailbox, requests: u64) -> Run {
     let provider = Arc::new(Provider::default());
     let tools = Arc::new(Tools::default());
     let events = Arc::new(Events::default());
@@ -116,7 +119,7 @@ fn start(mailbox: AgentMailbox) -> Run {
                     ..AgentLimits::default()
                 },
                 AnsweringLimits {
-                    max_requests: Some(3),
+                    max_requests: Some(requests),
                     max_tool_calls: Some(2),
                     max_reported_tokens: None,
                 },
@@ -234,4 +237,26 @@ async fn several_steers_arrive_together_in_order() {
         .collect();
     assert_eq!(texts, ["first", "second"]);
     assert_eq!(delivered(&run.events), vec![2]);
+}
+
+#[tokio::test]
+async fn steer_is_not_reported_when_the_next_request_is_stopped_by_budget() {
+    let (steering, mailbox) = agent_mailbox();
+    let run = start_with_requests(mailbox, 1);
+    tokio::time::timeout(Duration::from_secs(2), run.tools.entered.notified())
+        .await
+        .unwrap();
+    steering.send("use the orders table").unwrap();
+    run.tools.release.notify_one();
+    let _ = tokio::time::timeout(Duration::from_secs(2), run.task)
+        .await
+        .unwrap()
+        .unwrap();
+    let requests = run.provider.requests.lock().unwrap();
+    assert_eq!(requests.len(), 1, "the budget stopped the second request");
+    assert_eq!(steered_count(&requests[0], "use the orders table"), 0);
+    assert!(
+        delivered(&run.events).is_empty(),
+        "no request carried the steer, so it must stay undelivered"
+    );
 }
