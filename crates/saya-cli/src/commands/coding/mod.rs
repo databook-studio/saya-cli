@@ -221,6 +221,10 @@ mod task_merge_summary_tests;
 mod task_flow_concurrency_tests;
 
 #[cfg(all(test, unix))]
+#[path = "task_flow_background_fixture.rs"]
+mod task_flow_background_fixture;
+
+#[cfg(all(test, unix))]
 #[path = "task_flow_background_tests.rs"]
 mod task_flow_background_tests;
 
