@@ -98,7 +98,7 @@ fn ctrl_j_opens_the_jobs_drawer() {
         .expect("the empty drawer says so");
     let screen = tui.screen();
     assert!(
-        !screen.contains("Background jobs"),
+        !screen.contains("Running work"),
         "an empty drawer is one line, not a panel: {screen}"
     );
     tui.send("\x1b").expect("press Esc");

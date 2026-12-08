@@ -10,7 +10,7 @@
 //! [`placement`] is the one decision, and the runtime sizes the area from it.
 
 use super::composer::{Row, Run};
-use super::jobs::{Drawer, Job, NO_JOBS, TITLE};
+use super::jobs::{Drawer, Job, Kind, NO_JOBS, TITLE};
 use super::palette_frame::{MIN_WIDTH, content, enter, frame, sep};
 use crate::front::tui::theme::{Charset, Glyph, Token, glyph};
 
@@ -98,7 +98,15 @@ fn cells(row: &Job, selected: bool, charset: Charset) -> Vec<Run> {
             token,
         },
         Run {
-            text: format!("  {}", row.facts()),
+            text: format!(
+                "{}{}",
+                if row.kind == Kind::Helper {
+                    " \u{b7} "
+                } else {
+                    "  "
+                },
+                row.facts()
+            ),
             token: Token::Dim,
         },
     ]
@@ -139,13 +147,17 @@ fn bottom(drawer: &Drawer, width: usize, charset: Charset) -> Row {
         }],
         None => {
             let mark = sep(charset);
+            let stop = match drawer.selected_row().map(|row| row.kind) {
+                Some(Kind::Helper) => "stop",
+                _ => "cancel",
+            };
             vec![
                 Run {
                     text: enter(charset).to_owned(),
                     token: Token::Dim,
                 },
                 Run {
-                    text: format!(" open {mark} a approve {mark} x cancel {mark} Esc close"),
+                    text: format!(" open {mark} a approve {mark} x {stop} {mark} Esc close"),
                     token: Token::Dim,
                 },
             ]

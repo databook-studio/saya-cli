@@ -146,6 +146,17 @@ impl NativeCodingJob {
     /// dropping the lease closes its descriptor and clears this process's own
     /// record of it — or hands it to a dependent job still running — so the
     /// folder is free for the next job over it.
+    /// Whether this job still holds its folder's lease; `None` for a job that
+    /// has none to hold.
+    #[cfg(all(test, unix))]
+    pub(super) fn folder_lease_held(&self) -> Option<bool> {
+        self.in_place_lease.as_ref().map(|cell| {
+            cell.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some()
+        })
+    }
+
     pub(super) fn release_folder_lease(&self) {
         let lease = self.in_place_lease.as_ref().and_then(|cell| {
             cell.lock()

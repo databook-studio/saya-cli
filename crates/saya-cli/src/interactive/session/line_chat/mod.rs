@@ -32,6 +32,7 @@ mod open;
 mod resume;
 mod run;
 mod session_host;
+mod work;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

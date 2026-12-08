@@ -143,7 +143,7 @@ fn the_jobs_drawer_says_the_same_words_with_colour_off() {
     assert_eq!(dark, plain, "02 §12: the same words, colour or not");
     let body = plain.join("\n");
     for word in [
-        "╭ Background jobs",
+        "╭ Running work",
         "● fix-flaky",
         "running 3m · 2 helpers",
         "⏸ docs-pass",

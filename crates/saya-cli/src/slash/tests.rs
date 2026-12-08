@@ -18,3 +18,4 @@ include!("tests/continue_cmd.rs");
 include!("tests/diff.rs");
 include!("tests/sessions_export.rs");
 include!("tests/skills.rs");
+include!("tests/work.rs");

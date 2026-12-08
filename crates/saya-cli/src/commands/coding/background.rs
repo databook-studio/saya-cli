@@ -14,7 +14,7 @@ use saya_harness::coding::child::ChildControl;
 use saya_types::AgentId;
 use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    time::{Duration, Instant},
+    time::Instant,
 };
 use tokio::task::JoinHandle;
 
@@ -35,10 +35,19 @@ pub(crate) enum State {
 pub(crate) struct Row {
     pub(crate) id: AgentId,
     pub(crate) kind: String,
-    // Named for the running-work panel, which reads it in the next slice.
-    #[allow(dead_code)]
     pub(crate) description: String,
     pub(crate) started: Instant,
+    /// When it ended, which the panel's retention counts from.
+    ended: Option<Instant>,
+    /// The place in the order helpers ended in: a queued result is the
+    /// newest few of these.
+    order: u64,
+    /// The failure class a failed helper ended with, as the summary stated it.
+    class: Option<String>,
+    /// Calls the helper has put to the operator that nobody answered yet.
+    waiting: usize,
+    /// The working files were rewound while it ran: its result says so.
+    rewound: bool,
     pub(crate) state: State,
     control: Option<ChildControl>,
     /// Stopped by the user, not by the session's end: the one stop that is
@@ -54,6 +63,8 @@ struct Inner {
     /// Running helpers plus launches that passed the cap and are not yet rows.
     live: usize,
     rows: Vec<Row>,
+    /// How many helpers have ended: the next one's `order`.
+    ended: u64,
 }
 
 pub(crate) struct BackgroundHelpers {
@@ -64,17 +75,23 @@ pub(crate) struct BackgroundHelpers {
     notifier: Mutex<Option<Notifier>>,
 }
 
-/// A launch's place under the cap. Dropped without `commit`, it gives the
-/// place back, so a launch refused later leaves nothing behind.
-pub(crate) struct Place<'a> {
-    owner: &'a BackgroundHelpers,
-    committed: bool,
-}
-
-impl Drop for Place<'_> {
-    fn drop(&mut self) {
-        if !self.committed {
-            self.owner.lock().live -= 1;
+impl Row {
+    fn new(id: AgentId, kind: String, description: String, control: Option<ChildControl>) -> Self {
+        Self {
+            id,
+            kind,
+            description,
+            started: Instant::now(),
+            ended: None,
+            order: 0,
+            class: None,
+            waiting: 0,
+            rewound: false,
+            state: State::Running,
+            control,
+            by_user: false,
+            result: None,
+            task: None,
         }
     }
 }
@@ -150,17 +167,9 @@ impl BackgroundHelpers {
         control: ChildControl,
     ) {
         place.committed = true;
-        self.lock().rows.push(Row {
-            id,
-            kind,
-            description,
-            started: Instant::now(),
-            state: State::Running,
-            control: Some(control),
-            by_user: false,
-            result: None,
-            task: None,
-        });
+        self.lock()
+            .rows
+            .push(Row::new(id, kind, description, Some(control)));
     }
 
     /// Hands the registry the waiter task of a registered helper, so ending the
@@ -178,13 +187,30 @@ impl BackgroundHelpers {
 
     /// A helper ended. Returns how long it ran, whether it was stopped (no
     /// result then) and queues its result otherwise.
-    pub(crate) fn finish(&self, id: &AgentId, done: bool, body: String) -> Option<Finished> {
+    pub(crate) fn finish(
+        &self,
+        id: &AgentId,
+        done: bool,
+        body: String,
+        class: Option<String>,
+    ) -> Option<Finished> {
         let mut inner = self.lock();
+        inner.ended += 1;
+        let order = inner.ended;
         let row = inner.rows.iter_mut().find(|row| &row.id == id)?;
+        row.ended = Some(Instant::now());
+        row.order = order;
+        row.class = class;
+        row.waiting = 0;
         let elapsed = row.started.elapsed();
         let kind = row.kind.clone();
         let stopped = row.state == State::Stopped;
         let by_user = row.by_user;
+        let body = if row.rewound {
+            view::rewound_body(&body)
+        } else {
+            body
+        };
         if !stopped {
             row.state = if done { State::Done } else { State::Failed };
             row.result = Some(body.clone());
@@ -255,25 +281,18 @@ impl BackgroundHelpers {
     }
 }
 
-/// What `finish` learned about the helper that ended.
-pub(crate) struct Finished {
-    pub(crate) kind: String,
-    pub(crate) elapsed: Duration,
-    pub(crate) stopped: bool,
-    pub(crate) by_user: bool,
-    pub(crate) done: bool,
-}
+pub(crate) use words::{Finished, Place, elapsed_text};
 
-/// `45s`, `1m12s`, `1h02m`: a short elapsed time for a notice.
-pub(crate) fn elapsed_text(elapsed: Duration) -> String {
-    let seconds = elapsed.as_secs();
-    match seconds {
-        0..60 => format!("{seconds}s"),
-        60..3600 => format!("{}m{:02}s", seconds / 60, seconds % 60),
-        _ => format!("{}h{:02}m", seconds / 3600, seconds % 3600 / 60),
-    }
-}
+#[path = "background_words.rs"]
+mod words;
+
+#[path = "background_view.rs"]
+pub(super) mod view;
 
 #[cfg(test)]
 #[path = "background_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "background_view_tests.rs"]
+mod view_tests;

@@ -130,7 +130,9 @@ pub(crate) use help::{
     Context, ROWS as HELP_ROWS, rows as help_rows, rows_scrolled as help_scrolled,
 };
 #[allow(unused_imports)]
-pub(crate) use jobs::{CARD_FIRST, DETAIL_UNIT, Drawer, Job, NO_JOBS, State as JobState, TITLE};
+pub(crate) use jobs::{
+    CARD_FIRST, DETAIL_UNIT, Drawer, Job, Kind as JobKind, NO_JOBS, State as JobState, TITLE,
+};
 #[allow(unused_imports)]
 pub(crate) use jobs_rows::{
     Placement as JobsPlacement, SHEET_ROWS, SIDE_FROM, SIDE_WIDTH, placement as jobs_placement,
@@ -264,6 +266,14 @@ mod jobs_empty_tests;
 #[cfg(test)]
 #[path = "jobs_fixture.rs"]
 pub(crate) mod jobs_fixture;
+
+#[cfg(test)]
+#[path = "status_background_tests.rs"]
+mod status_background_tests;
+
+#[cfg(test)]
+#[path = "jobs_helper_tests.rs"]
+mod jobs_helper_tests;
 
 #[cfg(test)]
 #[path = "jobs_rows_tests.rs"]

@@ -177,6 +177,9 @@ impl RunPort for JobPort {
         if self.closed.swap(true, Ordering::AcqRel) {
             return;
         }
+        // The session's quit ends its background helpers and waits for them
+        // before the run's close: nothing of the session outlives it.
+        self.job.stop_background().await;
         self.job.run_close().await;
     }
 }

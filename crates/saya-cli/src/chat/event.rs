@@ -70,6 +70,9 @@ pub(crate) struct Question {
     /// the operator answers for what the panel paints. Empty for a call that
     /// changes no file text. Presentation only: no answer reads it.
     pub(crate) change: Vec<String>,
+    /// The id of the background helper asking, when the asker is one: a
+    /// surface may hold such a card until the operator is not typing.
+    pub(crate) background: Option<String>,
 }
 
 /// How one turn ended.

@@ -13,6 +13,8 @@ use std::{
 
 /// How many results the queue holds. A ninth replaces the oldest with a notice.
 pub const MAX_BACKGROUND_RESULTS: usize = 8;
+/// What a header adds for a result queued before the files were rewound.
+const REWOUND: &str = " \u{b7} files were rewound since this ran";
 /// Drop notices kept at most: the queue stays bounded whatever arrives.
 const MAX_DROP_NOTICES: usize = 8;
 
@@ -63,6 +65,9 @@ struct State {
     unconfirmed: usize,
     /// The turn the surface says the loop is on, for the header line.
     turn: u64,
+    /// Entries before this index were queued before the working files were
+    /// last rewound: their header says so when they are read.
+    rewound: usize,
 }
 
 /// The shared queue: the surface holds one handle, the loop another.
@@ -98,6 +103,9 @@ impl BackgroundResults {
                 && let Some(first) = state.entries.iter().position(|entry| !entry.is_result())
             {
                 state.entries.remove(first);
+                if first < state.rewound {
+                    state.rewound -= 1;
+                }
                 if first < state.read {
                     state.read -= 1;
                     state.unconfirmed = state.unconfirmed.min(state.read);
@@ -105,6 +113,14 @@ impl BackgroundResults {
             }
         }
         state.entries.push_back(Entry::Result(result));
+    }
+
+    /// States that the working files were rewound: every entry queued so far
+    /// says so in its header when it is read, because what its helper saw is
+    /// no longer what is on disk. Entries pushed afterwards are untouched.
+    pub fn mark_rewound(&self) {
+        let mut state = self.lock();
+        state.rewound = state.entries.len();
     }
 
     /// Entries queued, delivered or not.
@@ -136,13 +152,14 @@ impl BackgroundResults {
         let mut state = self.lock();
         let turn = state.turn;
         let mut delivered = 0_u32;
-        for entry in state.entries.iter().skip(state.read) {
+        for (at, entry) in state.entries.iter().enumerate().skip(state.read) {
             let text = match entry {
                 Entry::Result(result) => format!(
-                    "[background helper {} \u{b7} {} \u{b7} {} \u{b7} read at turn {turn}]\n{}",
+                    "[background helper {} \u{b7} {} \u{b7} {} \u{b7} read at turn {turn}{}]\n{}",
                     result.agent,
                     result.kind,
                     result.outcome.label(),
+                    if at < state.rewound { REWOUND } else { "" },
                     result.body
                 ),
                 Entry::Dropped(agent) => {
@@ -164,6 +181,7 @@ impl BackgroundResults {
         let count = state.unconfirmed.min(state.entries.len());
         state.entries.drain(..count);
         state.read = state.read.saturating_sub(count);
+        state.rewound = state.rewound.saturating_sub(count);
         state.unconfirmed = 0;
         u32::try_from(count).unwrap_or(u32::MAX)
     }
@@ -174,6 +192,7 @@ impl BackgroundResults {
         let count = state.entries.len();
         state.entries.clear();
         state.read = 0;
+        state.rewound = 0;
         state.unconfirmed = 0;
         count
     }

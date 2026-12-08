@@ -54,7 +54,7 @@ async fn at_a_hundred_columns_the_drawer_takes_the_transcripts_side() {
     runtime.step().await.expect("one turn of the loop");
 
     let painted = last(&recorded);
-    assert!(painted.contains("╭ Background jobs"), "{painted}");
+    assert!(painted.contains("╭ Running work"), "{painted}");
     assert!(painted.contains("running 3m · 2 helpers"), "{painted}");
     assert!(
         port.calls().is_empty(),
@@ -65,10 +65,10 @@ async fn at_a_hundred_columns_the_drawer_takes_the_transcripts_side() {
     // beside the transcript rather than across it.
     let top = painted
         .lines()
-        .find(|row| row.contains("╭ Background jobs"))
+        .find(|row| row.contains("╭ Running work"))
         .expect("the drawer's top border is painted");
     assert!(
-        top.find("╭ Background jobs").unwrap_or_default() > 40,
+        top.find("╭ Running work").unwrap_or_default() > 40,
         "the drawer is on the right: {top:?}"
     );
 }
@@ -90,7 +90,7 @@ async fn at_eighty_columns_the_drawer_is_a_bottom_sheet() {
     let rows: Vec<&str> = painted.lines().collect();
     let top = rows
         .iter()
-        .position(|row| row.contains("╭ Background jobs"))
+        .position(|row| row.contains("╭ Running work"))
         .expect("the sheet is painted");
     assert!(
         rows[top].trim_start().starts_with('╭'),

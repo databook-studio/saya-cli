@@ -7,6 +7,7 @@
 
 mod ask;
 mod front;
+mod helpers_note;
 mod signals;
 mod turn;
 

@@ -87,6 +87,9 @@ pub(crate) struct LineFront {
     /// and the words it says.
     stream: Arc<TurnStream>,
     shared: Mutex<Shared>,
+    /// The run's work, once composed: read to say what still runs when a turn
+    /// is stopped.
+    work: Mutex<Option<Arc<dyn crate::chat::Work>>>,
 }
 
 impl LineFront {
@@ -103,6 +106,7 @@ impl LineFront {
                 turn: CancellationToken::new(),
                 ended: None,
             }),
+            work: Mutex::new(None),
         }
     }
 
@@ -189,6 +193,20 @@ impl LineFront {
             let rendered = render_event(&event, format);
             print!("{}", rendered.stdout);
             eprint!("{}", rendered.stderr);
+        }
+        // Ctrl-C ends the turn only: what runs in the background is said.
+        if matches!(outcome, ChatOutcome::Cancelled) {
+            let running = self
+                .work
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+                .map_or(0, |work| work.running());
+            if let Some(message) = super::helpers_note::still_running(running) {
+                let rendered = render_event(&TerminalEvent::Diagnostic { message }, format);
+                print!("{}", rendered.stdout);
+                eprint!("{}", rendered.stderr);
+            }
         }
     }
 
@@ -286,6 +304,10 @@ impl ChatFront for LineFront {
     /// happens and sends its result with the next message.
     fn delivers_background(&self) -> bool {
         self.can_prompt
+    }
+
+    fn attach_work(&self, work: Arc<dyn crate::chat::Work>) {
+        *self.work.lock().unwrap_or_else(PoisonError::into_inner) = Some(work);
     }
 
     fn emit(&self, event: ChatEvent) {

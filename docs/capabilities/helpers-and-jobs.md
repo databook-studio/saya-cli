@@ -187,8 +187,57 @@ nothing starts: the notice says the result will be sent with your next message.
 
 Esc ends the turn and leaves background helpers running. Quitting, `/clear`
 and `/resume` stop them, wait for them, and drop any undelivered result with
-one note; a stopped helper reports nothing and is not resumed. A panel for
-running work comes later.
+one note; a stopped helper reports nothing and is not resumed.
+
+#### The running-work panel and the slash commands
+
+`Ctrl+J` (and `/job`, and `/work`) opens the **Running work** drawer in the
+full-screen terminal. It lists your jobs and the background helpers together,
+running first, then those waiting on you, then the finished ones, which stay
+for five minutes or until twenty newer ones push them out. A helper row names
+its id, its type, its state and its task:
+
+```
+helper-2 · explore · running 1m12s · "map the auth module"
+```
+
+The states are *running*, *waiting for your approval*, *done · result queued*
+(or *result sent* once the model has it), *stopped* and *failed: <class>*; each
+is written out, the mark in front only repeats it. `↑`/`↓` choose a row. On a
+finished helper `Enter` prints its stored summary in the transcript; on a
+running one it says the result is not in yet. `x` then `y` stops the helper (`n`
+or Esc withdraws the question). While a background helper works the status row
+shows `bg N`, and shows nothing when none does.
+
+Three commands work on both surfaces, through the same operation:
+
+- `/work` — the drawer in the full-screen terminal; the line surface prints
+  the same rows.
+- `/bg <task>` — starts a read-only `explore` helper in the background. It is
+  the model's `helpers` call with `background: true`, so it has the same
+  validation and the same cap, and it is refused where a result could not come
+  back (`saya -p`, `--non-interactive`, `--turn-file`). The result joins your
+  next message; a helper started this way never wakes the model on its own.
+- `/stop <id|all>` — stops one background helper by the id `/work` lists, or all
+  of them. A stopped helper queues no result and says "stopped by user" once.
+
+A background helper's call for approval never opens a card while you are typing
+or while another card is open. The card is titled with the helper
+(`helper-2: run a shell command`); it waits, the terminal rings once, and the
+status row says "1 approval waiting (Ctrl+J)". The card appears the next time the
+composer is empty and no card is open, or at once when you press `a` on the
+helper's row in the drawer. The `read-only` and `never` modes deny such calls
+exactly as they do for any helper.
+
+`/undo` and `/rewind` stay available while read-only helpers run. A result that
+is read after a rewind says "files were rewound since this ran", because what
+the helper saw is no longer on disk. When Esc stops a turn the transcript adds
+"turn stopped — N background helpers still running (Ctrl+J)" (the line surface
+says `/work`); quitting stops the helpers and waits for them before the folder is
+released.
+
+On the line surface the notices print as they happen, including "sent N
+background helper results to the model" when results reach the model.
 
 ### Custom helper types from a file
 

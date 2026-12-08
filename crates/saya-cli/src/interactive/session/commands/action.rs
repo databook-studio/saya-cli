@@ -3,6 +3,14 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum SessionAction {
     Coding(crate::slash::JobRequest),
+    /// `/work` — the running work, listed through the run's one `RunWork`.
+    /// Intercepted by the line loop, which owns the run; the arm in the state
+    /// layer keeps the match exhaustive.
+    Work,
+    /// `/bg <task>` — a read-only explore helper in the background.
+    Bg(String),
+    /// `/stop <id|all>` — background helpers stopped at the user's word.
+    Stop(crate::slash::StopTarget),
     Message(String),
     /// `/mode <mode>` — a switch, carried to the loops. The switch needs the
     /// session's one policy, the journal, and the launch's bypass gate, so it

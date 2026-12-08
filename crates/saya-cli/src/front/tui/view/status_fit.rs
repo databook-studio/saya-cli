@@ -28,6 +28,8 @@ pub(crate) enum Step {
     /// The context and cost meter: the row's newest and least urgent fact, so
     /// the first one a narrow row gives up.
     Meters,
+    /// The background-helper count: the row's `bg N`, which outlives the meter.
+    Background,
     /// The extra database count — the database keeps its name, never leaves.
     Database,
     /// The right side's hint, before its state word.
@@ -40,10 +42,11 @@ pub(crate) enum Step {
 }
 
 /// The order the row gives way in.
-pub(crate) const ORDER: [Step; 7] = [
+pub(crate) const ORDER: [Step; 8] = [
     Step::Narrow,
     Step::Narrow,
     Step::Meters,
+    Step::Background,
     Step::Database,
     Step::Hint,
     Step::Sharing,
@@ -163,6 +166,7 @@ fn apply(step: Step, segments: &mut Vec<Segment>, right: &mut Right) {
             }
         }
         Step::Meters => segments.retain(|segment| segment.step != Some(Step::Meters)),
+        Step::Background => segments.retain(|segment| segment.step != Some(Step::Background)),
         Step::Hint => {
             if let Right::State { hint, .. } = right {
                 *hint = None;

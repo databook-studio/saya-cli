@@ -52,6 +52,14 @@ pub(crate) enum Asked {
     /// command reader claims the job spellings first; the variant answers for a
     /// caller that reached the table directly.
     Job(crate::slash::JobRequest),
+    /// `/work` as words: the one listing, for a caller that did not open the
+    /// drawer (the line typed straight at the table).
+    WorkList,
+    /// `/bg <task>` — a read-only explore helper in the background, started
+    /// through the run's one work operation.
+    Bg(String),
+    /// `/stop <id|all>` — background helpers stopped at the user's word.
+    Stop(crate::slash::StopTarget),
     /// `/continue` — send the paused turn's continuation message. The one
     /// session op that states a turn: the port sends it through the chat
     /// session's own path, and it refuses while a turn runs.
@@ -99,6 +107,9 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         // options — the same apply a closed guided setup runs.
         OpResult::Session(SessionOp::Reload) => Asked::Reload,
         OpResult::Session(SessionOp::Setup) => Asked::Setup,
+        OpResult::Session(SessionOp::Work) => Asked::WorkList,
+        OpResult::Session(SessionOp::Bg(task)) => Asked::Bg(task),
+        OpResult::Session(SessionOp::Stop(target)) => Asked::Stop(target),
         OpResult::Session(SessionOp::Job(request)) => Asked::Job(request),
         // `/continue` is the one session op that states a turn: the adapter
         // that owns the session sends the paused turn's message.

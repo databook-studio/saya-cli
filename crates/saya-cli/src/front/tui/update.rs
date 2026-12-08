@@ -111,6 +111,9 @@ pub(crate) fn update(model: &mut Model, msg: Msg) -> Vec<Cmd> {
         // on, and the row names the model and database it is on.
         Msg::Resumed(view) => resumed(model, view),
     }
+    // A background helper's held ask takes the card the moment the operator is
+    // free: nothing typed, no card open.
+    model.promote_deferred();
     cmds
 }
 
@@ -300,13 +303,36 @@ fn session(model: &mut Model, event: ChatEvent, cmds: &mut Vec<Cmd>) {
         // The session's ask and a job's ask enter the same slot by the same
         // rule: on the card when it is free, behind it otherwise — and a call
         // that takes the card rings the terminal, once.
-        if model.ask(question.clone()) {
+        // A background helper's ask waits for a free moment instead: it never
+        // opens a card over a half-typed line. It rings on arrival either way:
+        // the operator may be looking elsewhere.
+        if question.background.is_some() {
+            ring(model, cmds);
+            model.ask_background(question.clone());
+        } else if model.ask(question.clone()) {
             ring(model, cmds);
         }
     }
     apply(&mut model.transcript, &event);
     if let ChatEvent::Agent(agent) = &event {
         update_steer::delivered(model, agent);
+    }
+    // Esc stops the turn and only the turn: what still runs in the background
+    // is said, with the key that lists it.
+    if matches!(
+        &event,
+        ChatEvent::TurnEnded(crate::chat::ChatOutcome::Cancelled)
+    ) {
+        let running = model.running_helpers();
+        if running > 0 {
+            let noun = if running == 1 { "helper" } else { "helpers" };
+            let message =
+                format!("turn stopped \u{2014} {running} background {noun} still running (Ctrl+J)");
+            model
+                .transcript
+                .current()
+                .push(Entry::Notice(crate::front::Notice { message }));
+        }
     }
     if ended {
         model.end_turn();

@@ -109,6 +109,9 @@ impl NativeCodingJob {
     /// to the job object's drop — which a precompute still holding the job
     /// would postpone for the rest of the process.
     pub(crate) async fn end_prepared_run(&self) -> Result<(), CodingError> {
+        // Background helpers are joined before the folder is given back: a
+        // helper may be reading it, and nothing may outlive the lease.
+        self.stop_background().await;
         self.run_close().await;
         self.forget_readiness_precompute();
         self.release_folder_lease();
