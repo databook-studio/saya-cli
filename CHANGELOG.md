@@ -3,7 +3,11 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.5.6 — 2026-12-09
+
+Teach Saya your project's know-how with skills, connect MCP servers over HTTP
+with sign-in, let helpers work in the background while you keep going, and
+start every kind of detached work as a job.
 
 ### Changed
 
