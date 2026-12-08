@@ -40,7 +40,7 @@ pub struct StartCommand {
     #[arg(long = "in-place")]
     pub in_place: bool,
     /// Create a managed checkout instead of editing this folder in place.
-    #[arg(long, visible_alias = "worktree", conflicts_with = "in_place")]
+    #[arg(long, visible_aliases = ["checkout", "worktree"], conflicts_with = "in_place")]
     pub managed: bool,
     /// Accepted for compatibility; the TUI owns the palette.
     #[arg(long, value_enum, hide = true, global = true)]

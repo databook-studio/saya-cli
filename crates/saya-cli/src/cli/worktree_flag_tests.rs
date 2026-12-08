@@ -35,6 +35,14 @@ fn start_worktree_equals_managed() {
 }
 
 #[test]
+fn start_checkout_equals_managed() {
+    assert!(start_managed(&["saya", "start", "--checkout", "a task"]).unwrap());
+    let error = start_managed(&["saya", "start", "--checkout", "--in-place", "a task"])
+        .expect_err("the two launch modes conflict");
+    assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
+}
+
+#[test]
 fn start_worktree_conflicts_with_in_place_as_a_usage_error() {
     let error = start_managed(&["saya", "start", "--worktree", "--in-place", "a task"])
         .expect_err("the two launch modes conflict");
