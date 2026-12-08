@@ -3,6 +3,15 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- **Search skips version-control folders.** `glob` and `grep` no longer list or
+  read inside `.git`, `.hg`, `.svn` or `.jj`, wherever they sit in the project.
+- **A wrong `grep` type explains itself.** The refusal says `type` is a
+  language filter, lists the accepted values and points to `glob` for file names.
+
 ## 0.5.5 — 2026-12-08
 
 Point at files and tables with `@`, drop an image into a message, run a command
