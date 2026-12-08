@@ -7,6 +7,9 @@ pub(crate) struct TerminalSink {
     /// into — the scripted run's one terminal result reports it. `None` for
     /// sinks no tally asked for.
     tally: Option<TallyHandle>,
+    /// The line this sink writes the answer on, shared with the notices that
+    /// must not land inside it.
+    gate: std::sync::Arc<crate::front::LineGate>,
 }
 impl TerminalSink {
     pub(crate) fn new(format: RenderFormat) -> Self {
@@ -16,7 +19,14 @@ impl TerminalSink {
             group: Mutex::new(TextGroupState::new()),
             answering_usage: AnsweringReceipts::default(),
             tally: None,
+            gate: std::sync::Arc::default(),
         }
+    }
+
+    /// Writes through a line the front's notices also respect.
+    pub(crate) fn with_gate(mut self, gate: std::sync::Arc<crate::front::LineGate>) -> Self {
+        self.gate = gate;
+        self
     }
 
     /// Records this sink's tool events into a shared tally the caller reads
@@ -40,9 +50,6 @@ impl AgentEventSink for TerminalSink {
             &mut self.text_open.lock().expect("terminal state"),
             &mut self.group.lock().expect("terminal state"),
         );
-        print!("{}", rendered.stdout);
-        eprint!("{}", rendered.stderr);
-        let _ = io::stdout().flush();
-        let _ = io::stderr().flush();
+        self.gate.stream(&rendered);
     }
 }

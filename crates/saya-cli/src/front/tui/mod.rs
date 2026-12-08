@@ -165,6 +165,9 @@ mod a11y_samples;
 mod update_fixture;
 
 #[cfg(test)]
+#[path = "update_notice_midstream_tests.rs"]
+mod update_notice_midstream_tests;
+#[cfg(test)]
 #[path = "update_steer_blocks_tests.rs"]
 mod update_steer_blocks_tests;
 #[cfg(test)]
