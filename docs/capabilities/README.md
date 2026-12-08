@@ -12,6 +12,7 @@ A capability can contribute tools the model may call, the context those tools ne
 | MCP | tools from MCP servers, and Saya's own tools served over MCP | [mcp.md](mcp.md) |
 | Hooks | your own commands at points in an agent's life | [hooks.md](hooks.md) |
 | Helpers and jobs | tracked units of work and bounded helper agents | [helpers-and-jobs.md](helpers-and-jobs.md), [job lifecycle](jobs-lifecycle.md) |
+| Skills | folders of instructions the model loads only when needed | [skills.md](skills.md) |
 | Memory | facts Saya learns about your data and recalls later | [memory.md](memory.md) |
 
 Which tools a session offers is yours to narrow: see `[tools] allow` in [tools and permissions](../reference/config-tools.md). How a call is approved is covered in [approvals and modes](../using/approvals-and-modes.md).

@@ -77,6 +77,7 @@ impl Fixture {
                 tasks: None,
                 facts: None,
                 skipped_primary: None,
+                skills: Default::default(),
             },
             root,
         }

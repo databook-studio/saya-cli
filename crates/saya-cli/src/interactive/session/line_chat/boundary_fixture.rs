@@ -43,6 +43,7 @@ pub(super) fn next_run(name: &str) -> SessionRun {
         tasks: None,
         facts: None,
         skipped_primary: None,
+        skills: Default::default(),
     }
 }
 

@@ -99,6 +99,7 @@ fn session(folder: &Path, records: &Path, state_root: Option<PathBuf>) -> LineSe
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        skills: Default::default(),
     }
 }
 

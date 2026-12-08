@@ -175,6 +175,7 @@ fn stalling_session(label: &str) -> (PathBuf, LineSession, Silent) {
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        skills: Default::default(),
     };
     (root, parts, silent)
 }

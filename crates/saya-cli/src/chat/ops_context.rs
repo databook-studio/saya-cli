@@ -230,6 +230,8 @@ pub(crate) enum ReadOp {
     Help(Option<String>),
     /// `/tasks [clear]` — the session task list.
     Tasks(Option<String>),
+    /// `/skills` — the skills this session loaded.
+    Skills,
     /// `/notes …` — the session's own notes.
     Notes(NotesCommand),
     /// `/recovery …` — the session's per-edit recovery store.

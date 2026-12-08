@@ -168,6 +168,10 @@ pub enum SlashCommand {
     /// shows it through the shared renderer, `clear` empties it. The model
     /// owns the list's content; no per-task editing lives here.
     Tasks(Option<String>),
+    /// `/skills` — the skills this session loaded, and what the loader
+    /// skipped. Read-only: nothing to enable, and nothing it lists can grant
+    /// anything.
+    Skills,
     /// `/notes [set <text>|clear]` — the user's own notes on this session's
     /// continuation record: bare or `show` displays them, `set <text>`
     /// stores them (text verbatim: outer ends trimmed, interior spacing

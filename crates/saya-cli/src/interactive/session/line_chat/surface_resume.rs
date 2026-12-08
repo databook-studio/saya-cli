@@ -53,6 +53,8 @@ impl Line {
         let mut parts = self.parts.clone();
         parts.session = loaded.id.clone();
         parts.folder = loaded.workspace_root.as_deref().map(std::path::PathBuf::from);
+        // The user's skills stay; the workspace's are the record's own folder's.
+        parts.skills = Arc::new(parts.skills.rebased(parts.folder.as_deref()));
         parts.mode = loaded
             .approval_mode
             .parse()

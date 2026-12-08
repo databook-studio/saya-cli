@@ -187,6 +187,7 @@ impl ChatOps {
             SlashCommand::Thinking(shown) => Op::Session(SessionOp::Thinking(*shown)),
             SlashCommand::Help(name) => Op::Read(ReadOp::Help(name.clone())),
             SlashCommand::Tasks(tail) => Op::Read(ReadOp::Tasks(tail.clone())),
+            SlashCommand::Skills => Op::Read(ReadOp::Skills),
             SlashCommand::Notes(command) => Op::Read(ReadOp::Notes(command.clone())),
             SlashCommand::Recovery(command) => Op::Read(ReadOp::Recovery(command.clone())),
             // The run's own checkpoints: the session's to restore, never a turn

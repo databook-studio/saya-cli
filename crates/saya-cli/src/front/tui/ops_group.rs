@@ -20,7 +20,9 @@ pub(super) fn read(deps: &OpsDeps, command: SlashCommand, read: ReadOp) -> Asked
     match read {
         // The three bare context reads, and the two the session's own record
         // holds: the state layer answers each in its own words.
-        ReadOp::Privacy | ReadOp::Tasks(_) | ReadOp::Notes(_) => apply(deps, command),
+        ReadOp::Privacy | ReadOp::Tasks(_) | ReadOp::Notes(_) | ReadOp::Skills => {
+            apply(deps, command)
+        }
         // Bare `/provider` and `/model` open the picker: the list is the
         // shared operation's, which the line front prints as numbered text.
         ReadOp::Provider => Asked::Pick(crate::chat::pick::PickKind::Provider),

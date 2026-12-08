@@ -186,5 +186,7 @@ fn first_message_parts(
         // resumed session replays its kept tail exactly as the run before it
         // did.
         seed: state.replayed_pairs(),
+        // The skills the launch loaded, offered to this run's model.
+        skills: Arc::clone(&state.skills),
     })
 }

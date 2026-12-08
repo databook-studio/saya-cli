@@ -54,6 +54,7 @@ It runs on macOS, Linux, and Windows.
 | [MCP](docs/capabilities/mcp.md) | tools from your own MCP servers |
 | [Hooks](docs/capabilities/hooks.md) | your commands around tool calls and turn ends |
 | [Helpers and jobs](docs/capabilities/helpers-and-jobs.md) | delegated helpers and long or background jobs |
+| [Skills](docs/capabilities/skills.md) | your own instruction folders, loaded only when needed |
 | [Memory](docs/capabilities/memory.md) | facts you review, carried into later sessions |
 
 ## Install

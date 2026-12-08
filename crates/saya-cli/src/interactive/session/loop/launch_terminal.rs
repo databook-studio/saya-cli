@@ -65,6 +65,14 @@ fn run_terminal(
         );
         update.acknowledge();
     }
+    // The skills loader's one line, when it skipped a file, rides the first frame
+    // the same way: `/skills` says why.
+    if let Some(note) = state.skills.startup_note() {
+        crate::front::tui::direct::land(
+            &mut model,
+            crate::front::tui::direct::DirectOutcome::Notice(note),
+        );
+    }
     // `NO_COLOR` is read here, once, and handed to the pure resolver: any
     // non-empty value selects the no-colour column (02 §12 rule 4, no-color.org),
     // and nothing later in the process reads it again.

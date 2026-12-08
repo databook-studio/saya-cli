@@ -74,6 +74,7 @@ Session
   /thinking [on|off] — Toggle display of the model's chain-of-thought
   /notes [set <text>|clear] — Your notes on this session's saved summary: show, set, clear; separate from /preferences and /remember
   /tasks [clear] — Show the session's task list, or clear it with /tasks clear
+  /skills — List the skills this session loaded: your own and the workspace's, and any it skipped
   /help [command] — Show help for slash commands
   /exit  (alias /quit) — Exit the REPL
 

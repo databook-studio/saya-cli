@@ -143,6 +143,10 @@ mod turn_metrics_tests;
 mod compose_context_tests;
 
 #[cfg(all(test, unix))]
+#[path = "compose_skills_tests.rs"]
+mod compose_skills_tests;
+
+#[cfg(all(test, unix))]
 #[path = "compose_summary_tests.rs"]
 mod compose_summary_tests;
 

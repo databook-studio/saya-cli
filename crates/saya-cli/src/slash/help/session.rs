@@ -101,6 +101,13 @@ fn command_help_session(name: &str) -> Option<&'static str> {
         "tasks" => Some(
             "tasks [clear] — show the session's task list: what the model is tracking, one line per task with its state. Bare /tasks shows the list (No tasks are being tracked. when empty); /tasks clear empties it, so the next turn injects no task block. The model's list to write, yours to inspect or clear — no per-task editing lives here. Example: /tasks   or   /tasks clear",
         ),
+        "skills" => Some(
+            "skills — list the skills this session loaded: name, where it came from (user or \
+             project) and a shortened description, then any skill file the loader skipped and \
+             why. A skill is a folder with a SKILL.md in the skills folder of your config home \
+             or in .saya/skills/ of the workspace; the model loads one only when it asks for \
+             it, and a skill grants nothing. Read when the session starts. Example: /skills",
+        ),
         "notes" => Some(
             "notes [set <text>|clear] — your own notes attached to this session's saved summary \
              (its continuation record): /notes shows them, /notes set <text> stores them \
