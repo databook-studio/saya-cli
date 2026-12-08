@@ -22,6 +22,24 @@ use saya_types::{AgentId, CodingResultOutcome, JobId};
 use serde_json::{Value, json};
 use std::sync::{Arc, atomic::Ordering};
 
+/// What a job root takes from the helper type it runs as: the type's model and
+/// its framed instructions, exactly as a foreground helper of that type gets
+/// them.
+#[derive(Debug, Clone)]
+pub(crate) struct HelperTypeHook {
+    pub(crate) model: Option<String>,
+    pub(crate) instructions: Option<String>,
+}
+
+impl From<super::helper_shape::HelperShape> for HelperTypeHook {
+    fn from(shape: super::helper_shape::HelperShape) -> Self {
+        Self {
+            model: shape.model,
+            instructions: shape.instructions,
+        }
+    }
+}
+
 impl NativeCodingJob {
     /// Launches a writing helper: a job of its own in a managed checkout,
     /// registered as a background row, returning `started` at once. Refused
@@ -118,6 +136,11 @@ impl NativeCodingJob {
         if fallback.is_some() || application.is_in_place() {
             return Err(CodingError::BackgroundWriter);
         }
+        let shape = super::helper_shape::helper_shape(self.helper_agents(), &task.subagent_type)?;
+        *application
+            .helper_type
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(shape.into());
         let application = Launch::Attached(self.approval_policy()).compose(application);
         let application = match self.operator() {
             Some(operator) => {

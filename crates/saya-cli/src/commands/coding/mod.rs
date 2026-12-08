@@ -248,6 +248,10 @@ mod background_writer_fixture;
 mod background_writer_apply_tests;
 
 #[cfg(all(test, unix))]
+#[path = "background_writer_type_tests.rs"]
+mod background_writer_type_tests;
+
+#[cfg(all(test, unix))]
 #[path = "background_writer_tests.rs"]
 mod background_writer_tests;
 

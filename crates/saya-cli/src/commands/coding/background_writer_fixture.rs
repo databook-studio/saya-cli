@@ -3,7 +3,7 @@
 //! helper write one file, and the readers of what the helper left behind.
 #![cfg(unix)]
 
-use super::direct_root_fixture::{RootFixture, fixture_with_endpoint_and_agents};
+use super::direct_root_fixture::{RootFixture, fixture_with_endpoint_and_agent_files};
 use super::parent_turn_provider::Scripted;
 use super::{CodingApplication, CodingError};
 use crate::cli::CodingCommand;
@@ -44,11 +44,22 @@ impl Case {
 /// A delivering session job over a Git folder, its endpoint the scripted
 /// provider, so every model request is the writing helper's own.
 pub(super) async fn job(label: &str, provider: &Scripted, agents: &str) -> Case {
-    let inner = fixture_with_endpoint_and_agents(
+    job_with_files(label, provider, agents, &[]).await
+}
+
+/// The same, with the helper types the agent files declare.
+pub(super) async fn job_with_files(
+    label: &str,
+    provider: &Scripted,
+    agents: &str,
+    files: &[(saya_config::AgentFileSource, saya_config::AgentMarkdown)],
+) -> Case {
+    let inner = fixture_with_endpoint_and_agent_files(
         label,
         vec!["tracked.txt".into()],
         &provider.endpoint,
         agents,
+        files,
     )
     .await;
     let notes = Arc::new(Mutex::new(Vec::new()));
