@@ -6,11 +6,13 @@
 use super::runtime::RuntimeConfig;
 
 mod details;
+mod key_shadow;
 
 #[cfg(test)]
 use details::parse_host_port;
 pub(crate) use details::{profile_secrets, provider_endpoint};
 use details::{provider_lines, secret_lines};
+use key_shadow::key_shadow_lines;
 #[cfg(test)]
 use saya_config::AiProvider;
 
@@ -21,6 +23,10 @@ mod tests;
 #[cfg(test)]
 #[path = "doctor/ignored_override_tests.rs"]
 mod ignored_override_tests;
+
+#[cfg(test)]
+#[path = "doctor/key_shadow_tests.rs"]
+mod key_shadow_tests;
 
 #[cfg(test)]
 #[path = "doctor/host_commands_tests.rs"]
@@ -74,6 +80,10 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.ai.max_output_tokens,
         runtime.resolved.ai.reasoning_effort,
         runtime.resolved.ai.compaction,
+    ));
+    lines.extend(key_shadow_lines(
+        &runtime.resolved.ai,
+        &runtime.secret_values,
     ));
     if runtime.resolved.ai.preset.is_some() {
         lines.push(format!(
