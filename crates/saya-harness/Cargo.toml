@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Run engine for SAYA CLI: run directories, journals, workspace tools, and the single-writer lock."
+description = "Harness for SAYA CLI: workspace tools, shell runner, coding runtime, fetch policy, journals, and the single-writer lock."
 
 [lints]
 workspace = true
