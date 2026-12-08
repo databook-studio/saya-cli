@@ -45,6 +45,7 @@ impl GlobalOptions {
     pub(crate) fn tools_overrides(&self) -> saya_config::ToolsFile {
         saya_config::ToolsFile {
             allow: (!self.tools.is_empty()).then(|| self.tools.clone()),
+            ..Default::default()
         }
     }
 }

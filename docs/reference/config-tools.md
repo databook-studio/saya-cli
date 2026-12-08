@@ -74,6 +74,12 @@ launch by shape. See [MCP servers](../capabilities/mcp.md#loading-mcp-servers-mc
 `[tools]` is protected like `[job]`: an untrusted project config cannot set
 it, and a reverted attempt is reported as `tools`.
 
+`[tools] mcp_search_threshold` is the one other key in `[tools]`: how many MCP
+tools a job or session advertises in full before it offers a single `mcp_search`
+tool instead. The default is 10, `0` always searches, and the ceiling is 512. It
+is a trusted-layer setting like `allow`. See
+[MCP](../capabilities/mcp.md#tools-from-mcp-servers).
+
 ## Permissions
 
 `[permissions]` holds the session's consent gates:

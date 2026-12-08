@@ -47,6 +47,10 @@ impl ApprovalDecider for RootTools {
                         None => false,
                     };
                 }
+                // The search reads a list already in memory: nothing to ask.
+                if direct.is_mcp_search(&tool.name) {
+                    return true;
+                }
                 // An MCP tool is a call to a program saya cannot bound, so it
                 // is decided the way the root shell is: by its own lane.
                 if crate::mcp::client::McpTools::owns(&tool.name) {

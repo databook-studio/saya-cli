@@ -14,4 +14,8 @@ pub(crate) fn merge(
         base.allow = layer.allow.clone();
         recorder.record("tools.allow", source("allow"));
     }
+    if layer.mcp_search_threshold.is_some() {
+        base.mcp_search_threshold = layer.mcp_search_threshold;
+        recorder.record("tools.mcp_search_threshold", source("mcp_search_threshold"));
+    }
 }

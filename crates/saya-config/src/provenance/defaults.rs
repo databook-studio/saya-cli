@@ -160,9 +160,9 @@ pub(crate) fn apply_agents_defaults(provenance: &mut SettingProvenance) {
     }
 }
 
-/// `[tools]` has one key, and its default is "stated by nobody": an unstated
+/// `[tools]` has an allow list, whose default is "stated by nobody": an unstated
 /// list narrows nothing, which is what every surface did before it existed.
-const TOOLS: &[&str] = &["tools.allow"];
+const TOOLS: &[&str] = &["tools.allow", "tools.mcp_search_threshold"];
 
 pub(crate) fn apply_tools_defaults(provenance: &mut SettingProvenance) {
     for key in TOOLS {

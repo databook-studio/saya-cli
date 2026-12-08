@@ -91,6 +91,30 @@ operator does the same. A helper's servers are its own connection, started when
 the helper is composed and closed when it ends; a run's lane is built once for
 the run and a one-shot `ask`'s once for its turn.
 
+**Many tools: `mcp_search`.** Every advertised tool definition is sent again on
+every request, so a long tool list slows each turn. When the servers offer more
+tools than `[tools] mcp_search_threshold` allows, a job or session advertises
+one short `mcp_search` tool (last in the list) instead of the `mcp__` family:
+
+```toml
+[tools]
+mcp_search_threshold = 10   # default; 0 always searches, 512 is the ceiling
+```
+
+The model calls `mcp_search` with a few words. The search is local — it reads
+the tool lists already fetched at start, reaches no server, and needs no
+approval — and matches those words case-insensitively against each tool's name
+and description. It returns up to 5 tools (name and a one-line description,
+best match first, ties in listing order). Each match is then advertised in full
+from the *next* request on, so the model calls it as usual; at most 20 found
+tools are kept, and the oldest is dropped past that. A call to an `mcp__` tool
+that has not been found is refused with a line naming `mcp_search`. The count
+against the threshold is of the tools `[tools] allow` leaves, the search covers
+only those, and every call to a found tool is consented exactly as before.
+At or below the threshold nothing changes: every definition is advertised as
+it always was. Helper agents and `saya run` steps fix their tool list when
+they start, so they keep advertising the whole family.
+
 ## MCP: `saya mcp serve`
 
 `saya mcp serve` exposes saya's read-only capabilities to MCP hosts over

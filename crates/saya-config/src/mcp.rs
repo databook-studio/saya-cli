@@ -82,6 +82,15 @@ pub const MAX_MCP_STARTUP_TIMEOUT_MS: u64 = 30_000;
 pub const DEFAULT_MCP_CALL_TIMEOUT_MS: u64 = 60_000;
 pub const MAX_MCP_CALL_TIMEOUT_MS: u64 = 600_000;
 
+/// How many MCP tools a surface advertises in full before it offers
+/// `mcp_search` instead (`[tools] mcp_search_threshold`). A setup at or below
+/// it advertises every tool exactly as it always did.
+pub const DEFAULT_MCP_SEARCH_THRESHOLD: usize = 10;
+
+/// The ceiling for that setting: the most tools eight servers can offer, so a
+/// larger number could only mean "never search", which this already says.
+pub const MAX_MCP_SEARCH_THRESHOLD: usize = 512;
+
 /// Whether `name` may be a server name. Lowercase letters, digits, `_` and
 /// `-`, and never `__`: the double underscore is the namespace separator, so a
 /// name carrying one would make `mcp__a__b__c` ambiguous between the server
@@ -183,9 +192,20 @@ impl ResolvedMcpServer {
 
 /// The resolved `[mcp_servers]` table. Empty — the default — is what "no MCP
 /// server is configured" means everywhere downstream.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedMcpServers {
     pub servers: Vec<ResolvedMcpServer>,
+    /// How many tools are advertised in full before `mcp_search` replaces them.
+    pub search_threshold: usize,
+}
+
+impl Default for ResolvedMcpServers {
+    fn default() -> Self {
+        Self {
+            servers: Vec::new(),
+            search_threshold: DEFAULT_MCP_SEARCH_THRESHOLD,
+        }
+    }
 }
 
 impl ResolvedMcpServers {
@@ -196,7 +216,17 @@ impl ResolvedMcpServers {
     }
 }
 
-pub(crate) fn resolve(file: &McpServersFile) -> Result<ResolvedMcpServers, ConfigError> {
+pub(crate) fn resolve(
+    file: &McpServersFile,
+    search_threshold: Option<usize>,
+) -> Result<ResolvedMcpServers, ConfigError> {
+    let search_threshold = search_threshold.unwrap_or(DEFAULT_MCP_SEARCH_THRESHOLD);
+    if search_threshold > MAX_MCP_SEARCH_THRESHOLD {
+        return Err(invalid(format!(
+            "tools.mcp_search_threshold = {search_threshold} is outside \
+             0..={MAX_MCP_SEARCH_THRESHOLD}"
+        )));
+    }
     if file.servers.len() > MAX_MCP_SERVERS {
         return Err(invalid(format!(
             "the table names {} servers; the limit is {MAX_MCP_SERVERS}",
@@ -207,7 +237,10 @@ pub(crate) fn resolve(file: &McpServersFile) -> Result<ResolvedMcpServers, Confi
     for (name, entry) in &file.servers {
         servers.push(resolve_one(name, entry)?);
     }
-    Ok(ResolvedMcpServers { servers })
+    Ok(ResolvedMcpServers {
+        servers,
+        search_threshold,
+    })
 }
 
 /// One entry, with every bound applied and every refusal naming the fix.

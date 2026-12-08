@@ -26,6 +26,7 @@ fn with_cli_tools(words: &[&str]) -> ResolutionInput {
     input().with_cli(CliOverrides {
         tools: ToolsFile {
             allow: Some(words.iter().map(|word| (*word).to_string()).collect()),
+            ..Default::default()
         },
         ..Default::default()
     })
@@ -157,6 +158,7 @@ fn the_flag_overrides_the_config_layer() {
         with_user("[tools]\nallow = [\"read\", \"write\"]\n").with_cli(CliOverrides {
             tools: ToolsFile {
                 allow: Some(vec!["grep".into()]),
+                ..Default::default()
             },
             ..Default::default()
         }),
