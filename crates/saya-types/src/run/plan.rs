@@ -7,8 +7,7 @@
 //! the gate the engine binds a plan behind.
 //!
 //! A plan's step count carries no ceiling of its own: a plan reaches the
-//! parser only as a model response (`saya-harness/src/engine/plan/mod.rs:70`),
-//! already bounded by the model's own output cap and the stream cap
+//! parser only as a model response, already bounded by the model's own output cap and the stream cap
 //! (`saya-agent/src/protocol/streaming.rs:16`), so no constant second-guesses it.
 
 use crate::run::scope::is_bare_name;
