@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// The slash commands the 0.4.2 sections of docs/commands.md document, under
+/// The slash commands the 0.4.2 sections of docs/reference/slash-commands.md document, under
 /// the spelling today's `/help` listing shows: K5 folded `/rotate` into
 /// `/compact --new-session` and `/context` into `/status`, and the listing
 /// prints the canonical rows (the aliases stay in the popup, with their own

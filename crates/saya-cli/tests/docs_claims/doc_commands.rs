@@ -11,16 +11,96 @@ use saya_cli::Cli;
 /// The reference pages whose shell blocks are executable claims.
 const PAGES: &[(&str, &str)] = &[
     (
-        "docs/commands.md",
-        include_str!("../../../../docs/commands.md"),
+        "docs/reference/cli.md",
+        include_str!("../../../../docs/reference/cli.md"),
     ),
     (
-        "docs/configuration.md",
-        include_str!("../../../../docs/configuration.md"),
+        "docs/reference/cli-setup.md",
+        include_str!("../../../../docs/reference/cli-setup.md"),
     ),
     (
-        "docs/coding-capabilities.md",
-        include_str!("../../../../docs/coding-capabilities.md"),
+        "docs/reference/cli-headless.md",
+        include_str!("../../../../docs/reference/cli-headless.md"),
+    ),
+    (
+        "docs/reference/slash-commands.md",
+        include_str!("../../../../docs/reference/slash-commands.md"),
+    ),
+    (
+        "docs/reference/configuration.md",
+        include_str!("../../../../docs/reference/configuration.md"),
+    ),
+    (
+        "docs/reference/config-providers.md",
+        include_str!("../../../../docs/reference/config-providers.md"),
+    ),
+    (
+        "docs/reference/config-model-requests.md",
+        include_str!("../../../../docs/reference/config-model-requests.md"),
+    ),
+    (
+        "docs/reference/config-limits.md",
+        include_str!("../../../../docs/reference/config-limits.md"),
+    ),
+    (
+        "docs/reference/config-tools.md",
+        include_str!("../../../../docs/reference/config-tools.md"),
+    ),
+    (
+        "docs/reference/config-interface-and-state.md",
+        include_str!("../../../../docs/reference/config-interface-and-state.md"),
+    ),
+    (
+        "docs/using/coding.md",
+        include_str!("../../../../docs/using/coding.md"),
+    ),
+    (
+        "docs/using/sessions.md",
+        include_str!("../../../../docs/using/sessions.md"),
+    ),
+    (
+        "docs/using/investigations.md",
+        include_str!("../../../../docs/using/investigations.md"),
+    ),
+    (
+        "docs/using/approvals-and-modes.md",
+        include_str!("../../../../docs/using/approvals-and-modes.md"),
+    ),
+    (
+        "docs/capabilities/files-and-shell.md",
+        include_str!("../../../../docs/capabilities/files-and-shell.md"),
+    ),
+    (
+        "docs/capabilities/helpers-and-jobs.md",
+        include_str!("../../../../docs/capabilities/helpers-and-jobs.md"),
+    ),
+    (
+        "docs/capabilities/jobs-lifecycle.md",
+        include_str!("../../../../docs/capabilities/jobs-lifecycle.md"),
+    ),
+    (
+        "docs/capabilities/mcp.md",
+        include_str!("../../../../docs/capabilities/mcp.md"),
+    ),
+    (
+        "docs/capabilities/hooks.md",
+        include_str!("../../../../docs/capabilities/hooks.md"),
+    ),
+    (
+        "docs/capabilities/web.md",
+        include_str!("../../../../docs/capabilities/web.md"),
+    ),
+    (
+        "docs/capabilities/memory.md",
+        include_str!("../../../../docs/capabilities/memory.md"),
+    ),
+    (
+        "docs/capabilities/databases.md",
+        include_str!("../../../../docs/capabilities/databases.md"),
+    ),
+    (
+        "docs/capabilities/databases-connections.md",
+        include_str!("../../../../docs/capabilities/databases-connections.md"),
     ),
     (
         "docs/installation.md",
@@ -31,12 +111,12 @@ const PAGES: &[(&str, &str)] = &[
         include_str!("../../../../docs/providers.md"),
     ),
     (
-        "docs/connections.md",
-        include_str!("../../../../docs/connections.md"),
+        "docs/getting-started.md",
+        include_str!("../../../../docs/getting-started.md"),
     ),
     (
-        "docs/querying-databases.md",
-        include_str!("../../../../docs/querying-databases.md"),
+        "docs/using/analysis.md",
+        include_str!("../../../../docs/using/analysis.md"),
     ),
 ];
 

@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Database connectors and read-only SQL safety for SAYA CLI (PostgreSQL, MySQL, SQLite, Snowflake)."
+description = "Database connectors, schema discovery, and read-only SQL safety checks for SAYA CLI."
 
 [lints]
 workspace = true

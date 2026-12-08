@@ -1,0 +1,16 @@
+# clip-models.gif: provider and model pickers, then a question so the status
+# line shows tokens and cost.
+source [file join [file dirname [info script]] lib.exp]
+
+launch_saya {*}[db_args 0]
+pace 1000
+slash provider
+pace 1300
+send "\x1b"
+pace 400
+slash model
+pace 1300
+send "\x1b"
+pace 300
+say "What does weather/convert.py do, in one sentence?" y 60 1500 14
+pace 1500

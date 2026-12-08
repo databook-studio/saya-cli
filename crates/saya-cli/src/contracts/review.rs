@@ -157,7 +157,7 @@ pub(crate) async fn reject(
 
 /// Forgets `id`: withdrawn to `Dismissed` and its content erased in the same
 /// transaction, keeping the row as a tombstone. The deletion promise
-/// (`docs/memory.md` §Deletion) is that a forgotten fact's payload and
+/// (`docs/capabilities/memory.md` §Deletion) is that a forgotten fact's payload and
 /// referenced columns are cleared while the row itself remains — so "why did
 /// SAYA stop using that?" stays answerable and a re-remember of the same fact
 /// reports *previously forgotten* rather than silently resurrecting it.
