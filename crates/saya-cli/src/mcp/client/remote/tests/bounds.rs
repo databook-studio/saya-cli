@@ -64,6 +64,30 @@ fn a_json_frame_over_the_frame_bound_is_refused() {
     );
 }
 
+/// No `Content-Length` to check up front: the bound has to hold as the body
+/// arrives.
+#[test]
+fn a_json_frame_of_unstated_length_is_cut_off_as_it_arrives() {
+    let server = misbehaving(|| {
+        let chunk = vec![b' '; 256 * 1024];
+        Reply {
+            status: 200,
+            headers: vec![("Content-Type".into(), "application/json".into())],
+            body: Body::Pieces(vec![
+                (Duration::ZERO, chunk.clone());
+                MAX_FRAME_BYTES / chunk.len() + 2
+            ]),
+        }
+    });
+    let client =
+        connect(&servers(&config(&server.url("/mcp"), "")), &resolver(&[])).expect("client");
+    assert!(
+        reports(&client).contains("longer than"),
+        "{}",
+        reports(&client)
+    );
+}
+
 #[test]
 fn a_stream_event_over_the_frame_bound_is_refused() {
     let server = misbehaving(|| {

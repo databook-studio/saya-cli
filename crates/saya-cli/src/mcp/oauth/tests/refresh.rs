@@ -202,3 +202,37 @@ fn a_sign_in_for_another_url_is_not_used_and_nothing_is_sent() {
         "the token is never offered to an origin it was not issued for"
     );
 }
+
+/// A rotating refresh token is single-use. Two callers whose requests were both
+/// rejected must spend it once between them, and the loser takes the winner's
+/// token.
+#[tokio::test]
+async fn concurrent_renewals_spend_the_refresh_token_once() {
+    use crate::mcp::oauth::{TokenProvider, client};
+    let auth = FakeAuth::new();
+    let server = start(&auth);
+    let keys = Arc::new(MemoryKeyStore::new());
+    seed(
+        &keys,
+        &server.url("/mcp"),
+        "at-1",
+        Some("rt-1"),
+        now() + 3600,
+    );
+    let provider = TokenProvider::open("fake", &server.url("/mcp"), keys).expect("provider");
+    let http = client(true).expect("client");
+    let (first, second) =
+        tokio::join!(provider.renew(&http, "at-1"), provider.renew(&http, "at-1"));
+    assert_eq!(first.expect("first"), "at-2");
+    assert_eq!(second.expect("second"), "at-2");
+    assert_eq!(
+        auth.token_calls().len(),
+        1,
+        "the refresh token was spent once"
+    );
+    // A caller that was rejected on a token the provider has already replaced
+    // is handed the current one without a request.
+    let stale = provider.renew(&http, "at-1").await.expect("stale");
+    assert_eq!(stale, "at-2");
+    assert_eq!(auth.token_calls().len(), 1);
+}
