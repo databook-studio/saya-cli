@@ -22,6 +22,10 @@ All notable changes to SAYA CLI are recorded here. This project follows
   variable your provider names (for example `OPENROUTER_API_KEY`). It says
   `SAYA_API_KEY` is in use instead and that `unset SAYA_API_KEY` stops it. Only
   variable names are shown, never values. Which key wins has not changed.
+- **Search skips version-control folders.** `glob` and `grep` no longer list or
+  read inside `.git`, `.hg`, `.svn` or `.jj`, wherever they sit in the project.
+- **A wrong `grep` type explains itself.** The refusal says `type` is a
+  language filter, lists the accepted values and points to `glob` for file names.
 
 ## 0.5.5 — 2026-12-08
 

@@ -198,7 +198,7 @@ fn validate_grep_options(
         if grep_types::lookup(name).is_none() {
             return Err(ToolError::GrepTypeUnsupported {
                 requested: name.chars().take(32).collect(),
-                supported: grep_types::NAMES,
+                supported: grep_types::SUPPORTED,
             });
         }
     }

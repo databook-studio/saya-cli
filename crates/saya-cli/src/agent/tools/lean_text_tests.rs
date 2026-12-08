@@ -169,7 +169,7 @@ fn the_shared_workspace_tools_advertise_the_lean_parameter_schemas() {
                 },
                 "type": {
                     "type": "string",
-                    "description": "Only files of this language (e.g. `rust`, `ts`, `py`)."
+                    "description": "Language, e.g. `rust`, `ts`, `py`. Not a file or path."
                 },
                 "multiline": {
                     "type": "boolean",

@@ -69,6 +69,7 @@ mod private;
 pub mod search;
 mod search_controlled;
 mod search_directory;
+mod vcs;
 pub mod walk;
 #[cfg(windows)]
 pub mod windows_identity;
@@ -80,6 +81,7 @@ pub use contain::{MAX_IO_BYTES, MAX_LIST_ENTRIES};
 pub use guarded_remove::{ControlledRemoveError, PreparedRemoval, RemovalRefusal};
 pub use private::private_path;
 pub use search::{GlobMatch, GlobOutcome, GrepMatch, GrepOutcome};
+pub use vcs::vcs_metadata_path;
 
 pub use search_controlled::{
     GrepOptions, MAX_CONTEXT, MIN_RESULT_BYTES, PRESENCE_MAX_ENTRIES, PRESENCE_MAX_IGNORE_BYTES,
