@@ -1,0 +1,207 @@
+//! Resolving the `[mcp_servers]` table: every bound applied, every refusal
+//! naming the fix.
+
+use std::time::Duration;
+
+use super::remote::{self, McpAuthFile, RemoteMcpServer};
+use super::{
+    DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_SEARCH_THRESHOLD, DEFAULT_MCP_STARTUP_TIMEOUT_MS,
+    MAX_MCP_ARG_BYTES, MAX_MCP_ARGS, MAX_MCP_CALL_TIMEOUT_MS, MAX_MCP_COMMAND_BYTES,
+    MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_SEARCH_THRESHOLD, MAX_MCP_SERVER_NAME_CHARS,
+    MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, McpServerFile, McpServersFile, McpTransport,
+    ResolvedMcpServer, ResolvedMcpServers, StdioMcpServer, is_valid_server_name,
+};
+use crate::ConfigError;
+
+pub(crate) fn resolve(
+    file: &McpServersFile,
+    search_threshold: Option<usize>,
+) -> Result<ResolvedMcpServers, ConfigError> {
+    let search_threshold = search_threshold.unwrap_or(DEFAULT_MCP_SEARCH_THRESHOLD);
+    if search_threshold > MAX_MCP_SEARCH_THRESHOLD {
+        return Err(invalid(format!(
+            "tools.mcp_search_threshold = {search_threshold} is outside \
+             0..={MAX_MCP_SEARCH_THRESHOLD}"
+        )));
+    }
+    if file.servers.len() > MAX_MCP_SERVERS {
+        return Err(invalid(format!(
+            "the table names {} servers; the limit is {MAX_MCP_SERVERS}",
+            file.servers.len()
+        )));
+    }
+    let mut servers = Vec::with_capacity(file.servers.len());
+    for (name, entry) in &file.servers {
+        servers.push(resolve_one(name, entry)?);
+    }
+    Ok(ResolvedMcpServers {
+        servers,
+        search_threshold,
+    })
+}
+
+/// One entry, with every bound applied and every refusal naming the fix.
+fn resolve_one(name: &str, entry: &McpServerFile) -> Result<ResolvedMcpServer, ConfigError> {
+    if !is_valid_server_name(name) {
+        return Err(invalid(format!(
+            "{name:?} is not a server name: use up to {MAX_MCP_SERVER_NAME_CHARS} lowercase \
+             letters, digits, `_` or `-`, and no `__` (the double underscore separates the \
+             server from the tool in every tool name)"
+        )));
+    }
+    let transport = match (&entry.url, entry.command.as_deref()) {
+        (Some(_), Some(_)) => {
+            return Err(invalid(format!(
+                "mcp_servers.{name} states both `url` and `command`: a remote server has a \
+                 `url`, a program has a `command`; keep one"
+            )));
+        }
+        (Some(url), None) => McpTransport::Remote(resolve_remote(name, url, entry)?),
+        (None, command) => McpTransport::Stdio(resolve_stdio(name, command, entry)?),
+    };
+    Ok(ResolvedMcpServer {
+        name: name.to_owned(),
+        transport,
+        startup_timeout: Duration::from_millis(checked_timeout(
+            name,
+            "startup_timeout_ms",
+            entry.startup_timeout_ms,
+            DEFAULT_MCP_STARTUP_TIMEOUT_MS,
+            MAX_MCP_STARTUP_TIMEOUT_MS,
+        )?),
+        call_timeout: Duration::from_millis(checked_timeout(
+            name,
+            "call_timeout_ms",
+            entry.call_timeout_ms,
+            DEFAULT_MCP_CALL_TIMEOUT_MS,
+            MAX_MCP_CALL_TIMEOUT_MS,
+        )?),
+    })
+}
+
+/// A remote entry: a usable URL, plain header references, and nothing that
+/// belongs to a program.
+fn resolve_remote(
+    name: &str,
+    url: &str,
+    entry: &McpServerFile,
+) -> Result<RemoteMcpServer, ConfigError> {
+    if !entry.args.is_empty() || !entry.env.is_empty() {
+        let field = if entry.args.is_empty() { "env" } else { "args" };
+        return Err(invalid(format!(
+            "mcp_servers.{name}.{field} belongs to a program, and this entry has a `url`: \
+             use `headers` for a remote server"
+        )));
+    }
+    let parsed = remote::parse_endpoint(url)
+        .map_err(|why| invalid(format!("mcp_servers.{name}.url {why}")))?;
+    let oauth = matches!(entry.auth, Some(McpAuthFile::Oauth));
+    if entry.headers.len() > remote::MAX_MCP_HEADERS {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.headers holds {} headers; the limit is {}",
+            entry.headers.len(),
+            remote::MAX_MCP_HEADERS
+        )));
+    }
+    for header in entry.headers.keys() {
+        remote::check_header_name(header, oauth)
+            .map_err(|why| invalid(format!("mcp_servers.{name}.headers: {why}")))?;
+    }
+    Ok(RemoteMcpServer {
+        url: parsed.to_string(),
+        headers: entry.headers.clone(),
+        oauth,
+    })
+}
+
+/// A stdio entry: a program with bounded words and environment.
+fn resolve_stdio(
+    name: &str,
+    command: Option<&str>,
+    entry: &McpServerFile,
+) -> Result<StdioMcpServer, ConfigError> {
+    if !entry.headers.is_empty() || entry.auth.is_some() {
+        let field = if entry.headers.is_empty() {
+            "auth"
+        } else {
+            "headers"
+        };
+        return Err(invalid(format!(
+            "mcp_servers.{name}.{field} is for a remote server, and this entry runs a \
+             `command`: state a `url` instead"
+        )));
+    }
+    let command = command.unwrap_or_default();
+    if command.is_empty() {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.command is required: it names the program to run (or state a \
+             `url` for a remote server)"
+        )));
+    }
+    if command.len() > MAX_MCP_COMMAND_BYTES {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.command is longer than {MAX_MCP_COMMAND_BYTES} bytes"
+        )));
+    }
+    if entry.args.len() > MAX_MCP_ARGS {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.args holds {} words; the limit is {MAX_MCP_ARGS}",
+            entry.args.len()
+        )));
+    }
+    if let Some(long) = entry.args.iter().find(|arg| arg.len() > MAX_MCP_ARG_BYTES) {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.args holds a word of {} bytes; the limit is {MAX_MCP_ARG_BYTES}",
+            long.len()
+        )));
+    }
+    if entry.env.len() > MAX_MCP_ENV_VARS {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.env holds {} variables; the limit is {MAX_MCP_ENV_VARS}",
+            entry.env.len()
+        )));
+    }
+    for key in entry.env.keys() {
+        if key.is_empty()
+            || key.chars().count() > MAX_MCP_ENV_NAME_CHARS
+            || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            || key.starts_with(|c: char| c.is_ascii_digit())
+        {
+            return Err(invalid(format!(
+                "mcp_servers.{name}.env names {key:?}, which is not an environment variable \
+                 name: use up to {MAX_MCP_ENV_NAME_CHARS} letters, digits and `_`, not \
+                 starting with a digit"
+            )));
+        }
+    }
+    Ok(StdioMcpServer {
+        command: command.to_owned(),
+        args: entry.args.clone(),
+        env: entry.env.clone(),
+    })
+}
+
+/// One timeout setting: absent means the default, and a stated value over the
+/// ceiling is refused rather than clamped — a clamp would run under a bound
+/// the user did not write and did not see.
+fn checked_timeout(
+    name: &str,
+    field: &str,
+    stated: Option<u64>,
+    default: u64,
+    max: u64,
+) -> Result<u64, ConfigError> {
+    let Some(value) = stated else {
+        return Ok(default);
+    };
+    if value == 0 || value > max {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.{field} = {value} is outside 1..={max}"
+        )));
+    }
+    Ok(value)
+}
+
+fn invalid(reason: String) -> ConfigError {
+    ConfigError::InvalidMcpServers { reason }
+}

@@ -22,6 +22,14 @@ impl ResolvedSecret {
 
 pub trait SecretResolver: Send + Sync {
     fn resolve(&self, reference: &SecretRef) -> Result<ResolvedSecret, ConfigError>;
+
+    /// The store `{ keyring = ... }` references resolve through, for callers
+    /// that must also *write* one (an MCP sign-in keeps its tokens there). A
+    /// resolver with an injected store returns that store, so a test never
+    /// reaches the real OS one.
+    fn key_store(&self) -> Arc<dyn KeyStore> {
+        os_key_store()
+    }
 }
 
 /// Runtime-independent resolver seam used by tests and later CLI environment wiring.
@@ -48,6 +56,10 @@ impl MapSecretResolver {
 }
 
 impl SecretResolver for MapSecretResolver {
+    fn key_store(&self) -> Arc<dyn KeyStore> {
+        Arc::clone(&self.keys)
+    }
+
     fn resolve(&self, reference: &SecretRef) -> Result<ResolvedSecret, ConfigError> {
         match reference {
             SecretRef::Env { env } => self
