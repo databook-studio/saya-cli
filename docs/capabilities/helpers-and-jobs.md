@@ -160,6 +160,30 @@ retarget a built-in, nor raise either bound. The shape is never a
 grant: every child's authority is still narrowed from the job's own scope, so a
 configured `implementer` writes only where the job already could.
 
+### Custom helper types from a file
+
+A team can share reviewers and explorers as Markdown files instead of config:
+`agents/<name>.md` in the config home (yours) or `.saya/agents/<name>.md` in the
+workspace (the repository's).
+
+```markdown
+---
+description: Reviews a diff for races
+role: analyst
+---
+Read the changed files and report data races and lock-order problems only.
+```
+
+The file name is the type name (the same rules as `[agents]`), `description` is
+a short label the model sees beside the type, and the body is extra instructions
+that type's helpers receive. A file is a shape, never a grant: it may add a
+read-only type or narrow one that exists, and a project file can never widen a
+type, choose a model, or redefine a type your config or your own files declare.
+If `[agents]` declares the same name, the config wins and Saya says so once. A
+malformed, oversized or symlinked file is skipped with a note and never stops the
+run, and with no `agents/` directory the request is unchanged. See
+[Helper agents](../reference/config-tools.md#helper-agents) for every key.
+
 Each assignment is capped at 32 KiB, so a coordinator references requirement
 files by path instead of restating or paraphrasing them. A longer assignment is
 refused before any child, checkout, history or budget record exists, with a

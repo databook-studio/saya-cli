@@ -7,6 +7,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Custom helper types from a file.** A Markdown file in `agents/<name>.md`
+  (config home) or `.saya/agents/<name>.md` (workspace) declares a helper type
+  with `description`, `role`, `allow_write` and `model` front matter and a body
+  of extra instructions for that type's helpers. Files follow the `[agents]`
+  rules: a project file can only add a read-only type or narrow one, and the
+  config wins a name clash. Bad files are skipped with a note.
 - **`--worktree` starts a job in its own checkout.** It is a shorter spelling of
   `--managed` (and `--checkout`) on `saya start`, `saya job start`, `saya
   follow-up` and the session's `/start`. It cannot be combined with
