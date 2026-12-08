@@ -166,22 +166,14 @@ fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<(CodingTask, bool),
         .ok_or(CodingError::InvalidRequest)?
         .to_owned();
     // Background means "return now, deliver later": refused where nothing can
-    // deliver later, and for a type that writes the shared checkout.
+    // deliver later. A type that writes is admitted by the launch, which runs it
+    // in a checkout of its own.
     let background = match object.get("background") {
         None => false,
         Some(value) => value.as_bool().ok_or(CodingError::InvalidRequest)?,
     };
-    if background {
-        if !job.background.delivers() {
-            return Err(CodingError::InvalidRequest);
-        }
-        if job
-            .helper_agents()
-            .get(&subagent_type)
-            .is_some_and(|agent| agent.allow_write)
-        {
-            return Err(CodingError::BackgroundWriter);
-        }
+    if background && !job.background.delivers() {
+        return Err(CodingError::InvalidRequest);
     }
     let agent_id = match object.get("agent_id").and_then(Value::as_str) {
         Some(id) => AgentId::parse(id).map_err(|_| CodingError::InvalidRequest)?,

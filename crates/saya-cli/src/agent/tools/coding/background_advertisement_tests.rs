@@ -48,7 +48,7 @@ async fn a_delivering_surface_offers_background_only_when_helpers_are_advertised
     assert!(
         helpers
             .description
-            .ends_with("Set background=true for slow read-only work you do not need yet.")
+            .ends_with("Set background=true for slow work you do not need yet.")
     );
     assert!(
         helpers_of(&case, "inspect the repository").await.is_none(),

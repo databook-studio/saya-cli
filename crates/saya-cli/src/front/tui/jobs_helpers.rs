@@ -39,7 +39,7 @@ pub(super) fn job_of(row: &HelperRow) -> Job {
         HelperState::Running => State::Running,
         // Waiting on the operator is the drawer's paused row: ⏸.
         HelperState::Waiting => State::Paused,
-        HelperState::Done { .. } => State::Finished,
+        HelperState::Done { .. } | HelperState::Written { .. } => State::Finished,
         HelperState::Stopped => State::Stopped,
         HelperState::Failed { .. } => State::Failed,
     };

@@ -5,8 +5,9 @@
 //! their control handles, and the waiter task that turns a finished helper into
 //! one queued result. Delivery to the model is the loop's job
 //! (`saya_agent::BackgroundResults`); the registry only fills that queue.
-//! Background helpers are read-only, bounded by `[agents] max_background`, and
-//! stopped with the session, never by Esc.
+//! Background helpers are bounded by `[agents] max_background` and stopped with
+//! the session, never by Esc. A reading helper runs in the session; a writing
+//! one runs as a job in a managed checkout of its own (`background_writer`).
 
 use super::CodingError;
 use saya_agent::{BackgroundOutcome, BackgroundResult, BackgroundResults};
@@ -65,6 +66,8 @@ struct Inner {
     rows: Vec<Row>,
     /// How many helpers have ended: the next one's `order`.
     ended: u64,
+    /// The writing helpers among `rows`: each one's own checkout and job.
+    writers: Vec<writer_state::Writer>,
 }
 
 pub(crate) struct BackgroundHelpers {
@@ -238,47 +241,6 @@ impl BackgroundHelpers {
             done,
         })
     }
-
-    /// Stops one running helper at the user's word. False when no such helper
-    /// runs. Its waiter task still ends it: no result is queued, and the one
-    /// notice says who stopped it.
-    pub(crate) fn stop_one(&self, id: &AgentId) -> bool {
-        let mut inner = self.lock();
-        let Some(row) = inner
-            .rows
-            .iter_mut()
-            .find(|row| &row.id == id && row.state == State::Running)
-        else {
-            return false;
-        };
-        row.state = State::Stopped;
-        row.by_user = true;
-        if let Some(control) = row.control.take() {
-            control.cancel();
-        }
-        true
-    }
-
-    /// Marks every running helper stopped and cancels it, returning the waiter
-    /// tasks to join and how many were running.
-    pub(crate) fn begin_stop(&self) -> (Vec<JoinHandle<()>>, usize) {
-        let mut inner = self.lock();
-        let mut tasks = Vec::new();
-        let mut running = 0;
-        for row in &mut inner.rows {
-            if row.state == State::Running {
-                row.state = State::Stopped;
-                running += 1;
-                if let Some(control) = row.control.take() {
-                    control.cancel();
-                }
-            }
-            if let Some(task) = row.task.take() {
-                tasks.push(task);
-            }
-        }
-        (tasks, running)
-    }
 }
 
 pub(crate) use words::{Finished, Place, elapsed_text};
@@ -288,6 +250,12 @@ mod words;
 
 #[path = "background_view.rs"]
 pub(super) mod view;
+
+#[path = "background_stop.rs"]
+mod stop;
+
+#[path = "background_writer_state.rs"]
+pub(crate) mod writer_state;
 
 #[cfg(test)]
 #[path = "background_tests.rs"]

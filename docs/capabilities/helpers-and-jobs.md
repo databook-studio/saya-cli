@@ -164,13 +164,39 @@ configured `implementer` writes only where the job already could.
 ### Background helpers
 
 In an interactive session, `helpers` accepts one more argument, `background`.
-`background: true` launches a read-only helper (`explore`, or any type that
-cannot write) and returns at once with `{"agent": "helper-1", "status":
-"started", "background": true}`; the model carries on and the helper's result
-arrives later. A writer type is refused with a message that names the
-alternative, and so is a launch while `[agents] max_background` (default 3,
-counted with `max_children`) helpers already run. Nothing is created when a
-call is refused.
+`background: true` launches a helper and returns at once with `{"agent":
+"helper-1", "status": "started", "background": true}`; the model carries on and
+the helper's result arrives later. A launch while `[agents] max_background`
+(default 3, counted with `max_children`) helpers already run is refused.
+Nothing is created when a call is refused.
+
+A reading helper (`explore`, or any type that cannot write) works as it always
+does. A **writing** helper (`general`, or any type that may write) is admitted
+only when the session's folder is a Git working tree. It runs as a job of its
+own in a managed checkout of the repository, the same checkout `/start
+--checkout` makes, so its edits stay there and your folder `W` is byte-identical
+until you apply them. Nothing merges automatically. In a folder Git does not
+root, or where managed checkouts are unavailable, the call is refused with "a
+writing background helper needs a Git folder; run it in the foreground or use
+explore". The helper's own approvals follow the session's approval mode as it
+stands when the helper starts and are held for the composer like any background
+helper's. The checkout is cut from the repository's committed state, so
+uncommitted edits in your folder are not in it, and the helper runs under the
+job's own model and prompt: a type's `model` and instruction block apply to
+helpers inside the session only.
+
+When a writing helper ends, its result also says how many files changed in its
+checkout, names up to twenty of them, and states how to bring them in; the row
+reads *done · changes ready (N files)*. Review and apply use the job operations:
+`/job review <job> <candidate> --approve` shows the diff and the digest to
+apply, and `/job apply <job> <candidate> --source-sha256 <digest> --approve`
+lands it in your folder with fresh approval. A change that conflicts with what
+your folder holds now is refused, exactly as for any job's apply. `x` stops a
+running writer and discards nothing; ending the session (quit, `/clear`,
+`/resume`) keeps every checkout that holds changes and lists each once ("helper-3's
+changes are kept at <path> …"), so reviewable work is never deleted silently.
+`/undo` and `/rewind` in your folder stay available, because a writer never
+touches it.
 
 The argument is offered only where a result can come back: not in `saya -p`,
 `--non-interactive`, `--turn-file` or a job run, and not when no read-only type
@@ -229,7 +255,7 @@ composer is empty and no card is open, or at once when you press `a` on the
 helper's row in the drawer. The `read-only` and `never` modes deny such calls
 exactly as they do for any helper.
 
-`/undo` and `/rewind` stay available while read-only helpers run. A result that
+`/undo` and `/rewind` stay available while helpers run. A reading helper's result that
 is read after a rewind says "files were rewound since this ran", because what
 the helper saw is no longer on disk. When Esc stops a turn the transcript adds
 "turn stopped — N background helpers still running (Ctrl+J)" (the line surface

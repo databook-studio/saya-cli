@@ -27,7 +27,7 @@ pub enum CodingError {
     )]
     ToolsOutsideSession { names: String, session: String },
     #[error(
-        "background helpers are read-only here; use subagent_type explore or run it in the foreground"
+        "a writing background helper needs a Git folder; run it in the foreground or use explore"
     )]
     BackgroundWriter,
     #[error("{running} background {} already running", if *running == 1 { "helper is" } else { "helpers are" })]

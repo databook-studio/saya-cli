@@ -104,6 +104,14 @@ fn every_state_has_its_own_words() {
         "explore \u{b7} done \u{b7} result sent \u{b7} \"t\""
     );
     assert_eq!(
+        facts(HelperState::Written { files: 1 }),
+        "explore \u{b7} done \u{b7} changes ready (1 file) \u{b7} \"t\""
+    );
+    assert_eq!(
+        facts(HelperState::Written { files: 3 }),
+        "explore \u{b7} done \u{b7} changes ready (3 files) \u{b7} \"t\""
+    );
+    assert_eq!(
         facts(HelperState::Stopped),
         "explore \u{b7} stopped \u{b7} \"t\""
     );
