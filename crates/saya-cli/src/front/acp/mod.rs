@@ -38,6 +38,24 @@ pub(crate) mod protocol {
     //!   switch_mode other`; statuses: `pending in_progress completed failed`;
     //!   tool content `{type: "content", content}` or `{type: "diff", path,
     //!   oldText, newText}`.
+    //! - `session/request_permission` (agent to client) params `sessionId`,
+    //!   `toolCall` (a tool-call update: `toolCallId`, `title`, `kind`,
+    //!   `status`, `content`), `options` (`optionId`, `name`, `kind` in
+    //!   `allow_once allow_always reject_once reject_always`); result
+    //!   `outcome` `{outcome: "selected", optionId}` or `{outcome: "cancelled"}`.
+    //!   This server offers `allow_once`, `reject_once` and, only for a call
+    //!   with a session grant, `allow_always` (read as "for this session").
+    //! - `session/cancel` (notification) params `sessionId`: stops the prompt in
+    //!   flight, which answers `stopReason: "cancelled"`; a question waiting on
+    //!   the client is answered no. Content blocks: `text`; `resource_link`
+    //!   (`uri`, `name`) for a file inside the session folder; `resource`
+    //!   (`resource {uri, text}`, text only); `image` (`data`, `mimeType`);
+    //!   `audio` is refused. `available_commands_update` carries
+    //!   `availableCommands [{name, description}]`.
+    //! - `session/set_mode` params `sessionId`, `modeId`; `session/new` result
+    //!   `modes {currentModeId, availableModes [{id, name}]}`; the
+    //!   `current_mode_update` update carries `currentModeId`. Modes offered:
+    //!   `ask`, `accept-edits`, `read-only`; never `bypass`.
     //! - Errors: `-32700` parse, `-32600` invalid request, `-32601` method not
     //!   found, `-32602` invalid params, `-32603` internal. `-32000` is the
     //!   schema's "authentication required", so a prompt refused because one is
@@ -49,8 +67,15 @@ pub(crate) mod protocol {
     //! `session/set_config_option`, plans, usage updates.
 }
 
+mod content;
 mod front;
 mod launch;
+mod modes;
+mod opening;
+mod peer;
+mod permission;
+mod record;
+mod requests;
 mod schema;
 mod server;
 mod session;
@@ -67,7 +92,19 @@ pub(crate) use server::Settings;
 mod test_client;
 
 #[cfg(test)]
+#[path = "cancel_tests.rs"]
+mod cancel_tests;
+
+#[cfg(test)]
+#[path = "content_tests.rs"]
+mod content_tests;
+
+#[cfg(test)]
 mod fixture;
+
+#[cfg(test)]
+#[path = "session_content_tests.rs"]
+mod session_content_tests;
 
 #[cfg(test)]
 #[path = "session_tests.rs"]
@@ -88,6 +125,14 @@ mod updates_tests;
 #[cfg(test)]
 #[path = "wire_tests.rs"]
 mod wire_tests;
+
+#[cfg(test)]
+#[path = "permission_tests.rs"]
+mod permission_tests;
+
+#[cfg(test)]
+#[path = "record_tests.rs"]
+mod record_tests;
 
 #[cfg(test)]
 #[path = "server_tests.rs"]

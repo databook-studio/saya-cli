@@ -19,18 +19,18 @@ pub(crate) fn offered_version(params: &Value) -> Result<u64, &'static str> {
 /// The `initialize` result. The agent answers its own latest version whatever
 /// the client offered: the client disconnects if it cannot speak it.
 ///
-/// Prompt content is text only until content blocks land, and the server
-/// delegates nothing to the client (no `fs/*`, no `terminal/*`) and takes no
+/// Prompt content: text and resource links (the baseline), embedded text
+/// resources and images. Audio is not taken. The server delegates nothing to the client (no `fs/*`, no `terminal/*`) and takes no
 /// client MCP servers, so it advertises exactly that.
 pub(crate) fn initialize_result() -> Value {
     json!({
         "protocolVersion": PROTOCOL_VERSION,
         "agentCapabilities": {
-            "loadSession": false,
+            "loadSession": true,
             "promptCapabilities": {
-                "image": false,
+                "image": true,
                 "audio": false,
-                "embeddedContext": false,
+                "embeddedContext": true,
             },
             "mcpCapabilities": { "http": false, "sse": false },
         },
@@ -56,38 +56,4 @@ pub(crate) fn session_folder(params: &Value) -> Result<std::path::PathBuf, Strin
         Ok(real) if real.is_dir() => Ok(real),
         _ => Err("cwd is not an existing folder".to_owned()),
     }
-}
-
-/// The text of a `session/prompt`: its `text` blocks joined by a blank line.
-/// Any other block is refused by name, and a prompt over `cap` bytes is refused.
-pub(crate) fn prompt_text(params: &Value, cap: usize) -> Result<String, String> {
-    let Some(blocks) = params.get("prompt").and_then(Value::as_array) else {
-        return Err("prompt must be an array of content blocks".to_owned());
-    };
-    let mut parts = Vec::new();
-    let mut bytes = 0usize;
-    for block in blocks {
-        match block.get("type").and_then(Value::as_str) {
-            Some("text") => {
-                let text = block
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                bytes = bytes.saturating_add(text.len());
-                if bytes > cap {
-                    return Err(format!("the prompt is over {cap} bytes"));
-                }
-                parts.push(text);
-            }
-            Some(other) => {
-                let other: String = other.chars().take(32).collect();
-                return Err(format!("content block `{other}` is not supported yet"));
-            }
-            None => return Err("a content block has no type".to_owned()),
-        }
-    }
-    if parts.is_empty() {
-        return Err("the prompt has no text".to_owned());
-    }
-    Ok(parts.join("\n\n"))
 }

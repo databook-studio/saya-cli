@@ -4,6 +4,7 @@
 //! an injected lookup so callers (and tests) never depend on process state, and
 //! no secret value reaches `Debug`, `Display`, or an error.
 
+use super::auth::Secret;
 use std::{
     fmt,
     fs::File,
@@ -19,21 +20,6 @@ const BEARER_VAR: &str = "AWS_BEARER_TOKEN_BEDROCK";
 const ACCESS_VAR: &str = "AWS_ACCESS_KEY_ID";
 const SECRET_VAR: &str = "AWS_SECRET_ACCESS_KEY";
 const TOKEN_VAR: &str = "AWS_SESSION_TOKEN";
-
-/// A secret string whose `Debug` is redacted.
-pub(crate) struct Secret(String);
-
-impl Secret {
-    pub(crate) fn expose(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Debug for Secret {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("[redacted]")
-    }
-}
 
 #[derive(Debug)]
 pub(crate) enum AwsCredential {
@@ -95,14 +81,16 @@ pub(crate) enum AwsCredentialError {
     },
 }
 
-/// Resolve credentials in order: Bedrock bearer, env keys, shared file.
+/// Resolve credentials in order: Bedrock bearer, env keys, shared file. A
+/// stated `profile` (from `[ai.cloud]`) wins over `AWS_PROFILE`.
 pub(crate) fn resolve_aws_credentials(
+    profile: Option<&str>,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<ResolvedAwsCredentials, AwsCredentialError> {
     let get = |key: &str| env(key).filter(|v| !v.trim().is_empty());
     if let Some(token) = get(BEARER_VAR) {
         return Ok(ResolvedAwsCredentials {
-            credential: AwsCredential::BearerToken(Secret(token)),
+            credential: AwsCredential::BearerToken(Secret::new(token)),
             source: AwsCredentialSource::BedrockApiKeyEnv,
         });
     }
@@ -111,8 +99,8 @@ pub(crate) fn resolve_aws_credentials(
             return Ok(ResolvedAwsCredentials {
                 credential: AwsCredential::Keys {
                     access_key,
-                    secret_key: Secret(secret),
-                    session_token: get(TOKEN_VAR).map(Secret),
+                    secret_key: Secret::new(secret),
+                    session_token: get(TOKEN_VAR).map(Secret::new),
                 },
                 source: AwsCredentialSource::Env,
             });
@@ -144,7 +132,10 @@ pub(crate) fn resolve_aws_credentials(
     if explicit.is_none() && !path.exists() {
         return Err(AwsCredentialError::NotFound { tried });
     }
-    let profile = get("AWS_PROFILE").unwrap_or_else(|| "default".to_owned());
+    let profile = profile
+        .map(str::to_owned)
+        .or_else(|| get("AWS_PROFILE"))
+        .unwrap_or_else(|| "default".to_owned());
     let text = read_bounded(&path)?;
     profile_keys(&text, &profile, &path)
 }
@@ -213,8 +204,8 @@ fn profile_keys(
     Ok(ResolvedAwsCredentials {
         credential: AwsCredential::Keys {
             access_key,
-            secret_key: Secret(secret),
-            session_token: token.filter(|v| !v.is_empty()).map(Secret),
+            secret_key: Secret::new(secret),
+            session_token: token.filter(|v| !v.is_empty()).map(Secret::new),
         },
         source: AwsCredentialSource::SharedFile {
             path: path.to_owned(),

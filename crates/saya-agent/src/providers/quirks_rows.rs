@@ -4,6 +4,18 @@ use super::{Behaviour, ModelMatch, Quirk, ReplayShape, Route};
 // VERIFY: re-check the prefixes against the provider's model list.
 const RESPONSES_REASONING_FAMILIES: &[&str] = &["o1", "o3", "o4", "gpt-5", "codex-"];
 
+/// Claude model ids on Bedrock: the bare vendor id and the regional or global
+/// inference-profile spellings of it.
+// VERIFY: re-check the profile prefixes against the Bedrock inference-profile list.
+const CLAUDE_ON_BEDROCK: &[&str] = &[
+    "anthropic.",
+    "us.anthropic.",
+    "eu.anthropic.",
+    "apac.anthropic.",
+    "global.anthropic.",
+    "us-gov.anthropic.",
+];
+
 /// The table. Add a provider's special case as one row with its reason.
 pub(super) const ROWS: &[Quirk] = &[
     Quirk {
@@ -86,5 +98,23 @@ pub(super) const ROWS: &[Quirk] = &[
         behaviour: Behaviour::AttributionHeaders,
         summary: "app-attribution headers are sent unless `app_attribution` is off",
         reason: "OpenRouter attributes apps from `HTTP-Referer` and `X-Title` (OpenRouter app attribution docs)",
+    },
+    Quirk {
+        id: "bedrock-claude-thinking",
+        protocol: Some("bedrock"),
+        routes: &[],
+        model: ModelMatch::Family(CLAUDE_ON_BEDROCK),
+        behaviour: Behaviour::BedrockThinking,
+        summary: "thinking is a token budget in additionalModelRequestFields",
+        reason: "Claude on Bedrock takes the Anthropic thinking object there (Bedrock extended-thinking guide)",
+    },
+    Quirk {
+        id: "bedrock-claude-cache-points",
+        protocol: Some("bedrock"),
+        routes: &[],
+        model: ModelMatch::Family(CLAUDE_ON_BEDROCK),
+        behaviour: Behaviour::BedrockCachePoints,
+        summary: "the system block and the last tool carry a cachePoint",
+        reason: "Claude on Bedrock caches a prompt prefix at cachePoint blocks (Bedrock prompt-caching guide)",
     },
 ];

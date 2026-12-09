@@ -220,25 +220,15 @@ async fn more_than_four_open_sessions_are_refused() {
     assert!(answers[4]["error"].is_object(), "{}", answers[4]);
 }
 
-/// The same facts a session states, opened by the surface's own opener with no
-/// protocol around it: what the first request is compared with.
-struct Plain(std::sync::Arc<saya_agent::NoopEventSink>);
-
-#[async_trait::async_trait]
-impl crate::chat::ChatFront for Plain {
-    fn sink(&self) -> std::sync::Arc<dyn saya_agent::AgentEventSink> {
-        self.0.clone()
-    }
-    async fn ask(&self, _: &crate::chat::Question) -> crate::agent::tools::consent::Answer {
-        crate::agent::tools::consent::Answer::Deny
-    }
-    fn emit(&self, _: crate::chat::ChatEvent) {}
-}
-
+/// The first request a session sends is the one the full-screen surface sends
+/// for the same message: same system text, same tools, same context. Only what
+/// is the folder's or the session's own name differs, and is normalised.
 #[tokio::test]
-async fn the_first_request_is_the_one_the_surface_composes() {
-    let rig = Rig::new("parity", vec![Reply::Text("one")]);
-    let plain = Rig::new("parity-plain", vec![Reply::Text("one")]);
+async fn the_first_request_is_the_one_the_surface_sends() {
+    use crate::front::tui::run_cmd::CmdPort;
+    use crate::front::tui::surface_fixture_launch::surface_scripted;
+
+    let rig = Rig::in_checkout("parity", vec![Reply::Text("one")]);
     let (_, id) = run(rig.settings("coding-acp"), async |client| {
         let id = new_session(client, &rig.folder).await;
         client
@@ -248,36 +238,42 @@ async fn the_first_request_is_the_one_the_surface_composes() {
     })
     .await;
 
-    let settings = plain.settings("coding-plain");
-    let parts = super::session::line_session(&settings, &id, &plain.folder).unwrap();
-    let record = saya_store::RedactedSession {
-        id: id.clone(),
-        ..Default::default()
-    };
-    let front = std::sync::Arc::new(Plain(std::sync::Arc::new(saya_agent::NoopEventSink)));
-    let opened = crate::interactive::session::line_chat::open_surface(parts, &record, front)
-        .await
+    let fixture = surface_scripted("acp-parity", vec![Reply::Text("one")]).await;
+    fixture.port.send("what is here?".to_owned());
+    fixture.settle(1).await;
+    let tui_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target")
+        .join(format!("tmp-surface-acp-parity-{}", std::process::id()))
+        .canonicalize()
         .unwrap();
-    let line = opened.into_line();
-    line.chat().unwrap().send("what is here?".to_owned()).await;
 
-    // The plan digest is over the folder's own path, so it is the one value
-    // that legitimately differs between two folders.
-    let normalise = |body: &str, rig: &Rig| {
-        let body = body
-            .replace(rig.folder.to_str().unwrap(), "<FOLDER>")
-            .replace(rig.root.to_str().unwrap(), "<ROOT>");
-        let at = body
-            .find("plan_sha256")
-            .expect("the request states its plan");
-        let digest = at + "plan_sha256\\\":\\\"".len();
-        format!("{}<DIGEST>{}", &body[..digest], &body[digest + 64..])
+    let normalise = |body: &str, root: &std::path::Path, session: &str| {
+        let mut body = body
+            .replace(root.join("repo").to_str().unwrap(), "<FOLDER>")
+            .replace(root.to_str().unwrap(), "<ROOT>")
+            .replace(session, "<SESSION>");
+        for (key, skip) in [
+            ("plan_sha256", 5),
+            ("candidate-", 0),
+            ("source_generation_sha256", 5),
+            ("snapshot_id", 5),
+        ] {
+            let mut from = 0;
+            while let Some(at) = body[from..].find(key) {
+                let start = from + at + key.len() + skip;
+                let end = body[start..]
+                    .find(['\\', '"'])
+                    .map_or(body.len(), |n| start + n);
+                body.replace_range(start..end, "<VALUE>");
+                from = start;
+            }
+        }
+        body
     };
-    let acp = normalise(&rig.provider.bodies()[0], &rig);
-    let direct = normalise(&plain.provider.bodies()[0], &plain);
+    let acp = normalise(&rig.provider.bodies()[0], &rig.root, &id);
+    let tui = normalise(&fixture.bodies()[0], &tui_root, "surface-acp-parity");
     assert_eq!(
-        acp, direct,
+        acp, tui,
         "the protocol front changed what the model is sent"
     );
-    line.chat().unwrap().quit().await.ok();
 }

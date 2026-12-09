@@ -156,7 +156,7 @@ impl Line {
     }
 
     /// The link the record carries to the run the session belongs to now.
-    pub(super) fn run_link(&self) -> Option<RunLink> {
+    pub(crate) fn run_link(&self) -> Option<RunLink> {
         self.run.as_ref().and_then(Run::link)
     }
 

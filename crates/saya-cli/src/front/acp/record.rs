@@ -1,0 +1,158 @@
+//! The session's record: claimed the way every surface claims one (the
+//! tombstone gate, the state directory, the single-writer lock), written after
+//! each answered turn, and read back by `session/load` or by `saya --resume`.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use saya_harness::session_lifecycle::{SessionLock, acquire_session_lock, ensure_not_deleted};
+use saya_store::{FsSessionStore, RedactedSession, RedactedTurn, RunLink, SessionStore};
+
+use crate::chat::SessionFacts;
+use crate::config::runtime::RuntimeConfig;
+use crate::interactive::session::lifecycle::paths::create_state_dir;
+use crate::interactive::session::lifecycle::resume::{SessionDefaults, state_from_redacted};
+use crate::interactive::session::state::SessionState;
+
+/// The most turns a `session/load` replays, and the bytes of each side.
+const MAX_REPLAY_TURNS: usize = 20;
+const MAX_REPLAY_BYTES: usize = 8 * 1024;
+
+pub(super) struct Record {
+    store: FsSessionStore,
+    pub(super) state: SessionState,
+    /// What a compaction states, applied to the state after each turn.
+    pub(super) facts: Arc<SessionFacts>,
+    _lock: SessionLock,
+}
+
+fn claim(root: &Path, id: &str) -> Result<(FsSessionStore, SessionLock), String> {
+    let store = FsSessionStore::new(root);
+    ensure_not_deleted(&store, id).map_err(|error| match error {
+        saya_harness::HarnessError::SessionDeleted { .. } => {
+            format!("session {id} was deleted; it cannot be opened")
+        }
+        other => format!("could not check the session state: {other}"),
+    })?;
+    let state_dir = create_state_dir(root, id)?;
+    let lock = acquire_session_lock(&store, &state_dir, id).map_err(|error| match error {
+        saya_harness::HarnessError::LockHeld { pid } => format!(
+            "session {id} is already running (pid {pid}): a session's state is single-writer"
+        ),
+        other => format!("could not claim the session lock: {other}"),
+    })?;
+    Ok((store, lock))
+}
+
+impl Record {
+    /// Claims a new session `id` over `folder`. An id a record already holds is
+    /// refused.
+    pub(super) async fn fresh(
+        root: &Path,
+        id: &str,
+        runtime: &RuntimeConfig,
+        folder: &Path,
+    ) -> Result<Self, String> {
+        let (store, lock) = claim(root, id)?;
+        if store.load(id).await.map_err(|e| e.to_string())?.is_some() {
+            return Err(format!("session {id} already exists: load it instead"));
+        }
+        let ai = &runtime.resolved.ai;
+        let mut state = SessionState::new(id, None, ai.model.clone());
+        state.provider = ai.provider.as_str().into();
+        state.provider_preset = ai.preset.map(str::to_owned);
+        state.allow_data_sharing = ai.allow_data_sharing;
+        state.approval_mode = "ask".to_owned();
+        state.bind_runtime_endpoint(ai.base_url.as_deref());
+        state.workspace_root = Some(folder.display().to_string());
+        Ok(Self::of(store, state, lock))
+    }
+
+    /// Claims the saved session `id`, or says why it cannot be continued.
+    pub(super) async fn existing(
+        root: &Path,
+        id: &str,
+        runtime: &RuntimeConfig,
+    ) -> Result<Self, String> {
+        let (store, lock) = claim(root, id)?;
+        let record = store
+            .load(id)
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("session {id} was not found"))?;
+        let ai = &runtime.resolved.ai;
+        let defaults = SessionDefaults {
+            provider: ai.provider.as_str().into(),
+            model: ai.model.clone(),
+            allow_data_sharing: ai.allow_data_sharing,
+            approval_mode: "ask".into(),
+        };
+        let mut state = state_from_redacted(record, &defaults);
+        // A peer never resumes into an unsandboxed mode, whatever was recorded.
+        if state.approval_mode == "bypass" {
+            state.approval_mode = "ask".to_owned();
+        }
+        Ok(Self::of(store, state, lock))
+    }
+
+    fn of(store: FsSessionStore, state: SessionState, lock: SessionLock) -> Self {
+        let facts = SessionFacts::of(&state, None);
+        Self {
+            store,
+            state,
+            facts,
+            _lock: lock,
+        }
+    }
+
+    /// The record the run is opened for: the session's own, with its
+    /// compaction summary restored (the save drops it) and no run link.
+    ///
+    /// A loaded session always gets a run of its own, seeded with the record's
+    /// conversation: the job it ran on in an earlier process kept its history
+    /// in that process, so attaching to it would resume without it. The first
+    /// answered turn writes the new run's link.
+    pub(super) fn opening(&self) -> RedactedSession {
+        let mut record = self.state.redacted();
+        record.compaction_summary = self.state.compaction_summary.clone();
+        record.run = None;
+        record
+    }
+
+    /// The turns a load replays, newest last, each side bounded.
+    pub(super) fn replay(&self) -> Vec<RedactedTurn> {
+        let turns = &self.state.turns;
+        let from = turns.len().saturating_sub(MAX_REPLAY_TURNS);
+        turns[from..]
+            .iter()
+            .map(|turn| RedactedTurn {
+                user: bound(&turn.user),
+                assistant: bound(&turn.assistant),
+                ..turn.clone()
+            })
+            .collect()
+    }
+
+    /// Records one answered turn and the run it ran on, then applies the
+    /// compaction its boundary stated. A refused save is the caller's to report.
+    pub(super) async fn settle(
+        &mut self,
+        prompt: &str,
+        answer: &str,
+        link: Option<RunLink>,
+    ) -> Result<(), String> {
+        self.state.record_turn(prompt, answer, false, Vec::new());
+        self.facts.apply(&mut self.state, &|_| None);
+        let mut record = self.state.redacted();
+        record.run = link;
+        self.store.save(record).await.map_err(|e| e.to_string())
+    }
+}
+
+fn bound(text: &str) -> String {
+    let mut end = text.len().min(MAX_REPLAY_BYTES);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text[..end].to_owned()
+}

@@ -8,6 +8,7 @@ pub enum AiProvider {
     Openai,
     Anthropic,
     Gemini,
+    Bedrock,
 }
 
 impl AiProvider {
@@ -18,6 +19,7 @@ impl AiProvider {
             Self::Openai => "openai",
             Self::Anthropic => "anthropic",
             Self::Gemini => "gemini",
+            Self::Bedrock => "bedrock",
         }
     }
 
@@ -28,6 +30,7 @@ impl AiProvider {
             "openai" => Some(Self::Openai),
             "anthropic" => Some(Self::Anthropic),
             "gemini" => Some(Self::Gemini),
+            "bedrock" => Some(Self::Bedrock),
             _ => None,
         }
     }

@@ -1,0 +1,105 @@
+//! Opening a session: `session/new` claims a new record, `session/load` takes a
+//! saved one and replays what it said. Composing a run is slow, so both answer
+//! from a task beside the read loop.
+
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+
+use super::content;
+use super::modes;
+use super::requests::MAX_SESSIONS;
+use super::schema;
+use super::server::Server;
+use super::session::{self, Session, Start};
+use super::updates::one_line;
+use super::wire::{self, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST};
+
+impl Server {
+    pub(super) fn new_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+        let cwd = match schema::session_folder(params) {
+            Ok(cwd) => cwd,
+            Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
+        };
+        let name = crate::commands::coding::generate_job_id().to_string();
+        self.admit(id, cwd, name, Start::Fresh)
+    }
+
+    pub(super) fn load_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+        let cwd = match schema::session_folder(params) {
+            Ok(cwd) => cwd,
+            Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
+        };
+        let Some(name) = params.get("sessionId").and_then(Value::as_str) else {
+            return Some(wire::error(id, INVALID_PARAMS, "sessionId is required"));
+        };
+        if self.sessions.borrow().contains_key(name) {
+            return Some(wire::error(
+                id,
+                INVALID_PARAMS,
+                "that session is already open",
+            ));
+        }
+        self.admit(id, cwd, name.to_owned(), Start::Load)
+    }
+
+    fn admit(
+        self: &Rc<Self>,
+        id: &Value,
+        cwd: PathBuf,
+        name: String,
+        start: Start,
+    ) -> Option<String> {
+        if self.sessions.borrow().len() + self.opening.get() >= MAX_SESSIONS {
+            return Some(wire::error(id, INVALID_REQUEST, "too many open sessions"));
+        }
+        self.opening.set(self.opening.get() + 1);
+        let (server, id) = (Rc::clone(self), id.clone());
+        self.tasks.borrow_mut().spawn_local(async move {
+            let peer = Arc::clone(&server.peer);
+            let out = server.out.clone();
+            let opened = session::open(&server.settings, out, peer, name, &cwd, start).await;
+            server.opening.set(server.opening.get() - 1);
+            match opened {
+                Ok(session) => server.opened(&id, session, start).await,
+                Err(message) => {
+                    let frame = wire::error(&id, INTERNAL_ERROR, &one_line(&message));
+                    server.out.send(frame).await;
+                }
+            }
+        });
+        None
+    }
+
+    /// The session is open: a load replays its turns first, then every opening
+    /// answers with the modes and announces the user's commands.
+    async fn opened(&self, id: &Value, session: Session, start: Start) {
+        let chunks = session.chunks().clone();
+        if start == Start::Load {
+            for turn in session.replay() {
+                for (tag, text) in [
+                    ("user_message_chunk", &turn.user),
+                    ("agent_message_chunk", &turn.assistant),
+                ] {
+                    let update =
+                        json!({"sessionUpdate": tag, "content": {"type": "text", "text": text}});
+                    chunks.send(update).await;
+                }
+            }
+        }
+        let result = match start {
+            Start::Fresh => {
+                json!({"sessionId": session.id, "modes": modes::state(session.mode_id())})
+            }
+            Start::Load => json!({"modes": modes::state(session.mode_id())}),
+        };
+        let commands = content::available_commands(&session.commands);
+        self.sessions
+            .borrow_mut()
+            .insert(session.id.clone(), Rc::new(session));
+        self.out.send(wire::response(id, result)).await;
+        chunks.send(commands).await;
+    }
+}

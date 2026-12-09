@@ -5,6 +5,7 @@
 
 use super::runtime::RuntimeConfig;
 
+pub(crate) mod bedrock;
 mod cloud;
 mod details;
 mod key_shadow;

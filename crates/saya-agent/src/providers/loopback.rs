@@ -15,7 +15,7 @@ use std::{
 pub(super) struct Reply {
     status: u16,
     content_type: &'static str,
-    body: String,
+    body: Vec<u8>,
     delay: Duration,
 }
 
@@ -25,7 +25,17 @@ impl Reply {
         Self {
             status: 200,
             content_type: "text/event-stream",
-            body: body.to_owned(),
+            body: body.as_bytes().to_vec(),
+            delay: Duration::ZERO,
+        }
+    }
+
+    /// A 200 reply carrying raw bytes, such as an event-stream body.
+    pub(super) fn bytes(content_type: &'static str, body: Vec<u8>) -> Self {
+        Self {
+            status: 200,
+            content_type,
+            body,
             delay: Duration::ZERO,
         }
     }
@@ -34,7 +44,7 @@ impl Reply {
         Self {
             status,
             content_type: "application/json",
-            body: body.to_owned(),
+            body: body.as_bytes().to_vec(),
             delay: Duration::ZERO,
         }
     }
@@ -86,12 +96,12 @@ pub(super) fn serve(replies: Vec<Reply>) -> Loopback {
             let reason = if reply.status == 200 { "OK" } else { "Error" };
             let _ = write!(
                 stream,
-                "HTTP/1.1 {} {reason}\r\nContent-Length: {}\r\nContent-Type: {}\r\nConnection: close\r\n\r\n{}",
+                "HTTP/1.1 {} {reason}\r\nContent-Length: {}\r\nContent-Type: {}\r\nConnection: close\r\n\r\n",
                 reply.status,
                 reply.body.len(),
-                reply.content_type,
-                reply.body
+                reply.content_type
             );
+            let _ = stream.write_all(&reply.body);
         }
         seen
     });

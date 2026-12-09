@@ -73,11 +73,14 @@ fn keys(resolved: &super::aws_credentials::ResolvedAwsCredentials) -> (&str, &st
 
 #[test]
 fn bearer_token_wins_over_env_keys() {
-    let got = resolve_aws_credentials(&env(&[
-        ("AWS_BEARER_TOKEN_BEDROCK", "bearer-value"),
-        ("AWS_ACCESS_KEY_ID", "AK"),
-        ("AWS_SECRET_ACCESS_KEY", "SK"),
-    ]))
+    let got = resolve_aws_credentials(
+        None,
+        &env(&[
+            ("AWS_BEARER_TOKEN_BEDROCK", "bearer-value"),
+            ("AWS_ACCESS_KEY_ID", "AK"),
+            ("AWS_SECRET_ACCESS_KEY", "SK"),
+        ]),
+    )
     .expect("resolves");
     assert_eq!(got.source, AwsCredentialSource::BedrockApiKeyEnv);
     assert!(
@@ -89,12 +92,15 @@ fn bearer_token_wins_over_env_keys() {
 fn env_keys_carry_session_token_and_beat_the_file() {
     let dir = TempDir::new();
     let file = dir.file("creds", FILE);
-    let got = resolve_aws_credentials(&env(&[
-        ("AWS_ACCESS_KEY_ID", "AKENV"),
-        ("AWS_SECRET_ACCESS_KEY", "SKENV"),
-        ("AWS_SESSION_TOKEN", "TOKENV"),
-        ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
-    ]))
+    let got = resolve_aws_credentials(
+        None,
+        &env(&[
+            ("AWS_ACCESS_KEY_ID", "AKENV"),
+            ("AWS_SECRET_ACCESS_KEY", "SKENV"),
+            ("AWS_SESSION_TOKEN", "TOKENV"),
+            ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
+        ]),
+    )
     .expect("resolves");
     assert_eq!(got.source, AwsCredentialSource::Env);
     assert_eq!(keys(&got), ("AKENV", "SKENV", Some("TOKENV")));
@@ -102,18 +108,21 @@ fn env_keys_carry_session_token_and_beat_the_file() {
 
 #[test]
 fn empty_env_values_count_as_unset() {
-    let err = resolve_aws_credentials(&env(&[
-        ("AWS_BEARER_TOKEN_BEDROCK", ""),
-        ("AWS_ACCESS_KEY_ID", ""),
-        ("AWS_SECRET_ACCESS_KEY", ""),
-    ]))
+    let err = resolve_aws_credentials(
+        None,
+        &env(&[
+            ("AWS_BEARER_TOKEN_BEDROCK", ""),
+            ("AWS_ACCESS_KEY_ID", ""),
+            ("AWS_SECRET_ACCESS_KEY", ""),
+        ]),
+    )
     .expect_err("nothing set");
     assert!(matches!(err, AwsCredentialError::NotFound { .. }));
 }
 
 #[test]
 fn half_set_env_names_the_missing_variable() {
-    let err = resolve_aws_credentials(&env(&[("AWS_ACCESS_KEY_ID", "AKSECRETISH")]))
+    let err = resolve_aws_credentials(None, &env(&[("AWS_ACCESS_KEY_ID", "AKSECRETISH")]))
         .expect_err("incomplete");
     assert!(
         matches!(&err, AwsCredentialError::IncompleteEnv { missing } if *missing == "AWS_SECRET_ACCESS_KEY")
@@ -125,8 +134,11 @@ fn half_set_env_names_the_missing_variable() {
 fn default_profile_from_explicit_file() {
     let dir = TempDir::new();
     let file = dir.file("creds", FILE);
-    let got = resolve_aws_credentials(&env(&[("AWS_SHARED_CREDENTIALS_FILE", path_str(&file))]))
-        .expect("resolves");
+    let got = resolve_aws_credentials(
+        None,
+        &env(&[("AWS_SHARED_CREDENTIALS_FILE", path_str(&file))]),
+    )
+    .expect("resolves");
     assert_eq!(keys(&got), ("AKDEFAULT", "SECRETDEFAULT", None));
     assert_eq!(
         got.source,
@@ -141,10 +153,13 @@ fn default_profile_from_explicit_file() {
 fn named_profile_reads_only_its_section() {
     let dir = TempDir::new();
     let file = dir.file("creds", FILE);
-    let got = resolve_aws_credentials(&env(&[
-        ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
-        ("AWS_PROFILE", "work"),
-    ]))
+    let got = resolve_aws_credentials(
+        None,
+        &env(&[
+            ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
+            ("AWS_PROFILE", "work"),
+        ]),
+    )
     .expect("resolves");
     assert_eq!(keys(&got), ("AKWORK", "SECRETWORK", Some("TOKWORK")));
 }
@@ -153,7 +168,7 @@ fn named_profile_reads_only_its_section() {
 fn home_fallback_uses_dot_aws_credentials() {
     let dir = TempDir::new();
     dir.file(".aws/credentials", FILE);
-    let got = resolve_aws_credentials(&env(&[("HOME", path_str(&dir.0))])).expect("resolves");
+    let got = resolve_aws_credentials(None, &env(&[("HOME", path_str(&dir.0))])).expect("resolves");
     assert_eq!(keys(&got).0, "AKDEFAULT");
     assert!(got.source.to_string().contains("credentials"));
 }
@@ -163,10 +178,13 @@ fn missing_profile_and_incomplete_profile_are_distinct_errors() {
     let dir = TempDir::new();
     let file = dir.file("creds", "[half]\naws_access_key_id=AKHALF\n");
     let at = |profile: &str| {
-        resolve_aws_credentials(&env(&[
-            ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
-            ("AWS_PROFILE", profile),
-        ]))
+        resolve_aws_credentials(
+            None,
+            &env(&[
+                ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
+                ("AWS_PROFILE", profile),
+            ]),
+        )
         .expect_err("fails")
     };
     assert!(matches!(
@@ -187,8 +205,11 @@ fn oversized_credentials_file_is_refused() {
         "# pad\n".repeat(MAX_CREDENTIALS_FILE_BYTES as usize / 6 + 8)
     );
     let file = dir.file("creds", &big);
-    let err = resolve_aws_credentials(&env(&[("AWS_SHARED_CREDENTIALS_FILE", path_str(&file))]))
-        .expect_err("too big");
+    let err = resolve_aws_credentials(
+        None,
+        &env(&[("AWS_SHARED_CREDENTIALS_FILE", path_str(&file))]),
+    )
+    .expect_err("too big");
     assert!(matches!(err, AwsCredentialError::FileTooLarge { .. }));
 }
 
@@ -196,10 +217,14 @@ fn oversized_credentials_file_is_refused() {
 fn unreadable_explicit_file_is_a_read_error_and_no_sources_is_not_found() {
     let dir = TempDir::new();
     let missing = dir.0.join("absent");
-    let err = resolve_aws_credentials(&env(&[("AWS_SHARED_CREDENTIALS_FILE", path_str(&missing))]))
-        .expect_err("absent");
+    let err = resolve_aws_credentials(
+        None,
+        &env(&[("AWS_SHARED_CREDENTIALS_FILE", path_str(&missing))]),
+    )
+    .expect_err("absent");
     assert!(matches!(err, AwsCredentialError::FileRead { .. }));
-    let none = resolve_aws_credentials(&env(&[("HOME", path_str(&dir.0))])).expect_err("none");
+    let none =
+        resolve_aws_credentials(None, &env(&[("HOME", path_str(&dir.0))])).expect_err("none");
     let text = none.to_string();
     assert!(text.contains("AWS_BEARER_TOKEN_BEDROCK") && text.contains("AWS_ACCESS_KEY_ID"));
 }
@@ -208,16 +233,42 @@ fn unreadable_explicit_file_is_a_read_error_and_no_sources_is_not_found() {
 fn debug_and_errors_never_print_secret_values() {
     let dir = TempDir::new();
     let file = dir.file("creds", FILE);
-    let got = resolve_aws_credentials(&env(&[
-        ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
-        ("AWS_PROFILE", "work"),
-    ]))
+    let got = resolve_aws_credentials(
+        None,
+        &env(&[
+            ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
+            ("AWS_PROFILE", "work"),
+        ]),
+    )
     .expect("resolves");
     let shown = format!("{got:?}");
     for secret in ["SECRETWORK", "TOKWORK"] {
         assert!(!shown.contains(secret), "{shown}");
     }
     let bearer =
-        resolve_aws_credentials(&env(&[("AWS_BEARER_TOKEN_BEDROCK", "bearer-value")])).expect("ok");
+        resolve_aws_credentials(None, &env(&[("AWS_BEARER_TOKEN_BEDROCK", "bearer-value")]))
+            .expect("ok");
     assert!(!format!("{bearer:?}").contains("bearer-value"));
+}
+
+#[test]
+fn a_stated_profile_wins_over_the_environment_profile() {
+    let dir = TempDir::new();
+    let file = dir.file("creds", FILE);
+    let got = resolve_aws_credentials(
+        Some("default"),
+        &env(&[
+            ("AWS_SHARED_CREDENTIALS_FILE", path_str(&file)),
+            ("AWS_PROFILE", "work"),
+        ]),
+    )
+    .expect("resolves");
+    assert_eq!(keys(&got).0, "AKDEFAULT");
+    assert_eq!(
+        got.source,
+        AwsCredentialSource::SharedFile {
+            path: file,
+            profile: "default".into()
+        }
+    );
 }

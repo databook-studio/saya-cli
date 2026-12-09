@@ -94,3 +94,18 @@ fn doctor_reports_an_unfinished_vertex_config_from_the_real_report() {
         "{text}"
     );
 }
+
+#[test]
+fn a_bedrock_provider_gets_its_section_through_the_cloud_lines() {
+    let env = |name: &str| (name == "AWS_REGION").then(|| "us-west-2".to_owned());
+    let ai = ai("[ai]\nprovider = 'bedrock'\napi_key = { env = 'BEDROCK_KEY' }\n");
+    let text = super::cloud_lines_with(&ai, &env).join("\n");
+    assert!(
+        text.contains("ai cloud: Amazon Bedrock auth aws, region us-west-2 (AWS_REGION)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("credentials: Bedrock API key from env:BEDROCK_KEY"),
+        "{text}"
+    );
+}

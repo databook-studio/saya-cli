@@ -24,6 +24,8 @@ const SCAN_LIMIT: usize = 16 * 1024;
 struct Open {
     id: String,
     tool: String,
+    /// The editor allowed it: it is running, not waiting.
+    granted: bool,
 }
 
 /// The calls of one session: the ids handed out and the calls still open.
@@ -46,6 +48,7 @@ impl Calls {
         self.open.push(Open {
             id: id.clone(),
             tool: tool.to_owned(),
+            granted: false,
         });
         let mut call = json!({
             "sessionUpdate": "tool_call",
@@ -83,6 +86,29 @@ impl Calls {
             status,
             output.filter(|text| !text.is_empty()).unwrap_or(summary),
         )
+    }
+
+    /// The call a question being asked is about: the oldest one not yet granted.
+    pub(super) fn awaiting(&self) -> Option<(String, String)> {
+        let call = self.open.iter().find(|call| !call.granted)?;
+        Some((call.id.clone(), call.tool.clone()))
+    }
+
+    /// The editor allowed `id`: the update that says it is running.
+    pub(super) fn granted(&mut self, id: &str) -> Option<Value> {
+        let call = self.open.iter_mut().find(|call| call.id == id)?;
+        call.granted = true;
+        Some(json!({
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": id,
+            "status": "in_progress",
+        }))
+    }
+
+    /// A fresh id for a question that is about no reported call.
+    pub(super) fn spare_id(&mut self) -> String {
+        self.next += 1;
+        format!("call-{}", self.next)
     }
 
     pub(super) fn denied(&mut self, tool: &str, reason: &str) -> Option<Value> {

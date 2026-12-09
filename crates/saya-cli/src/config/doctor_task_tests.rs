@@ -70,6 +70,7 @@ include!("doctor_task_tests/query_readiness.rs");
 // --- ai: provider, credentials, endpoint ---
 
 include!("doctor_task_tests/ai_readiness.rs");
+include!("doctor_task_tests/ai_bedrock.rs");
 
 // --- ai: keyring references report found / missing / store unavailable ---
 

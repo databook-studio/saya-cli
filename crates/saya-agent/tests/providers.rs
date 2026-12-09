@@ -12,6 +12,8 @@ use std::{
     thread,
     time::Duration,
 };
+#[path = "../src/providers/bedrock_frame_fixture.rs"]
+mod bedrock_frames;
 include!("providers/reply.rs");
 include!("providers/server.rs");
 include!("providers/byte_server.rs");
@@ -89,6 +91,7 @@ include!(
 );
 include!("providers/openai_does_not_replay_the_post_to_a_cross_host_redirect.rs");
 include!("providers/anthropic_does_not_replay_the_post_to_a_cross_host_redirect.rs");
+include!("providers/bedrock_provider.rs");
 include!("providers/gemini_does_not_replay_the_post_to_a_cross_host_redirect.rs");
 include!("providers/ollama_truncated_stream_reports_usage_before_the_typed_error.rs");
 include!("providers/ollama_truncated_stream_without_usage_emits_no_usage_event.rs");

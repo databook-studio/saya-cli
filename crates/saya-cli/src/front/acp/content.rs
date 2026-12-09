@@ -1,0 +1,225 @@
+//! A `session/prompt`'s content blocks, read into the one message the run
+//! receives plus the images that ride it.
+//!
+//! Text is the message. A `resource_link` to a file in the session's folder
+//! becomes an `@path` mention, which the run reads the way it reads any
+//! mention: bounded, and a private path is refused in the read tool's words.
+//! An embedded text `resource` is the editor's own buffer, so it is carried as
+//! text (bounded the same way, private paths refused) instead of being read
+//! from disk. An `image` is decoded, size-bounded and signature-checked; one
+//! over the bound refuses the whole prompt. `audio` and binary resources are
+//! refused by name. A slash line that names a user command expands to that
+//! command's prompt and is never executed.
+
+use std::path::{Path, PathBuf};
+
+use base64::Engine as _;
+use saya_agent::ImageBlock;
+use serde_json::Value;
+
+use crate::agent::tools::workspace::{MAX_IMAGE_BYTES, media_type};
+use crate::chat::image_attach::MAX_IMAGES;
+use crate::chat::mention_attach::{MAX_FILE_BYTES, MAX_TOTAL_BYTES, private_sentence};
+use crate::slash::user_commands::{UserCommands, UserLine};
+
+/// What a prompt becomes.
+#[derive(Debug)]
+pub(super) struct Prompt {
+    pub(super) text: String,
+    pub(super) images: Vec<ImageBlock>,
+}
+
+/// Reads `params["prompt"]`; the refusal is a sentence for `-32602`.
+pub(super) fn parse(
+    params: &Value,
+    cwd: &Path,
+    commands: &UserCommands,
+    cap: usize,
+) -> Result<Prompt, String> {
+    let Some(blocks) = params.get("prompt").and_then(Value::as_array) else {
+        return Err("prompt must be an array of content blocks".to_owned());
+    };
+    let mut words: Vec<&str> = Vec::new();
+    let mut mentions: Vec<String> = Vec::new();
+    let mut buffers = String::new();
+    let mut images: Vec<ImageBlock> = Vec::new();
+    let (mut bytes, mut buffered) = (0usize, 0usize);
+    for block in blocks {
+        match block.get("type").and_then(Value::as_str) {
+            Some("text") => {
+                let text = block
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                bytes = bytes.saturating_add(text.len());
+                words.push(text);
+            }
+            Some("resource_link") => mentions.push(link_mention(block, cwd)?),
+            Some("resource") => embedded(block, cwd, &mut buffers, &mut buffered, &mut bytes)?,
+            Some("image") => {
+                if images.len() == MAX_IMAGES {
+                    return Err(format!("only {MAX_IMAGES} images ride one prompt"));
+                }
+                images.push(image(block)?);
+            }
+            Some(other) => {
+                let other: String = other.chars().take(32).collect();
+                return Err(format!("content block `{other}` is not supported"));
+            }
+            None => return Err("a content block has no type".to_owned()),
+        }
+        if bytes > cap {
+            return Err(format!("the prompt is over {cap} bytes"));
+        }
+    }
+    let said = words.join("\n\n");
+    if said.trim().is_empty() && mentions.is_empty() && buffers.is_empty() && images.is_empty() {
+        return Err("the prompt is empty".to_owned());
+    }
+    let mut text = match commands.route(said.trim()) {
+        UserLine::Prompt(expanded) => expanded,
+        UserLine::Refused(reason) => return Err(reason),
+        UserLine::Builtin => said,
+    };
+    for mention in mentions {
+        text.push_str("\n@");
+        text.push_str(&mention);
+    }
+    text.push_str(&buffers);
+    Ok(Prompt { text, images })
+}
+
+/// The folder-relative path a file URI names, when it names a file inside `cwd`.
+fn inside(uri: &str, cwd: &Path) -> Result<PathBuf, String> {
+    let Some(raw) = uri.strip_prefix("file://") else {
+        return Err("only file:// resources are supported".to_owned());
+    };
+    let raw = raw.strip_prefix("localhost").unwrap_or(raw);
+    let path = PathBuf::from(percent_decode(raw));
+    if !path.is_absolute() {
+        return Err("a resource uri must be an absolute file path".to_owned());
+    }
+    // A path that does not exist yet (an unsaved buffer) is judged as stated.
+    let real = std::fs::canonicalize(&path).unwrap_or(path);
+    match real.strip_prefix(cwd) {
+        Ok(relative) if !relative.as_os_str().is_empty() => Ok(relative.to_path_buf()),
+        _ => Err("a resource must be a file inside the session's folder".to_owned()),
+    }
+}
+
+fn link_mention(block: &Value, cwd: &Path) -> Result<String, String> {
+    let uri = block.get("uri").and_then(Value::as_str).unwrap_or_default();
+    let relative = inside(uri, cwd)?;
+    let text = relative.to_string_lossy().into_owned();
+    if text.chars().any(char::is_whitespace) {
+        return Err("a resource path with whitespace cannot be mentioned".to_owned());
+    }
+    Ok(text)
+}
+
+fn embedded(
+    block: &Value,
+    cwd: &Path,
+    out: &mut String,
+    buffered: &mut usize,
+    bytes: &mut usize,
+) -> Result<(), String> {
+    let resource = &block["resource"];
+    let uri = resource
+        .get("uri")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let relative = inside(uri, cwd)?;
+    let Some(text) = resource.get("text").and_then(Value::as_str) else {
+        return Err("a binary resource is not supported".to_owned());
+    };
+    let name = relative.to_string_lossy();
+    if saya_harness::workspace::private_path(&name) {
+        out.push_str(&format!(
+            "\n--- {name} (refused: {}) ---\n",
+            private_sentence(&name)
+        ));
+        return Ok(());
+    }
+    let mut end = text.len().min(MAX_FILE_BYTES as usize);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    if *buffered + end > MAX_TOTAL_BYTES {
+        out.push_str(&format!(
+            "\n--- {name} (not attached: the {MAX_TOTAL_BYTES}-byte total is spent) ---\n"
+        ));
+        return Ok(());
+    }
+    *buffered += end;
+    *bytes = bytes.saturating_add(end);
+    let cut = if end < text.len() { " [truncated]" } else { "" };
+    out.push_str(&format!(
+        "\n--- {name} (editor buffer, {} bytes{cut}) ---\n{}\n",
+        text.len(),
+        &text[..end]
+    ));
+    Ok(())
+}
+
+fn image(block: &Value) -> Result<ImageBlock, String> {
+    let data = block
+        .get("data")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    // Refused whole, before decoding: base64 is four bytes for every three.
+    if data.len() as u64 / 4 * 3 > MAX_IMAGE_BYTES + 3 {
+        return Err(format!("an image is over the {MAX_IMAGE_BYTES}-byte bound"));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|_| "an image's data is not valid base64".to_owned())?;
+    if bytes.len() as u64 > MAX_IMAGE_BYTES {
+        return Err(format!("an image is over the {MAX_IMAGE_BYTES}-byte bound"));
+    }
+    let Some(kind) = media_type(&bytes) else {
+        return Err("an image is not a png, jpeg, gif or webp image".to_owned());
+    };
+    Ok(ImageBlock {
+        media_type: kind.to_owned(),
+        data_base64: data.to_owned(),
+    })
+}
+
+fn percent_decode(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = bytes
+            .get(at + 1..at + 3)
+            .and_then(|pair| std::str::from_utf8(pair).ok())
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
+        match (bytes[at], hex) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                at += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The `available_commands_update` for the user's own commands: names and
+/// descriptions only, local data that adds nothing to any request.
+pub(super) fn available_commands(commands: &UserCommands) -> Value {
+    let list: Vec<Value> = commands
+        .ready()
+        .map(|command| {
+            serde_json::json!({
+                "name": command.name,
+                "description": command.description.clone().unwrap_or_default(),
+            })
+        })
+        .collect();
+    serde_json::json!({ "sessionUpdate": "available_commands_update", "availableCommands": list })
+}
