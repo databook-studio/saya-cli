@@ -16,7 +16,7 @@ use super::run_draw::{Facts, lines};
 use super::view::jobs_rows::{Placement, SHEET_ROWS, placement, side_width};
 use super::view::{
     Context, MODE_PICKER_ROWS, PALETTE_ROWS, PICK_ROWS, TRUST_ROWS, changes_rows, help_scrolled,
-    jobs_rows, mode_picker, palette_rows, pick_rows, sessions_rows, trust,
+    jobs_rows, mode_picker, package_trust, palette_rows, pick_rows, sessions_rows, trust,
 };
 
 /// The overlay the model has open, as the rows it covers and the lines it
@@ -38,6 +38,13 @@ pub(crate) fn overlay(
             (
                 anchored(area, height),
                 mode_picker::rows(picker, width, height as usize, facts.charset),
+            )
+        }
+        Overlay::PackageTrust { entry, .. } => {
+            let height = (package_trust::ROWS as u16).min(area.height);
+            (
+                anchored(area, height),
+                package_trust::rows(entry, width, height as usize, facts.charset),
             )
         }
         Overlay::Trust => {

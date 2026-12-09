@@ -80,6 +80,7 @@ mod mention;
 mod meters;
 pub(crate) mod mode_picker;
 pub(crate) mod mode_words;
+pub(crate) mod package_trust;
 mod palette;
 mod palette_frame;
 mod palette_match;

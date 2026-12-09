@@ -1,9 +1,10 @@
 mod fetch_tests;
 mod fixtures;
 mod lock_tests;
+mod ops_tests;
 mod path_tests;
 mod registry_tests;
-mod repo_fixture;
+pub(super) mod repo_fixture;
 mod sentinel_tests;
 mod session_tests;
 mod source_tests;

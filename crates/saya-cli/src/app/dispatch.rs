@@ -102,6 +102,15 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
         return crate::update::run_update(*check, cli.options.format.into());
     }
+    // Package management is an explicit operator action like `update`: it reads
+    // no config and opens no state store; git is the only thing it starts.
+    if let Command::Package { command: package } = &command {
+        refuse_workspace_on_subcommand(Some(&command), cli.options.workspace.as_deref())?;
+        refuse_turn_file_on_subcommand(cli.options.turn_file.as_deref())?;
+        refuse_permission_mode_on_subcommand(cli.options.permission_mode.as_deref())?;
+        refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
+        return commands::package::run(package.clone(), cli.options.format.into());
+    }
     if let Command::Completions { shell } = command {
         let script = super::completions::script(shell);
         // A closed pipe is the reader's choice, not a failure to report; the

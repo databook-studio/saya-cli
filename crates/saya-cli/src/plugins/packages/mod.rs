@@ -13,9 +13,11 @@ pub(crate) mod limits;
 pub(crate) mod lock;
 pub(crate) mod manifest;
 pub(crate) mod names;
+pub(crate) mod ops;
 pub(crate) mod provided;
 pub(crate) mod refusal;
 pub(crate) mod registry;
+pub(crate) mod render;
 pub(crate) mod session;
 pub(crate) mod store;
 pub(crate) mod tree;
@@ -23,3 +25,9 @@ pub(crate) mod trust;
 
 #[cfg(test)]
 mod tests;
+
+/// Test fixtures other modules' tests build on.
+#[cfg(test)]
+pub(crate) mod test_support {
+    pub(crate) use super::tests::repo_fixture::Repo;
+}

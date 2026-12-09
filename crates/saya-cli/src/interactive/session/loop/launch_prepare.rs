@@ -270,7 +270,7 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
     // with nobody to ask skips it.
     let packages = crate::plugins::packages::session::session(
         session.root(),
-        terminal_probe && cli.options.turn_file.is_none(),
+        tui_surface,
     );
     state.user_commands = crate::slash::user_commands::load_with(
         &crate::config::sources::user_config_dir(),
@@ -315,6 +315,7 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
         plain,
         trusted_echo,
         tui_trust_pending,
+        package_pending: packages.pending,
         launch,
     })
 }

@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub(super) struct Repo {
-    pub(super) dir: tempfile::TempDir,
+pub(crate) struct Repo {
+    pub(crate) dir: tempfile::TempDir,
 }
 
 pub(super) fn git(dir: &Path, args: &[&str]) -> String {
@@ -39,28 +39,28 @@ pub(super) fn git_with(dir: &Path, config: &[String], args: &[&str]) -> String {
 }
 
 impl Repo {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let dir = tempfile::tempdir().expect("a repo folder");
         git(dir.path(), &["init", "--quiet", "--initial-branch=main"]);
         Self { dir }
     }
 
-    pub(super) fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         self.dir.path()
     }
 
-    pub(super) fn url(&self) -> String {
+    pub(crate) fn url(&self) -> String {
         format!("file://{}", self.path().display())
     }
 
-    pub(super) fn write(&self, path: &str, text: &str) -> &Self {
+    pub(crate) fn write(&self, path: &str, text: &str) -> &Self {
         let full = self.path().join(path);
         fs::create_dir_all(full.parent().expect("a parent")).expect("folders");
         fs::write(full, text).expect("a file");
         self
     }
 
-    pub(super) fn commit(&self) -> String {
+    pub(crate) fn commit(&self) -> String {
         git(self.path(), &["add", "-A", "--force"]);
         git(
             self.path(),
@@ -78,7 +78,7 @@ impl Repo {
     }
 
     /// A package that passes validation.
-    pub(super) fn good(&self) -> &Self {
+    pub(crate) fn good(&self) -> &Self {
         self.write("package.toml", super::fixtures::MANIFEST)
             .write("commands/review.md", super::fixtures::COMMAND)
             .write("skills/review/SKILL.md", super::fixtures::SKILL)

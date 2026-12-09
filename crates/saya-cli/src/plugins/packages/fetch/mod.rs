@@ -63,6 +63,9 @@ pub(crate) struct Fetcher {
     pub(super) local: bool,
     #[cfg(test)]
     pub(super) extra_config: Vec<String>,
+    /// Test-only: serve this public URL from that local one.
+    #[cfg(test)]
+    pub(super) redirect: Option<(String, String)>,
 }
 
 impl Fetcher {
@@ -76,7 +79,27 @@ impl Fetcher {
             local: false,
             #[cfg(test)]
             extra_config: Vec::new(),
+            #[cfg(test)]
+            redirect: None,
         }
+    }
+
+    /// A fetcher that also accepts `file://` sources, for tests that drive a
+    /// whole operation over a local repository.
+    #[cfg(test)]
+    pub(crate) fn local_for_tests(work: PathBuf) -> Self {
+        let mut fetcher = Self::new(work);
+        fetcher.local = true;
+        fetcher
+    }
+
+    /// A local fetcher that answers `public` (a URL the lock accepts) with the
+    /// repository at `local`.
+    #[cfg(test)]
+    pub(crate) fn serving_for_tests(work: PathBuf, public: &str, local: &str) -> Self {
+        let mut fetcher = Self::local_for_tests(work);
+        fetcher.redirect = Some((public.to_owned(), local.to_owned()));
+        fetcher
     }
 
     #[cfg(test)]
@@ -91,6 +114,21 @@ impl Fetcher {
         return self.local;
         #[cfg(not(test))]
         false
+    }
+
+    /// The source as fetched: itself, except where a test serves one URL from
+    /// a local repository.
+    fn served(&self, source: &Source) -> Source {
+        #[cfg(test)]
+        if let Some((public, local)) = &self.redirect
+            && &source.url == public
+        {
+            return Source {
+                url: local.clone(),
+                reference: source.reference.clone(),
+            };
+        }
+        source.clone()
     }
 
     fn extra(&self) -> Vec<String> {
@@ -119,7 +157,8 @@ impl Fetcher {
             extra_config: self.extra(),
         };
         fs::create_dir(&git.empty).map_err(io)?;
-        read_tree(&git, source)
+        let served = self.served(source);
+        read_tree(&git, &served)
     }
 }
 

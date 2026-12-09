@@ -117,6 +117,8 @@ impl<S: Screen, C: Clock, P: CmdPort> Runtime<S, C, P> {
     pub(crate) fn with_facts(mut self, facts: Facts) -> Self {
         if facts.untrusted {
             self.model.open_trust();
+        } else {
+            self.model.open_package_trust(facts.packages.clone());
         }
         self.facts = facts;
         self

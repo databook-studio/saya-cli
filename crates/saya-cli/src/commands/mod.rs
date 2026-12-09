@@ -6,6 +6,7 @@ mod connection_schema_cache;
 mod contracts;
 mod investigation;
 mod output;
+pub(crate) mod package;
 pub(crate) mod preferences;
 mod query;
 pub(crate) mod query_input;
@@ -149,6 +150,8 @@ pub async fn run(
         // Runtime operators are dispatched before configuration or state is
         // opened; this match arm keeps the shared command router exhaustive.
         Command::Runtime { .. } => unreachable!("handled in dispatch"),
+        // `saya package` is dispatched before configuration or state is opened.
+        Command::Package { .. } => unreachable!("handled in dispatch"),
         // `saya update` is dispatched before configuration or state is opened.
         Command::Update { .. } => unreachable!("handled in dispatch"),
         // The editor protocol server is dispatched before configuration or state is opened.

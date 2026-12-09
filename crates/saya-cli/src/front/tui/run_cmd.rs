@@ -46,6 +46,10 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Answer the workspace-trust question by binding the launch folder
     /// (`02` §9.4): today's `bind_trusted`, exactly like `--workspace`.
     fn trust(&self);
+    /// Trust a project package: fetch its pinned commit, check the digest the
+    /// lock recorded, store it and record the trust. A port with no run does
+    /// nothing.
+    fn trust_package(&self, _entry: crate::plugins::packages::lock::Entry) {}
     /// Cancel the job this id names, through today's job plumbing (`02` §8's
     /// `x`, once its confirm has been answered).
     fn cancel_job(&self, id: String);
@@ -88,6 +92,7 @@ pub(crate) fn perform(port: &dyn CmdPort, cmd: Cmd) {
         Cmd::Direct(command) => port.direct(command),
         Cmd::Bang(command) => port.bang(command),
         Cmd::Trust => port.trust(),
+        Cmd::TrustPackage(entry) => port.trust_package(entry),
         Cmd::CancelJob(id) => port.cancel_job(id),
         Cmd::Job(request) => port.job(request),
         Cmd::Op(command) => port.op(command),

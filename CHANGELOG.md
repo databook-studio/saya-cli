@@ -7,6 +7,17 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Prompt-only packages.** `saya package add <git-url>[@ref]` installs a bundle
+  of slash commands and skills from a Git repository over https or ssh, pinned
+  to the commit it resolves to; `list`, `verify` and `remove` manage them. A
+  package holds text only (no hook, server, setting, executable, symbolic link
+  or submodule), is checked against size, count, depth and name limits before
+  anything is written, and is fetched with the system `git` without a checkout
+  so hooks and filters cannot run. Every load re-checks a digest of the files.
+  Packages load after your own and the project's commands and skills, so they
+  never displace them; with none installed, requests are unchanged. A project's
+  `.saya/packages.toml` names packages that load only after you trust them, and
+  the terminal interface asks once.
 - **Azure OpenAI.** `provider = "azure"` reaches a model deployed in your own
   Azure OpenAI resource: `base_url` is the resource root and `model` the
   deployment name, with an optional `[ai.cloud] api_version`. The key is sent

@@ -56,6 +56,8 @@ pub(crate) enum Call {
     Direct(Direct),
     /// The trust question answered by binding the launch folder.
     Trust(TrustResolution),
+    /// The package trust card answered yes.
+    TrustPackage(crate::plugins::packages::lock::Entry),
     /// The job this id names, cancelled through the job plumbing.
     CancelJob(String),
     /// One job verb of this run (`02` §8).
@@ -141,6 +143,10 @@ impl CmdPort for FakePort {
 
     fn trust(&self) {
         self.record(Call::Trust(TrustResolution::TrustCwd));
+    }
+
+    fn trust_package(&self, entry: crate::plugins::packages::lock::Entry) {
+        self.record(Call::TrustPackage(entry));
     }
 
     fn cancel_job(&self, id: String) {
