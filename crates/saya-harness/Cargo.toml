@@ -38,6 +38,16 @@ url.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
+# Process-lifetime containment (a job object that kills the tree), Windows only.
+# Same version the lockfile already resolves; minimal features.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", default-features = false, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
 [dev-dependencies]
 proptest.workspace = true
 sqlx.workspace = true

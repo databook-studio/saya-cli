@@ -120,6 +120,10 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- On Windows, stopping or timing out a job or host shell command now kills the
+  whole process tree through a job object (kill on close, no breakaway), with
+  `taskkill /T` as the fallback. This is process-lifetime containment only, not a
+  sandbox: Windows still has no OS sandbox.
 - A fresh piped session no longer says "this record carries no run link": there
   is no record to resume, and that sentence is kept for an old record that
   truly lacks a link.

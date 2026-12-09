@@ -189,8 +189,10 @@ max_output_bytes = 8192    # default 8192, 256 to 32768
 Windows has no OS sandbox. The startup check records `sandbox_available` as a
 required failure there, so the sandbox lane is never composed and `sandbox:
 true` is an ordinary host call. A command runs through `cmd.exe` as you, with
-your files and network, and its children are stopped with `taskkill /T` on a
-timeout or cancel. Nothing limits what a command or its children read, write or
+your files and network, and its children are stopped on a
+timeout or cancel by terminating the job object each command runs in (with
+`taskkill /T` as the fallback). The job object only ties the process tree's
+lifetime to one handle; it restricts nothing. Nothing limits what a command or its children read, write or
 reach; the header says `host:unsandboxed` and `saya job doctor` says
 confinement is not available. What gates a command instead:
 
