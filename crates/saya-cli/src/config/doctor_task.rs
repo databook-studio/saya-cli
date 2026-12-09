@@ -87,6 +87,16 @@ pub(crate) fn ai_readiness_with(
     ai::readiness_with(runtime, resolver)
 }
 
+/// The `ai` readiness with the AWS lookup injected, for Bedrock.
+#[cfg(test)]
+pub(crate) fn ai_readiness_env(
+    runtime: &RuntimeConfig,
+    resolver: &dyn saya_config::SecretResolver,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> TaskReadiness {
+    ai::readiness_env(runtime, resolver, env)
+}
+
 fn check(name: &str, status: CheckStatus, detail: impl Into<String>) -> TaskCheck {
     TaskCheck {
         name: name.to_string(),

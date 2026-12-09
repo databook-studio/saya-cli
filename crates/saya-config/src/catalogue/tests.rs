@@ -40,6 +40,7 @@ fn every_default_model_is_a_catalogue_row() {
         AiProvider::OpenaiCompatible,
         AiProvider::Anthropic,
         AiProvider::Gemini,
+        AiProvider::Bedrock,
     ] {
         assert!(
             model_info(default_model(provider)).is_some(),

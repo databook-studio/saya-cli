@@ -6,6 +6,18 @@ use saya_config::{CloudRoute, ResolvedAi};
 
 /// The lines for the route the configured preset names; none for a plain API.
 pub(super) fn cloud_lines(ai: &ResolvedAi) -> Vec<String> {
+    cloud_lines_with(ai, &|name| std::env::var(name).ok())
+}
+
+/// `cloud_lines` with the environment as a lookup, which the Bedrock region
+/// and credential chain read.
+pub(super) fn cloud_lines_with(
+    ai: &ResolvedAi,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Vec<String> {
+    if ai.provider == saya_config::AiProvider::Bedrock {
+        return super::bedrock::lines(ai, env);
+    }
     let route = ai
         .preset
         .and_then(saya_config::preset)

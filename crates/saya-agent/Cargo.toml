@@ -19,6 +19,7 @@ serde.workspace = true
 saya-types = { path = "../saya-types", version = "0.5.6" }
 serde_json.workspace = true
 thiserror.workspace = true
+crc32fast.workspace = true
 hmac.workspace = true
 sha2.workspace = true
 tokio.workspace = true

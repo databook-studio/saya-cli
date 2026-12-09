@@ -131,6 +131,11 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         .model
         .clone()
         .or_else(|| provider.preset_model().map(str::to_owned))
+        // A Bedrock model id is never an Ollama tag, so it has its own default.
+        .or_else(|| {
+            (provider.protocol() == AiProvider::Bedrock)
+                .then(|| crate::default_model(AiProvider::Bedrock).to_owned())
+        })
         .unwrap_or_else(|| crate::default_model(crate::AiProvider::Ollama).into());
     let base_url = file
         .ai

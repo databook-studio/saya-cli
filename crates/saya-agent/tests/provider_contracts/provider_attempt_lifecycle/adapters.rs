@@ -29,6 +29,14 @@ async fn every_builtin_refuses_a_denied_send_before_the_server_accepts_it() {
             saya_agent::OpenAiResponsesProvider::new(settings(&base), Some("redacted-test-key"))
                 .unwrap(),
         ),
+        Box::new(
+            saya_agent::BedrockProvider::new(
+                settings(&base),
+                "us-east-1",
+                saya_agent::BedrockAuth::bearer("redacted-test-key").unwrap(),
+            )
+            .unwrap(),
+        ),
     ];
     for provider in providers {
         let control = AgentRunControl::new(
@@ -62,10 +70,10 @@ async fn every_builtin_refuses_a_denied_send_before_the_server_accepts_it() {
         records
             .attempts_seen
             .load(std::sync::atomic::Ordering::SeqCst),
-        5
+        6
     );
     let model_permits = records.models.lock().unwrap().clone();
-    assert_eq!(model_permits.len(), 5);
+    assert_eq!(model_permits.len(), 6);
     let model_settlements = records
         .settlements
         .lock()
@@ -76,7 +84,7 @@ async fn every_builtin_refuses_a_denied_send_before_the_server_accepts_it() {
             _ => None,
         })
         .collect::<Vec<_>>();
-    assert_eq!(model_settlements, vec![EffectOutcome::NotStarted; 5]);
+    assert_eq!(model_settlements, vec![EffectOutcome::NotStarted; 6]);
 }
 
 #[test]
@@ -91,6 +99,8 @@ fn all_builtin_constructors_refuse_unbounded_retry_settings() {
     assert!(GeminiProvider::new(settings(), None).is_err());
     assert!(OllamaProvider::new(settings()).is_err());
     assert!(saya_agent::OpenAiResponsesProvider::new(settings(), None).is_err());
+    let bearer = saya_agent::BedrockAuth::bearer("k").unwrap();
+    assert!(saya_agent::BedrockProvider::new(settings(), "us-east-1", bearer).is_err());
 
     let mut too_long = ProviderSettings::new("m", None);
     too_long.retry_delays = vec![Duration::from_secs(31)];

@@ -96,7 +96,7 @@ fn url(spec: &FetchSpec) -> Option<String> {
         AiProvider::Openai => ("https://api.openai.com/v1", "models"),
         AiProvider::OpenaiCompatible => ("", "models"),
         AiProvider::Ollama => ("http://localhost:11434", "api/tags"),
-        AiProvider::Anthropic | AiProvider::Gemini => return None,
+        AiProvider::Anthropic | AiProvider::Gemini | AiProvider::Bedrock => return None,
     };
     let base = spec.base_url.as_deref().unwrap_or(default);
     if base.is_empty() {

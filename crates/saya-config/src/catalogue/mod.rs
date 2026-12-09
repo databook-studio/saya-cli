@@ -14,6 +14,7 @@ mod cost;
 mod defaults;
 mod model_info;
 mod rows_anthropic;
+mod rows_bedrock;
 mod rows_google_ollama;
 mod rows_openai;
 mod rows_zai;
@@ -43,7 +44,11 @@ pub fn all_models() -> impl Iterator<Item = &'static ModelInfo> {
 /// catalogue does not know the model, which is the normal case for a gateway
 /// serving a name of its own.
 pub fn model_info(model: &str) -> Option<&'static ModelInfo> {
-    all_models().find(|info| info.id == model)
+    // Bedrock ids are not served by any gateway list, so they stay out of
+    // `all_models` (which a gateway without a preset lists whole).
+    all_models()
+        .chain(rows_bedrock::ROWS.iter())
+        .find(|info| info.id == model)
 }
 
 /// Context window in tokens for a model identifier, matched exactly.
@@ -70,6 +75,7 @@ pub fn models_for(protocol: AiProvider, preset: Option<&str>) -> Vec<ModelInfo> 
     match (protocol, preset) {
         (AiProvider::Openai, _) => rows_openai::ROWS.to_vec(),
         (AiProvider::Anthropic, _) => rows_anthropic::ROWS.to_vec(),
+        (AiProvider::Bedrock, _) => rows_bedrock::ROWS.to_vec(),
         (AiProvider::Gemini, _) => rows_google_ollama::ROWS
             .iter()
             .filter(gemini)
