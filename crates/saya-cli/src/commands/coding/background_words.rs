@@ -1,7 +1,8 @@
 //! How the registry says a helper ended: the facts `finish` hands the waiter,
 //! and the short elapsed text a notice carries.
 
-use super::BackgroundHelpers;
+use super::{BackgroundHelpers, Inner};
+use saya_types::AgentId;
 use std::time::Duration;
 
 /// What `finish` learned about the helper that ended.
@@ -28,12 +29,29 @@ pub(crate) fn elapsed_text(elapsed: Duration) -> String {
 pub(crate) struct Place<'a> {
     pub(super) owner: &'a BackgroundHelpers,
     pub(super) committed: bool,
+    /// The helper id this place claimed, when it claimed one.
+    pub(super) id: Option<AgentId>,
+}
+
+impl Place<'_> {
+    /// The place becomes a row: its id claim ends with it, under the lock the
+    /// row is pushed under.
+    pub(super) fn commit(&mut self, inner: &mut Inner) {
+        self.committed = true;
+        if let Some(id) = self.id.take() {
+            inner.claimed.retain(|claimed| claimed != &id);
+        }
+    }
 }
 
 impl Drop for Place<'_> {
     fn drop(&mut self) {
         if !self.committed {
-            self.owner.lock().live -= 1;
+            let mut inner = self.owner.lock();
+            inner.live -= 1;
+            if let Some(id) = self.id.take() {
+                inner.claimed.retain(|claimed| claimed != &id);
+            }
         }
     }
 }

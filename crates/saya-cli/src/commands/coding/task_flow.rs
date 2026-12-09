@@ -31,7 +31,8 @@ impl NativeCodingJob {
     ) -> Result<Value, CodingError> {
         let (task, background) = one_helper(self, &args)?;
         if background {
-            return self.background_launch(task).await;
+            let auto_id = args.get("agent_id").and_then(Value::as_str).is_none();
+            return self.background_launch(task, auto_id).await;
         }
         let waiters = self.delegate(vec![task]).await?;
         self.summarize_helpers(waiters).await

@@ -48,12 +48,9 @@ impl NativeCodingJob {
     pub(super) async fn background_launch_writer(
         self: &Arc<Self>,
         task: CodingTask,
+        place: super::background::Place<'_>,
     ) -> Result<Value, CodingError> {
         self.validate_delegate_tasks(std::slice::from_ref(&task))?;
-        if self.background.has_row(&task.agent_id) {
-            return Err(CodingError::InvalidRequest);
-        }
-        let place = self.background.reserve()?;
         let token = CancellationToken::new();
         // Creating the job captures the folder's snapshot, whose future is not
         // `Send`: it runs on a blocking thread, as the panel's own worker runs

@@ -43,17 +43,21 @@ impl NativeCodingJob {
     /// and admission stages nothing on an error.
     pub(super) async fn background_launch(
         self: &Arc<Self>,
-        task: CodingTask,
+        mut task: CodingTask,
+        auto_id: bool,
     ) -> Result<Value, CodingError> {
+        // The id is taken with the place, before anything is created: another
+        // launch in the same batch cannot be given it, and a refusal below
+        // gives it back with the place.
+        let (place, id) = self.background.reserve_id(&task.agent_id, auto_id)?;
+        task.agent_id = id.clone();
         if self
             .helper_agents()
             .get(&task.subagent_type)
             .is_some_and(|agent| agent.allow_write)
         {
-            return self.background_launch_writer(task).await;
+            return self.background_launch_writer(task, place).await;
         }
-        let place = self.background.reserve()?;
-        let id = task.agent_id.clone();
         let kind = task.subagent_type.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
         let (agent, waiter) = self

@@ -68,6 +68,9 @@ struct Inner {
     ended: u64,
     /// The writing helpers among `rows`: each one's own checkout and job.
     writers: Vec<writer_state::Writer>,
+    /// Ids claimed by launches that are not rows yet: the id is taken in the
+    /// same step that checks it is free, so two launches never share one.
+    claimed: Vec<AgentId>,
 }
 
 pub(crate) struct BackgroundHelpers {
@@ -145,19 +148,48 @@ impl BackgroundHelpers {
         }
     }
 
-    /// Takes a place under the cap, or refuses with how many already run.
-    pub(crate) fn reserve(&self) -> Result<Place<'_>, CodingError> {
+    /// Takes a place under the cap AND the helper id, in one locked step. An
+    /// explicit id that is already a row or claimed is refused; an assigned one
+    /// (`auto`) moves on to the next free `helper-N`. Dropping the place frees
+    /// both.
+    pub(crate) fn reserve_id(
+        &self,
+        id: &AgentId,
+        auto: bool,
+    ) -> Result<(Place<'_>, AgentId), CodingError> {
         let mut inner = self.lock();
         if inner.live >= self.cap {
             return Err(CodingError::BackgroundCap {
                 running: inner.live,
             });
         }
+        let taken = |inner: &Inner, id: &AgentId| {
+            inner.rows.iter().any(|row| &row.id == id) || inner.claimed.contains(id)
+        };
+        let mut id = id.clone();
+        if auto {
+            let mut n = id
+                .as_str()
+                .strip_prefix("helper-")
+                .and_then(|n| n.parse::<usize>().ok())
+                .unwrap_or(1);
+            while taken(&inner, &id) {
+                n += 1;
+                id = AgentId::parse(&format!("helper-{n}")).map_err(CodingError::owner)?;
+            }
+        } else if taken(&inner, &id) {
+            return Err(CodingError::InvalidRequest);
+        }
         inner.live += 1;
-        Ok(Place {
-            owner: self,
-            committed: false,
-        })
+        inner.claimed.push(id.clone());
+        Ok((
+            Place {
+                owner: self,
+                committed: false,
+                id: Some(id.clone()),
+            },
+            id,
+        ))
     }
 
     /// Records the helper a place was taken for.
@@ -169,8 +201,9 @@ impl BackgroundHelpers {
         description: String,
         control: ChildControl,
     ) {
-        place.committed = true;
-        self.lock()
+        let mut inner = self.lock();
+        place.commit(&mut inner);
+        inner
             .rows
             .push(Row::new(id, kind, description, Some(control)));
     }
