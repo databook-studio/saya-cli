@@ -64,7 +64,9 @@ pub(super) fn scripted(replies: Vec<&'static str>) -> Provider {
                 .unwrap()
                 .push(String::from_utf8_lossy(&raw[start..]).into_owned());
             let chunk = serde_json::json!({"choices": [{"delta": {"content": reply}}]});
-            let body = format!("data: {chunk}\n\ndata: [DONE]\n\n");
+            let usage = serde_json::json!({"choices": [], "usage": {
+                "prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}});
+            let body = format!("data: {chunk}\n\ndata: {usage}\n\ndata: [DONE]\n\n");
             let _ = write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n{}",

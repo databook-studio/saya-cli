@@ -96,8 +96,10 @@ conversation. If the answer still does not match, the run ends with subtype
 `structured_errors` lists up to 20 errors, each at most 200 characters.
 
 On a match, `--format json` and `ndjson` add `structured` (the parsed value)
-to the result object, and `--format text` prints that JSON value only. `usage`
-and `num_turns` describe the first job; a repair turn is a separate job.
+to the result object, and `--format text` prints that JSON value only. When a
+repair turn ran, `usage`, `num_turns`, `duration_api_ms` and `total_cost_usd`
+sum both jobs, `job_id` names the final (repair) job, `jobs` lists both ids, and
+`--resume <session_id>` continues the conversation with the repaired answer.
 
 Supported subset: `type` (one name or a list: `null`, `boolean`, `object`,
 `array`, `number`, `integer`, `string`), `properties`, `required`, `items`

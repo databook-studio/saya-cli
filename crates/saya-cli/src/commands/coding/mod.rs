@@ -116,6 +116,7 @@ pub(crate) use live_runs::lease_owner as folder_lease_owner;
 mod notes;
 mod oneshot;
 pub(crate) mod oneshot_cli;
+mod oneshot_repair;
 mod oneshot_session;
 pub(crate) mod oneshot_structured;
 mod prompts;

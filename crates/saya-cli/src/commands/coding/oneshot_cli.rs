@@ -7,7 +7,7 @@
 use super::{
     CodingApplication, CodingError, Launch, LaunchPlan, OneShotRequest,
     cli::find_git,
-    generate_job_id, oneshot_finish,
+    generate_job_id, oneshot_finish, oneshot_repair,
     oneshot_session::HeadlessSession,
     oneshot_start,
     oneshot_structured::{self, StructuredSchema},
@@ -136,31 +136,39 @@ pub(crate) async fn run(
 
     let mut output = result.as_ref().ok().cloned();
     let result = oneshot_finish(&application, &job, result, started.elapsed()).await;
-    let structured = match (schema.as_ref(), output.as_ref()) {
-        (Some(schema), Some(first)) => {
-            let (checked, last) = structured_answer(
-                schema,
-                &application,
-                &job,
-                &plan,
-                repair_request,
-                (seed, turn_task, first.clone()),
-                format,
-            )
-            .await;
-            output = Some(last);
-            Some(checked)
+    let mut value = result.value;
+    let mut exit_code = result.exit_code;
+    let mut settled_job = job.clone();
+    let mut structured = None;
+    if let (Some(schema), Some(first)) = (schema.as_ref(), output.clone()) {
+        let settled = oneshot_repair::settle(
+            schema,
+            &application,
+            job.clone(),
+            &plan,
+            repair_request,
+            oneshot_repair::FirstTurn {
+                seed,
+                task: turn_task,
+                output: first,
+            },
+            || sink_for(format),
+        )
+        .await;
+        if let Some(repair) = settled.repair.as_ref() {
+            let wall = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            oneshot_repair::fold_totals(&mut value, repair, wall);
         }
-        _ => None,
-    };
+        output = Some(settled.output);
+        settled_job = settled.job;
+        structured = Some(settled.checked);
+    }
     let session_id = session.id().to_owned();
     // The session's record is written before the result: a surface that reads
     // the result may resume the session at once.
-    if let Err(error) = session.settle(&job, &task, output.as_ref()).await {
+    if let Err(error) = session.settle(&settled_job, &task, output.as_ref()).await {
         eprintln!("the session record could not be saved: {error}");
     }
-    let mut value = result.value;
-    let mut exit_code = result.exit_code;
     if let Some(checked) = structured.as_ref() {
         let code =
             oneshot_structured::settle(&mut value, checked, matches!(format, RenderFormat::Text));
@@ -185,7 +193,7 @@ fn sink_for(format: RenderFormat) -> Arc<dyn AgentEventSink> {
 
 /// Drives one job's run; Ctrl-C cancels it first, then awaits the run so
 /// finalization records the Cancelled state the result and exit code read.
-async fn drive(
+pub(super) async fn drive(
     job: &Arc<super::NativeCodingJob>,
     sink: Arc<dyn AgentEventSink>,
     seed: Vec<(String, String)>,
@@ -201,68 +209,6 @@ async fn drive(
             work.await
         }
     }
-}
-
-/// Validates the first answer; on a mismatch runs the one repair turn as a
-/// job of its own over the same conversation. Returns the verdict and the
-/// output the session records.
-async fn structured_answer(
-    schema: &StructuredSchema,
-    application: &Arc<CodingApplication>,
-    job: &Arc<super::NativeCodingJob>,
-    plan: &LaunchPlan,
-    mut request: OneShotRequest,
-    first: (Vec<(String, String)>, String, AgentOutput),
-    format: RenderFormat,
-) -> (Result<serde_json::Value, Vec<String>>, AgentOutput) {
-    let (mut seed, turn_task, output) = first;
-    // The job's own answer is the model's text; the run's output can carry the
-    // candidate's readiness report instead.
-    let answer = model_answer(job, &output);
-    let errors = match schema.check(&answer) {
-        Ok(value) => return (Ok(value), output),
-        Err(errors) => errors,
-    };
-    seed.push((turn_task, answer));
-    // The folder is the next job's to take.
-    job.release_folder_lease();
-    request.task = schema.repair_message(&errors);
-    request.job_id = Some(generate_job_id().to_string());
-    let repaired = async {
-        let job = oneshot_start(application, request.clone(), plan, CancellationToken::new())
-            .await
-            .map_err(|error| error.to_string())?;
-        let skills = job.load_skills();
-        let output = drive(&job, sink_for(format), seed, request.task.clone(), skills)
-            .await
-            .map_err(|error| error.to_string())?;
-        let answer = model_answer(&job, &output);
-        job.release_folder_lease();
-        Ok::<_, String>((output, answer))
-    }
-    .await;
-    match repaired {
-        Ok((second, answer)) => match schema.check(&answer) {
-            Ok(value) => (Ok(value), second),
-            Err(errors) => (Err(errors), second),
-        },
-        Err(error) => {
-            let mut errors = errors;
-            errors.push(format!("the repair turn did not run: {error}"));
-            (Err(errors), output)
-        }
-    }
-}
-
-/// The model's final text: the finished job's recorded answer, else the run's.
-fn model_answer(job: &super::NativeCodingJob, output: &AgentOutput) -> String {
-    job.outcome()
-        .and_then(|outcome| {
-            outcome
-                .get("answer")
-                .and_then(|a| a.as_str().map(str::to_owned))
-        })
-        .unwrap_or_else(|| output.answer.clone())
 }
 
 /// The stream's first line. Json keeps its one-object stdout contract, so it

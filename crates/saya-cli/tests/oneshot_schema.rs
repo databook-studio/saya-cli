@@ -135,3 +135,74 @@ fn a_run_without_the_flag_sends_the_task_unchanged() {
     assert!(!user(&plain).contains("JSON Schema"));
     assert!(user(&flagged).contains("count the files\n\nFinish with a final answer"));
 }
+
+/// The whole run is accounted for: a repair turn adds its own usage, turns and
+/// api time to the first job's, and the ids let the user resume the session.
+#[test]
+fn a_repair_turn_is_summed_into_the_result_and_the_session_resumes() {
+    let args = ["--format", "json", "--approval-mode", "bypass"];
+    let single = run(
+        vec!["{\"n\": 1}"],
+        &["--format", "json", "--json-schema", SCHEMA],
+    );
+    let one = result(&single.1);
+    let root = temp_root("schema-sum");
+    let repo = repository(&root);
+    let provider = scripted(vec!["{\"n\": \"x\"}", "{\"n\": 3}"]);
+    let mut full = args.to_vec();
+    full.extend(["--json-schema", SCHEMA, "-p", "count the files"]);
+    let output = saya(&root, &repo, &provider.address, &full);
+    let two = result(&text(&output).0);
+    assert_eq!(two["structured"], serde_json::json!({"n": 3}));
+    assert_eq!(
+        two["usage"]["input"],
+        one["usage"]["input"].as_u64().unwrap() * 2
+    );
+    assert_eq!(
+        two["usage"]["output"],
+        one["usage"]["output"].as_u64().unwrap() * 2
+    );
+    assert_eq!(two["num_turns"], one["num_turns"].as_u64().unwrap() * 2);
+    assert!(
+        two["usage"]["input"].as_u64().unwrap() > 0,
+        "usage was read: {two}"
+    );
+
+    // The session links to the final job: resuming continues it, with the
+    // repaired answer in the conversation.
+    let again = scripted(vec!["fine"]);
+    let session = two["session_id"].as_str().unwrap().to_owned();
+    let output = saya(
+        &root,
+        &repo,
+        &again.address,
+        &[
+            "--format",
+            "json",
+            "--approval-mode",
+            "bypass",
+            "--resume",
+            &session,
+            "-p",
+            "and?",
+        ],
+    );
+    let resumed = result(&text(&output).0);
+    assert_eq!(output.status.code(), Some(0), "{resumed}");
+    assert_eq!(
+        resumed["job_id"], two["job_id"],
+        "the repair job is the linked one"
+    );
+    let body: Value = serde_json::from_str(&again.bodies.lock().unwrap()[0]).unwrap();
+    let said: Vec<&str> = body["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|message| message["content"].as_str())
+        .collect();
+    assert!(
+        said.contains(&"{\"n\": 3}"),
+        "the repaired answer is the recorded turn"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
