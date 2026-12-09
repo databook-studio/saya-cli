@@ -16,7 +16,7 @@ struct LaunchContext {
     trusted_echo: Option<String>,
     tui_trust_pending: bool,
     /// Project packages awaiting the user's trust decision on the TUI.
-    package_pending: Vec<crate::plugins::packages::lock::Entry>,
+    package_pending: Vec<crate::plugins::packages::registry::Pending>,
     launch: crate::interactive::session_host::HostLaunch,
 }
 

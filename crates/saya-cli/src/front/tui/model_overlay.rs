@@ -20,7 +20,7 @@ use super::view::Picker;
 use super::view::changes::Changes;
 use super::view::mode_words;
 use super::view::pick::PickPane;
-use crate::plugins::packages::lock::Entry;
+use crate::plugins::packages::registry::Pending;
 
 /// A pane that owns the screen and the keyboard until it closes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,7 +45,7 @@ pub(crate) enum Overlay {
     Trust,
     /// A project lock names a package the user has not trusted (7.3): the card
     /// asks once, `y`/`n`, with the packages still to ask about behind it.
-    PackageTrust { entry: Entry, rest: Vec<Entry> },
+    PackageTrust { entry: Pending, rest: Vec<Pending> },
     /// The saved sessions (`/sessions`, bare `/resume`): the records this
     /// process can open, newest first, and the `↵` that resumes one.
     Sessions(Picker),
@@ -172,7 +172,7 @@ impl Model {
 
     /// Opens the package trust card on the first of `entries`; the rest are
     /// asked in order as each is answered. Nothing opens for an empty list.
-    pub(crate) fn open_package_trust(&mut self, mut entries: Vec<Entry>) {
+    pub(crate) fn open_package_trust(&mut self, mut entries: Vec<Pending>) {
         if entries.is_empty() {
             return;
         }
@@ -185,7 +185,7 @@ impl Model {
 
     /// Answers the open package card: closes it, opens the next pending one,
     /// and returns the entry that was asked about.
-    pub(crate) fn answer_package_trust(&mut self) -> Option<Entry> {
+    pub(crate) fn answer_package_trust(&mut self) -> Option<Pending> {
         let Some(Overlay::PackageTrust { entry, rest }) = self.overlay.take() else {
             return None;
         };

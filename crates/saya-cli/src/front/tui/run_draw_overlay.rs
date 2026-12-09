@@ -44,7 +44,7 @@ pub(crate) fn overlay(
             let height = (package_trust::ROWS as u16).min(area.height);
             (
                 anchored(area, height),
-                package_trust::rows(entry, width, height as usize, facts.charset),
+                package_trust::rows(&entry.entry, width, height as usize, facts.charset),
             )
         }
         Overlay::Trust => {

@@ -22,6 +22,9 @@ pub(crate) enum StoreError {
     Io(String),
 }
 
+/// How old a staging folder must be before the next install removes it.
+const STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(3600);
+
 pub(crate) struct Store {
     root: PathBuf,
 }
@@ -60,6 +63,7 @@ impl Store {
             return Ok(target);
         }
         fs::create_dir_all(&self.root).map_err(io)?;
+        self.sweep_stale();
         let staging = self.root.join(format!(".tmp-{}", unique()));
         if let Err(error) = write_files(&staging, &package.files) {
             let _ = fs::remove_dir_all(&staging);
@@ -72,6 +76,27 @@ impl Store {
             return self.verify(&package.digest).or(Err(io(error)));
         }
         Ok(target)
+    }
+
+    /// Removes staging folders an interrupted install left behind. Only
+    /// `.tmp-*` folders older than [`STALE_AFTER`] are touched, so a running
+    /// install's staging area is left alone.
+    fn sweep_stale(&self) {
+        let Ok(entries) = fs::read_dir(&self.root) else {
+            return;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let named = entry.file_name().to_string_lossy().starts_with(".tmp-");
+            let old = entry
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age > STALE_AFTER);
+            if named && old && entry.path().is_dir() {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
     }
 
     /// Re-reads the installed package and checks it still hashes to `digest`.

@@ -51,7 +51,7 @@ pub(crate) struct Facts {
     pub(crate) untrusted: bool,
     /// Project packages awaiting a trust decision; asked once the workspace
     /// itself is no longer in question.
-    pub(crate) packages: Vec<crate::plugins::packages::lock::Entry>,
+    pub(crate) packages: Vec<crate::plugins::packages::registry::Pending>,
     /// The model's short id, for the status line's segment.
     pub(crate) model: String,
     /// Whether host commands run outside the sandbox: the approval card states

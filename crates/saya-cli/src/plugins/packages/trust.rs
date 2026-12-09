@@ -1,9 +1,13 @@
 //! Which project packages the user has trusted: `<state>/trusted-packages`, one
-//! `<commit> <digest> <url>` line each. A lock a repository ships can name a
-//! package; only a line here lets it load. The key is the pin, not the name, so
-//! a lock that moves to another commit asks again.
+//! `<commit> <digest> <name> <project> <url>` line each. A lock a repository
+//! ships can name a package; only a line here lets it load. The key is the
+//! whole pin plus the package's name and the project (a hash of its canonical
+//! path): a lock that moves to another commit, renames the package or turns up
+//! in another project asks again.
 
 use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
 
 use super::fsutil::write_atomic;
 use super::lock::Entry;
@@ -16,15 +20,30 @@ pub(crate) struct Trust {
     path: PathBuf,
 }
 
-fn line(entry: &Entry) -> Result<String, String> {
-    let fields = [&entry.commit, &entry.digest, &entry.url];
+/// The project as the key names it: a hash of its canonical path, so a folder
+/// reached by two spellings is one project and the path itself is not stored.
+fn project_key(project: &Path) -> String {
+    let canonical = std::fs::canonicalize(project).unwrap_or_else(|_| project.to_path_buf());
+    let digest = Sha256::digest(canonical.to_string_lossy().as_bytes());
+    digest.iter().take(16).map(|b| format!("{b:02x}")).collect()
+}
+
+fn line(entry: &Entry, project: &Path) -> Result<String, String> {
+    let fields = [&entry.commit, &entry.digest, &entry.name, &entry.url];
     if fields
         .iter()
         .any(|f| f.is_empty() || f.chars().any(|c| c.is_whitespace() || c.is_control()))
     {
         return Err("a field of the package pin is not plain text".into());
     }
-    Ok(format!("{} {} {}", entry.commit, entry.digest, entry.url))
+    Ok(format!(
+        "{} {} {} {} {}",
+        entry.commit,
+        entry.digest,
+        entry.name,
+        project_key(project),
+        entry.url
+    ))
 }
 
 impl Trust {
@@ -41,20 +60,20 @@ impl Trust {
         Ok(text
             .lines()
             .map(str::trim)
-            .filter(|l| l.split(' ').count() == 3)
+            .filter(|l| l.split(' ').count() == 5)
             .map(str::to_owned)
             .collect())
     }
 
-    pub(crate) fn is_trusted(&self, entry: &Entry) -> bool {
-        let Ok(wanted) = line(entry) else {
+    pub(crate) fn is_trusted(&self, entry: &Entry, project: &Path) -> bool {
+        let Ok(wanted) = line(entry, project) else {
             return false;
         };
         self.lines().is_ok_and(|lines| lines.contains(&wanted))
     }
 
-    pub(crate) fn trust(&self, entry: &Entry) -> Result<(), String> {
-        let wanted = line(entry)?;
+    pub(crate) fn trust(&self, entry: &Entry, project: &Path) -> Result<(), String> {
+        let wanted = line(entry, project)?;
         let mut lines = self.lines()?;
         if lines.contains(&wanted) {
             return Ok(());
@@ -66,8 +85,8 @@ impl Trust {
         self.save(&lines)
     }
 
-    pub(crate) fn forget(&self, entry: &Entry) -> Result<(), String> {
-        let wanted = line(entry)?;
+    pub(crate) fn forget(&self, entry: &Entry, project: &Path) -> Result<(), String> {
+        let wanted = line(entry, project)?;
         let mut lines = self.lines()?;
         lines.retain(|have| *have != wanted);
         self.save(&lines)

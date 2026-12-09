@@ -47,6 +47,11 @@ pub(crate) struct AddPlan {
     pub(crate) package: Package,
 }
 
+/// The project folder a project-scope operation works in.
+pub(super) fn project_of(workspace: Option<&Path>) -> Result<&Path, OpError> {
+    workspace.ok_or(OpError::NoWorkspace)
+}
+
 /// The lock file of a scope. A project's lock lives where the repository says,
 /// so neither `.saya` nor the file may be a symbolic link: one could point the
 /// next write anywhere the user can write.
@@ -115,7 +120,7 @@ pub(crate) fn install(
     lock.write(&path)?;
     if scope == Scope::Project {
         Trust::new(&roots.state_dir)
-            .trust(&entry)
+            .trust(&entry, project_of(workspace)?)
             .map_err(OpError::Trust)?;
     }
     Ok(entry)
@@ -128,10 +133,16 @@ pub(crate) fn trust_and_install(
     roots: &Roots,
     fetcher: &Fetcher,
     entry: &Entry,
+    project: &Path,
     saya_version: &str,
 ) -> Result<(), OpError> {
     let store = Store::new(&roots.state_dir);
-    if store.verify(&entry.digest).is_err() {
+    // Files already in the store prove nothing about the url and commit a
+    // repository's lock puts beside their digest; only a pin the user
+    // installed themselves is known to belong together. Anything else is
+    // fetched and compared.
+    let known = store.verify(&entry.digest).is_ok() && user_installed(roots, entry);
+    if !known {
         let source = Source {
             url: entry.url.clone(),
             reference: Some(entry.commit.clone()),
@@ -146,8 +157,17 @@ pub(crate) fn trust_and_install(
         store.install(&plan.package)?;
     }
     Trust::new(&roots.state_dir)
-        .trust(entry)
+        .trust(entry, project)
         .map_err(OpError::Trust)
+}
+
+/// Whether the user's own lock holds exactly this url, commit and digest.
+fn user_installed(roots: &Roots, entry: &Entry) -> bool {
+    Lock::read(&roots.user_lock()).is_ok_and(|lock| {
+        lock.entries
+            .iter()
+            .any(|e| e.url == entry.url && e.commit == entry.commit && e.digest == entry.digest)
+    })
 }
 
 /// Removes a package from one scope's lock, and its files when nothing else
@@ -166,7 +186,7 @@ pub(crate) fn remove(
     lock.write(&path)?;
     if scope == Scope::Project {
         Trust::new(&roots.state_dir)
-            .forget(&entry)
+            .forget(&entry, project_of(workspace)?)
             .map_err(OpError::Trust)?;
     }
     free_if_unused(roots, workspace, &entry.digest)?;
@@ -226,7 +246,9 @@ pub(crate) fn rows(roots: &Roots, workspace: Option<&Path>) -> (Vec<Row>, Vec<St
         match Lock::read(&path) {
             Ok(lock) => {
                 for entry in lock.entries {
-                    let status = if scope == Scope::Project && !trust.is_trusted(&entry) {
+                    let status = if scope == Scope::Project
+                        && !workspace.is_some_and(|project| trust.is_trusted(&entry, project))
+                    {
                         Status::Untrusted
                     } else {
                         match store.verify(&entry.digest) {

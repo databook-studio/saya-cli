@@ -49,7 +49,7 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Trust a project package: fetch its pinned commit, check the digest the
     /// lock recorded, store it and record the trust. A port with no run does
     /// nothing.
-    fn trust_package(&self, _entry: crate::plugins::packages::lock::Entry) {}
+    fn trust_package(&self, _entry: crate::plugins::packages::registry::Pending) {}
     /// Cancel the job this id names, through today's job plumbing (`02` §8's
     /// `x`, once its confirm has been answered).
     fn cancel_job(&self, id: String);

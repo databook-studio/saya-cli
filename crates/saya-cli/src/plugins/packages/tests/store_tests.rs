@@ -170,3 +170,27 @@ fn a_failed_install_leaves_no_partial_folder() {
     assert!(matches!(store.install(&package), Err(StoreError::Io(_))));
     assert!(!state.path().join("packages").is_dir());
 }
+
+#[test]
+fn stale_staging_folders_are_swept_on_the_next_install_and_fresh_ones_kept() {
+    use std::time::{Duration, SystemTime};
+    let (state, store, package) = setup();
+    let root = state.path().join("packages");
+    fs::create_dir_all(&root).unwrap();
+    let stale = root.join(".tmp-stale");
+    let fresh = root.join(".tmp-fresh");
+    let other = root.join("keep-me");
+    for dir in [&stale, &fresh, &other] {
+        fs::create_dir_all(dir.join("inner")).unwrap();
+        fs::write(dir.join("inner/file"), "x").unwrap();
+    }
+    let old = SystemTime::now() - Duration::from_secs(2 * 24 * 3600);
+    fs::File::open(&stale).unwrap().set_modified(old).unwrap();
+    store.install(&package).unwrap();
+    assert!(!stale.exists(), "an abandoned staging folder is removed");
+    assert!(
+        fresh.exists(),
+        "a recent one may belong to a running install"
+    );
+    assert!(other.exists(), "only .tmp- folders are touched");
+}

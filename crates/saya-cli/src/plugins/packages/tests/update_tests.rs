@@ -161,8 +161,8 @@ fn a_project_update_moves_the_trust_with_the_pin() {
     };
     let entry = ops::apply_update(&world.roots(), Some(world.work.path()), &plan).unwrap();
     let trust = Trust::new(world.state.path());
-    assert!(trust.is_trusted(&entry));
-    assert!(!trust.is_trusted(&old));
+    assert!(trust.is_trusted(&entry, world.work.path()));
+    assert!(!trust.is_trusted(&old, world.work.path()));
     assert_eq!(
         resolve(&world.roots(), Some(world.work.path()), false)
             .installed

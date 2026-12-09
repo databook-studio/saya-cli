@@ -331,7 +331,7 @@ impl CmdPort for SessionPort {
         });
     }
 
-    fn trust_package(&self, entry: crate::plugins::packages::lock::Entry) {
+    fn trust_package(&self, entry: crate::plugins::packages::registry::Pending) {
         super::package_trust_worker::spawn(Arc::clone(&self.front), entry);
     }
 

@@ -135,3 +135,30 @@ fn a_huge_url_is_refused() {
     let spec = format!("https://example.com/a@{}", "r".repeat(100_000));
     assert!(parse(&spec).is_err());
 }
+
+#[test]
+fn a_user_that_could_act_as_an_option_is_refused() {
+    for spec in [
+        "ssh://-F@example.com/x",
+        "ssh://-oProxyCommand=x@example.com/x",
+        "-F@example.com:path",
+        "git@example.com:path@v1".replace("git", "-g").as_str(),
+        "a/b@example.com:path",
+        "a b@example.com:path",
+        "ssh://a%2fb@example.com/x",
+        "ssh://@example.com/x",
+    ] {
+        assert!(
+            matches!(parse(spec), Err(SourceError::Url(_))),
+            "{spec:?} -> {:?}",
+            parse(spec)
+        );
+    }
+    for spec in [
+        "ssh://git@example.com/x",
+        "ssh://a.b-c_d@example.com:22/x",
+        "a.b_c-d@example.com:path",
+    ] {
+        assert!(parse(spec).is_ok(), "{spec}");
+    }
+}

@@ -18,8 +18,16 @@ use super::update::update;
 use super::view::package_trust;
 use crate::front::tui::theme::Charset;
 use crate::plugins::packages::lock::Entry;
+use crate::plugins::packages::registry::Pending;
 
-fn entry(name: &str) -> Entry {
+fn entry(name: &str) -> Pending {
+    Pending {
+        entry: raw(name),
+        project: "/projects/a".into(),
+    }
+}
+
+fn raw(name: &str) -> Entry {
     Entry {
         name: name.into(),
         url: "https://example.com/team/prompts.git".into(),
@@ -39,16 +47,12 @@ fn last(recorded: &Arc<Mutex<Recorded>>) -> String {
 
 #[test]
 fn the_card_names_the_package_url_and_short_commit_and_the_two_keys() {
-    let text: String = package_trust::rows(
-        &entry("team-prompts"),
-        80,
-        package_trust::ROWS,
-        Charset::Utf8,
-    )
-    .iter()
-    .map(|row| row.text())
-    .collect::<Vec<_>>()
-    .join("\n");
+    let text: String =
+        package_trust::rows(&raw("team-prompts"), 80, package_trust::ROWS, Charset::Utf8)
+            .iter()
+            .map(|row| row.text())
+            .collect::<Vec<_>>()
+            .join("\n");
     for needle in [
         "team-prompts",
         "https://example.com/team/prompts.git",
@@ -68,7 +72,7 @@ fn the_card_names_the_package_url_and_short_commit_and_the_two_keys() {
 #[test]
 fn the_card_is_exactly_its_height_and_never_wider_than_its_width() {
     for (width, height) in [(80, 8), (40, 8), (20, 8), (12, 8), (80, 3), (80, 1)] {
-        let rows = package_trust::rows(&entry("a"), width, height, Charset::Ascii);
+        let rows = package_trust::rows(&raw("a"), width, height, Charset::Ascii);
         assert_eq!(rows.len(), height, "{width}x{height}");
         for row in &rows {
             assert!(
@@ -78,7 +82,7 @@ fn the_card_is_exactly_its_height_and_never_wider_than_its_width() {
             );
         }
     }
-    assert!(package_trust::rows(&entry("a"), 80, 0, Charset::Utf8).is_empty());
+    assert!(package_trust::rows(&raw("a"), 80, 0, Charset::Utf8).is_empty());
 }
 
 #[test]

@@ -95,8 +95,9 @@ pub(crate) fn check_url(url: &str) -> Result<(), SourceError> {
     let Some((user, host)) = user_host.split_once('@') else {
         return Err(bad("an ssh address is `user@host:path`"));
     };
-    if user.is_empty() || host.is_empty() || host.starts_with('-') || host.contains('@') {
-        return Err(bad("the user or host is malformed"));
+    check_user(user)?;
+    if host.is_empty() || host.starts_with('-') || host.contains('@') {
+        return Err(bad("the host is malformed"));
     }
     if path.is_empty() || path.starts_with(':') {
         return Err(bad("the repository path is malformed"));
@@ -117,9 +118,7 @@ fn check_authority(rest: &str) -> Result<(), SourceError> {
             if userinfo.contains(':') {
                 return Err(bad("it carries a password"));
             }
-            if userinfo.is_empty() || userinfo.contains('@') {
-                return Err(bad("the user is malformed"));
-            }
+            check_user(userinfo)?;
             host
         }
         None => authority,
@@ -132,6 +131,18 @@ fn check_authority(rest: &str) -> Result<(), SourceError> {
         return Err(bad("the port is malformed"));
     }
     check_host(host)
+}
+
+/// A login name: the characters one needs, never a leading `-` (which ssh
+/// would read as an option) and never a separator.
+fn check_user(user: &str) -> Result<(), SourceError> {
+    let ok = !user.is_empty()
+        && !user.starts_with(['-', '.'])
+        && user
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+    ok.then_some(())
+        .ok_or(SourceError::Url("the user is malformed"))
 }
 
 fn check_host(host: &str) -> Result<(), SourceError> {

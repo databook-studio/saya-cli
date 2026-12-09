@@ -35,7 +35,9 @@ The package is **pinned to that commit** and to a digest of its files. Every loa
 | Scope | Recorded in | Trust |
 | --- | --- | --- |
 | yours (default) | `packages.toml` in your config home | installing it was your decision |
-| `--project` | `.saya/packages.toml` in the repository | a repository's lock names a package; it loads only after you trust that URL, commit and digest |
+| `--project` | `.saya/packages.toml` in the repository | a repository's lock names a package; it loads only after you trust that package in that project |
+
+Trust is recorded in Saya's state directory, outside the repository, and its key is the commit, the digest, the package's name, the repository URL and the project (a hash of the project folder's canonical path). A package you trusted in one project is asked about again in another, and a lock that renames a package or moves it to another commit asks again. Trusting also fetches: unless you installed that exact pin yourself with `saya package add`, Saya fetches the pinned commit and checks it against the lock's digest rather than relying on files already in the store.
 
 The files themselves are kept in Saya's state directory under their digest, never inside the repository.
 

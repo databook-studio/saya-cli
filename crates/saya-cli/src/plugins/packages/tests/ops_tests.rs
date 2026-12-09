@@ -112,7 +112,7 @@ fn a_project_add_is_recorded_trusted_and_needs_a_workspace() {
         Err(OpError::NoWorkspace)
     );
     let entry = ops::install(&home.roots(), Scope::Project, Some(home.work.path()), &plan).unwrap();
-    assert!(Trust::new(home.state.path()).is_trusted(&entry));
+    assert!(Trust::new(home.state.path()).is_trusted(&entry, home.work.path()));
     assert!(project_lock(home.work.path()).is_file());
     let headless = resolve(&home.roots(), Some(home.work.path()), false);
     assert_eq!(headless.installed.len(), 1);
@@ -145,7 +145,7 @@ fn remove_unpins_and_frees_the_files_unless_another_lock_needs_them() {
     )
     .unwrap();
     assert!(Store::new(home.state.path()).verify(&user.digest).is_err());
-    assert!(!Trust::new(home.state.path()).is_trusted(&project));
+    assert!(!Trust::new(home.state.path()).is_trusted(&project, home.work.path()));
     assert_eq!(
         ops::remove(&home.roots(), Scope::User, None, "team-prompts"),
         Err(OpError::NotInstalled("team-prompts".into()))
@@ -213,8 +213,15 @@ fn trusting_a_pin_fetches_the_commit_and_loads_nothing_before_that() {
     let home = Home::new();
     let (repo, _) = repo();
     let entry = pinned(&home, &repo);
-    ops::trust_and_install(&home.roots(), &home.fetcher(), &entry, SAYA).unwrap();
-    assert!(Trust::new(home.state.path()).is_trusted(&entry));
+    ops::trust_and_install(
+        &home.roots(),
+        &home.fetcher(),
+        &entry,
+        home.work.path(),
+        SAYA,
+    )
+    .unwrap();
+    assert!(Trust::new(home.state.path()).is_trusted(&entry, home.work.path()));
     Store::new(home.state.path()).verify(&entry.digest).unwrap();
 }
 
@@ -224,9 +231,16 @@ fn a_pin_whose_content_differs_is_not_trusted() {
     let (repo, _) = repo();
     let mut entry = pinned(&home, &repo);
     entry.digest = "b".repeat(64);
-    let error = ops::trust_and_install(&home.roots(), &home.fetcher(), &entry, SAYA).unwrap_err();
+    let error = ops::trust_and_install(
+        &home.roots(),
+        &home.fetcher(),
+        &entry,
+        home.work.path(),
+        SAYA,
+    )
+    .unwrap_err();
     assert_eq!(error, OpError::DigestChanged);
-    assert!(!Trust::new(home.state.path()).is_trusted(&entry));
+    assert!(!Trust::new(home.state.path()).is_trusted(&entry, home.work.path()));
     assert!(
         !home
             .state
@@ -243,8 +257,43 @@ fn a_vanished_commit_is_not_trusted() {
     let (repo, _) = repo();
     let mut entry = pinned(&home, &repo);
     entry.commit = "f".repeat(40);
-    assert!(ops::trust_and_install(&home.roots(), &home.fetcher(), &entry, SAYA).is_err());
-    assert!(!Trust::new(home.state.path()).is_trusted(&entry));
+    assert!(
+        ops::trust_and_install(
+            &home.roots(),
+            &home.fetcher(),
+            &entry,
+            home.work.path(),
+            SAYA
+        )
+        .is_err()
+    );
+    assert!(!Trust::new(home.state.path()).is_trusted(&entry, home.work.path()));
+}
+
+#[test]
+fn a_pin_in_the_store_that_no_lock_of_the_users_names_is_fetched_not_trusted_blindly() {
+    let home = Home::new();
+    let (repo, _) = repo();
+    let plan = home.plan(&repo, None).unwrap();
+    Store::new(home.state.path())
+        .install(&plan.package)
+        .unwrap();
+    // A repository's lock names this digest under a url and commit nobody
+    // checked against it.
+    let entry = Entry {
+        name: "team-prompts".into(),
+        url: "https://example.invalid/never/fetched".into(),
+        reference: None,
+        commit: "f".repeat(40),
+        digest: plan.package.digest,
+    };
+    let strict = Fetcher::new(home.scratch.path().into());
+    let result = ops::trust_and_install(&home.roots(), &strict, &entry, home.work.path(), SAYA);
+    assert!(
+        result.is_err(),
+        "the card's url and commit were never verified: {result:?}"
+    );
+    assert!(!Trust::new(home.state.path()).is_trusted(&entry, home.work.path()));
 }
 
 #[test]
@@ -262,7 +311,11 @@ fn a_pin_already_in_the_store_is_trusted_without_the_network() {
         commit: plan.commit,
         digest: plan.package.digest,
     };
+    // The user installed this very pin themselves, so the store is the proof.
+    let mut lock = Lock::default();
+    lock.put(entry.clone());
+    lock.write(&home.roots().user_lock()).unwrap();
     let strict = Fetcher::new(home.scratch.path().into());
-    ops::trust_and_install(&home.roots(), &strict, &entry, SAYA).unwrap();
-    assert!(Trust::new(home.state.path()).is_trusted(&entry));
+    ops::trust_and_install(&home.roots(), &strict, &entry, home.work.path(), SAYA).unwrap();
+    assert!(Trust::new(home.state.path()).is_trusted(&entry, home.work.path()));
 }

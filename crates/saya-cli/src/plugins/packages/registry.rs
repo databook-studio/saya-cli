@@ -51,11 +51,19 @@ pub(crate) struct Installed {
     pub(crate) dir: PathBuf,
 }
 
+/// A project lock entry waiting for the user's trust decision, with the
+/// project it was found in: trust is given per project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Pending {
+    pub(crate) entry: Entry,
+    pub(crate) project: PathBuf,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Resolved {
     pub(crate) installed: Vec<Installed>,
     /// Project entries awaiting the user's trust decision.
-    pub(crate) pending: Vec<Entry>,
+    pub(crate) pending: Vec<Pending>,
     pub(crate) notices: Vec<String>,
 }
 
@@ -85,10 +93,13 @@ pub(crate) fn resolve(roots: &Roots, workspace: Option<&Path>, operator: bool) -
     match Lock::read(&project_lock(workspace)) {
         Ok(lock) => {
             for entry in lock.entries {
-                if trust.is_trusted(&entry) {
+                if trust.is_trusted(&entry, workspace) {
                     admit(&store, entry, Scope::Project, &mut out);
                 } else if operator {
-                    out.pending.push(entry);
+                    out.pending.push(Pending {
+                        entry,
+                        project: workspace.to_path_buf(),
+                    });
                 } else {
                     out.notices.push(format!(
                         "package {}: skipped, the project package is not trusted \

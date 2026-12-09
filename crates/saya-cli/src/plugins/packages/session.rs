@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use super::lock::Entry;
 use super::provided::PackageSet;
+use super::registry::Pending;
 use super::registry::{Roots, resolve};
 
 /// How many skipped-package lines a run with no operator writes to stderr.
@@ -15,7 +15,7 @@ const MAX_STDERR_LINES: usize = 3;
 pub(crate) struct Session {
     pub(crate) set: PackageSet,
     /// Untrusted project entries a person can be asked about.
-    pub(crate) pending: Vec<Entry>,
+    pub(crate) pending: Vec<Pending>,
 }
 
 /// Resolves over explicit folders.
