@@ -7,7 +7,5 @@
 //! tools itself, and its wiring through a registry comes later.
 
 pub(crate) mod database;
-// Wired in slice by slice (P1 to P6); the allowance goes when the CLI uses it.
-#[allow(dead_code)]
 pub(crate) mod packages;
 pub(crate) mod skills;
