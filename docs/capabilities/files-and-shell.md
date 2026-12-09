@@ -140,6 +140,50 @@ A resumed session does not replay them.
 it: `\!important: read this` sends `!important: read this`. In `saya -p` and
 `--turn-file` `!` is not special: the line goes to the model as typed.
 
+## Check your edits: `[job.check]`
+
+A project's own check (`cargo check`, a type checker, a linter) can run after the
+model edits files, and its failure goes back to the model in the same turn. It is
+off until you state it, in your **user** config:
+
+```toml
+[job.check]
+argv = ["cargo", "check", "--message-format=short"]   # an argv array, never a shell string
+timeout_seconds = 60       # default 60, 1 to 300
+max_output_bytes = 8192    # default 8192, 256 to 32768
+```
+
+- **Only your user config can state it.** It runs a program, so a project's
+  `.saya` file cannot: the `[job]` table is ignored from the project layer and
+  `saya config doctor` names it as an ignored project setting. Doctor also prints
+  one `job check:` line with the program and bounds (never the arguments).
+- **The program is a bare name** found on `PATH` (no slash, no `..`); there are at
+  most 64 arguments of 8 KiB each. Each argument reaches the program as exactly
+  one argument; nothing is interpreted by a shell.
+- **It runs once per safe point, not per edit.** A committed `write`, `edit`,
+  `delete` or `notebook_edit` by the main agent marks the turn; the check runs
+  when the loop next reads steering and background results, or before the turn
+  may end, so ten edits cost one check. Helper edits do not trigger it.
+- **What the model reads** is one message headed `[check · untrusted tool output]
+  <program> exit=1 in 4.2s` followed by the output, redacted and cut to
+  `max_output_bytes` keeping the **end**. A pass from a clean state says nothing;
+  a pass after a failure is one line. It adds no tool and no text to the request
+  until a check has something to say.
+- **It cannot loop.** At most 5 checks run in one turn, an identical failure is
+  shortened the second time, and the same failure three times in a row stops the
+  check for the rest of the turn (said once). A check that is cancelled delivers
+  nothing and is owed again.
+- **It is a host command under the shell's policy, with no extra approval of its
+  own.** The command line is decided exactly as if the model had typed it to
+  `shell`: a `deny` rule refuses it in every mode, `read-only` and `never` refuse
+  it, `ask` puts it to you like any host command (and with nobody to ask, as in
+  `saya -p`, it is refused and never runs), and `bypass` or an `allow` rule runs
+  it. It runs in the working folder with the host shell's environment scrubbing,
+  the wall-clock timeout, and the process-group kill on timeout or cancel; its
+  output goes through the shared redactor. Its time counts against the job's
+  elapsed limit. There is no sandbox lane: toolchains live outside the sandbox's
+  directories and builds need dependencies.
+
 ## What Saya contains on Windows
 
 Windows has no OS sandbox. The startup check records `sandbox_available` as a

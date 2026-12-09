@@ -8,6 +8,8 @@ use saya_config::{AiProvider, OpenAiApi, ResolvedAi, SecretResolver};
 mod bedrock;
 #[path = "provider_cloud.rs"]
 mod cloud;
+#[path = "provider_vertex.rs"]
+pub(crate) mod vertex;
 
 pub(crate) fn build(
     config: &ResolvedAi,
@@ -16,8 +18,10 @@ pub(crate) fn build(
     build_with_env(config, resolver, &|name| std::env::var(name).ok())
 }
 
-/// `build` with the environment as a lookup: the Bedrock region and AWS
-/// credential chain read it, and only when Bedrock is the provider chosen.
+/// [`build`] with the environment lookup the routes read: the Bedrock region
+/// and AWS credential chain (only when Bedrock is the provider chosen) and a
+/// Vertex credential-file location, so a test passes its own lookup instead of
+/// changing the process's.
 pub(crate) fn build_with_env(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
@@ -41,12 +45,12 @@ pub(crate) fn build_with_env(
                 .map(|ms| std::time::Duration::from_millis(*ms))
                 .collect(),
         );
+    if let Some(route) = cloud::route_of(config) {
+        return cloud::build(route, config, resolver, settings, env);
+    }
     match config.provider {
         AiProvider::Ollama => Ok(Box::new(OllamaProvider::new(settings)?)),
         AiProvider::Openai | AiProvider::OpenaiCompatible => {
-            if let Some(route) = cloud::route_of(config) {
-                return cloud::build(route, config, resolver, settings);
-            }
             let key = config
                 .api_key
                 .as_ref()
@@ -199,3 +203,6 @@ mod cloud_tests;
 #[cfg(test)]
 #[path = "provider_preset_tests.rs"]
 mod preset_tests;
+#[cfg(test)]
+#[path = "provider_vertex_tests.rs"]
+mod vertex_tests;

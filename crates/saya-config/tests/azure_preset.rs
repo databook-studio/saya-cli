@@ -13,9 +13,13 @@ fn ai(toml: &str) -> saya_config::ResolvedAi {
 }
 
 #[test]
-fn only_the_azure_row_names_a_cloud_route() {
+fn only_the_cloud_rows_name_a_cloud_route() {
     for row in PRESETS {
-        let expected = (row.name == "azure").then_some(CloudRoute::Azure);
+        let expected = match row.name {
+            "azure" => Some(CloudRoute::Azure),
+            "vertex" => Some(CloudRoute::Vertex),
+            _ => None,
+        };
         assert_eq!(row.cloud, expected, "{}", row.name);
     }
 }

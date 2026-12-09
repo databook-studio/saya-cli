@@ -46,13 +46,16 @@ pub struct BackgroundResult {
 #[derive(Debug)]
 enum Entry {
     Result(BackgroundResult),
-    /// A result the queue had no room for: only its helper's name is kept.
+    /// A result the queue had no room for: only its helper's name is kept
+    /// (empty for a check notice).
     Dropped(String),
+    /// A check notice, already headed: delivered verbatim.
+    Check(String),
 }
 
 impl Entry {
     const fn is_result(&self) -> bool {
-        matches!(self, Self::Result(_))
+        matches!(self, Self::Result(_) | Self::Check(_))
     }
 }
 
@@ -87,6 +90,10 @@ impl BackgroundResults {
     /// Queues one result. Past [`MAX_BACKGROUND_RESULTS`] the oldest result is
     /// replaced, in place, by a notice naming its helper.
     pub fn push(&self, result: BackgroundResult) {
+        self.push_entry(Entry::Result(result));
+    }
+
+    fn push_entry(&self, entry: Entry) {
         let mut state = self.lock();
         let results = state
             .entries
@@ -95,9 +102,13 @@ impl BackgroundResults {
             .count();
         if results >= MAX_BACKGROUND_RESULTS
             && let Some(at) = state.entries.iter().position(Entry::is_result)
-            && let Some(Entry::Result(old)) = state.entries.remove(at)
+            && let Some(old) = state.entries.remove(at)
         {
-            state.entries.insert(at, Entry::Dropped(old.agent));
+            let name = match old {
+                Entry::Result(old) => old.agent,
+                _ => String::new(),
+            };
+            state.entries.insert(at, Entry::Dropped(name));
             let notices = state.entries.len() - results;
             if notices > MAX_DROP_NOTICES
                 && let Some(first) = state.entries.iter().position(|entry| !entry.is_result())
@@ -112,7 +123,12 @@ impl BackgroundResults {
                 }
             }
         }
-        state.entries.push_back(Entry::Result(result));
+        state.entries.push_back(entry);
+    }
+
+    /// Queues a check notice, subject to the same bound as a result.
+    pub(super) fn push_check(&self, text: String) {
+        self.push_entry(Entry::Check(text));
     }
 
     /// States that the working files were rewound: every entry queued so far
@@ -162,6 +178,8 @@ impl BackgroundResults {
                     if at < state.rewound { REWOUND } else { "" },
                     result.body
                 ),
+                Entry::Check(text) => text.clone(),
+                Entry::Dropped(agent) if agent.is_empty() => "[check result dropped]".to_owned(),
                 Entry::Dropped(agent) => {
                     format!("[background helper {agent} \u{b7} result dropped, see the panel]")
                 }

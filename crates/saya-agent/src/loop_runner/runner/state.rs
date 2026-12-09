@@ -29,6 +29,8 @@ pub(in crate::loop_runner) struct RunState<'a> {
     /// mailbox and reported once a request carrying them is accepted.
     pub(in crate::loop_runner) background:
         Option<crate::loop_runner::background_results::BackgroundResults>,
+    /// The configured check, polled at the same boundary and before a turn ends.
+    pub(in crate::loop_runner) checks: Option<crate::loop_runner::check_results::CheckResults>,
     pub(in crate::loop_runner) progress: Option<ProgressClassifier>,
     pub(in crate::loop_runner) progress_report: Option<ProgressHandle>,
     /// The per-slice wait for a background exit on a headless run. `None`

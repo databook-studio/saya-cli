@@ -87,6 +87,7 @@ const JOB: &[&str] = &[
     "job.program_dir",
     "job.root_mode",
     "job.extensions",
+    "job.check",
     "limits.job.budget_mode",
     "limits.job.logical_requests",
     "limits.job.transport_attempts",

@@ -58,6 +58,28 @@ pub(super) fn thinking_budget(effort: ReasoningEffort) -> Option<u32> {
     }
 }
 
+/// How the body is addressed. Anthropic's own API names the model in the body
+/// and the version in a header; Vertex AI names the model in the URL and the
+/// version in the body.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum BodyDialect {
+    Standard,
+    Vertex,
+}
+
+/// The version Vertex AI requires in the body of a Claude request.
+const VERTEX_ANTHROPIC_VERSION: &str = "vertex-2023-10-16";
+
+/// Rewrites a standard body for its dialect; a standard body is unchanged.
+pub(super) fn apply_dialect(body: &mut Value, dialect: BodyDialect) {
+    if dialect == BodyDialect::Vertex
+        && let Some(object) = body.as_object_mut()
+    {
+        object.remove("model");
+        object.insert("anthropic_version".into(), json!(VERTEX_ANTHROPIC_VERSION));
+    }
+}
+
 pub(super) fn build_body(
     request: ChatRequest,
     max_tokens: u32,

@@ -33,6 +33,36 @@ All notable changes to SAYA CLI are recorded here. This project follows
   token is cached in memory until a minute before it expires, and a request the
   API rejects with HTTP 401 refreshes it once. The token request is bounded in
   time and size and never follows a redirect.
+- **Google Vertex AI (Gemini).** `provider = "vertex"` with `[ai.cloud] project`
+  and `location` (`global` allowed) reaches Gemini models in your own Google
+  Cloud project, authenticated with a bearer token. The token is a ready one
+  (`[ai.cloud] credentials`, or `GOOGLE_OAUTH_ACCESS_TOKEN`) or comes from your
+  Application Default Credentials file (`gcloud auth application-default
+  login`): the refresh token is exchanged, cached until a minute before expiry,
+  and refreshed once on an HTTP 401. A service-account key file is refused with
+  a clear message in this release. The credentials file is read only when
+  `vertex` is the chosen provider, and `saya config doctor` names its path
+  without opening it.
+- **Claude on Google Vertex AI.** With `provider = "vertex"`, a model id that
+  starts with `claude-` (for example `claude-sonnet-4@20250514`) is sent to the
+  Anthropic publisher on the same route, with the same settings and
+  credentials: the model is in the URL and the request body carries the Vertex
+  AI API version.
+- **`[job.check]`** runs a check command of yours (an argv array, such as
+  `cargo check`) once after the main agent's edits and sends a failure back to the
+  model at the next safe point. User config only; it runs under the same shell
+  policy as any host command, with a timeout, a process-tree kill, a tail-kept
+  redacted output cap, and a guard against repeating the same failure. Unset,
+  requests are exactly as before. See [Files and shell](docs/capabilities/files-and-shell.md).
+- **Editor integration over the Agent Client Protocol (initial support).**
+  `saya acp` speaks newline-delimited JSON-RPC on stdin and stdout so an editor
+  can use Saya as its agent. It answers `initialize` (protocol version 1; no
+  client file or terminal delegation; client-supplied MCP servers are ignored),
+  opens sessions over an absolute folder with the same workspace rules as the
+  terminal, and runs text prompts on the same run core the terminal uses,
+  streaming the answer as it arrives. Tool calls are reported as they run.
+  Approvals, cancel, attachments and resuming a session follow.
+
 - **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
   installs a released binary with its checksum verified and runs a read-only
   `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)

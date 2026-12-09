@@ -4,7 +4,7 @@
 use saya_config::{AiProvider, PRESETS, ProviderName, accepted_names, preset};
 
 /// name, display, protocol, base URL, key variable.
-const EXPECTED: [(&str, &str, AiProvider, &str, &str); 15] = [
+const EXPECTED: [(&str, &str, AiProvider, &str, &str); 16] = [
     (
         "openai",
         "OpenAI",
@@ -110,6 +110,14 @@ const EXPECTED: [(&str, &str, AiProvider, &str, &str); 15] = [
         AiProvider::OpenaiCompatible,
         "",
         "AZURE_OPENAI_API_KEY",
+    ),
+    // Likewise: the host follows from the location, so the row has no URL.
+    (
+        "vertex",
+        "Google Vertex AI",
+        AiProvider::Gemini,
+        "",
+        "GOOGLE_OAUTH_ACCESS_TOKEN",
     ),
 ];
 

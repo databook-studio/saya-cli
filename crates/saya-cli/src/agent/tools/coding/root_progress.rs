@@ -19,11 +19,16 @@ pub(super) fn may_change_workspace(name: &str) -> bool {
 
 /// Notes one root workspace call. A call that may have changed W invalidates
 /// the advisory readiness cache; a read changes nothing and is ignored.
-pub(super) fn note(job: &NativeCodingJob, name: &str) {
+pub(super) fn note(job: &NativeCodingJob, name: &str, committed: bool) {
     if !may_change_workspace(name) {
         return;
     }
     job.note_root_w_attempt();
+    // Only a write tool that committed owes the configured check; a shell
+    // call or a refused one does not.
+    if committed && crate::agent::tools::workspace::is_write_tool(name) {
+        job.note_root_edit();
+    }
 }
 
 #[cfg(test)]

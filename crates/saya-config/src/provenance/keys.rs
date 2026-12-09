@@ -81,6 +81,7 @@ const USER_FACING_DIAGNOSTICS: &[(&str, &str)] = &[
     ("limits_job_max_cost_usd", "limits.job.max_cost_usd"),
     ("job_automatic_lsp_profile", "job.automatic_lsp_profile"),
     ("job_extensions", "job.extensions"),
+    ("job_check", "job.check"),
     ("agents", "agents"),
     ("query_timeout_seconds", "run.query_timeout_seconds"),
     ("tools_allow", "tools.allow"),

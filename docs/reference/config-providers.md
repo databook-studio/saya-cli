@@ -157,13 +157,13 @@ one of `. _ : -`, and every credential in it is a reference
 | key | meaning |
 | --- | --- |
 | `api_version` | the Azure `api-version` query value; unset selects the versionless surface |
-| `auth` | on Azure: `key` (the default) or `entra`; on [Bedrock](#cloud-routes-amazon-bedrock): `aws` (the default) or `key`. A value that belongs to another cloud is refused by name |
+| `auth` | on Azure `key` (the default) or `entra`; on [Bedrock](#cloud-routes-amazon-bedrock) `aws` (the default) or `key`; on Vertex AI `adc` (the default). A mode another cloud owns is refused by name |
 | `credentials` | with `entra`: a reference to a ready access token |
 | `tenant_id`, `client_id`, `client_secret` | with `entra`: the client-credentials sign-in; the secret is a reference |
-| `authority_host` | the token authority; `https`, or `http` only to a loopback address; the public Entra authority when unset |
+| `authority_host` | the token authority; `https`, or `http` only to a loopback address; the public Entra authority when unset (on Vertex AI: the host of the `/token` endpoint, `https://oauth2.googleapis.com` when unset) |
 | `scope` | the token scope; `https://cognitiveservices.azure.com/.default` when unset, stated for clouds whose host differs |
+| `project`, `location` | Vertex AI: the Google Cloud project and the location (`us-central1`, `europe-west4`, `global`, ...) |
 | `region`, `profile` | Bedrock: the AWS region and the shared-credentials profile |
-| `project`, `location` | reserved for the other cloud routes |
 
 #### Signing in with Microsoft Entra ID
 
@@ -274,6 +274,85 @@ source (`env:NAME` for a reference, the variables or the profile and file for
 the chain), and what is missing. It never prints a key, a secret or a token.
 The `/provider` picker and `saya setup` do not offer `bedrock`; choose it in
 `config.toml`. `[ai.cloud]` is the user's file only, like `base_url`.
+
+### Cloud routes: Google Vertex AI
+
+`provider = "vertex"` reaches Gemini models through Vertex AI in your own Google
+Cloud project. The request is addressed by project, location and model, and is
+authenticated with an OAuth2 access token (`Authorization: Bearer`), not an API
+key. The preset has no base URL: the host follows from the location
+(`{location}-aiplatform.googleapis.com`, or `aiplatform.googleapis.com` for
+`global`). A stated `base_url` replaces only that host.
+
+```toml
+[ai]
+provider = "vertex"
+model = "gemini-2.5-flash"
+
+[ai.cloud]
+project = "my-project"
+location = "us-central1"      # required; "global" is allowed
+```
+
+The request goes to
+`https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent`
+with the same body the Gemini API route sends. Model availability differs by
+location, so state both the model and a location that serves it.
+
+#### Claude on Vertex AI
+
+A model id that starts with `claude-` selects Anthropic's models on the same
+route, with the same `[ai.cloud]` settings and the same credentials:
+
+```toml
+[ai]
+provider = "vertex"
+model = "claude-sonnet-4@20250514"
+
+[ai.cloud]
+project = "my-project"
+location = "us-east5"
+```
+
+The request goes to
+`.../publishers/anthropic/models/{model}:streamRawPredict` and carries
+`"anthropic_version": "vertex-2023-10-16"` in the body instead of a `model`
+field; the reply is the same event stream Anthropic's API sends. Claude models
+are available in fewer locations than Gemini, and a feature Anthropic ships
+first may reach Vertex AI later: if a request is refused, check the model id
+and the location against the Vertex AI model garden.
+
+The access token comes from the first of these that is set:
+
+1. A ready token: a reference in `[ai.cloud] credentials`, or the conventional
+   `GOOGLE_OAUTH_ACCESS_TOKEN` variable (for example the output of
+   `gcloud auth print-access-token`). Saya sends it as it is and cannot renew a
+   token it did not request: when it expires the next request fails with HTTP
+   401 and you supply a fresh one. A stale value in the variable is used before
+   the credentials file, so unset it when you want the file.
+2. Application Default Credentials: the file
+   `GOOGLE_APPLICATION_CREDENTIALS` names, else `application_default_credentials.json`
+   in the gcloud configuration directory (`CLOUDSDK_CONFIG`, or
+   `~/.config/gcloud`, or `%APPDATA%\gcloud` on Windows). Run
+   `gcloud auth application-default login` to write it. Saya reads the file
+   only when `vertex` is the chosen provider, at most 64 KiB of it, and
+   exchanges its refresh token for an access token at
+   `https://oauth2.googleapis.com/token`. The token is kept in memory until a
+   minute before it expires, and a request the API rejects with HTTP 401
+   refreshes it once and is sent once more; a second rejection is reported. The
+   file's own `token_uri` is not followed.
+
+A service-account key file is not supported in this release: Saya says so and
+names the two ways forward, a ready token or
+`gcloud auth application-default login`. The token request has a 15-second
+deadline, refuses redirects (the refresh token is never replayed to another
+host), reads at most 64 KiB of reply, and accepts a token lifetime of at most
+24 hours. A refused refresh names the fix and never a value.
+
+`saya config doctor` names the missing settings, shows where a ready token
+comes from by reference label, and names the credentials file path it would
+read; it opens no file and makes no network call. The `/provider` picker and
+`saya setup` do not offer `vertex`; choose it in `config.toml`.
 
 ### Choosing a provider from the environment
 

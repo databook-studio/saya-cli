@@ -92,6 +92,8 @@ pub struct RedactedDiagnostics {
     /// Trusted optional selector only; profile arguments remain redacted in
     /// `job_extensions`.
     pub job_automatic_lsp_profile: Option<String>,
+    /// Declared `[job.check]` shape: argument count only.
+    pub job_check: Option<serde_json::Value>,
     /// Safe profile summaries; argv bodies are never included.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub job_extensions: Option<BTreeMap<String, serde_json::Value>>,
@@ -184,6 +186,11 @@ impl RedactedDiagnostics {
                 .map(|path| path.display().to_string()),
             job_root_mode: file.job.root_mode,
             job_automatic_lsp_profile: file.job.automatic_lsp_profile.clone(),
+            job_check: file
+                .job
+                .check
+                .as_ref()
+                .map(|c| serde_json::json!({"argv_count": c.argv_count()})),
             job_extensions: file.job.extensions.as_ref().map(|profiles| {
                 profiles
                     .iter()

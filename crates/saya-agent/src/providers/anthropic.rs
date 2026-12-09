@@ -1,7 +1,10 @@
 use super::{
-    anthropic_request, anthropic_stream, attribution,
-    http::{RetryPolicy, send_stream},
+    anthropic_request::{self, BodyDialect},
+    anthropic_stream,
+    anthropic_telemetry::thinking_telemetry,
+    auth::RequestAuth,
     settings::{ProviderSettings, endpoint},
+    url_style::{UrlStyle, VertexPublisher},
 };
 use crate::{
     CancellationToken, ChatProvider, ChatRequest, ChatResponse, ControlledProviderError,
@@ -19,12 +22,33 @@ pub struct AnthropicProvider {
     client: reqwest::Client,
     settings: ProviderSettings,
     api_key: Option<String>,
+    /// A bearer credential that replaces the `x-api-key` header: the Vertex
+    /// AI route.
+    auth: Option<RequestAuth>,
 }
 
 impl AnthropicProvider {
     /// Creates a new `AnthropicProvider` with the given settings and optional API key.
     pub fn new(settings: ProviderSettings, api_key: Option<&str>) -> Result<Self, ProviderError> {
+        Self::build(settings, api_key, None)
+    }
+
+    /// A provider that authenticates with `auth` (a bearer token source on
+    /// Vertex AI) instead of an API key header.
+    pub fn with_auth(
+        settings: ProviderSettings,
+        auth: Option<RequestAuth>,
+    ) -> Result<Self, ProviderError> {
+        Self::build(settings, None, auth)
+    }
+
+    fn build(
+        settings: ProviderSettings,
+        api_key: Option<&str>,
+        auth: Option<RequestAuth>,
+    ) -> Result<Self, ProviderError> {
         settings.validate_retries()?;
+        settings.url_style.validate(settings.base_url.as_deref())?;
         // No client-wide timeout: streaming responses are bounded per chunk
         // gap (`idle_timeout`) so long healthy generations are never killed.
         // Redirects are refused outright: `base_url` is user-configurable, so
@@ -42,6 +66,7 @@ impl AnthropicProvider {
             client,
             settings,
             api_key: api_key.map(str::to_owned),
+            auth,
         })
     }
 
@@ -58,6 +83,7 @@ impl AnthropicProvider {
             client,
             settings,
             api_key: api_key.map(str::to_owned),
+            auth: None,
         })
     }
 }
@@ -112,6 +138,18 @@ impl ChatProvider for AnthropicProvider {
 }
 
 impl AnthropicProvider {
+    pub(super) fn client(&self) -> &reqwest::Client {
+        &self.client
+    }
+
+    pub(super) fn settings(&self) -> &ProviderSettings {
+        &self.settings
+    }
+
+    pub(super) fn api_key(&self) -> Option<&str> {
+        self.api_key.as_deref()
+    }
+
     async fn stream_inner(
         &self,
         request: ChatRequest,
@@ -140,18 +178,43 @@ impl AnthropicProvider {
             .settings
             .max_output_tokens
             .unwrap_or(DEFAULT_MAX_TOKENS);
-        let body = anthropic_request::build_body(
+        let mut body = anthropic_request::build_body(
             request,
             max_output_tokens,
             Some(self.settings.temperature),
             source,
             &quirks,
         );
-        let url = endpoint(
-            self.settings.base_url.as_deref(),
-            "https://api.anthropic.com/v1",
-            "messages",
+        // Claude on Vertex AI: the model is in the URL, the version in the body.
+        let vertex = matches!(
+            self.settings.url_style,
+            UrlStyle::Vertex {
+                publisher: VertexPublisher::Anthropic,
+                ..
+            }
         );
+        let dialect = if vertex {
+            BodyDialect::Vertex
+        } else {
+            BodyDialect::Standard
+        };
+        anthropic_request::apply_dialect(&mut body, dialect);
+        let url = if vertex {
+            self.settings.url_style.model_endpoint(
+                self.settings.base_url.as_deref(),
+                &request_model,
+                "streamRawPredict",
+            )
+        } else {
+            None
+        }
+        .unwrap_or_else(|| {
+            endpoint(
+                self.settings.base_url.as_deref(),
+                "https://api.anthropic.com/v1",
+                "messages",
+            )
+        });
         if let Some(control) = attempts.as_deref_mut() {
             let streamed = body.get("stream").and_then(serde_json::Value::as_bool);
             control.bind_request(
@@ -164,39 +227,34 @@ impl AnthropicProvider {
                 .with_thinking(thinking_telemetry(&body), streamed),
             )?;
         }
-        let client = &self.client;
-        let key = self.api_key.as_deref();
-        let build = || {
-            let request =
-                attribution::apply(client.post(&url).json(&body), &self.settings, "anthropic");
-            let request = request.header("anthropic-version", "2023-06-01");
-            let request = if adaptive {
-                request.header("anthropic-beta", "effort-2025-11-24")
-            } else {
-                request
-            };
-            if let Some(k) = key {
-                request.header("x-api-key", k)
-            } else {
-                request
-            }
+        let ready = match &self.auth {
+            Some(auth) => Some(auth.ready().await?),
+            None => None,
         };
-        let retry = RetryPolicy::new(&self.settings.retry_delays);
-        // Establishment may not outlast the total request deadline either.
-        let establishment_timeout = self.settings.timeout.min(self.settings.request_timeout);
-        let response = if let Some(control) = attempts {
-            super::http::send_stream_controlled(
-                build,
-                retry,
+        let wire = super::anthropic_send::Wire {
+            url: &url,
+            body: &body,
+            adaptive,
+            vertex,
+        };
+        let mut response = self
+            .send_once(
+                &wire,
+                ready.as_ref(),
                 &cancellation,
-                &url,
-                establishment_timeout,
-                control,
+                attempts.as_deref_mut(),
             )
-            .await?
-        } else {
-            send_stream(build, retry, &cancellation, &url, establishment_timeout).await?
-        };
+            .await;
+        // A token the provider no longer accepts is refreshed and the request
+        // sent once more; a second rejection is the answer.
+        if let (Some(auth), Some(used), Err(error)) = (&self.auth, ready.as_ref(), &response)
+            && let Some(fresh) = auth.refreshed_after(used, error).await?
+        {
+            response = self
+                .send_once(&wire, Some(&fresh), &cancellation, attempts)
+                .await;
+        }
+        let response = response?;
         Ok(anthropic_stream::parse(
             response,
             cancellation,
@@ -204,49 +262,5 @@ impl AnthropicProvider {
             self.settings.request_timeout,
             self.settings.stall_timeout,
         ))
-    }
-}
-
-/// The thinking control the finalized body carries, read back from the body
-/// itself rather than inferred from configuration. A mode without its matching
-/// control is not a measurement and is reported as absent.
-fn thinking_telemetry(body: &serde_json::Value) -> Option<saya_types::ThinkingSpanData> {
-    use saya_types::{ThinkingEffort, ThinkingMode, ThinkingSpanData};
-    let thinking = body.get("thinking")?;
-    let mode = match thinking.get("type").and_then(serde_json::Value::as_str)? {
-        "adaptive" => ThinkingMode::Adaptive,
-        "enabled" => ThinkingMode::Enabled,
-        _ => return None,
-    };
-    let budget_tokens = thinking
-        .get("budget_tokens")
-        .and_then(serde_json::Value::as_u64)
-        .and_then(|budget| u32::try_from(budget).ok());
-    let effort = body
-        .get("output_config")
-        .and_then(|config| config.get("effort"))
-        .and_then(serde_json::Value::as_str)
-        .and_then(|effort| match effort {
-            "low" => Some(ThinkingEffort::Low),
-            "medium" => Some(ThinkingEffort::Medium),
-            "high" => Some(ThinkingEffort::High),
-            _ => None,
-        });
-    match mode {
-        ThinkingMode::Adaptive if effort.is_some() && budget_tokens.is_none() => {
-            Some(ThinkingSpanData {
-                mode,
-                budget_tokens,
-                effort,
-            })
-        }
-        ThinkingMode::Enabled if budget_tokens.is_some() && effort.is_none() => {
-            Some(ThinkingSpanData {
-                mode,
-                budget_tokens,
-                effort,
-            })
-        }
-        _ => None,
     }
 }

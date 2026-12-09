@@ -67,6 +67,7 @@ use saya_agent::{ApprovalPolicy, SessionPolicy};
 pub(crate) use super::coding::shell_secrets::host_policy;
 
 mod arguments;
+mod check;
 mod compose;
 mod model_output;
 mod placement;
@@ -77,6 +78,10 @@ mod sanitise;
 mod schema;
 mod tool;
 mod view;
+
+#[cfg(all(test, unix))]
+#[path = "check_tests.rs"]
+mod check_tests;
 
 #[cfg(test)]
 #[path = "concurrency_tests.rs"]
@@ -221,13 +226,9 @@ fn width(mode: ApprovalPolicy) -> u8 {
 }
 
 pub(crate) use compose::{Background, HostLane, advertised, compose};
-// The sandbox and host-lane constructors are read only from the
-// platform-gated shell tests (the deleted session shell was their last
-// production caller), so they are re-exported for those tests alone. The
-// sandbox pair's only callers are the macOS/Linux shell-test hooks, so they
-// carry that gate too; `compose_host_only` is read by Unix test modules only
-// and by no non-Unix one.
-#[cfg(test)]
+// The host-lane constructor serves the root's check runner as well as the
+// tests. The sandbox pair's only callers are the macOS/Linux shell-test hooks,
+// so they carry that gate.
 pub(crate) use compose::compose_host_only;
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 pub(crate) use compose::{compose_sandboxed, prove};

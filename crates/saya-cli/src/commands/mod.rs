@@ -151,6 +151,8 @@ pub async fn run(
         Command::Runtime { .. } => unreachable!("handled in dispatch"),
         // `saya update` is dispatched before configuration or state is opened.
         Command::Update { .. } => unreachable!("handled in dispatch"),
+        // The editor protocol server is dispatched before configuration or state is opened.
+        Command::Acp => unreachable!("handled in dispatch"),
     }
 }
 

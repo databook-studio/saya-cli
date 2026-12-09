@@ -40,4 +40,6 @@ pub struct JobFile {
     /// Where a job works when the launch states no flag: the folder itself
     /// (`in_place`, the default) or a managed checkout (`managed`).
     pub root_mode: Option<JobRootMode>,
+    /// The user's diagnostics command, run after edits (`[job.check]`).
+    pub check: Option<crate::coding::CheckFile>,
 }

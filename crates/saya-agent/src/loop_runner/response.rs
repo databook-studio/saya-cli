@@ -219,6 +219,11 @@ pub(super) async fn handle(
         ) {
             super::check_cancelled(&state.cancellation)?;
         }
+        // An edit this turn owes its check before the turn may end; a failure
+        // joins the queue and the loop goes on to deliver it.
+        if let Some(checks) = &state.checks {
+            checks.poll(&state.cancellation).await;
+        }
         // A steer that arrived while the model was answering has no later
         // request to join unless the turn goes on: the answer stays in the
         // conversation and the loop reads the mailbox before its next request.
