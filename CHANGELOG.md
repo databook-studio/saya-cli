@@ -7,6 +7,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Editor integration over the Agent Client Protocol (initial support).**
+  `saya acp` speaks newline-delimited JSON-RPC on stdin and stdout so an editor
+  can use Saya as its agent. This first slice answers `initialize` (protocol
+  version 1, no client file or terminal delegation, no client-supplied MCP
+  servers); sessions, prompts and tool reporting follow in the same release.
 - **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
   installs a released binary with its checksum verified and runs a read-only
   `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)
