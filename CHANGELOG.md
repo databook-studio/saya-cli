@@ -20,6 +20,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
   file). Unset, every request is exactly as before. `saya config doctor` names it
   when set.
 
+- `saya -p --json-schema <file-or-json>` finishes with a final answer that
+  matches a JSON Schema (documented subset, 64 KiB bound). A mismatch gets one
+  bounded repair turn; a final mismatch exits `7` with the errors in the result.
+  The result object gains `structured`, and text output prints the JSON value.
+
 ### Changed
 
 - `saya config doctor` says, once per table present, that `[limits.run]` and

@@ -101,6 +101,7 @@ mod job_skills;
 #[cfg(all(test, unix))]
 #[path = "job_skills_tests.rs"]
 mod job_skills_tests;
+mod json_schema;
 // A run's shape reads the folder's root identity and its lease before any job
 // exists, and must never take the lease to ask about it: `chat::workspace_shape`
 // is their one reader outside this module.
@@ -115,7 +116,9 @@ pub(crate) use live_runs::lease_owner as folder_lease_owner;
 mod notes;
 mod oneshot;
 pub(crate) mod oneshot_cli;
+mod oneshot_repair;
 mod oneshot_session;
+pub(crate) mod oneshot_structured;
 mod prompts;
 mod proposal;
 mod provider_binding;

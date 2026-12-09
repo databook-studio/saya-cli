@@ -5,8 +5,13 @@
 //! process surface — the sink, the signal, and the terminal events.
 
 use super::{
-    CodingApplication, Launch, LaunchPlan, OneShotRequest, cli::find_git, generate_job_id,
-    oneshot_finish, oneshot_session::HeadlessSession, oneshot_start, root_mode::session_inputs,
+    CodingApplication, CodingError, Launch, LaunchPlan, OneShotRequest,
+    cli::find_git,
+    generate_job_id, oneshot_finish, oneshot_repair,
+    oneshot_session::HeadlessSession,
+    oneshot_start,
+    oneshot_structured::{self, StructuredSchema},
+    root_mode::session_inputs,
 };
 use crate::{
     cli::RootMode,
@@ -15,7 +20,7 @@ use crate::{
     render::{RenderFormat, TerminalEvent},
     stream_render::TerminalSink,
 };
-use saya_agent::{AgentEventSink, CancellationToken, NoopEventSink};
+use saya_agent::{AgentEventSink, AgentOutput, CancellationToken, NoopEventSink};
 use saya_store::SqliteStateStore;
 use std::{io::Write as _, path::Path, sync::Arc, time::Instant};
 
@@ -31,6 +36,7 @@ pub(crate) async fn run(
     format: RenderFormat,
     runtime: RuntimeConfig,
     resume: Option<String>,
+    schema: Option<StructuredSchema>,
 ) -> Result<i32, Box<dyn std::error::Error>> {
     let (state_root, program_dir) = session_inputs(&runtime)?;
     let git = find_git()?;
@@ -91,6 +97,13 @@ pub(crate) async fn run(
 
     let mode = request.mode;
     let task = request.task.clone();
+    let repair_request = request.clone();
+    // The instruction rides on the turn's message only when the flag is
+    // stated; the session still records the task as the user wrote it.
+    let turn_task = match schema.as_ref() {
+        Some(schema) => schema.task_with_instruction(&task),
+        None => task.clone(),
+    };
     let opened = session
         .open(&application, &state_root, async || {
             oneshot_start(&application, request, &plan, CancellationToken::new()).await
@@ -109,39 +122,93 @@ pub(crate) async fn run(
         eprintln!("skills: {skipped} skipped; `/skills` in a session says why");
     }
     let started = Instant::now();
+    let seed = opened.seed.clone();
     // Ndjson streams every event; json and text keep stdout for the result
     // alone. Both read the same job.
-    let sink: Arc<dyn AgentEventSink> = match format {
-        RenderFormat::Ndjson => Arc::new(TerminalSink::new(RenderFormat::Ndjson)),
-        RenderFormat::Text | RenderFormat::Json => Arc::new(NoopEventSink),
-    };
-    let work = job.run_as_session_seeded(sink, opened.seed, task.clone(), skills);
-    tokio::pin!(work);
-    let result = tokio::select! {
-        result = &mut work => result,
-        _ = tokio::signal::ctrl_c() => {
-            // Cancel first, then await the run so finalization records the
-            // Cancelled state the result and exit code read.
-            job.cancel();
-            work.await
-        }
-    };
+    let result = drive(
+        &job,
+        sink_for(format),
+        opened.seed,
+        turn_task.clone(),
+        skills,
+    )
+    .await;
 
-    let output = result.as_ref().ok().cloned();
+    let mut output = result.as_ref().ok().cloned();
     let result = oneshot_finish(&application, &job, result, started.elapsed()).await;
+    let mut value = result.value;
+    let mut exit_code = result.exit_code;
+    let mut settled_job = job.clone();
+    let mut structured = None;
+    if let (Some(schema), Some(first)) = (schema.as_ref(), output.clone()) {
+        let settled = oneshot_repair::settle(
+            schema,
+            &application,
+            job.clone(),
+            &plan,
+            repair_request,
+            oneshot_repair::FirstTurn {
+                seed,
+                task: turn_task,
+                output: first,
+            },
+            || sink_for(format),
+        )
+        .await;
+        if let Some(repair) = settled.repair.as_ref() {
+            let wall = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            oneshot_repair::fold_totals(&mut value, repair, wall);
+        }
+        output = Some(settled.output);
+        settled_job = settled.job;
+        structured = Some(settled.checked);
+    }
     let session_id = session.id().to_owned();
     // The session's record is written before the result: a surface that reads
     // the result may resume the session at once.
-    if let Err(error) = session.settle(&job, &task, output.as_ref()).await {
+    if let Err(error) = session.settle(&settled_job, &task, output.as_ref()).await {
         eprintln!("the session record could not be saved: {error}");
     }
-    let mut value = result.value;
+    if let Some(checked) = structured.as_ref() {
+        let code =
+            oneshot_structured::settle(&mut value, checked, matches!(format, RenderFormat::Text));
+        if code != 0 {
+            exit_code = code;
+        }
+    }
     if let Some(object) = value.as_object_mut() {
         object.insert("session_id".into(), serde_json::Value::String(session_id));
     }
     emit_result(value, format);
     let _ = std::io::stdout().flush();
-    Ok(result.exit_code)
+    Ok(exit_code)
+}
+
+fn sink_for(format: RenderFormat) -> Arc<dyn AgentEventSink> {
+    match format {
+        RenderFormat::Ndjson => Arc::new(TerminalSink::new(RenderFormat::Ndjson)),
+        RenderFormat::Text | RenderFormat::Json => Arc::new(NoopEventSink),
+    }
+}
+
+/// Drives one job's run; Ctrl-C cancels it first, then awaits the run so
+/// finalization records the Cancelled state the result and exit code read.
+pub(super) async fn drive(
+    job: &Arc<super::NativeCodingJob>,
+    sink: Arc<dyn AgentEventSink>,
+    seed: Vec<(String, String)>,
+    task: String,
+    skills: Arc<crate::plugins::skills::Skills>,
+) -> Result<AgentOutput, CodingError> {
+    let work = job.run_as_session_seeded(sink, seed, task, skills);
+    tokio::pin!(work);
+    tokio::select! {
+        result = &mut work => result,
+        _ = tokio::signal::ctrl_c() => {
+            job.cancel();
+            work.await
+        }
+    }
 }
 
 /// The stream's first line. Json keeps its one-object stdout contract, so it
