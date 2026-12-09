@@ -82,12 +82,19 @@ fn rows(skills: &Skills) -> String {
         .map(|skill| skill.name.len())
         .max()
         .unwrap_or(0);
+    // Never narrower than `project `, so a listing with no package is unchanged.
+    let label_width = skills
+        .iter()
+        .map(|skill| skill.label().len())
+        .max()
+        .unwrap_or(0)
+        .max(7);
     let mut out = format!("Skills ({}):", skills.iter().count());
     for skill in skills.iter() {
         out.push_str(&format!(
-            "\n  {:<width$}  {:<7}  {}",
+            "\n  {:<width$}  {:<label_width$}  {}",
             skill.name,
-            skill.source.label(),
+            skill.label(),
             shortened(&skill.description, SHOWN_DESCRIPTION_BYTES)
         ));
     }
@@ -97,11 +104,17 @@ fn rows(skills: &Skills) -> String {
              grants no permission.",
         );
     }
+    if skills.iter().any(|skill| skill.package.is_some()) {
+        out.push_str(
+            "\n\nPackage skills were installed from a Git repository at the commit shown: \
+             text for the model that grants no permission.",
+        );
+    }
     out
 }
 
 fn is_project(skill: &Skill) -> bool {
-    skill.source == super::SkillSource::Project
+    skill.is_untrusted()
 }
 
 /// `text` cut to at most `max` bytes at a character boundary, with `…` when it

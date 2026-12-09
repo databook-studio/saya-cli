@@ -235,6 +235,14 @@ fn press(model: &mut Model, key: KeyEvent, cmds: &mut Vec<Cmd>) {
             cmds.push(Cmd::Trust);
         }
         Some(Intent::TrustDecline) => model.close_overlay(),
+        Some(Intent::PackageTrustAccept) => {
+            if let Some(entry) = model.answer_package_trust() {
+                cmds.push(Cmd::TrustPackage(entry));
+            }
+        }
+        Some(Intent::PackageTrustDecline) => {
+            model.answer_package_trust();
+        }
         Some(Intent::OpenJobs) => model.open_jobs(),
         // The saved-session picker's own keys: walking it, the filter, `↵` to
         // resume the row and Esc to close it (`02` §10).

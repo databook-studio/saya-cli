@@ -55,6 +55,7 @@ fn seed_builtins(commands: &mut UserCommands) {
                 body: (*body).to_string(),
                 source: CommandSource::Builtin,
                 path: PathBuf::from(format!("<built-in>/{name}.md")),
+                origin: None,
             }),
         );
     }

@@ -28,6 +28,7 @@ Saya is your everyday AI agent in the terminal, with your databases built in. Th
 - [Hooks](capabilities/hooks.md): your own commands around tool calls.
 - [Helpers and jobs](capabilities/helpers-and-jobs.md) and [running a job to completion](capabilities/jobs-lifecycle.md).
 - [Skills](capabilities/skills.md): folders of instructions the model loads only when needed.
+- [Packages](capabilities/packages.md): slash commands and skills installed from Git, pinned to a commit.
 - [Memory](capabilities/memory.md): what Saya remembers, and the trust model behind it.
 
 ## Providers and models

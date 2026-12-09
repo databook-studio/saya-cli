@@ -151,6 +151,10 @@ pub(crate) enum Intent {
     TrustAccept,
     /// Answer it by continuing without a workspace (`02` §9.4's `n`).
     TrustDecline,
+    /// Trust the package the open card names (`y`): fetch and pin its commit.
+    PackageTrustAccept,
+    /// Leave it unloaded (`n`, Esc).
+    PackageTrustDecline,
     /// Walk, choose or leave the saved-session picker (`/sessions`, bare
     /// `/resume`): the picker's own keys, read by
     /// [`super::sessions_keys`].

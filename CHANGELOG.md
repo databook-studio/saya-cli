@@ -7,6 +7,18 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Prompt-only packages.** `saya package add <git-url>[@ref]` installs a bundle
+  of slash commands and skills from a Git repository over https or ssh, pinned
+  to the commit it resolves to; `list`, `verify` and `remove` manage them, and `update` shows what a ref
+  now points at and re-pins only on your yes. A
+  package holds text only (no hook, server, setting, executable, symbolic link
+  or submodule), is checked against size, count, depth and name limits before
+  anything is written, and is fetched with the system `git` without a checkout
+  so hooks and filters cannot run. Every load re-checks a digest of the files.
+  Packages load after your own and the project's commands and skills, so they
+  never displace them; with none installed, requests are unchanged. A project's
+  `.saya/packages.toml` names packages that load only after you trust them, and
+  the terminal interface asks once.
 - **Amazon Bedrock.** `provider = "bedrock"` reaches Claude, Amazon Nova and
   other models through the Bedrock Converse API, in the region named by
   `[ai.cloud] region` (or `AWS_REGION`). Authenticate with a Bedrock API key

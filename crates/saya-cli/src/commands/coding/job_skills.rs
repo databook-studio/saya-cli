@@ -27,7 +27,15 @@ impl NativeCodingJob {
         let workspace = self
             .has_workspace()
             .then(|| self.application.root_path().to_path_buf());
-        Arc::new(Skills::load(config_home, workspace.as_deref()))
+        // A job has no operator: an untrusted project package is skipped, with
+        // one stderr line, never fetched or loaded.
+        let packages =
+            crate::plugins::packages::session::headless(config_home, workspace.as_deref());
+        Arc::new(Skills::load_with(
+            config_home,
+            workspace.as_deref(),
+            &packages,
+        ))
     }
 }
 

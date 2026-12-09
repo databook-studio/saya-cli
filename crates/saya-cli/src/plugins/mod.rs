@@ -7,4 +7,5 @@
 //! tools itself, and its wiring through a registry comes later.
 
 pub(crate) mod database;
+pub(crate) mod packages;
 pub(crate) mod skills;

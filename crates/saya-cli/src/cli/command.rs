@@ -1,6 +1,6 @@
 use super::{
     ConfigCommand, ConnectionCommand, ContractsCommand, InvestigationCommand, McpCommand,
-    PreferencesCommand, RunCommand, SessionsCommand,
+    PackageCommand, PreferencesCommand, RunCommand, SessionsCommand,
 };
 use clap::Subcommand;
 
@@ -180,6 +180,12 @@ pub enum Command {
         /// Only report whether a newer release exists; change nothing.
         #[arg(long)]
         check: bool,
+    },
+    /// Install and manage packages of slash commands and skills from Git
+    /// repositories. A package holds text for the model only.
+    Package {
+        #[command(subcommand)]
+        command: PackageCommand,
     },
     /// Manage Saya's locally installed, managed runtimes.
     Runtime {

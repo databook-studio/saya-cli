@@ -49,6 +49,9 @@ pub(crate) struct Facts {
     /// Whether the session bound no workspace and has not answered the trust
     /// question yet: the runtime opens the question on it (`02` §9.4).
     pub(crate) untrusted: bool,
+    /// Project packages awaiting a trust decision; asked once the workspace
+    /// itself is no longer in question.
+    pub(crate) packages: Vec<crate::plugins::packages::registry::Pending>,
     /// The model's short id, for the status line's segment.
     pub(crate) model: String,
     /// Whether host commands run outside the sandbox: the approval card states
@@ -76,6 +79,7 @@ impl Default for Facts {
             provider: true,
             workspace: None,
             untrusted: false,
+            packages: Vec::new(),
             model: String::new(),
             host_unsandboxed: false,
             sharing: false,
