@@ -7,6 +7,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **`[job.check]`** runs a check command of yours (an argv array, such as
+  `cargo check`) once after the main agent's edits and sends a failure back to the
+  model at the next safe point. User config only; it runs under the same shell
+  policy as any host command, with a timeout, a process-tree kill, a tail-kept
+  redacted output cap, and a guard against repeating the same failure. Unset,
+  requests are exactly as before. See [Files and shell](docs/capabilities/files-and-shell.md).
 - **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
   installs a released binary with its checksum verified and runs a read-only
   `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)
