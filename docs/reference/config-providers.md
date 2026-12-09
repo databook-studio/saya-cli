@@ -231,6 +231,29 @@ The request goes to
 with the same body the Gemini API route sends. Model availability differs by
 location, so state both the model and a location that serves it.
 
+#### Claude on Vertex AI
+
+A model id that starts with `claude-` selects Anthropic's models on the same
+route, with the same `[ai.cloud]` settings and the same credentials:
+
+```toml
+[ai]
+provider = "vertex"
+model = "claude-sonnet-4@20250514"
+
+[ai.cloud]
+project = "my-project"
+location = "us-east5"
+```
+
+The request goes to
+`.../publishers/anthropic/models/{model}:streamRawPredict` and carries
+`"anthropic_version": "vertex-2023-10-16"` in the body instead of a `model`
+field; the reply is the same event stream Anthropic's API sends. Claude models
+are available in fewer locations than Gemini, and a feature Anthropic ships
+first may reach Vertex AI later: if a request is refused, check the model id
+and the location against the Vertex AI model garden.
+
 The access token comes from the first of these that is set:
 
 1. A ready token: a reference in `[ai.cloud] credentials`, or the conventional

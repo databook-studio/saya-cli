@@ -6,8 +6,8 @@
 //! key is refused by the agent crate with a message naming the alternatives.
 
 use saya_agent::{
-    ChatProvider, GeminiProvider, GoogleAuthorizedUser, ProviderError, ProviderSettings,
-    RequestAuth, UrlStyle, VertexPublisher,
+    AnthropicProvider, ChatProvider, GeminiProvider, GoogleAuthorizedUser, ProviderError,
+    ProviderSettings, RequestAuth, UrlStyle, VertexPublisher,
 };
 use saya_config::{ResolvedAi, SecretResolver};
 use std::{
@@ -56,12 +56,33 @@ pub(super) fn build(
 ) -> Result<Box<dyn ChatProvider>, ProviderError> {
     let cloud = config.cloud.clone().unwrap_or_default();
     let auth = auth(config, resolver, env)?;
+    // The model name selects the publisher: Claude models are Anthropic's
+    // wire on the same route, everything else is Gemini's.
+    let claude = is_claude(&config.model);
     let settings = settings.with_url_style(UrlStyle::Vertex {
         project: cloud.project.unwrap_or_default(),
         location: cloud.location.unwrap_or_default(),
-        publisher: VertexPublisher::Google,
+        publisher: if claude {
+            VertexPublisher::Anthropic
+        } else {
+            VertexPublisher::Google
+        },
     });
-    Ok(Box::new(GeminiProvider::with_auth(settings, Some(auth))?))
+    if claude {
+        Ok(Box::new(AnthropicProvider::with_auth(
+            settings,
+            Some(auth),
+        )?))
+    } else {
+        Ok(Box::new(GeminiProvider::with_auth(settings, Some(auth))?))
+    }
+}
+
+/// Whether a Vertex model id names a Claude model (`claude-sonnet-4@20250514`).
+pub(crate) fn is_claude(model: &str) -> bool {
+    model
+        .get(..7)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("claude-"))
 }
 
 fn auth(

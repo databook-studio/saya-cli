@@ -32,6 +32,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
   a clear message in this release. The credentials file is read only when
   `vertex` is the chosen provider, and `saya config doctor` names its path
   without opening it.
+- **Claude on Google Vertex AI.** With `provider = "vertex"`, a model id that
+  starts with `claude-` (for example `claude-sonnet-4@20250514`) is sent to the
+  Anthropic publisher on the same route, with the same settings and
+  credentials: the model is in the URL and the request body carries the Vertex
+  AI API version.
 - **`[job.check]`** runs a check command of yours (an argv array, such as
   `cargo check`) once after the main agent's edits and sends a failure back to the
   model at the next safe point. User config only; it runs under the same shell

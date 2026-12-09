@@ -215,3 +215,46 @@ fn the_credentials_file_is_found_by_the_documented_order() {
     );
     assert_eq!(adc(&[], None), None);
 }
+
+#[tokio::test]
+async fn a_claude_model_selects_the_anthropic_publisher_and_its_body_dialect() {
+    let (root, server) = serve(vec![(200, "{}")]);
+    let mut ai = resolved_ai(&format!(
+        "[ai]\nprovider = 'vertex'\nmodel = 'claude-sonnet-4@20250514'\nbase_url = '{root}'\n\
+         [ai.cloud]\nproject = 'my-proj'\nlocation = 'us-east5'\n\
+         credentials = {{ env = 'SAYA_GCP_TOKEN' }}\n"
+    ));
+    ai.retry_delays_ms = Vec::new();
+    send(&ai, &[("SAYA_GCP_TOKEN", "ready-sentinel")], &env_of(&[])).await;
+    let seen = server.join().unwrap();
+    assert!(
+        seen[0].starts_with("post /v1/projects/my-proj/locations/us-east5/publishers/anthropic/models/claude-sonnet-4@20250514:streamrawpredict "),
+        "{}",
+        seen[0]
+    );
+    assert!(
+        seen[0].contains("authorization: bearer ready-sentinel"),
+        "{}",
+        seen[0]
+    );
+    assert!(!seen[0].contains("x-api-key"), "{}", seen[0]);
+    assert!(
+        seen[0].contains("\"anthropic_version\":\"vertex-2023-10-16\""),
+        "{}",
+        seen[0]
+    );
+    assert!(!seen[0].contains("\"model\""), "{}", seen[0]);
+}
+
+#[test]
+fn only_a_claude_model_name_selects_the_anthropic_wire() {
+    for (model, anthropic) in [
+        ("claude-3-5-haiku@20241022", true),
+        ("Claude-Opus-4", true),
+        ("gemini-2.5-pro", false),
+        ("my-claude-tuned", false),
+        ("", false),
+    ] {
+        assert_eq!(super::vertex::is_claude(model), anthropic, "{model}");
+    }
+}

@@ -1,7 +1,9 @@
 mod anthropic;
 mod anthropic_events;
 mod anthropic_request;
+mod anthropic_send;
 mod anthropic_stream;
+mod anthropic_telemetry;
 mod attribution;
 #[cfg(test)]
 #[path = "attribution_tests.rs"]
@@ -63,6 +65,9 @@ mod url_style;
 #[cfg(test)]
 #[path = "user_image_tests.rs"]
 mod user_image_tests;
+#[cfg(test)]
+#[path = "vertex_anthropic_tests.rs"]
+mod vertex_anthropic_tests;
 #[cfg(test)]
 #[path = "vertex_tests.rs"]
 mod vertex_tests;
