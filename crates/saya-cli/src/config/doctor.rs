@@ -33,6 +33,10 @@ mod key_shadow_tests;
 mod host_commands_tests;
 
 #[cfg(test)]
+#[path = "doctor/ignored_sections_tests.rs"]
+mod ignored_sections_tests;
+
+#[cfg(test)]
 #[path = "doctor/tools_deprecation_tests.rs"]
 mod tools_deprecation_tests;
 
@@ -70,6 +74,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.tools.deprecation_notes(),
     ));
     lines.extend(host_commands_lines(&runtime.resolved.host_commands));
+    lines.extend(super::limits_report::ignored_section_lines(runtime));
     let secret_report = secret_lines(runtime);
     let selected_unresolved = secret_report.selected_unresolved;
     lines.extend(secret_report.lines);

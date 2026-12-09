@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use saya_agent::{CancellationToken, build_messages};
 use saya_harness::fetch::{
     BodyBound, FetchDestination, FetchLimits, FetchPolicy, FetchRefusal, FetchToolError,
-    HttpFetchTool, http_fetch_definition,
+    HttpFetchTool,
 };
 use saya_harness::runner::elision_marker;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};

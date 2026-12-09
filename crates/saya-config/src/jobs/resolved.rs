@@ -31,7 +31,23 @@ pub struct ResolvedJobs {
     /// concrete: a run with nothing declared is bounded by the conservative
     /// defaults.
     pub fetch: ResolvedFetchJobs,
+    /// Whether a layer stated `[jobs.fetch]`. Nothing reads the table since
+    /// `saya run` became a job; this only lets `config doctor` say so.
+    pub fetch_stated: bool,
 }
+
+impl ResolvedJobs {
+    /// The one-line notice a stated `[jobs.fetch]` earns, or `None`. The table
+    /// still parses so no config breaks; a job's fetch scope is `saya start
+    /// --fetch`.
+    pub fn fetch_ignored_note(&self) -> Option<&'static str> {
+        self.fetch_stated.then_some(FETCH_IGNORED_NOTE)
+    }
+}
+
+const FETCH_IGNORED_NOTE: &str = "[jobs.fetch] is ignored since 0.5.6: `saya run` became a job \
+    and nothing reads this table. A job's web fetch is limited with `saya start --fetch \
+    <scheme>+<host>`; remove the section to silence this note.";
 
 /// The resolved session deny list, from user-layer `[session_commands]
 /// deny`. Refusal-only: bare program names, sorted and deduped, that every

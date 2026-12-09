@@ -23,7 +23,6 @@
 
 pub mod adapter;
 pub mod budget;
-pub mod definition;
 pub mod download;
 mod download_error;
 mod download_guard;
@@ -40,7 +39,6 @@ mod partial;
 
 pub use adapter::{FetchTools, bounded_block_envelope};
 pub use budget::{DEFAULT_MAX_RUN_BYTES, DownloadBudget};
-pub use definition::{http_download_definition, http_fetch_definition};
 pub use download::{DownloadCall, http_download, http_download_cancellable};
 pub use download_error::{DownloadError, DownloadOutcome};
 pub use download_limits::{DEFAULT_MAX_FILE_BYTES, DEFAULT_REQUEST_TIMEOUT, DownloadLimits};

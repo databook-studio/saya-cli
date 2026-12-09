@@ -7,6 +7,7 @@ use super::*;
 pub(crate) fn resolve(file: &JobsFile) -> Result<ResolvedJobs, ConfigError> {
     Ok(ResolvedJobs {
         fetch: resolve_fetch(file.fetch.as_ref())?,
+        fetch_stated: file.fetch.is_some(),
     })
 }
 

@@ -282,10 +282,6 @@ fn doctor_reports_every_limits_key() {
         "limits.ask.tool_calls",
         "limits.ask.elapsed_seconds",
         "limits.ask.known_tokens",
-        "limits.run.wall_clock_seconds",
-        "limits.run.turns",
-        "limits.run.tool_calls",
-        "limits.run.tokens_per_endpoint",
         "limits.job.budget_mode",
         "limits.job.logical_requests",
         "limits.job.transport_attempts",
@@ -302,7 +298,7 @@ fn doctor_reports_every_limits_key() {
     }
 }
 
-fn test_report(ai_toml: &str) -> DoctorReport {
+pub(super) fn test_report(ai_toml: &str) -> DoctorReport {
     use crate::config::runtime::RuntimeConfig;
     use saya_config::{ConfigFile, ConnectionsFile, ResolutionInput, resolve};
     let raw = format!(

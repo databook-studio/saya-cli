@@ -3,6 +3,21 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- `saya config doctor` says, once per table present, that `[limits.run]` and
+  `[jobs.fetch]` are ignored since 0.5.6 and what replaces them (`[limits.job]`;
+  `saya start --fetch`). Both still parse. The report no longer lists
+  `limits.run.*` values, which nothing read.
+
+### Removed
+
+- Unused `saya-harness` dependencies (`chrono`, `sqlparser`, and the
+  `saya-connectors` dev-dependency) and the `http_fetch` / `http_download` tool
+  definitions that only tests used.
+
 ## 0.5.6 — 2026-12-09
 
 Teach Saya your project's know-how with skills, connect MCP servers over HTTP
