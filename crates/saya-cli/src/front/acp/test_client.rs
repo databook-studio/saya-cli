@@ -10,11 +10,27 @@ use tokio::io::{AsyncWriteExt, DuplexStream};
 use super::server::{Settings, serve};
 use super::wire::{LineReader, Next};
 
+/// How the scripted client answers the next permission request the server puts.
+#[derive(Clone, Debug)]
+pub(super) enum Perm {
+    /// Pick the option with this id.
+    Select(&'static str),
+    Cancelled,
+    /// A JSON-RPC error answer with this code.
+    Error(i64),
+    /// Never answer: the turn waits on the client.
+    Hold,
+}
+
 pub(super) struct Client {
     writer: DuplexStream,
     reader: LineReader<DuplexStream>,
     /// Notifications that arrived while a call waited for its answer, in order.
     pub(super) notes: Vec<Value>,
+    /// Every `session/request_permission` the server put, in order.
+    pub(super) asked: Vec<Value>,
+    /// What the next asks are answered with; an empty queue rejects.
+    pub(super) policy: std::collections::VecDeque<Perm>,
     next_id: u64,
 }
 
@@ -52,8 +68,41 @@ impl Client {
                 self.notes.push(frame);
                 continue;
             }
+            if frame.get("method").is_some() {
+                self.answer_server_request(&frame).await;
+                continue;
+            }
             return frame;
         }
+    }
+
+    /// Answers a request the server made of this client, per the policy.
+    async fn answer_server_request(&mut self, frame: &Value) {
+        let id = frame["id"].clone();
+        if frame["method"] != "session/request_permission" {
+            let error = json!({"code": -32601, "message": "not supported"});
+            self.send(json!({"jsonrpc": "2.0", "id": id, "error": error}))
+                .await;
+            return;
+        }
+        self.asked.push(frame.clone());
+        let reply = match self
+            .policy
+            .pop_front()
+            .unwrap_or(Perm::Select("reject_once"))
+        {
+            Perm::Select(option) => json!({"outcome": {"outcome": "selected", "optionId": option}}),
+            Perm::Cancelled => json!({"outcome": {"outcome": "cancelled"}}),
+            Perm::Error(code) => {
+                let error = json!({"code": code, "message": "no"});
+                self.send(json!({"jsonrpc": "2.0", "id": id, "error": error}))
+                    .await;
+                return;
+            }
+            Perm::Hold => return,
+        };
+        self.send(json!({"jsonrpc": "2.0", "id": id, "result": reply}))
+            .await;
     }
 
     /// One request and its answer; notifications met on the way are kept.
@@ -80,7 +129,11 @@ impl Client {
     pub(super) async fn notes_until(&mut self, count: usize) -> &[Value] {
         while self.notes.len() < count {
             let frame = self.frame().await.expect("the server closed early");
-            self.notes.push(frame);
+            if frame.get("method").is_some() && frame.get("id").is_some() {
+                self.answer_server_request(&frame).await;
+            } else {
+                self.notes.push(frame);
+            }
         }
         &self.notes
     }
@@ -112,6 +165,8 @@ pub(super) async fn run<T>(
         writer: client_end,
         reader: LineReader::new(client_in),
         notes: Vec::new(),
+        asked: Vec::new(),
+        policy: Default::default(),
         next_id: 0,
     };
     let server = serve(server_in, server_out, settings);

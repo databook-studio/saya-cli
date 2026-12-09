@@ -10,10 +10,13 @@ use saya_store::RedactedSession;
 use serde_json::json;
 
 use super::front::AcpFront;
+use super::modes;
+use super::peer::Peer;
 use super::server::{Out, Settings};
 use super::updates::{Chunks, Stop, stop_of};
+use crate::agent::tools::shell_policy::ModeCell;
 use crate::agent::turn_config::PromptOverrides;
-use crate::chat::{Admission, ChatFront, ChatSession};
+use crate::chat::{Admission, ChatFront, ChatSession, OpsContext};
 use crate::interactive::session::line_chat::{Line, LineSession, open_surface};
 use crate::interactive::session::tasks::SessionTasks;
 use crate::plugins::database::DatabaseBudget;
@@ -25,12 +28,14 @@ pub(super) struct Session {
     front: Arc<AcpFront>,
     /// Holds the run, and with it the folder's lease, for the session's life.
     _line: Line,
+    /// The run's mode cell: what `session/set_mode` states a mode on.
+    mode: ModeCell,
     /// A prompt is running: the next one is refused rather than queued.
     pub(super) busy: Cell<bool>,
 }
 
-/// The facts a session's run is composed from. The mode is `ask` and approvals
-/// cannot cross the protocol yet, so nothing that needs one is advertised.
+/// The facts a session's run is composed from. The mode is `ask`, and calls
+/// that need approval are put to the editor, so this surface can prompt.
 pub(super) fn line_session(
     settings: &Settings,
     id: &str,
@@ -48,7 +53,7 @@ pub(super) fn line_session(
         format: RenderFormat::Text,
         sink: None,
         budget,
-        can_prompt: false,
+        can_prompt: true,
         grants: saya_agent::SessionGrants::default(),
         state_root: settings.state_root.clone(),
         cancellation: None,
@@ -66,12 +71,13 @@ pub(super) fn line_session(
 pub(super) async fn open(
     settings: &Settings,
     out: Out,
+    peer: Arc<Peer>,
     id: String,
     cwd: &Path,
 ) -> Result<Session, String> {
     let parts = line_session(settings, &id, cwd)?;
     let thinking = parts.runtime.resolved.ai.show_thinking;
-    let front = Arc::new(AcpFront::new(Chunks::new(out, &id), thinking));
+    let front = Arc::new(AcpFront::new(Chunks::new(out, &id), thinking, peer, &id));
     let record = RedactedSession {
         id: id.clone(),
         ..RedactedSession::default()
@@ -81,8 +87,12 @@ pub(super) async fn open(
     let chat = line
         .chat()
         .ok_or_else(|| "the session's run could not be opened".to_owned())?;
+    let mode = line
+        .mode_cell()
+        .ok_or_else(|| "the session's run has no mode".to_owned())?;
     Ok(Session {
         id,
+        mode,
         chat,
         front,
         _line: line,
@@ -120,6 +130,22 @@ impl Session {
             }
             Stop::Failed(message) => Err(message),
         }
+    }
+
+    /// States a mode on the run: the id the run now reads as. A switch never
+    /// widens a run that is already narrower, so the answer is what is in force.
+    pub(super) fn set_mode(&self, id: &str) -> Result<&'static str, String> {
+        let mode = modes::parse(id).ok_or_else(|| format!("mode `{id}` is not offered"))?;
+        OpsContext::new(self.mode.clone(), false).state_mode(mode)?;
+        Ok(self.mode_id())
+    }
+
+    pub(super) fn mode_id(&self) -> &'static str {
+        modes::id_of(self.mode.get())
+    }
+
+    pub(super) fn chunks(&self) -> &Chunks {
+        self.front.chunks()
     }
 
     /// Asks the turn in flight to stop.

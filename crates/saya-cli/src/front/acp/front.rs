@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use saya_agent::{AgentEvent, AgentEventSink};
 
+use super::peer::Peer;
+use super::permission;
 use super::tool_report::Calls;
 use super::updates::{Chunks, Kind};
 use crate::agent::tools::consent::Answer;
@@ -80,11 +82,18 @@ impl AgentEventSink for Sink {
 pub(super) struct AcpFront {
     sink: Arc<Sink>,
     ended: Mutex<Option<ChatOutcome>>,
+    peer: Arc<Peer>,
+    session: String,
+    /// Fired when the editor cancels: a question waiting on it is a no.
+    cancel: tokio::sync::watch::Sender<u64>,
 }
 
 impl AcpFront {
-    pub(super) fn new(chunks: Chunks, thinking: bool) -> Self {
+    pub(super) fn new(chunks: Chunks, thinking: bool, peer: Arc<Peer>, session: &str) -> Self {
         Self {
+            peer,
+            session: session.to_owned(),
+            cancel: tokio::sync::watch::channel(0).0,
             sink: Arc::new(Sink {
                 chunks,
                 thinking,
@@ -96,6 +105,11 @@ impl AcpFront {
 
     pub(super) fn chunks(&self) -> &Chunks {
         &self.sink.chunks
+    }
+
+    /// The editor cancelled: any question waiting on it is answered no.
+    pub(super) fn cancel_questions(&self) {
+        self.cancel.send_modify(|generation| *generation += 1);
     }
 
     /// How the turn that just ended settled, taken once.
@@ -113,10 +127,36 @@ impl ChatFront for AcpFront {
         Arc::clone(&self.sink) as Arc<dyn AgentEventSink>
     }
 
-    /// Nobody to ask until approvals cross the protocol: every call put to this
-    /// front is denied without waiting, the closed shape.
-    async fn ask(&self, _question: &Question) -> Answer {
-        Answer::Deny
+    /// Puts the call to the editor and waits for its answer. A cancel, a
+    /// closed transport, an error or anything unclear is a no; the answer is
+    /// never [`Answer::Always`].
+    async fn ask(&self, question: &Question) -> Answer {
+        let call = self.sink.calls().awaiting();
+        let (id, tool) = match call {
+            Some(call) => call,
+            None => (self.sink.calls().spare_id(), String::new()),
+        };
+        let params = permission::request(&self.session, &id, &tool, question);
+        let mut cancelled = self.cancel.subscribe();
+        let reply = tokio::select! {
+            reply = self.peer.request("session/request_permission", params) => reply,
+            _ = cancelled.changed() => return Answer::Deny,
+        };
+        let answer = match reply {
+            Ok(reply) => permission::answer_of(&reply, question.grant.is_some()),
+            Err(_) => Answer::Deny,
+        };
+        if matches!(answer, Answer::Once | Answer::Session) {
+            let update = self.sink.calls().granted(&id);
+            if let Some(update) = update {
+                self.sink.chunks.send(update).await;
+            }
+        }
+        answer
+    }
+
+    fn can_obtain_approval(&self) -> bool {
+        true
     }
 
     fn emit(&self, event: ChatEvent) {
