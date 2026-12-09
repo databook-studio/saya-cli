@@ -148,7 +148,7 @@ pub(super) async fn run_plugins(
             setup_learning.observations,
             override_log,
             provider,
-            runtime.resolved.ai.model.clone(),
+            runtime.resolved.ai.side_model().to_owned(),
         ));
     }
     let mut plugins = vec![Arc::new(plugin) as Arc<dyn RunPlugin>];

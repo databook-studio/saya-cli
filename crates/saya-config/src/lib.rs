@@ -3,6 +3,7 @@
 mod agents;
 mod bounds;
 mod catalogue;
+mod cloud;
 mod coding;
 mod diagnostics;
 mod endpoints;
@@ -19,6 +20,7 @@ mod limits;
 mod mcp;
 mod memory;
 mod model;
+mod openai_api;
 mod permissions;
 mod postgres_env;
 mod presets;
@@ -29,6 +31,7 @@ mod provider_name;
 mod resolve;
 mod secret;
 mod sensitive;
+mod small_model;
 mod tools;
 mod values;
 mod web_search;
@@ -42,7 +45,11 @@ pub use catalogue::{
     CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, accepts_images,
     all_models, context_window_tokens, cost, default_model, model_info, models_for,
 };
-pub use coding::{ExtensionProfile, ExtensionProtocol, ExtensionToolEffect, ResolvedCoding};
+pub use cloud::{CloudAuth, CloudFile, CloudRoute, ResolvedCloud};
+pub use coding::{
+    CheckFile, ExtensionProfile, ExtensionProtocol, ExtensionToolEffect, ResolvedCheck,
+    ResolvedCoding,
+};
 pub use diagnostics::{EndpointDiagnostics, RedactedDiagnostics, ResolvedDiagnostics};
 pub use endpoints::{MAX_ENDPOINT_STRING_CHARS, ORCHESTRATOR_ROLE, ResolvedEndpoint};
 pub use env_file::parse_explicit_env_file;
@@ -81,6 +88,7 @@ pub use model::{
     HostCommandsFile, JobFile, JobLimitsFile, JobRootMode, JobsFile, MAX_CONFIG_FILE_BYTES,
     SessionCommandsFile, ToolsFile,
 };
+pub use openai_api::api_after_override;
 pub use permissions::saved::{
     AlwaysRefusal, LoadedRules, MAX_COMMANDS, MAX_SAVED_RULES, SavedRule, SavedRulesError,
     SavedRulesStore, always_allow_prefixes, is_offerable_prefix,
@@ -105,6 +113,7 @@ pub use tools::{
     is_valid_mcp_tool_segment, mcp_server_of, tool_successor,
 };
 pub use values::{
-    AiProvider, ColorChoice, CompactionMode, MemoryMode, OutputFormat, ReasoningEffort, ThemeChoice,
+    AiProvider, ColorChoice, CompactionMode, MemoryMode, OpenAiApi, OutputFormat, ReasoningEffort,
+    ThemeChoice,
 };
 pub use web_search::{MAX_ENDPOINT_BYTES, ResolvedWebSearch, WebSearchBackend, WebSearchFile};

@@ -103,6 +103,7 @@ fn each_protocol_name_resolves_to_exactly_what_it_did_before() {
                 model: expected.model.clone(),
                 base_url: None,
                 api_key: None,
+                api: saya_config::OpenAiApi::Chat,
             },
             "{}",
             protocol.as_str()

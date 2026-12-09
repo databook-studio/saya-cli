@@ -218,7 +218,7 @@ impl Forward {
 
     /// The asks waiting for an answer. A poisoned lock is the map as it was: a
     /// panicking asker must not take the session's answers with it.
-    fn pending(&self) -> MutexGuard<'_, HashMap<u64, oneshot::Sender<Answer>>> {
+    pub(super) fn pending(&self) -> MutexGuard<'_, HashMap<u64, oneshot::Sender<Answer>>> {
         self.pending.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
@@ -241,6 +241,7 @@ impl ChatFront for Forward {
         let (question, helper) = self.tag_background(question);
         let question = &question;
         // A background helper's own call is what its row waits on.
+        let ended = helper.clone();
         let _waiting = helper.map(|(work, id)| Waiting::begin(work, id));
         let (respond, answer) = oneshot::channel();
         self.pending().insert(question.id, respond);
@@ -250,7 +251,7 @@ impl ChatFront for Forward {
             self.pending().remove(&question.id);
             return Answer::Deny;
         }
-        answer.await.unwrap_or(Answer::Deny)
+        self.await_answer(answer, question.id, ended).await
     }
 
     /// Every ask is painted as a card and answered by the key that takes it,

@@ -4,7 +4,7 @@
 use saya_config::{AiProvider, PRESETS, ProviderName, accepted_names, preset};
 
 /// name, display, protocol, base URL, key variable.
-const EXPECTED: [(&str, &str, AiProvider, &str, &str); 14] = [
+const EXPECTED: [(&str, &str, AiProvider, &str, &str); 16] = [
     (
         "openai",
         "OpenAI",
@@ -103,6 +103,22 @@ const EXPECTED: [(&str, &str, AiProvider, &str, &str); 14] = [
         "https://router.huggingface.co/v1",
         "HF_TOKEN",
     ),
+    // A cloud route has no shared host: the resource root is the user's.
+    (
+        "azure",
+        "Azure OpenAI",
+        AiProvider::OpenaiCompatible,
+        "",
+        "AZURE_OPENAI_API_KEY",
+    ),
+    // Likewise: the host follows from the location, so the row has no URL.
+    (
+        "vertex",
+        "Google Vertex AI",
+        AiProvider::Gemini,
+        "",
+        "GOOGLE_OAUTH_ACCESS_TOKEN",
+    ),
 ];
 
 #[test]
@@ -129,7 +145,12 @@ fn preset_names_are_unique_lowercase_and_never_a_new_protocol() {
             "{}",
             row.name
         );
-        assert!(row.base_url.starts_with("https://"), "{}", row.name);
+        assert!(
+            row.base_url.starts_with("https://")
+                || (row.base_url.is_empty() && row.cloud.is_some()),
+            "{}",
+            row.name
+        );
         assert_ne!(row.protocol, AiProvider::Ollama, "{}", row.name);
     }
 }
@@ -159,12 +180,14 @@ fn accepted_names_list_every_protocol_and_preset_once() {
         "openai",
         "anthropic",
         "gemini",
+        "bedrock",
         "groq",
         "zai",
     ] {
         assert_eq!(names.iter().filter(|n| **n == name).count(), 1, "{name}");
     }
-    assert_eq!(names.len(), 5 + PRESETS.len() - 3);
+    // Six protocol names; three presets share a protocol name.
+    assert_eq!(names.len(), 6 + PRESETS.len() - 3);
 }
 
 /// The first-run key table and the preset table describe the same providers;

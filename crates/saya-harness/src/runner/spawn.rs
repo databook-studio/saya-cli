@@ -204,6 +204,7 @@ async fn execute(
     let mut child = command
         .spawn()
         .map_err(|source| RunnerError::Spawn { source })?;
+    crate::proc::contain(&child);
     let pid = child.id();
     // The payload is written and the pipe closed before anything waits, so a
     // child that reads its stdin to EOF ends rather than holding the call.
@@ -303,6 +304,7 @@ pub(super) fn spawn_background(
     let mut child = command
         .spawn()
         .map_err(|source| RunnerError::Spawn { source })?;
+    crate::proc::contain(&child);
     let pgid = child.id();
     let sinks = crate::proc::OutputSinks {
         stdout: Some(Arc::new(UnreadSink(Arc::clone(&stdout)))),

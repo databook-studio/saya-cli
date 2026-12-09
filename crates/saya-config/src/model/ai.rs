@@ -8,6 +8,10 @@ pub struct AiFile {
     /// Provider model name. Endpoint resolution bounds this value, including
     /// when an endpoint inherits it from `[ai]`.
     pub model: Option<String>,
+    /// A cheaper model, on the same provider and endpoint as `model`, for side
+    /// requests that summarise or extract and for helpers a type names
+    /// `small`. Unset — the default — leaves every request on `model`.
+    pub small_model: Option<String>,
     /// Provider base URL. Endpoint resolution bounds this value, including
     /// when an endpoint inherits it from `[ai]`.
     pub base_url: Option<String>,
@@ -40,6 +44,11 @@ pub struct AiFile {
     /// headers (`HTTP-Referer` and `X-Title`). On by default; `false` omits
     /// them. They are never sent to any other host, whatever this says.
     pub app_attribution: Option<bool>,
+    /// The OpenAI request protocol: `chat` (chat completions, the default) or
+    /// `responses`. Valid only for the `openai` and `openai_compatible`
+    /// protocols; unset, a Responses-only model on the native OpenAI route
+    /// picks `responses` and everything else `chat`.
+    pub api: Option<crate::OpenAiApi>,
     /// Provider retry backoff in milliseconds, tried in order before the
     /// provider gives up. Absent keeps the default eight-entry schedule. An
     /// empty list means "do not retry" (one attempt, no sleeps). The list
@@ -81,6 +90,9 @@ pub struct AiFile {
     /// window (declared here or in the built-in table) supplies the token
     /// count; the byte budget remains the hard ceiling either way.
     pub compaction_trigger_percent: Option<u8>,
+    /// Settings a cloud-hosted route needs beyond a base URL and a key
+    /// (`[ai.cloud]`). Absent changes nothing.
+    pub cloud: Option<crate::CloudFile>,
     /// Named endpoints a run's roles can bind to (`[[ai.endpoints]]`). Empty
     /// by default: an absent section changes nothing for anyone, and every
     /// role keeps the plain `[ai]` block through the `orchestrator` fallback
@@ -110,4 +122,6 @@ pub struct EndpointFile {
     /// an untagged enum, so an inline string fails to parse with the
     /// `inline_secret_hint` diagnostic naming this endpoint.
     pub api_key: Option<SecretRef>,
+    /// The OpenAI request protocol for this endpoint; see `[ai] api`.
+    pub api: Option<crate::OpenAiApi>,
 }

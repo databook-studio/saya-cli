@@ -30,6 +30,11 @@ pub struct PrintOptions {
     /// Stop the job once provider-reported cost reaches this many US dollars.
     #[arg(long = "max-budget-usd", value_name = "USD", requires = "task")]
     pub max_budget_usd: Option<f64>,
+    /// Finish with a final answer that matches this JSON Schema (a file path
+    /// or inline JSON, at most 64 KiB). One repair turn; exit 7 if it still
+    /// does not match.
+    #[arg(long = "json-schema", value_name = "FILE_OR_JSON", requires = "task")]
+    pub json_schema: Option<String>,
 }
 
 /// `-p` runs one task and takes no subcommand: a stated subcommand is a

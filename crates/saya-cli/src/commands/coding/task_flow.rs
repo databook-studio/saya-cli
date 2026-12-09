@@ -29,11 +29,16 @@ impl NativeCodingJob {
         self: &std::sync::Arc<Self>,
         args: Value,
     ) -> Result<Value, CodingError> {
-        let (task, background) = one_helper(self, &args)?;
+        let (mut task, background) = one_helper(self, &args)?;
+        let auto_id = args.get("agent_id").and_then(Value::as_str).is_none();
         if background {
-            let auto_id = args.get("agent_id").and_then(Value::as_str).is_none();
             return self.background_launch(task, auto_id).await;
         }
+        // The id is claimed through the registry's own reservation, the one a
+        // background helper takes, so no two helpers of a turn share one. The
+        // claim lasts as long as the call does.
+        let (_claim, id) = self.background.claim_id(&task.agent_id, auto_id)?;
+        task.agent_id = id;
         let waiters = self.delegate(vec![task]).await?;
         self.summarize_helpers(waiters).await
     }

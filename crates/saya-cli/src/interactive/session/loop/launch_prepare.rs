@@ -265,21 +265,30 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
     // so the untrusted project directory needs no further gate. The
     // diagnostics (a refused file, an ignored front-matter key) are said by
     // each surface at startup.
-    state.user_commands = crate::slash::user_commands::load(
+    // Installed packages are a third source for both, after the two above; an
+    // untrusted project package waits for the person at the terminal, and a run
+    // with nobody to ask skips it.
+    let packages = crate::plugins::packages::session::session(
+        session.root(),
+        tui_surface,
+    );
+    state.user_commands = crate::slash::user_commands::load_with(
         &crate::config::sources::user_config_dir(),
         session
             .root()
             .map(|root| root.join(".saya").join("commands"))
             .as_deref(),
+        &packages.set,
     );
     // The skills, read once per process like the commands above: the user's own
     // `skills/` folders under the config home, then the workspace's
     // `.saya/skills/`. Reading is read-only and grants nothing — a skill is text
     // the model loads on request (`plugins::skills`), so the untrusted project
     // directory needs no further gate. A skill skipped is said once at startup.
-    state.skills = std::sync::Arc::new(crate::plugins::skills::Skills::load(
+    state.skills = std::sync::Arc::new(crate::plugins::skills::Skills::load_with(
         &crate::config::sources::user_config_dir(),
         session.root(),
+        &packages.set,
     ));
     // The launch stated the mode; a fresh session under bypass — or a
     // resume whose `--approval-mode` explicitly overrode the record — is an
@@ -306,6 +315,7 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
         plain,
         trusted_echo,
         tui_trust_pending,
+        package_pending: packages.pending,
         launch,
     })
 }

@@ -10,6 +10,8 @@ fn every_provider_reports_its_configured_retry_schedule_to_the_loop() {
         Box::new(saya_agent::AnthropicProvider::new(settings(), Some("k")).unwrap()),
         Box::new(OllamaProvider::new(settings()).unwrap()),
         Box::new(saya_agent::GeminiProvider::new(settings(), Some("k")).unwrap()),
+        Box::new(saya_agent::OpenAiResponsesProvider::new(settings(), Some("k")).unwrap()),
+        Box::new(bedrock_with(settings())),
     ];
     for provider in &providers {
         assert_eq!(
@@ -35,6 +37,8 @@ fn every_provider_reports_its_configured_output_ceiling_to_the_loop() {
         Box::new(saya_agent::AnthropicProvider::new(settings(), Some("k")).unwrap()),
         Box::new(OllamaProvider::new(settings()).unwrap()),
         Box::new(saya_agent::GeminiProvider::new(settings(), Some("k")).unwrap()),
+        Box::new(saya_agent::OpenAiResponsesProvider::new(settings(), Some("k")).unwrap()),
+        Box::new(bedrock_with(settings())),
     ];
     for provider in &providers {
         assert_eq!(

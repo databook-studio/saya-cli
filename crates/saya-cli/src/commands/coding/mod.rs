@@ -20,9 +20,11 @@ pub use cli::dispatch as dispatch_coding;
 pub(crate) use doctor_probe::READINESS_PROBE_TOOL;
 pub(crate) use worktrees::verify_root_checkout;
 mod background;
+mod background_kept;
 mod background_launch;
 mod background_writer;
 mod background_writer_operator;
+mod check_slot;
 mod execution_root;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
@@ -100,6 +102,7 @@ mod job_skills;
 #[cfg(all(test, unix))]
 #[path = "job_skills_tests.rs"]
 mod job_skills_tests;
+mod json_schema;
 // A run's shape reads the folder's root identity and its lease before any job
 // exists, and must never take the lease to ask about it: `chat::workspace_shape`
 // is their one reader outside this module.
@@ -114,7 +117,9 @@ pub(crate) use live_runs::lease_owner as folder_lease_owner;
 mod notes;
 mod oneshot;
 pub(crate) mod oneshot_cli;
+mod oneshot_repair;
 mod oneshot_session;
+pub(crate) mod oneshot_structured;
 mod prompts;
 mod proposal;
 mod provider_binding;
@@ -254,6 +259,10 @@ mod background_writer_fixture;
 mod background_writer_apply_tests;
 
 #[cfg(all(test, unix))]
+#[path = "background_writer_applied_tests.rs"]
+mod background_writer_applied_tests;
+
+#[cfg(all(test, unix))]
 #[path = "background_writer_type_tests.rs"]
 mod background_writer_type_tests;
 
@@ -268,6 +277,10 @@ mod background_writer_batch_tests;
 #[cfg(all(test, unix))]
 #[path = "parent_turn_background_tests.rs"]
 mod parent_turn_background_tests;
+
+#[cfg(all(test, unix))]
+#[path = "parent_turn_check_tests.rs"]
+mod parent_turn_check_tests;
 
 #[cfg(all(test, unix))]
 #[path = "root_retained_tests.rs"]

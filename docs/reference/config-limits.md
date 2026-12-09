@@ -14,7 +14,9 @@ folds onto them for one invocation — `wall-clock=<seconds>` is
 
 The `[limits.run]` and `[jobs.fetch]` tables are still accepted, so a config
 file written for the earlier `saya run` keeps loading, and `saya run` no
-longer reads either. Move a ceiling you depended on to `[limits.job]`.
+longer reads either. Move a ceiling you depended on to `[limits.job]`, and a
+fetch scope to `saya start --fetch`. `saya config doctor` says, once per table
+present, that it is ignored since 0.5.6.
 
 ## Limits at a glance
 
@@ -113,11 +115,8 @@ A persisted plan or spec that names one still loads — the words are kept on
 the wire — but is refused as needs-approval at approval rather than read as an
 unknown scope.
 
-The project layer may set `[limits.run]` and `[jobs.fetch]` without
-`--trust-project-config`: they are cost controls, not security-critical
-settings. Layering is per key: a layer that declares a key replaces that key's
-whole value from the lower layers, so the `tokens_per_endpoint` map and the
-`[jobs.fetch]` sub-table are replaced wholesale rather than merged field-wise.
+`[limits.run]` and `[jobs.fetch]` are ignored since 0.5.6 (see above); they
+still parse in any layer and change nothing.
 
 `[host_commands]` is retired. It shaped a second command lane that is no
 longer offered: commands run through the `shell` tool. The section still

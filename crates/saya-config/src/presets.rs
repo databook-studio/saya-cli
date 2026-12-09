@@ -7,7 +7,7 @@
 //! model. No row introduces new wire code: every protocol is one of the
 //! existing [`AiProvider`] values.
 
-use crate::{AiProvider, default_model};
+use crate::{AiProvider, CloudRoute, default_model};
 
 /// One provider preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,12 +19,15 @@ pub struct ProviderPreset {
     pub display: &'static str,
     /// The wire protocol used to talk to the provider.
     pub protocol: AiProvider,
-    /// The base URL used when no layer states one.
+    /// The base URL used when no layer states one; empty on a cloud route whose
+    /// host is the user's own resource.
     pub base_url: &'static str,
     /// The conventional environment variable holding the API key.
     pub key_env: &'static str,
     /// The model used when no layer states one.
     pub model: &'static str,
+    /// The cloud this preset routes through, when it needs `[ai.cloud]`.
+    pub cloud: Option<crate::CloudRoute>,
 }
 
 /// Every preset, in presentation order.
@@ -41,6 +44,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.openai.com/v1",
         key_env: "OPENAI_API_KEY",
         model: default_model(AiProvider::Openai),
+        cloud: None,
     },
     // Base URL: https://docs.anthropic.com/en/api/overview
     ProviderPreset {
@@ -50,6 +54,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.anthropic.com/v1",
         key_env: "ANTHROPIC_API_KEY",
         model: default_model(AiProvider::Anthropic),
+        cloud: None,
     },
     // Base URL: https://ai.google.dev/gemini-api/docs
     ProviderPreset {
@@ -59,6 +64,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://generativelanguage.googleapis.com/v1beta",
         key_env: "GEMINI_API_KEY",
         model: default_model(AiProvider::Gemini),
+        cloud: None,
     },
     // Base URL: https://openrouter.ai/docs/api-reference/overview
     ProviderPreset {
@@ -68,6 +74,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://openrouter.ai/api/v1",
         key_env: "OPENROUTER_API_KEY",
         model: "openai/gpt-4o-mini",
+        cloud: None,
     },
     // Base URL: https://api-docs.deepseek.com/
     ProviderPreset {
@@ -77,6 +84,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.deepseek.com/v1",
         key_env: "DEEPSEEK_API_KEY",
         model: "deepseek-chat",
+        cloud: None,
     },
     // Base URL: https://console.groq.com/docs/openai
     ProviderPreset {
@@ -86,6 +94,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.groq.com/openai/v1",
         key_env: "GROQ_API_KEY",
         model: "llama-3.3-70b-versatile",
+        cloud: None,
     },
     // Base URL: https://docs.mistral.ai/api/
     ProviderPreset {
@@ -95,6 +104,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.mistral.ai/v1",
         key_env: "MISTRAL_API_KEY",
         model: "mistral-large-latest",
+        cloud: None,
     },
     // Base URL: https://docs.x.ai/docs/api-reference
     ProviderPreset {
@@ -104,6 +114,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.x.ai/v1",
         key_env: "XAI_API_KEY",
         model: "grok-4",
+        cloud: None,
     },
     // Base URL: https://docs.together.ai/docs/openai-api-compatibility
     ProviderPreset {
@@ -113,6 +124,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.together.xyz/v1",
         key_env: "TOGETHER_API_KEY",
         model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        cloud: None,
     },
     // Base URL: https://docs.fireworks.ai/tools-sdks/openai-compatibility
     ProviderPreset {
@@ -122,6 +134,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.fireworks.ai/inference/v1",
         key_env: "FIREWORKS_API_KEY",
         model: "accounts/fireworks/models/llama-v3p3-70b-instruct",
+        cloud: None,
     },
     // Base URL: https://inference-docs.cerebras.ai/resources/openai
     ProviderPreset {
@@ -131,6 +144,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.cerebras.ai/v1",
         key_env: "CEREBRAS_API_KEY",
         model: "llama-3.3-70b",
+        cloud: None,
     },
     // Base URL: https://docs.z.ai/api-reference/introduction
     ProviderPreset {
@@ -140,6 +154,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.z.ai/api/paas/v4",
         key_env: "ZAI_API_KEY",
         model: "glm-4.6",
+        cloud: None,
     },
     // Base URL: https://platform.moonshot.ai/docs/api/chat
     ProviderPreset {
@@ -149,6 +164,7 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://api.moonshot.ai/v1",
         key_env: "MOONSHOT_API_KEY",
         model: "kimi-k2-0905-preview",
+        cloud: None,
     },
     // Base URL: https://huggingface.co/docs/inference-providers/index
     ProviderPreset {
@@ -158,6 +174,33 @@ pub const PRESETS: &[ProviderPreset] = &[
         base_url: "https://router.huggingface.co/v1",
         key_env: "HF_TOKEN",
         model: "meta-llama/Llama-3.3-70B-Instruct",
+        cloud: None,
+    },
+    // An Azure OpenAI resource: the base URL is `https://<resource>.openai.azure.com`,
+    // so it is the user's to state; the model is the deployment name.
+    // Docs: https://learn.microsoft.com/azure/ai-services/openai/reference
+    ProviderPreset {
+        name: "azure",
+        display: "Azure OpenAI",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "",
+        key_env: "AZURE_OPENAI_API_KEY",
+        model: "gpt-4o-mini",
+        cloud: Some(CloudRoute::Azure),
+    },
+    // Google Vertex AI: the host follows from `[ai.cloud] location`, and the
+    // credentials are application default credentials or a ready token; the
+    // key variable is the conventional one for such a token. A Claude model
+    // name selects the Anthropic wire on the same route.
+    // Docs: https://cloud.google.com/vertex-ai/generative-ai/docs
+    ProviderPreset {
+        name: "vertex",
+        display: "Google Vertex AI",
+        protocol: AiProvider::Gemini,
+        base_url: "",
+        key_env: "GOOGLE_OAUTH_ACCESS_TOKEN",
+        model: "gemini-2.5-flash",
+        cloud: Some(CloudRoute::Vertex),
     },
 ];
 

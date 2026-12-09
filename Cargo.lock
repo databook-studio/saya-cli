@@ -2852,22 +2852,25 @@ dependencies = [
 
 [[package]]
 name = "saya-agent"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "async-trait",
  "bytes",
+ "crc32fast",
  "futures-util",
+ "hmac",
  "reqwest",
  "saya-types",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
 ]
 
 [[package]]
 name = "saya-cli"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2906,7 +2909,7 @@ dependencies = [
 
 [[package]]
 name = "saya-config"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",
@@ -2922,7 +2925,7 @@ dependencies = [
 
 [[package]]
 name = "saya-connectors"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2947,12 +2950,11 @@ dependencies = [
 
 [[package]]
 name = "saya-harness"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
  "bytes",
- "chrono",
  "futures-util",
  "gix-ignore",
  "globset",
@@ -2962,23 +2964,22 @@ dependencies = [
  "reqwest",
  "saya-agent",
  "saya-config",
- "saya-connectors",
  "saya-store",
  "saya-types",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sqlparser",
  "sqlx",
  "thiserror 2.0.21",
  "tokio",
  "unicode-normalization",
  "url",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "saya-store"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "async-trait",
  "saya-types",
@@ -2992,7 +2993,7 @@ dependencies = [
 
 [[package]]
 name = "saya-types"
-version = "0.5.6"
+version = "0.5.7"
 dependencies = [
  "proptest",
  "serde",

@@ -1,6 +1,6 @@
 use super::{
     ConfigCommand, ConnectionCommand, ContractsCommand, InvestigationCommand, McpCommand,
-    PreferencesCommand, RunCommand, SessionsCommand,
+    PackageCommand, PreferencesCommand, RunCommand, SessionsCommand,
 };
 use clap::Subcommand;
 
@@ -167,6 +167,12 @@ pub enum Command {
         #[command(subcommand)]
         command: McpCommand,
     },
+    /// Serve the Agent Client Protocol over stdio, so an editor can use Saya
+    /// as its agent: the editor speaks newline-delimited JSON-RPC on this
+    /// process's stdin/stdout (protocol frames only; logs go to stderr) and the
+    /// process exits when stdin closes. Approvals are asked in the editor;
+    /// `bypass` is never offered.
+    Acp,
     /// Replace this binary with the latest release after verifying its
     /// published SHA-256 checksum. A Homebrew or cargo install is not
     /// replaced: the package manager's command is printed instead.
@@ -174,6 +180,12 @@ pub enum Command {
         /// Only report whether a newer release exists; change nothing.
         #[arg(long)]
         check: bool,
+    },
+    /// Install and manage packages of slash commands and skills from Git
+    /// repositories. A package holds text for the model only.
+    Package {
+        #[command(subcommand)]
+        command: PackageCommand,
     },
     /// Manage Saya's locally installed, managed runtimes.
     Runtime {

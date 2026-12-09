@@ -226,6 +226,9 @@ pub struct ResolvedAi {
     /// The provider preset the config named, `None` for a plain protocol name.
     pub preset: Option<&'static str>,
     pub model: String,
+    /// `[ai] small_model`: the cheaper model for side work and `small` helpers,
+    /// `None` unless a layer stated one. See [`Self::side_model`].
+    pub small_model: Option<String>,
     pub base_url: Option<String>,
     pub api_key: Option<saya_types::SecretRef>,
     pub allow_data_sharing: bool,
@@ -254,6 +257,10 @@ pub struct ResolvedAi {
     /// app-attribution headers. On unless a layer opted out; no other host
     /// ever receives them.
     pub app_attribution: bool,
+    /// The OpenAI request protocol this route speaks. `Chat` unless the
+    /// operator chose `responses` or the model is Responses-only on the
+    /// native OpenAI route. Ignored by every other protocol.
+    pub api: crate::OpenAiApi,
     /// Provider retry backoff in milliseconds, tried in order before the
     /// provider gives up. An empty list means one attempt with no sleeps.
     pub retry_delays_ms: Vec<u64>,
@@ -287,6 +294,8 @@ pub struct ResolvedAi {
     /// Share of a known context window, in percent, at which the agent loop
     /// compacts its conversation. Half the window by default.
     pub compaction_trigger_percent: u8,
+    /// `[ai.cloud]` when a layer stated it.
+    pub cloud: Option<crate::ResolvedCloud>,
 }
 
 #[path = "resolve/prices.rs"]

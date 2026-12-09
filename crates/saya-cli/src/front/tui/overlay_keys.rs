@@ -27,6 +27,7 @@ pub(crate) fn key(model: &Model, overlay: &Overlay, key: KeyEvent) -> Option<Int
         Overlay::Pick(_) => super::pick_keys::key(key),
         Overlay::Changes(_) => changes(key),
         Overlay::Trust => trust(key),
+        Overlay::PackageTrust { .. } => package_trust(key),
     }
 }
 
@@ -120,5 +121,14 @@ fn trust(key: KeyEvent) -> Option<Intent> {
     match direct_trust::press(key.code)? {
         TrustResolution::TrustCwd => Some(Intent::TrustAccept),
         _ => Some(Intent::TrustDecline),
+    }
+}
+
+/// The package trust card's keys: `y` trusts the pinned package, `n` or Esc
+/// leaves it unloaded. The same pair the workspace question reads.
+fn package_trust(key: KeyEvent) -> Option<Intent> {
+    match direct_trust::press(key.code)? {
+        TrustResolution::TrustCwd => Some(Intent::PackageTrustAccept),
+        _ => Some(Intent::PackageTrustDecline),
     }
 }

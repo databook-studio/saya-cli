@@ -8,6 +8,10 @@ pub enum ConfigError {
     InvalidPrice { field: &'static str },
     #[error("job extension profile is invalid or exceeds its bounds")]
     InvalidCodingExtension,
+    #[error(
+        "[job.check] needs a bare program name first in `argv` and bounded arguments, timeout_seconds 1..=300 and max_output_bytes 256..=32768"
+    )]
+    InvalidJobCheck,
     /// An `[agents]` entry that is not a usable helper type: a name that is not
     /// a bounded lowercase identifier (or is one of the table's own two
     /// settings), a key that is not a table at all, or a declaration that would
@@ -147,6 +151,18 @@ pub enum ConfigError {
         value: usize,
         max: usize,
     },
+    /// An `[ai.cloud]` value that cannot be carried into a URL or a header.
+    #[error("setting ai.cloud.{field} {reason}")]
+    InvalidCloudSetting {
+        field: &'static str,
+        reason: &'static str,
+    },
+    /// `api` was set for a protocol that has only one request API.
+    #[error("setting {field} applies only to the openai and openai_compatible protocols")]
+    ApiNotSupported { field: &'static str },
+    /// A string setting that must name something is empty or only whitespace.
+    #[error("setting {field} is empty; remove it or name a model")]
+    EmptySetting { field: &'static str },
     /// A map-valued setting carries a key that cannot name the thing it
     /// keys — a `[limits.run] tokens_per_endpoint` endpoint name that is
     /// empty, carries whitespace or control characters, or exceeds the name

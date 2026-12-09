@@ -5,7 +5,7 @@ use crate::{
     cli::{Cli, print},
     commands::{
         self,
-        coding::{OneShotRequest, launch_plan, resolve_mode},
+        coding::{OneShotRequest, launch_plan, oneshot_structured::StructuredSchema, resolve_mode},
     },
     config,
     render::RenderFormat,
@@ -27,6 +27,18 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     }
     let task = match print::task_text(cli.print.task.as_deref().unwrap_or_default()) {
         Ok(task) => task,
+        Err(message) => return commands::failure_message(2, message, stated_format),
+    };
+
+    // The schema is read and checked before anything opens.
+    let schema = match cli
+        .print
+        .json_schema
+        .as_deref()
+        .map(StructuredSchema::load)
+        .transpose()
+    {
+        Ok(schema) => schema,
         Err(message) => return commands::failure_message(2, message, stated_format),
     };
 
@@ -79,6 +91,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
             format,
             runtime,
             options.resume.clone(),
+            schema,
         ));
     match result {
         Ok(code) => Ok(code),

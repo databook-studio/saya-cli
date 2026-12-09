@@ -55,7 +55,8 @@ Jobs run on macOS, Linux, and Windows. Windows has no OS sandbox: every command
 a job runs there is a host command, the header reports `host:unsandboxed`,
 `saya job doctor` states that host-command confinement is not available on
 this platform, and a command runs only through the same approval policy as any
-other host command. The managed Node runtime is supported only on arm64 macOS
+other host command; [what that means](files-and-shell.md#what-saya-contains-on-windows)
+is stated in full under files and shell. The managed Node runtime is supported only on arm64 macOS
 and arm64 Linux; everywhere else, Windows and x86-64 hosts included, `saya
 runtime install-node`, `install-deps`, and `check-node` refuse with one error
 that names the host's CPU and operating system and creates no state.
@@ -152,7 +153,9 @@ role = "implementer"         # ...and this one writes, inside the job's ceiling
 narrows an implementer to read-only, and `model` gives that type's helpers a
 model of their own — they ask the job's own endpoint for it, and without it they
 send exactly the model the job itself sends, so the request is the one they
-always sent. A declared entry may only narrow a type
+always sent. `model = "small"` (or `model: small` in a type file) means the
+`[ai] small_model` of your config; with none set it is the job's own model. A
+declared entry may only narrow a type
 that already exists — `[agents.general] allow_write = false` makes `general`
 read-only — and a widening entry is a typed resolve error rather than a silent
 no-op. A type the job does not advertise is refused by name, with the types it
@@ -280,8 +283,9 @@ Read the changed files and report data races and lock-order problems only.
 ```
 
 The file name is the type name (the same rules as `[agents]`), `description` is
-a short label the model sees beside the type, and the body is extra instructions
-that type's helpers receive. A file is a shape, never a grant: it may add a
+a short label the model sees beside the type, an optional `model:` line names
+the model that type's helpers ask for (`small` is your `[ai] small_model`), and
+the body is extra instructions that type's helpers receive. A file is a shape, never a grant: it may add a
 read-only type or narrow one that exists, and a project file can never widen a
 type, choose a model, or redefine a type your config or your own files declare.
 If `[agents]` declares the same name, the config wins and Saya says so once. A

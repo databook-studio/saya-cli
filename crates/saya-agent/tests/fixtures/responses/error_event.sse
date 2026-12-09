@@ -1,0 +1,6 @@
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_test_1","status":"in_progress"}}
+
+event: error
+data: {"type":"error","code":"invalid_request_error","message":"PROVIDER_ERROR_TEXT","param":null}
+

@@ -331,6 +331,10 @@ impl CmdPort for SessionPort {
         });
     }
 
+    fn trust_package(&self, entry: crate::plugins::packages::registry::Pending) {
+        super::package_trust_worker::spawn(Arc::clone(&self.front), entry);
+    }
+
     fn cancel_job(&self, id: String) {
         // The panel's own cancellation, exactly as the old TUI's `App` does it:
         // a job of this run is one of the front's workers, and cancelling it is a

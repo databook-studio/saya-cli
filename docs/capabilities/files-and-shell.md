@@ -32,12 +32,51 @@ every mode but `never`: the confinement is the consent. Inside it the command
 runs as `/bin/sh -c <command>`, with the working directory set to the root's
 working checkout or a folder inside it. Writes are allowed only inside the
 working checkout — `.git` included — and all network access is denied; the
-environment is empty except `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, `HOME` (the
+environment is empty except `PATH` (the toolchain directories below, then `/usr/bin:/bin:/usr/sbin:/sbin`), `HOME` (the
 working checkout), `LANG=C.UTF-8` and `TERM=dumb`, so no API keys or database
-credentials are visible. Programs outside `/bin`, `/usr/bin`, `/sbin` and
-`/usr/sbin` cannot run — for example `~/.cargo/bin/cargo`. The sandbox is proven
-at startup, on macOS today; a host the probe refuses has no sandbox lane, so a
-`sandbox: true` call is an ordinary host call there.
+credentials are visible. The sandbox may also read and run the host's toolchain
+directories, never write them: for each of `cargo`, `rustc`, `rustup`, `node`,
+`npm`, `npx`, `python3`, `pip3`, `go`, `uv` and `make` that resolves on the
+host's own `PATH`, the directory holding the program (symlinks resolved), plus
+the rustup toolchain root above its `bin`. At most 16 directories qualify, and
+they lead the command's `PATH`, so `cargo test` finds the compiler. Your home
+directory itself, Saya's state directories, and any path with a `.ssh`, `.aws`,
+`.gnupg`, `.config` or `.docker` component are never added. So a program
+runs only from `/bin`, `/usr/bin`, `/sbin`, `/usr/sbin` or one of those
+toolchain directories; a binary anywhere else, such as one under `~/bin`,
+cannot run. The sandbox is proven
+at startup, on macOS and Linux; a host the probe refuses has no sandbox lane, so a
+`sandbox: true` call is an ordinary host call there. Windows has no sandbox (see
+[What Saya contains on Windows](#what-saya-contains-on-windows)).
+
+### The sandbox on Linux
+
+On Linux the same lane is built from Landlock and an unprivileged user and
+network namespace, applied in the child before it runs:
+
+- **Files.** Landlock handles every filesystem right, so a path with no rule is
+  neither readable nor writable. The working checkout is read-write, including
+  creating, removing and truncating files. `/bin`, `/usr/bin`, `/sbin`,
+  `/usr/sbin`, whichever of `/lib`, `/lib64` and `/usr/lib` exist, and the
+  host's toolchain directories are read and execute only. `/dev/null` alone is
+  granted among devices. `no_new_privs` is set, so a command cannot gain
+  privilege through a setuid program.
+- **Network.** The command runs in a fresh network namespace with no network,
+  so all egress is denied, not only some hosts.
+- **What the host needs.** Landlock ABI 3 or newer (Linux 6.2 and later) and
+  unprivileged user namespaces. At startup Saya runs canaries through the real
+  confinement: a write outside the checkout must be denied, egress must be
+  denied, and a program in `/bin` must still run. If the kernel lacks Landlock
+  or the ABI, user namespaces are disabled, or any canary fails, the sandbox is
+  not proven: there is no sandbox lane, nothing is downgraded to a weaker
+  confinement, and the behaviour is that of a host with no sandbox described
+  above. `saya job doctor` reports `confinement_proven: false` on such a host,
+  without naming which check failed.
+- **Not available on Linux: `read-only` serving a command from a write-denied
+  checkout.** Landlock only adds access, so it cannot make one folder inside an
+  allowed root write-denied. The `read-only` sandbox is therefore never proven
+  on Linux, and under `read-only` the root has no `shell` (the file tools read
+  as usual). `accept-edits` and `ask` use the sandbox as above.
 
 A host call inherits this process's environment minus saya's own secrets: every
 environment-variable name the resolved config names as a secret (provider keys
@@ -54,7 +93,8 @@ a command that fails for want of network is attributable to the lane it ran in.
 With no operator and no proven sandbox the call is refused instead, with a
 reason naming the same way out. Under `read-only` a host call is served from
 the sandbox, whose root is write-denied, so the command can read and run but
-change nothing; a host that proves no sandbox has no shell under `read-only`.
+change nothing; a host that proves no sandbox has no shell under `read-only`,
+and on Linux no host does (see above).
 Under `never` the root has no `shell` tool.
 
 A command is capped at 65536 bytes (64 KiB). The timeout defaults to 120 s and
@@ -99,6 +139,85 @@ A resumed session does not replay them.
 `!` alone prints a one-line hint. To send a message that begins with `!`, escape
 it: `\!important: read this` sends `!important: read this`. In `saya -p` and
 `--turn-file` `!` is not special: the line goes to the model as typed.
+
+## Check your edits: `[job.check]`
+
+A project's own check (`cargo check`, a type checker, a linter) can run after the
+model edits files, and its failure goes back to the model in the same turn. It is
+off until you state it, in your **user** config:
+
+```toml
+[job.check]
+argv = ["cargo", "check", "--message-format=short"]   # an argv array, never a shell string
+timeout_seconds = 60       # default 60, 1 to 300
+max_output_bytes = 8192    # default 8192, 256 to 32768
+```
+
+- **Only your user config can state it.** It runs a program, so a project's
+  `.saya` file cannot: the `[job]` table is ignored from the project layer and
+  `saya config doctor` names it as an ignored project setting. Doctor also prints
+  one `job check:` line with the program and bounds (never the arguments).
+- **The program is a bare name** found on `PATH` (no slash, no `..`); there are at
+  most 64 arguments of 8 KiB each. Each argument reaches the program as exactly
+  one argument; nothing is interpreted by a shell.
+- **It runs once per safe point, not per edit.** A committed `write`, `edit`,
+  `delete` or `notebook_edit` by the main agent marks the turn; the check runs
+  when the loop next reads steering and background results, or before the turn
+  may end, so ten edits cost one check. Helper edits do not trigger it.
+- **What the model reads** is one message headed `[check · untrusted tool output]
+  <program> exit=1 in 4.2s` followed by the output, redacted and cut to
+  `max_output_bytes` keeping the **end**. A pass from a clean state says nothing;
+  a pass after a failure is one line. It adds no tool and no text to the request
+  until a check has something to say.
+- **It cannot loop.** At most 5 checks run in one turn, an identical failure is
+  shortened the second time, and the same failure three times in a row stops the
+  check for the rest of the turn (said once). A check that is cancelled delivers
+  nothing and is owed again.
+- **It is a host command under the shell's policy, with no extra approval of its
+  own.** The command line is decided exactly as if the model had typed it to
+  `shell`: a `deny` rule refuses it in every mode, `read-only` and `never` refuse
+  it, `ask` puts it to you like any host command (and with nobody to ask, as in
+  `saya -p`, it is refused and never runs), and `bypass` or an `allow` rule runs
+  it. It runs in the working folder with the host shell's environment scrubbing,
+  the wall-clock timeout, and the process-group kill on timeout or cancel; its
+  output goes through the shared redactor. Its time counts against the job's
+  elapsed limit. There is no sandbox lane: toolchains live outside the sandbox's
+  directories and builds need dependencies.
+
+## What Saya contains on Windows
+
+Windows has no OS sandbox. The startup check records `sandbox_available` as a
+required failure there, so the sandbox lane is never composed and `sandbox:
+true` is an ordinary host call. A command runs through `cmd.exe` as you, with
+your files and network, and its children are stopped on a
+timeout or cancel by terminating the job object each command runs in (with
+`taskkill /T` as the fallback). The job object only ties the process tree's
+lifetime to one handle; it restricts nothing. Nothing limits what a command or its children read, write or
+reach; the header says `host:unsandboxed` and `saya job doctor` says
+confinement is not available. What gates a command instead:
+
+| Situation | What happens on Windows |
+| --- | --- |
+| Interactive, `ask` or `accept-edits` | Every host command is put to you with its exact text and folder; no answer in 120 s is a denial. |
+| Interactive, a command your `[permissions] allow` or `--allow-command` rules cover | Runs without asking, matched word by word. A deny rule refuses first, in every mode. |
+| `bypass` | Runs without asking, as you. The status shows `approval:bypass` in red. |
+| `read-only` | No `shell`: with no sandbox there is no way to run a command that cannot write. |
+| `never` | No `shell`. |
+| Headless (`saya -p`, `saya start`, a turn file), not `bypass` | The job root is offered no `shell`, whatever the allow rules say. A helper's command is refused unless an allow rule covers it, because nobody can approve and there is no sandbox to take it. |
+
+The file tools are not affected: `write`, `edit` and `delete` stay inside the
+job's `--write` scope, replacing a file needs the digest of what was read,
+`saya job rewind` restores what they changed, and read-only SQL is the same
+safety layer. The environment a host command inherits has Saya's own secrets
+removed and their values are scrubbed from its output. These are policy, not
+containment: a command you approve can still do anything you can.
+
+To keep a job's effects reviewable on Windows, work in a managed checkout
+(`saya start --managed`, or `--checkout` / `--worktree` on `/start`) so changes
+reach your folder only when you apply them; keep per-call approvals on; add
+`--deny-command` rules for programs that must not run; and prefer `--mode
+read-only` or `accept-edits` with a narrow `--write` for anything unattended.
+A command's own effects are not rewound by any of this.
 
 ## Work in place
 

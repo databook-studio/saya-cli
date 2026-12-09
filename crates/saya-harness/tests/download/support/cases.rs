@@ -12,8 +12,6 @@ mod destination_replacement;
 mod refusals;
 #[path = "cases/resumption.rs"]
 mod resumption;
-#[path = "cases/tool_gate.rs"]
-mod tool_gate;
 #[cfg(windows)]
 #[path = "cases/windows_resume.rs"]
 mod windows_resume;

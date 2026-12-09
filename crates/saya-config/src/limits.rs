@@ -128,6 +128,18 @@ pub struct RunLimitsFile {
     pub repeat_limit: Option<toml::Value>,
 }
 
+impl RunLimitsFile {
+    /// Whether a layer stated any key. A table naming none states nothing.
+    pub(crate) fn is_stated(&self) -> bool {
+        self.wall_clock_seconds.is_some()
+            || self.turns.is_some()
+            || self.tool_calls.is_some()
+            || self.tokens_per_endpoint.is_some()
+            || self.no_progress_turns.is_some()
+            || self.repeat_limit.is_some()
+    }
+}
+
 /// The coding surface's raw ceilings, beside the mode that decides whether any
 /// of them apply. Same discipline as the other sub-tables: values stay raw TOML
 /// until resolution, so a malformed value cannot become unlimited on the way

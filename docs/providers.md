@@ -1,6 +1,6 @@
 # Providers
 
-Saya talks to a model through one of five wire protocols — `ollama`, `openai_compatible`, `openai`, `anthropic` and `gemini` — or through a **hosted provider name** that fills in the protocol, base URL, key variable and default model for you (for example `openrouter`, `deepseek`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `cerebras`, `zai`, `moonshot` and `huggingface`). The full table of presets is in [providers and endpoints](reference/config-providers.md#the-ai-table-choosing-a-provider).
+Saya talks to a model through one of six wire protocols — `ollama`, `openai_compatible`, `openai`, `anthropic`, `gemini` and `bedrock` ([Amazon Bedrock](reference/config-providers.md#cloud-routes-amazon-bedrock)) — or through a **hosted provider name** that fills in the protocol, base URL, key variable and default model for you (for example `openrouter`, `deepseek`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `cerebras`, `zai`, `moonshot` and `huggingface`), or through a cloud route: `azure` ([Azure OpenAI](reference/config-providers.md#cloud-routes-azure-openai)) or `vertex` ([Google Vertex AI](reference/config-providers.md#cloud-routes-google-vertex-ai)). The full table of presets is in [providers and endpoints](reference/config-providers.md#the-ai-table-choosing-a-provider).
 
 Pick one with `saya setup`, with `provider = "<name>"` under `[ai]`, with `--provider`, or with `SAYA_PROVIDER`; `/provider` and `/model` change them inside a session. With no provider stated and exactly one known API key in the environment, Saya uses that key's provider.
 
@@ -53,6 +53,37 @@ external_side_effect, requires_approval }`). Data sharing being disabled for a
 cloud provider filters out every tool with `database_data` (the bounded-SQL
 tools), while `requires_approval` tools (the bounded-SQL family) are
 gated by the approval policy before they run.
+
+## The OpenAI Responses API
+
+OpenAI-family routes (`openai`, `openai_compatible` and the presets built on
+them) speak the chat-completions API by default. Set `api = "responses"` under
+`[ai]` (or on a `[[ai.endpoints]]` entry) to use the Responses API
+(`POST /v1/responses`) instead:
+
+```toml
+[ai]
+provider = "openai"
+model = "your-model"
+api = "responses"
+```
+
+- **Chat stays the default.** Unset, every route keeps chat completions, with
+  one exception: a model that has no chat-completions endpoint (the `codex-`,
+  `gpt-5-codex`, `o1-pro` and `o3-pro` families) on the native OpenAI route goes
+  over Responses without being told to. Gateways and OpenRouter never switch on
+  their own, because many do not implement the endpoint; state `api` there.
+- **Stateless.** Each request carries its whole input with `store: false` and no
+  `previous_response_id`, so nothing about your database context is kept
+  server-side. Reasoning models return their reasoning encrypted; Saya sends it
+  back on the next request when it fits the replay bound (32 KiB with the
+  reasoning summary). An item over the bound is left out rather than the bound
+  raised: the request stays valid and costs only some quality and cache hits.
+- **Same limits.** Streamed bytes, event counts, the request deadline and the
+  stall window apply as for every other provider.
+- **Other protocols.** `api` on `anthropic`, `gemini` or `ollama` is a
+  configuration error. `saya config doctor` names the Responses API when it is
+  in use.
 
 ## Explicitly unavailable
 

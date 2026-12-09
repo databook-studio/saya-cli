@@ -39,6 +39,7 @@ pub(crate) fn merge(
     });
     apply!(ai.provider);
     apply!(ai.model);
+    apply!(ai.small_model);
     apply!(ai.base_url);
     apply!(ai.allow_data_sharing);
     // The API key records the winning reference's redacted label, not just
@@ -55,6 +56,7 @@ pub(crate) fn merge(
     apply!(ai.max_output_tokens);
     apply!(ai.reasoning_effort);
     apply!(ai.app_attribution);
+    apply!(ai.api);
     apply!(ai.retry_delays_ms);
     apply!(ai.context_byte_budget);
     // The `[limits]` table merges sub-table by sub-table and key by key, so a
@@ -71,6 +73,12 @@ pub(crate) fn merge(
     apply!(ai.show_thinking);
     apply!(ai.compaction);
     apply!(ai.compaction_trigger_percent);
+    if let Some(cloud) = layer.ai.cloud.as_ref() {
+        base.ai
+            .cloud
+            .get_or_insert_with(Default::default)
+            .merge(cloud, recorder, &source);
+    }
     apply!(run.read_only);
     apply!(run.max_rows);
     apply!(run.candidates);
@@ -139,6 +147,9 @@ pub(crate) fn merge(
                 }
                 if endpoint.api_key.is_some() {
                     existing.api_key = endpoint.api_key.clone();
+                }
+                if endpoint.api.is_some() {
+                    existing.api = endpoint.api;
                 }
             }
             None => base.ai.endpoints.push(endpoint.clone()),

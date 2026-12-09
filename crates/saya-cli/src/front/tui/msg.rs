@@ -155,6 +155,9 @@ pub(crate) enum Cmd {
     /// trust question's `y`, carried out through today's trust store, exactly
     /// like an explicit `--workspace`.
     Trust,
+    /// Fetch, verify and trust the pinned package the card named; its
+    /// commands and skills load from the next session.
+    TrustPackage(crate::plugins::packages::registry::Pending),
     /// Cancel the job this id names, through today's job plumbing (`02` §8's
     /// `x`, once the confirm has been answered).
     CancelJob(String),

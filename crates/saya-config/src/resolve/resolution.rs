@@ -131,7 +131,24 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         .model
         .clone()
         .or_else(|| provider.preset_model().map(str::to_owned))
+        // A Bedrock model id is never an Ollama tag, so it has its own default.
+        .or_else(|| {
+            (provider.protocol() == AiProvider::Bedrock)
+                .then(|| crate::default_model(AiProvider::Bedrock).to_owned())
+        })
         .unwrap_or_else(|| crate::default_model(crate::AiProvider::Ollama).into());
+    let base_url = file
+        .ai
+        .base_url
+        .clone()
+        .or_else(|| provider.preset_base_url().map(str::to_owned));
+    let api = crate::openai_api::resolve_api(
+        "ai.api",
+        provider.protocol(),
+        base_url.as_deref(),
+        &model,
+        file.ai.api,
+    )?;
     let known_window = file
         .ai
         .context_window_tokens
@@ -180,13 +197,10 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         provider: provider.protocol(),
         preset: provider.preset().map(|row| row.name),
         model,
+        small_model: file.ai.small_model.clone(),
         // Cloned, not moved: the endpoint map inherits these same fields as
         // its fallback, and the file is read again by `resolve_endpoints`.
-        base_url: file
-            .ai
-            .base_url
-            .clone()
-            .or_else(|| provider.preset_base_url().map(str::to_owned)),
+        base_url,
         api_key: file
             .ai
             .api_key
@@ -201,6 +215,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         max_output_tokens: file.ai.max_output_tokens,
         reasoning_effort: file.ai.reasoning_effort,
         app_attribution: file.ai.app_attribution.unwrap_or(true),
+        api,
         context_byte_budget,
         context_window_tokens: file.ai.context_window_tokens,
         accepts_images: file.ai.accepts_images,
@@ -209,6 +224,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         compaction: file.ai.compaction.unwrap_or_default(),
         compaction_trigger_percent,
         retry_delays_ms,
+        cloud: crate::cloud::resolve(file.ai.cloud.as_ref())?,
     };
     let endpoints = resolve_endpoints(&file.ai, &ai)?;
     let mut provenance = recorder.finish();

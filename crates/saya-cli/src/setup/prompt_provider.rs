@@ -78,11 +78,17 @@ fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
             ProviderAsk::Cloud("GEMINI_API_KEY"),
         ),
     ];
-    choices.extend(PRESETS.iter().filter_map(|row| {
-        let name = ProviderName::parse(row.name)?;
-        name.preset()
-            .map(|_| (name, ProviderAsk::Cloud(row.key_env)))
-    }));
+    // A cloud route needs `[ai.cloud]` settings the questions cannot ask for.
+    choices.extend(
+        PRESETS
+            .iter()
+            .filter(|row| row.cloud.is_none())
+            .filter_map(|row| {
+                let name = ProviderName::parse(row.name)?;
+                name.preset()
+                    .map(|_| (name, ProviderAsk::Cloud(row.key_env)))
+            }),
+    );
     choices
 }
 

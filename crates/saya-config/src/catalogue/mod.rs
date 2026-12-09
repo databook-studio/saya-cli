@@ -14,6 +14,7 @@ mod cost;
 mod defaults;
 mod model_info;
 mod rows_anthropic;
+mod rows_bedrock;
 mod rows_google_ollama;
 mod rows_openai;
 mod rows_zai;
@@ -43,7 +44,26 @@ pub fn all_models() -> impl Iterator<Item = &'static ModelInfo> {
 /// catalogue does not know the model, which is the normal case for a gateway
 /// serving a name of its own.
 pub fn model_info(model: &str) -> Option<&'static ModelInfo> {
-    all_models().find(|info| info.id == model)
+    // Bedrock ids are not served by any gateway list, so they stay out of
+    // `all_models` (which a gateway without a preset lists whole).
+    let find = |id: &str| {
+        all_models()
+            .chain(rows_bedrock::ROWS.iter())
+            .find(|info| info.id == id)
+    };
+    find(model).or_else(|| find(vertex_claude_base(model)?))
+}
+
+/// The Anthropic id behind a Claude model named the Vertex way
+/// (`claude-sonnet-4-5@20250929`): the version suffix after `@` is Vertex's, so
+/// the model's facts are the Anthropic row of the same name. `None` for any id
+/// that is not a Claude id with such a suffix.
+fn vertex_claude_base(model: &str) -> Option<&str> {
+    let (base, version) = model.split_once('@')?;
+    let claude = base
+        .get(..7)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("claude-"));
+    (claude && !version.is_empty()).then_some(base)
 }
 
 /// Context window in tokens for a model identifier, matched exactly.
@@ -70,6 +90,7 @@ pub fn models_for(protocol: AiProvider, preset: Option<&str>) -> Vec<ModelInfo> 
     match (protocol, preset) {
         (AiProvider::Openai, _) => rows_openai::ROWS.to_vec(),
         (AiProvider::Anthropic, _) => rows_anthropic::ROWS.to_vec(),
+        (AiProvider::Bedrock, _) => rows_bedrock::ROWS.to_vec(),
         (AiProvider::Gemini, _) => rows_google_ollama::ROWS
             .iter()
             .filter(gemini)

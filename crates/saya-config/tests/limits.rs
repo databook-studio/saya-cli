@@ -295,12 +295,13 @@ fn a_run_dimension_that_is_not_a_positive_integer_or_unlimited_is_refused() {
 /// `[run] max_iterations` never fed a run's behaviour and is now removed
 /// outright: the error names the replacement rather than a bare unknown field.
 #[test]
-fn the_run_max_iterations_key_names_its_limits_run_replacement() {
+fn the_run_max_iterations_key_names_its_limits_job_replacement() {
     let error =
         ConfigFile::from_toml("[run]\nmax_iterations = 5\n").expect_err("a retired key is refused");
     let message = error.to_string();
     assert!(
-        message.contains("limits.run.turns"),
-        "the error must name the replacement: {message}"
+        message.contains("limits.job.logical_requests"),
+        "the error must name the live replacement: {message}"
     );
+    assert!(!message.contains("limits.run"), "{message}");
 }

@@ -15,7 +15,6 @@ use saya_agent::{ToolError, ToolExecutor};
 use saya_harness::fetch::{
     DownloadBudget, DownloadLimits, FetchBody, FetchDestination, FetchLimits, FetchPolicy,
     FetchRequest, FetchTools, FetchTransport, FetchTransportError, WireResponse,
-    http_download_definition,
 };
 use saya_harness::workspace::Workspace;
 

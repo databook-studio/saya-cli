@@ -104,6 +104,7 @@ fn resolve_remote(
              put secrets in `headers`"
         )));
     }
+    check_oauth_client(name, oauth, entry)?;
     if entry.headers.len() > remote::MAX_MCP_HEADERS {
         return Err(invalid(format!(
             "mcp_servers.{name}.headers holds {} headers; the limit is {}",
@@ -119,7 +120,37 @@ fn resolve_remote(
         url: parsed.to_string(),
         headers: entry.headers.clone(),
         oauth,
+        oauth_client_id: entry.oauth_client_id.clone(),
+        oauth_client_secret: entry.oauth_client_secret.clone(),
     })
+}
+
+/// A static client: only beside `auth = "oauth"`, a usable id, and a secret
+/// only with an id. No message repeats the id.
+fn check_oauth_client(name: &str, oauth: bool, entry: &McpServerFile) -> Result<(), ConfigError> {
+    if entry.oauth_client_id.is_none() && entry.oauth_client_secret.is_none() {
+        return Ok(());
+    }
+    if !oauth {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.oauth_client_id belongs to a sign-in: add `auth = \"oauth\"`"
+        )));
+    }
+    let Some(id) = &entry.oauth_client_id else {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.oauth_client_secret needs mcp_servers.{name}.oauth_client_id"
+        )));
+    };
+    let usable = !id.is_empty()
+        && id.len() <= remote::MAX_CLIENT_ID_BYTES
+        && id.bytes().all(|b| (0x21..=0x7e).contains(&b));
+    if !usable {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.oauth_client_id must be 1 to {} visible characters, no spaces",
+            remote::MAX_CLIENT_ID_BYTES
+        )));
+    }
+    Ok(())
 }
 
 /// A stdio entry: a program with bounded words and environment.
@@ -128,11 +159,17 @@ fn resolve_stdio(
     command: Option<&str>,
     entry: &McpServerFile,
 ) -> Result<StdioMcpServer, ConfigError> {
-    if !entry.headers.is_empty() || entry.auth.is_some() {
-        let field = if entry.headers.is_empty() {
+    if !entry.headers.is_empty()
+        || entry.auth.is_some()
+        || entry.oauth_client_id.is_some()
+        || entry.oauth_client_secret.is_some()
+    {
+        let field = if !entry.headers.is_empty() {
+            "headers"
+        } else if entry.auth.is_some() {
             "auth"
         } else {
-            "headers"
+            "oauth_client_id"
         };
         return Err(invalid(format!(
             "mcp_servers.{name}.{field} is for a remote server, and this entry runs a \

@@ -23,17 +23,19 @@ use super::token::{self, EXPIRY_SKEW_SECS};
 pub(crate) struct TokenProvider {
     server: String,
     store: TokenStore,
+    client_secret: Option<String>,
     state: Mutex<(Registration, TokenSet)>,
     gate: tokio::sync::Mutex<()>,
 }
 
 impl TokenProvider {
     /// Loads the stored sign-in for `server`, which must have been issued for
-    /// `resource`.
+    /// `resource`. A configured client secret is held for refreshes only.
     pub(crate) fn open(
         server: &str,
         resource: &str,
         keys: Arc<dyn KeyStore>,
+        client_secret: Option<String>,
     ) -> Result<Self, AuthError> {
         let store = TokenStore::new(keys, server);
         let (registration, tokens) = store
@@ -45,6 +47,7 @@ impl TokenProvider {
         Ok(Self {
             server: server.to_owned(),
             store,
+            client_secret,
             state: Mutex::new((registration, tokens)),
             gate: tokio::sync::Mutex::new(()),
         })
@@ -53,6 +56,11 @@ impl TokenProvider {
     /// The access token as it stands, for redaction. Never logged.
     pub(crate) fn current(&self) -> String {
         self.lock().1.access_token.clone()
+    }
+
+    /// The client secret, for redaction. Never logged.
+    pub(crate) fn client_secret(&self) -> Option<&str> {
+        self.client_secret.as_deref()
     }
 
     /// The token to send now, refreshed first when it is about to end.
@@ -85,7 +93,14 @@ impl TokenProvider {
             return Ok(current);
         }
         let refresh_token = refresh_token.ok_or_else(|| AuthError::Expired(self.server.clone()))?;
-        let renewed = token::refresh(client, &registration, &refresh_token, &self.server).await?;
+        let renewed = token::refresh(
+            client,
+            &registration,
+            self.client_secret.as_deref(),
+            &refresh_token,
+            &self.server,
+        )
+        .await?;
         let access = renewed.access_token.clone();
         // Keep the session going even if the store refuses the new tokens: the
         // next session then says to sign in again, which is the honest outcome.

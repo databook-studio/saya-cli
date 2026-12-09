@@ -141,6 +141,7 @@ fn job_diagnostics_preserve_raw_effective_types_and_provenance_keys() {
 
     let expected_keys = [
         ("job_extensions", "job.extensions"),
+        ("job_check", "job.check"),
         ("limits_job_budget_mode", "limits.job.budget_mode"),
         ("agents_max_children", "agents.max_children"),
         (

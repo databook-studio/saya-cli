@@ -79,7 +79,8 @@ pub(crate) fn is_local_endpoint(provider: AiProvider, base_url: Option<&str>) ->
         AiProvider::Openai
         | AiProvider::OpenaiCompatible
         | AiProvider::Anthropic
-        | AiProvider::Gemini => false,
+        | AiProvider::Gemini
+        | AiProvider::Bedrock => false,
     }
 }
 
@@ -107,6 +108,19 @@ pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> Re
     if let Some(value) = overrides.allow_data_sharing {
         ai.allow_data_sharing = value;
     }
+    // The small model is a name on the configured endpoint: off that endpoint
+    // side work falls back to the main model.
+    let moved_route = ai.provider != base.provider || ai.base_url != base.base_url;
+    if moved_route {
+        ai.small_model = None;
+    }
+    ai.api = saya_config::api_after_override(
+        ai.api,
+        moved_route,
+        ai.provider,
+        ai.base_url.as_deref(),
+        &ai.model,
+    );
     ai
 }
 
@@ -155,6 +169,7 @@ fn leave_preset(base: &ResolvedAi, ai: &mut ResolvedAi) {
         return;
     }
     ai.preset = None;
+    ai.cloud = None;
     ai.api_key = saya_config::PRESETS
         .iter()
         .find(|row| AiProvider::parse(row.name) == Some(ai.provider))
@@ -191,6 +206,9 @@ pub(crate) fn with_next_step(error: AgentRuntimeError) -> AgentRuntimeError {
 #[path = "turn_config_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "turn_config_api_tests.rs"]
+mod api_tests;
 #[cfg(test)]
 #[path = "turn_config_leave_tests.rs"]
 mod leave_tests;

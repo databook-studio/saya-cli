@@ -229,6 +229,13 @@ and makes a best-effort rollback after an ordinary creation error; it is not
 crash-atomic. Use `--format text|json|ndjson` for a stable result envelope;
 errors and diagnostics remain on stderr.
 
+## Editor protocol: `saya acp`
+
+`saya acp` serves the Agent Client Protocol on stdin and stdout so an editor can use Saya as its
+agent (see [Editors](../capabilities/editors.md)). It takes no arguments of its own, refuses
+`--workspace`, `--turn-file` and `--permission-mode` like the other protocol servers, never prompts
+on the terminal, writes only protocol messages to stdout, and exits 0 when stdin closes.
+
 ## Global flags
 
 The flags below shape a launch. `--help` states each in one line; the details

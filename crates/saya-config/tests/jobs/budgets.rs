@@ -1,15 +1,19 @@
 use super::*;
 
-/// The four `[jobs]` ceilings are refused: a run's ceilings are stated in
-/// `[limits.run]`, one vocabulary with every other surface's. Each retired key
-/// names the line to write instead — a moved setting is not a typo.
+/// The four `[jobs]` ceilings are refused with the line to write instead: the
+/// live `[limits.job]` ceiling, or, where a job has no equivalent, a statement
+/// that the key is ignored. `[limits.run]` is ignored since 0.5.6 and is never
+/// offered as a replacement.
 #[test]
-fn the_jobs_ceiling_keys_name_their_limits_run_replacement() {
-    for (key, replacement) in [
-        ("wall_clock_seconds", "limits.run.wall_clock_seconds"),
-        ("tokens_per_endpoint", "limits.run.tokens_per_endpoint"),
-        ("turns", "limits.run.turns"),
-        ("tool_calls", "limits.run.tool_calls"),
+fn the_jobs_ceiling_keys_name_their_live_limits_job_replacement() {
+    for (key, expected) in [
+        (
+            "wall_clock_seconds",
+            "write limits.job.elapsed_seconds instead",
+        ),
+        ("turns", "write limits.job.logical_requests instead"),
+        ("tool_calls", "write limits.job.tool_calls instead"),
+        ("tokens_per_endpoint", "is ignored"),
     ] {
         let toml = if key == "tokens_per_endpoint" {
             format!("[jobs.{key}]\nollama = 1000\n")
@@ -18,8 +22,33 @@ fn the_jobs_ceiling_keys_name_their_limits_run_replacement() {
         };
         let error = ConfigFile::from_toml(&toml).expect_err("a retired key is refused");
         let message = error.to_string();
+        assert!(message.contains(expected), "{key}: {message}");
+        assert!(!message.contains("limits.run"), "{key}: {message}");
+    }
+}
+
+/// A ceiling written under `[job]` is refused naming the live replacement too,
+/// and `fetch` there says the table is ignored with `saya start --fetch`.
+#[test]
+fn the_job_table_misplaced_keys_name_live_replacements() {
+    for (key, expected) in [
+        ("wall_clock_seconds", "limits.job.elapsed_seconds"),
+        ("turns", "limits.job.logical_requests"),
+        ("tool_calls", "limits.job.tool_calls"),
+        ("tokens_per_endpoint", "ignored"),
+        ("fetch", "saya start --fetch"),
+    ] {
+        let toml = if matches!(key, "tokens_per_endpoint" | "fetch") {
+            format!("[job.{key}]\nollama = 1000\n")
+        } else {
+            format!("[job]\n{key} = 5\n")
+        };
+        let error = ConfigFile::from_toml(&toml).expect_err("a misplaced key is refused");
+        let message = error.to_string();
+        assert!(message.contains(expected), "{key}: {message}");
+        assert!(!message.contains("limits.run"), "{key}: {message}");
         assert!(
-            message.contains(&format!("was moved: write {replacement} instead")),
+            !message.contains("[jobs.fetch] instead"),
             "{key}: {message}"
         );
     }

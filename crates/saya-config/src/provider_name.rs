@@ -45,7 +45,7 @@ impl ProviderName {
         }
     }
 
-    /// Parses a protocol name or a preset name. The five protocol names are
+    /// Parses a protocol name or a preset name. The protocol names are
     /// tried first, so they keep their exact earlier meaning.
     pub fn parse(value: &str) -> Option<Self> {
         match AiProvider::parse(value) {
@@ -64,7 +64,9 @@ impl ProviderName {
 
     /// The preset's default base URL, `None` for a plain protocol name.
     pub(crate) fn preset_base_url(self) -> Option<&'static str> {
-        self.preset.map(|row| row.base_url)
+        self.preset
+            .map(|row| row.base_url)
+            .filter(|url| !url.is_empty())
     }
 
     /// The preset's conventional key reference, `None` for a plain protocol name.
@@ -91,6 +93,7 @@ pub fn accepted_names() -> String {
         AiProvider::Openai.as_str(),
         AiProvider::Anthropic.as_str(),
         AiProvider::Gemini.as_str(),
+        AiProvider::Bedrock.as_str(),
     ];
     names.extend(crate::PRESETS.iter().map(|row| row.name));
     names.sort_unstable();

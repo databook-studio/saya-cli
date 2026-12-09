@@ -1,12 +1,31 @@
 use saya_agent::{
     AnthropicProvider, ChatProvider, GeminiProvider, OllamaProvider, OpenAiCompatibleProvider,
-    ProviderError, ProviderSettings,
+    OpenAiResponsesProvider, ProviderError, ProviderSettings,
 };
-use saya_config::{AiProvider, ResolvedAi, SecretResolver};
+use saya_config::{AiProvider, OpenAiApi, ResolvedAi, SecretResolver};
+
+#[path = "provider_bedrock.rs"]
+mod bedrock;
+#[path = "provider_cloud.rs"]
+mod cloud;
+#[path = "provider_vertex.rs"]
+pub(crate) mod vertex;
 
 pub(crate) fn build(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
+) -> Result<Box<dyn ChatProvider>, ProviderError> {
+    build_with_env(config, resolver, &|name| std::env::var(name).ok())
+}
+
+/// [`build`] with the environment lookup the routes read: the Bedrock region
+/// and AWS credential chain (only when Bedrock is the provider chosen) and a
+/// Vertex credential-file location, so a test passes its own lookup instead of
+/// changing the process's.
+pub(crate) fn build_with_env(
+    config: &ResolvedAi,
+    resolver: &dyn SecretResolver,
+    env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Box<dyn ChatProvider>, ProviderError> {
     let settings = ProviderSettings::new(config.model.clone(), config.base_url.clone())
         .with_temperature(config.temperature)
@@ -26,6 +45,9 @@ pub(crate) fn build(
                 .map(|ms| std::time::Duration::from_millis(*ms))
                 .collect(),
         );
+    if let Some(route) = cloud::route_of(config) {
+        return cloud::build(route, config, resolver, settings, env);
+    }
     match config.provider {
         AiProvider::Ollama => Ok(Box::new(OllamaProvider::new(settings)?)),
         AiProvider::Openai | AiProvider::OpenaiCompatible => {
@@ -35,10 +57,11 @@ pub(crate) fn build(
                 .map(|reference| resolver.resolve(reference))
                 .transpose()
                 .map_err(|_| ProviderError::configuration("API key unavailable"))?;
-            Ok(Box::new(OpenAiCompatibleProvider::new(
-                settings,
-                key.as_ref().map(|value| value.expose()),
-            )?))
+            let key = key.as_ref().map(|value| value.expose());
+            match config.api {
+                OpenAiApi::Chat => Ok(Box::new(OpenAiCompatibleProvider::new(settings, key)?)),
+                OpenAiApi::Responses => Ok(Box::new(OpenAiResponsesProvider::new(settings, key)?)),
+            }
         }
         AiProvider::Anthropic => {
             let key = config
@@ -64,6 +87,7 @@ pub(crate) fn build(
                 key.as_ref().map(|value| value.expose()),
             )?))
         }
+        AiProvider::Bedrock => bedrock::build(config, resolver, settings, env),
     }
 }
 
@@ -168,5 +192,17 @@ mod tests {
 }
 
 #[cfg(test)]
+#[path = "provider_api_tests.rs"]
+mod api_tests;
+#[cfg(test)]
+#[path = "provider_bedrock_tests.rs"]
+mod bedrock_tests;
+#[cfg(test)]
+#[path = "provider_cloud_tests.rs"]
+mod cloud_tests;
+#[cfg(test)]
 #[path = "provider_preset_tests.rs"]
 mod preset_tests;
+#[cfg(test)]
+#[path = "provider_vertex_tests.rs"]
+mod vertex_tests;

@@ -1,6 +1,6 @@
 use super::*;
 use crate::providers::quirks::Quirks;
-use crate::{ChatMessage, LocalStateEffect, ToolDefinition, ToolEffect};
+use crate::{ChatMessage, LocalStateEffect, ResponseFormat, ToolDefinition, ToolEffect};
 
 fn request_with(format: ResponseFormat, effort: ReasoningEffort) -> ChatRequest {
     ChatRequest {

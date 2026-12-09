@@ -219,7 +219,7 @@ async fn concurrent_renewals_spend_the_refresh_token_once() {
         Some("rt-1"),
         now() + 3600,
     );
-    let provider = TokenProvider::open("fake", &server.url("/mcp"), keys).expect("provider");
+    let provider = TokenProvider::open("fake", &server.url("/mcp"), keys, None).expect("provider");
     let http = client(true).expect("client");
     let (first, second) =
         tokio::join!(provider.renew(&http, "at-1"), provider.renew(&http, "at-1"));

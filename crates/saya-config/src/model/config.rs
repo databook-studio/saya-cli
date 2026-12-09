@@ -195,7 +195,15 @@ fn agents_table_error(raw: &str) -> Option<ConfigError> {
 /// an inline value. A plain string here is the most common config mistake and
 /// serde's untagged-enum error for it is undiagnosable — replace it with the
 /// field, the location, and the fix.
-const SECRET_KEYS: &[&str] = &["password", "ssl_ca", "api_key", "private_key", "passphrase"];
+const SECRET_KEYS: &[&str] = &[
+    "password",
+    "ssl_ca",
+    "api_key",
+    "private_key",
+    "passphrase",
+    "client_secret",
+    "credentials",
+];
 
 /// Names the first `[mcp_servers.<name>.env]` or `.headers` value written as
 /// a literal. Serde reports only "invalid type: string" against a field the

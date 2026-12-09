@@ -11,6 +11,7 @@ fn run_terminal(
         session,
         fresh,
         tui_trust_pending,
+        package_pending,
         launch,
         cli,
         ..
@@ -97,6 +98,9 @@ fn run_terminal(
     // provider and no environment key chose one. Once a provider exists the
     // welcome is the ready state it always was.
     facts.provider = runtime.resolved.provider_chosen();
+    // Project packages the user has not trusted are asked about once, on the
+    // surface, after any workspace question.
+    facts.packages = package_pending;
     let commands = state.user_commands.clone();
     let metrics = session.session_metrics();
     // The configuration in force from here on: a `/reload` (or the apply a

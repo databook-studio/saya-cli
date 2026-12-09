@@ -12,6 +12,8 @@ use std::{
     thread,
     time::Duration,
 };
+#[path = "../src/providers/bedrock_frame_fixture.rs"]
+mod bedrock_frames;
 include!("providers/reply.rs");
 include!("providers/server.rs");
 include!("providers/byte_server.rs");
@@ -52,6 +54,7 @@ include!("providers/openai_stream_reports_stall_on_idle_timeout.rs");
 include!("providers/ollama_stream_reports_stall_on_idle_timeout.rs");
 include!("providers/openai_stream_stall_timer_counts_only_content.rs");
 include!("providers/openai_stream_comment_keepalives_stall.rs");
+include!("providers/responses_provider.rs");
 include!("providers/anthropic_stream_stall_timer_counts_only_content.rs");
 include!("providers/ollama_stream_stall_timer_counts_only_content.rs");
 include!("providers/anthropic_stream_surfaces_cumulative_token_usage.rs");
@@ -88,6 +91,7 @@ include!(
 );
 include!("providers/openai_does_not_replay_the_post_to_a_cross_host_redirect.rs");
 include!("providers/anthropic_does_not_replay_the_post_to_a_cross_host_redirect.rs");
+include!("providers/bedrock_provider.rs");
 include!("providers/gemini_does_not_replay_the_post_to_a_cross_host_redirect.rs");
 include!("providers/ollama_truncated_stream_reports_usage_before_the_typed_error.rs");
 include!("providers/ollama_truncated_stream_without_usage_emits_no_usage_event.rs");

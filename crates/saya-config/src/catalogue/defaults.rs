@@ -10,5 +10,6 @@ pub const fn default_model(provider: AiProvider) -> &'static str {
         AiProvider::OpenaiCompatible | AiProvider::Openai => "gpt-4o-mini",
         AiProvider::Anthropic => "claude-sonnet-4-5",
         AiProvider::Gemini => "gemini-2.5-flash",
+        AiProvider::Bedrock => "amazon.nova-lite-v1:0",
     }
 }

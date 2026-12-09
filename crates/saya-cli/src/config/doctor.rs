@@ -5,9 +5,12 @@
 
 use super::runtime::RuntimeConfig;
 
+pub(crate) mod bedrock;
+mod cloud;
 mod details;
 mod key_shadow;
 
+use cloud::cloud_lines;
 #[cfg(test)]
 use details::parse_host_port;
 pub(crate) use details::{profile_secrets, provider_endpoint};
@@ -29,12 +32,27 @@ mod ignored_override_tests;
 mod key_shadow_tests;
 
 #[cfg(test)]
+#[path = "doctor/check_tests.rs"]
+mod check_tests;
+
+#[cfg(test)]
 #[path = "doctor/host_commands_tests.rs"]
 mod host_commands_tests;
 
 #[cfg(test)]
+#[path = "doctor/ignored_sections_tests.rs"]
+mod ignored_sections_tests;
+
+#[cfg(test)]
 #[path = "doctor/tools_deprecation_tests.rs"]
 mod tools_deprecation_tests;
+
+#[cfg(test)]
+#[path = "doctor/openai_api_tests.rs"]
+mod openai_api_tests;
+#[cfg(test)]
+#[path = "doctor/small_model_tests.rs"]
+mod small_model_tests;
 
 /// A doctor diagnosis: the report lines and whether the setup can plausibly run
 /// a query. `can_run_query` is false when nothing is configured or the selected
@@ -70,6 +88,8 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.tools.deprecation_notes(),
     ));
     lines.extend(host_commands_lines(&runtime.resolved.host_commands));
+    lines.extend(check_lines(runtime.resolved.coding.check.as_ref()));
+    lines.extend(super::limits_report::ignored_section_lines(runtime));
     let secret_report = secret_lines(runtime);
     let selected_unresolved = secret_report.selected_unresolved;
     lines.extend(secret_report.lines);
@@ -81,6 +101,15 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.ai.reasoning_effort,
         runtime.resolved.ai.compaction,
     ));
+    if let Some(small) = runtime.resolved.ai.small_model.as_deref() {
+        lines.push(format!(
+            "ai small_model: {small} (side summaries and `small` helpers)"
+        ));
+    }
+    lines.extend(cloud_lines(&runtime.resolved.ai));
+    if runtime.resolved.ai.api == saya_config::OpenAiApi::Responses {
+        lines.push("ai api: responses (OpenAI Responses API, stateless)".to_owned());
+    }
     lines.extend(key_shadow_lines(
         &runtime.resolved.ai,
         &runtime.secret_values,
@@ -183,6 +212,22 @@ fn tools_deprecation_lines(notes: &[String]) -> Vec<String> {
         .iter()
         .map(|note| format!("[tools] allow: {note}"))
         .collect()
+}
+
+/// The `[job.check]` line: empty unless a check is configured. Names the
+/// program and bounds only; the arguments stay out of the report.
+fn check_lines(check: Option<&saya_config::ResolvedCheck>) -> Vec<String> {
+    check
+        .map(|check| {
+            vec![format!(
+                "job check: {} ({} args, {}s, {} bytes of output); runs after edits, user config only",
+                check.program(),
+                check.args().len(),
+                check.timeout().as_secs(),
+                check.max_output_bytes()
+            )]
+        })
+        .unwrap_or_default()
 }
 
 /// The `[host_commands]` line: empty unless the section was stated.

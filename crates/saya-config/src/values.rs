@@ -8,6 +8,7 @@ pub enum AiProvider {
     Openai,
     Anthropic,
     Gemini,
+    Bedrock,
 }
 
 impl AiProvider {
@@ -18,6 +19,7 @@ impl AiProvider {
             Self::Openai => "openai",
             Self::Anthropic => "anthropic",
             Self::Gemini => "gemini",
+            Self::Bedrock => "bedrock",
         }
     }
 
@@ -28,7 +30,28 @@ impl AiProvider {
             "openai" => Some(Self::Openai),
             "anthropic" => Some(Self::Anthropic),
             "gemini" => Some(Self::Gemini),
+            "bedrock" => Some(Self::Bedrock),
             _ => None,
+        }
+    }
+}
+
+/// Which OpenAI request protocol a route speaks: the chat-completions API
+/// (the default for every route) or the Responses API. Only meaningful for the
+/// `openai` and `openai_compatible` protocols.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenAiApi {
+    #[default]
+    Chat,
+    Responses,
+}
+
+impl OpenAiApi {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Chat => "chat",
+            Self::Responses => "responses",
         }
     }
 }

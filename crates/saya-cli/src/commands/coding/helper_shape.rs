@@ -7,7 +7,7 @@
 //! can only decide what a helper does with authority the job already had.
 
 use saya_agent::ApprovalPolicy;
-use saya_config::{AgentRole, HelperAgents};
+use saya_config::{AgentRole, HelperAgents, ResolvedAi};
 use saya_harness::coding::policy::ChildRole;
 
 use super::CodingError;
@@ -40,9 +40,11 @@ impl HelperShape {
 }
 
 /// The shape one helper type composes as. An unknown type is a typed refusal
-/// naming the types this job does advertise.
+/// naming the types this job does advertise. A type's `small` model resolves
+/// against the job's `[ai] small_model` here, once, for every caller.
 pub(crate) fn helper_shape(
     agents: &HelperAgents,
+    ai: &ResolvedAi,
     subagent_type: &str,
 ) -> Result<HelperShape, CodingError> {
     let agent = agents
@@ -57,7 +59,7 @@ pub(crate) fn helper_shape(
             AgentRole::Implementer => ChildRole::Implementer,
         },
         write: agent.allow_write,
-        model: agent.model.clone(),
+        model: ai.helper_model(agent.model.as_deref()),
         instructions: agents
             .instructions(subagent_type)
             .map(|(text, source)| instructions_block(subagent_type, text, source)),
@@ -79,6 +81,9 @@ fn instructions_block(name: &str, text: &str, source: saya_config::AgentFileSour
 }
 
 #[cfg(all(test, unix))]
+mod small_tests;
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::{HelperShape, helper_shape};
     use crate::commands::coding::CodingError;
@@ -98,9 +103,16 @@ mod tests {
         .types
     }
 
+    /// The job's `[ai]` with nothing declared: no small model.
+    fn ai() -> saya_config::ResolvedAi {
+        resolve(ResolutionInput::new(ConnectionsFile::default()))
+            .expect("the fixture resolves")
+            .ai
+    }
+
     /// The shape one advertised type composes as.
     fn shape(agents: &saya_config::HelperAgents, name: &str) -> HelperShape {
-        helper_shape(agents, name).expect("the type is advertised")
+        helper_shape(agents, &ai(), name).expect("the type is advertised")
     }
 
     /// A job with no `[agents]` table composes exactly the two built-in
@@ -204,7 +216,8 @@ mod tests {
     #[test]
     fn an_unknown_type_is_refused_with_the_known_types() {
         let agents = agents("[agents.scout]\nrole = 'analyst'\n");
-        let refusal = helper_shape(&agents, "reviewer").expect_err("an unknown type is refused");
+        let refusal =
+            helper_shape(&agents, &ai(), "reviewer").expect_err("an unknown type is refused");
         assert!(
             matches!(
                 &refusal,

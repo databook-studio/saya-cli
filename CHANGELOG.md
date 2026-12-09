@@ -3,6 +3,167 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.7 — 2026-12-09
+
+### Added
+
+- **Prompt-only packages.** `saya package add <git-url>[@ref]` installs a bundle
+  of slash commands and skills from a Git repository over https or ssh, pinned
+  to the commit it resolves to; `list`, `verify` and `remove` manage them, and `update` shows what a ref
+  now points at and re-pins only on your yes. A
+  package holds text only (no hook, server, setting, executable, symbolic link
+  or submodule), is checked against size, count, depth and name limits before
+  anything is written, and is fetched with the system `git` without a checkout
+  so hooks and filters cannot run. Every load re-checks a digest of the files.
+  Packages load after your own and the project's commands and skills, so they
+  never displace them; with none installed, requests are unchanged. A project's
+  `.saya/packages.toml` names packages that load only after you trust them, and
+  the terminal interface asks once.
+- **Amazon Bedrock.** `provider = "bedrock"` reaches Claude, Amazon Nova and
+  other models through the Bedrock Converse API, in the region named by
+  `[ai.cloud] region` (or `AWS_REGION`). Authenticate with a Bedrock API key
+  (an `api_key` reference or `AWS_BEARER_TOKEN_BEDROCK`) or with AWS access keys
+  from the environment or a profile in the shared credentials file; each request
+  is signed when sent. Saya reads the credential chain only when Bedrock is the
+  provider, and single sign-on, assume-role and instance metadata are not read.
+  Claude ids use a thinking budget for a stated reasoning effort and cache
+  points on the system prompt and tools; a throttled request is retried on the
+  usual backoff. `saya config doctor` names the region and the credential
+  source without printing a value.
+- **Azure OpenAI.** `provider = "azure"` reaches a model deployed in your own
+  Azure OpenAI resource: `base_url` is the resource root and `model` the
+  deployment name, with an optional `[ai.cloud] api_version`. The key is sent
+  in an `api-key` header from a reference (`AZURE_OPENAI_API_KEY` by default).
+  The new `[ai.cloud]` table (every credential a reference, every value
+  bounded, protected from a project config) carries cloud settings, and
+  `saya config doctor` names the missing ones and where each credential comes
+  from without printing a value.
+- **Microsoft Entra ID for Azure OpenAI.** `[ai.cloud] auth = "entra"` sends a
+  bearer token instead of an API key: a ready token from a reference
+  (`credentials`), or a client-credentials sign-in (`tenant_id`, `client_id`,
+  `client_secret` as a reference, optional `authority_host` and `scope`). The
+  token is cached in memory until a minute before it expires, and a request the
+  API rejects with HTTP 401 refreshes it once. The token request is bounded in
+  time and size and never follows a redirect.
+- **Google Vertex AI (Gemini).** `provider = "vertex"` with `[ai.cloud] project`
+  and `location` (`global` allowed) reaches Gemini models in your own Google
+  Cloud project, authenticated with a bearer token. The token is a ready one
+  (`[ai.cloud] credentials`, or `GOOGLE_OAUTH_ACCESS_TOKEN`) or comes from your
+  Application Default Credentials file (`gcloud auth application-default
+  login`): the refresh token is exchanged, cached until a minute before expiry,
+  and refreshed once on an HTTP 401. A service-account key file is refused with
+  a clear message in this release. The credentials file is read only when
+  `vertex` is the chosen provider, and `saya config doctor` names its path
+  without opening it.
+- **Claude on Google Vertex AI.** With `provider = "vertex"`, a model id that
+  starts with `claude-` (for example `claude-sonnet-4@20250514`) is sent to the
+  Anthropic publisher on the same route, with the same settings and
+  credentials: the model is in the URL and the request body carries the Vertex
+  AI API version.
+- **`[job.check]`** runs a check command of yours (an argv array, such as
+  `cargo check`) once after the main agent's edits and sends a failure back to the
+  model at the next safe point. User config only; it runs under the same shell
+  policy as any host command, with a timeout, a process-tree kill, a tail-kept
+  redacted output cap, and a guard against repeating the same failure. Unset,
+  requests are exactly as before. See [Files and shell](docs/capabilities/files-and-shell.md).
+- **Editor integration over the Agent Client Protocol.** `saya acp` speaks
+  newline-delimited JSON-RPC on stdin and stdout so an editor can use Saya as its
+  agent, on the same run the terminal uses. It opens sessions over an absolute
+  folder with the terminal's workspace rules, records them so `session/load` and
+  `saya --resume` can take them back, and streams answers with tool calls reported
+  as they run (kind, title, file, diff; redacted and bounded). Calls that need
+  approval are put to the editor as permission requests (once, for the session,
+  or reject; a saved project rule is never offered); `--deny` rules and the
+  read-only SQL layer decide first, and `bypass` cannot be selected. Prompts may
+  carry text, file links, the editor's unsaved buffers and images; `session/cancel`
+  stops a turn. File reads and writes stay with Saya's guarded tools, and
+  client-supplied MCP servers are ignored. It never prompts on the terminal. See
+  [Editors](docs/capabilities/editors.md).
+- **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
+  installs a released binary with its checksum verified and runs a read-only
+  `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)
+  covers the workflow, other CI systems, exit codes, and safety defaults.
+- **A pre-registered OAuth client for remote MCP servers.** `oauth_client_id`
+  (and, for a confidential client, `oauth_client_secret` as a secret reference)
+  replace dynamic client registration for authorization servers that do not
+  offer it.
+- **`saya mcp list`** shows each configured MCP server and, for remote servers
+  that sign in, whether it is signed in, signed out, or expired (and whether it
+  can refresh), without printing a URL or a token.
+- **`[ai] small_model`** is an optional cheaper model for the requests that
+  summarise or extract (compaction summaries, post-turn knowledge extraction) and
+  for helper types that say `model = "small"` (or `model: small` in a type
+  file). Unset, every request is exactly as before. `saya config doctor` names it
+  when set.
+- **`api = "responses"`** selects the OpenAI Responses API for `openai` and
+  `openai_compatible` routes, under `[ai]` or on a `[[ai.endpoints]]` entry. It
+  is stateless (`store: false`), replays encrypted reasoning when it fits the
+  replay bound, and streams under the same byte, event and time limits as the
+  other providers. Chat completions stays the default; only a Responses-only
+  model on the native OpenAI route switches on its own.
+
+- `saya -p --json-schema <file-or-json>` finishes with a final answer that
+  matches a JSON Schema (documented subset, 64 KiB bound). A mismatch gets one
+  bounded repair turn; a final mismatch exits `7` with the errors in the result.
+  The result object gains `structured`, and text output prints the JSON value.
+
+### Changed
+
+- `saya config doctor` says, once per table present, that `[limits.run]` and
+  `[jobs.fetch]` are ignored since 0.5.6 and what replaces them (`[limits.job]`;
+  `saya start --fetch`). Both still parse. The report no longer lists
+  `limits.run.*` values, which nothing read.
+
+### Documentation
+
+- **Run Saya on a schedule.** [A new page](docs/using/scheduling.md) gives
+  copy-pasteable cron, launchd, systemd timer and Windows Task Scheduler
+  entries for `saya -p` and `saya start`: how the key reaches the job without
+  appearing in the entry, where results and logs go, the exit codes to alert
+  on, and why an unattended run must be read-only or explicitly scoped.
+- **The Linux sandbox is described.** Files and shell no longer says the sandbox
+  is proven on macOS only: it states what the Linux confinement (Landlock and
+  an unprivileged user and network namespace) allows and denies, what the host
+  needs, that a host without it has no sandbox lane, and that `read-only`
+  has no shell on Linux.
+- **What Saya contains on Windows is stated.** Windows has no OS sandbox; the
+  new section lists which commands run, which are refused when nobody can
+  approve, what `read-only` and `never` mean there, and what to use instead.
+
+### Fixed
+
+- On Windows, stopping or timing out a job or host shell command now kills the
+  whole process tree through a job object (kill on close, no breakaway), with
+  `taskkill /T` as the fallback. This is process-lifetime containment only, not a
+  sandbox: Windows still has no OS sandbox.
+- **Claude on Vertex AI.** A Claude model on the Vertex route is looked up as the
+  Anthropic model it is (context window, price, image input), including a
+  Vertex version suffix such as `@20250929`, and the doctor lists its Anthropic
+  notes. Gemini on Vertex is unchanged. A request also sends
+  `x-goog-user-project` when the credentials file states a `quota_project_id`.
+- A fresh piped session no longer says "this record carries no run link": there
+  is no record to resume, and that sentence is kept for an old record that
+  truly lacks a link.
+- A stopped background helper's pending approval is withdrawn: its card leaves
+  the screen (or its held ask is dropped), the helper's request resolves as
+  denied, and no later answer reaches it.
+- A helper started in the foreground now claims its id through the same
+  reservation background helpers use, so two helpers of one turn never share an
+  id.
+- The session-end list of a writing background helper's changes says whether
+  they were applied, or that they are waiting in the helper's checkout and how
+  to apply them.
+
+- **A remote MCP server that forgets a session** (`404` for a request carrying
+  `Mcp-Session-Id`) no longer ends the call: Saya starts a new session and
+  retries once. A second `404` is an error.
+
+### Removed
+
+- Unused `saya-harness` dependencies (`chrono`, `sqlparser`, and the
+  `saya-connectors` dev-dependency) and the `http_fetch` / `http_download` tool
+  definitions that only tests used.
+
 ## 0.5.6 — 2026-12-09
 
 Teach Saya your project's know-how with skills, connect MCP servers over HTTP

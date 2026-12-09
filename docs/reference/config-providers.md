@@ -67,6 +67,7 @@ provider = "groq"   # reads GROQ_API_KEY, sends to Groq's OpenAI-compatible endp
 | `zai` | Z.ai | `openai_compatible` | `https://api.z.ai/api/paas/v4` | `ZAI_API_KEY` | `glm-4.6` |
 | `moonshot` | Moonshot | `openai_compatible` | `https://api.moonshot.ai/v1` | `MOONSHOT_API_KEY` | `kimi-k2-0905-preview` |
 | `huggingface` | Hugging Face | `openai_compatible` | `https://router.huggingface.co/v1` | `HF_TOKEN` | `meta-llama/Llama-3.3-70B-Instruct` |
+| `azure` | Azure OpenAI | `openai_compatible` | your resource root (see [Azure OpenAI](#cloud-routes-azure-openai)) | `AZURE_OPENAI_API_KEY` | `gpt-4o-mini` (your deployment name) |
 
 A value you state wins: `base_url`, `model`, and `api_key` override the
 provider's. Only the unset ones are filled in, and the key is the environment
@@ -119,6 +120,239 @@ tunnel to a hosted service, so the other three runtimes do not count as local:
 setup and the doctor say plainly that values are not sent to them unless you
 set `allow_data_sharing = true`, and that is your call. The `/model` and
 `/provider` pickers do not search for local runtimes.
+
+### Cloud routes: Azure OpenAI
+
+A model hosted in your own Azure OpenAI resource is addressed by *deployment*,
+not by model, and signs requests with an `api-key` header instead of a bearer
+token. `provider = "azure"` selects that route; the resource root and the
+deployment are yours to state, so the preset leaves `base_url` empty and
+`saya config doctor` names what is still missing.
+
+```toml
+[ai]
+provider = "azure"
+base_url = "https://my-resource.openai.azure.com"   # the resource root
+model = "my-deployment"                             # the deployment name
+api_key = { env = "AZURE_OPENAI_API_KEY" }          # the default; a reference, never a value
+
+[ai.cloud]
+api_version = "2024-10-21"                          # optional
+```
+
+With `api_version` the request goes to
+`{base_url}/openai/deployments/{model}/chat/completions?api-version={api_version}`;
+without it, to the versionless `{base_url}/openai/v1/chat/completions`, where
+`model` is still the deployment name. Saya sends the key in `api-key` and no
+`Authorization` header. A rejected key (HTTP 401) is reported once and not
+resent.
+
+`[ai.cloud]` holds the settings a cloud route needs beyond a URL and a key. It
+is the user's file only: like `base_url` and `api_key`, a project
+`.saya/config.toml` cannot state or change it without `--trust-project-config`.
+Every value is bounded (2,048 characters), a plain value is a letter, digit or
+one of `. _ : -`, and every credential in it is a reference
+(`{ env = ... }`, `{ file = ... }` or `{ keyring = ... }`), never a literal.
+
+| key | meaning |
+| --- | --- |
+| `api_version` | the Azure `api-version` query value; unset selects the versionless surface |
+| `auth` | on Azure `key` (the default) or `entra`; on [Bedrock](#cloud-routes-amazon-bedrock) `aws` (the default) or `key`; on Vertex AI `adc` (the default). A mode another cloud owns is refused by name |
+| `credentials` | with `entra`: a reference to a ready access token |
+| `tenant_id`, `client_id`, `client_secret` | with `entra`: the client-credentials sign-in; the secret is a reference |
+| `authority_host` | the token authority; `https`, or `http` only to a loopback address; the public Entra authority when unset (on Vertex AI: the host of the `/token` endpoint, `https://oauth2.googleapis.com` when unset) |
+| `scope` | the token scope; `https://cognitiveservices.azure.com/.default` when unset, stated for clouds whose host differs |
+| `project`, `location` | Vertex AI: the Google Cloud project and the location (`us-central1`, `europe-west4`, `global`, ...) |
+| `region`, `profile` | Bedrock: the AWS region and the shared-credentials profile |
+
+#### Signing in with Microsoft Entra ID
+
+`auth = "entra"` sends `Authorization: Bearer <token>` instead of an API key,
+and needs no `api_key`. Give it one of two sources, in this order:
+
+- a ready access token, as a reference in `credentials`: for example the output
+  of `az account get-access-token --resource https://cognitiveservices.azure.com`
+  written to a file or an environment variable. Saya sends it as it is; it
+  cannot renew a token it did not request, so when the token expires the next
+  request fails with HTTP 401 and you supply a fresh one.
+- a client-credentials sign-in: `tenant_id`, `client_id` and `client_secret`
+  (a reference). Saya requests a token from
+  `{authority_host}/{tenant_id}/oauth2/v2.0/token`, keeps it in memory until a
+  minute before it expires, and requests a new one when it does. A request the
+  API rejects with HTTP 401 refreshes the token once and is sent once more; a
+  second rejection is reported.
+
+```toml
+[ai]
+provider = "azure"
+base_url = "https://my-resource.openai.azure.com"
+model = "my-deployment"
+
+[ai.cloud]
+auth = "entra"
+tenant_id = "00000000-0000-0000-0000-000000000000"
+client_id = "11111111-1111-1111-1111-111111111111"
+client_secret = { env = "AZURE_CLIENT_SECRET" }
+```
+
+The token request has a 15-second deadline, refuses redirects (the secret is
+never replayed to another host), reads at most 64 KiB of reply, and accepts a
+token lifetime of at most 24 hours. A failed sign-in names what to check
+(`tenant_id`, `client_id`, the client secret) and never the value. Managed
+identity is not supported.
+
+`saya config doctor` shows where each credential comes from, by reference
+label (`env:NAME`, `keyring:NAME`; a file path is never printed), and which
+setting is missing. It reads no credential file and makes no network call.
+The `/provider` picker and `saya setup` do not offer `azure`, because the
+route needs these settings; choose it in `config.toml`.
+
+### Cloud routes: Amazon Bedrock
+
+`provider = "bedrock"` talks to Amazon Bedrock through its Converse API. It is
+a wire protocol of its own, not a preset, so there is no base URL to state: the
+request goes to the regional runtime host,
+`https://bedrock-runtime.<region>.amazonaws.com`, and `model` is the Bedrock
+model id or an inference-profile id (or ARN).
+
+```toml
+[ai]
+provider = "bedrock"
+model = "amazon.nova-lite-v1:0"      # the default; Claude ids work too
+
+[ai.cloud]
+region = "us-east-1"                 # or AWS_REGION / AWS_DEFAULT_REGION
+profile = "work"                     # optional: a profile in ~/.aws/credentials
+```
+
+**Region.** `[ai.cloud] region`, else `AWS_REGION`, else `AWS_DEFAULT_REGION`.
+Saya never guesses one: a request to the wrong region is a different bill and a
+different data residency. A region is lowercase letters, digits and hyphens.
+
+**Credentials.** Read only when Bedrock is the chosen provider, in this order:
+
+1. a Bedrock API key, as a reference in `[ai] api_key` (for example
+   `api_key = { env = "AWS_BEARER_TOKEN_BEDROCK" }`); the key is sent as a
+   bearer token and nothing is signed. `AWS_BEARER_TOKEN_BEDROCK` is also read
+   from the environment when no reference is stated;
+2. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN` for
+   temporary keys) from the environment;
+3. the static keys of a profile in the shared credentials file
+   (`~/.aws/credentials`, or `AWS_SHARED_CREDENTIALS_FILE`): `[ai.cloud] profile`,
+   else `AWS_PROFILE`, else `default`. Only that profile's three key entries are
+   read, the file is read at most 64 KiB, and it is read by Saya itself, never by
+   a tool the model can call.
+
+With keys, each request is signed with AWS Signature Version 4 when it is sent,
+so a retry carries a fresh signature. Single sign-on, assume-role,
+`credential_process`, web identity and instance metadata are not read; export
+short-lived keys instead, for example with
+`aws configure export-credentials --format env`. `[ai.cloud] auth` accepts `aws`
+(the default: a stated `api_key` reference first, then the chain) or `key` (the
+`api_key` reference is required); the other values belong to other clouds and
+are refused by name.
+
+**Models.** Anthropic Claude and Amazon Nova are the verified families. Other
+Bedrock models that take the Converse API are best effort: a model that does not
+support something Saya sends (tools, images, a tool result with an image) is
+refused by Bedrock, and Saya reports that as a request failure without echoing
+the response. For Claude ids (including regional and global inference profiles
+such as `us.anthropic.…`), a stated reasoning effort becomes an extended-thinking
+token budget, and the system prompt and the tool list carry cache points so a
+long session is not billed twice for the same prefix.
+
+**Limits.** A response frame is at most 1 MiB with at most 32 headers; one
+response reads at most 16 MiB from the wire and keeps at most 2 MiB of content;
+every frame carries two CRC32 checks, and a mismatch ends the stream. A throttled
+(HTTP 429) or unavailable (5xx) request is retried on the same backoff schedule
+as every other provider (`retry_delays_ms`); a request still throttled after the
+schedule is reported as a transient failure the agent loop retries once more on
+its own schedule.
+
+`saya config doctor` names the region and where it came from, the credential
+source (`env:NAME` for a reference, the variables or the profile and file for
+the chain), and what is missing. It never prints a key, a secret or a token.
+The `/provider` picker and `saya setup` do not offer `bedrock`; choose it in
+`config.toml`. `[ai.cloud]` is the user's file only, like `base_url`.
+
+### Cloud routes: Google Vertex AI
+
+`provider = "vertex"` reaches Gemini models through Vertex AI in your own Google
+Cloud project. The request is addressed by project, location and model, and is
+authenticated with an OAuth2 access token (`Authorization: Bearer`), not an API
+key. The preset has no base URL: the host follows from the location
+(`{location}-aiplatform.googleapis.com`, or `aiplatform.googleapis.com` for
+`global`). A stated `base_url` replaces only that host.
+
+```toml
+[ai]
+provider = "vertex"
+model = "gemini-2.5-flash"
+
+[ai.cloud]
+project = "my-project"
+location = "us-central1"      # required; "global" is allowed
+```
+
+The request goes to
+`https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent`
+with the same body the Gemini API route sends. Model availability differs by
+location, so state both the model and a location that serves it.
+
+#### Claude on Vertex AI
+
+A model id that starts with `claude-` selects Anthropic's models on the same
+route, with the same `[ai.cloud]` settings and the same credentials:
+
+```toml
+[ai]
+provider = "vertex"
+model = "claude-sonnet-4@20250514"
+
+[ai.cloud]
+project = "my-project"
+location = "us-east5"
+```
+
+The request goes to
+`.../publishers/anthropic/models/{model}:streamRawPredict` and carries
+`"anthropic_version": "vertex-2023-10-16"` in the body instead of a `model`
+field; the reply is the same event stream Anthropic's API sends. Claude models
+are available in fewer locations than Gemini, and a feature Anthropic ships
+first may reach Vertex AI later: if a request is refused, check the model id
+and the location against the Vertex AI model garden.
+
+The access token comes from the first of these that is set:
+
+1. A ready token: a reference in `[ai.cloud] credentials`, or the conventional
+   `GOOGLE_OAUTH_ACCESS_TOKEN` variable (for example the output of
+   `gcloud auth print-access-token`). Saya sends it as it is and cannot renew a
+   token it did not request: when it expires the next request fails with HTTP
+   401 and you supply a fresh one. A stale value in the variable is used before
+   the credentials file, so unset it when you want the file.
+2. Application Default Credentials: the file
+   `GOOGLE_APPLICATION_CREDENTIALS` names, else `application_default_credentials.json`
+   in the gcloud configuration directory (`CLOUDSDK_CONFIG`, or
+   `~/.config/gcloud`, or `%APPDATA%\gcloud` on Windows). Run
+   `gcloud auth application-default login` to write it. Saya reads the file
+   only when `vertex` is the chosen provider, at most 64 KiB of it, and
+   exchanges its refresh token for an access token at
+   `https://oauth2.googleapis.com/token`. The token is kept in memory until a
+   minute before it expires, and a request the API rejects with HTTP 401
+   refreshes it once and is sent once more; a second rejection is reported. The
+   file's own `token_uri` is not followed.
+
+A service-account key file is not supported in this release: Saya says so and
+names the two ways forward, a ready token or
+`gcloud auth application-default login`. The token request has a 15-second
+deadline, refuses redirects (the refresh token is never replayed to another
+host), reads at most 64 KiB of reply, and accepts a token lifetime of at most
+24 hours. A refused refresh names the fix and never a value.
+
+`saya config doctor` names the missing settings, shows where a ready token
+comes from by reference label, and names the credentials file path it would
+read; it opens no file and makes no network call. The `/provider` picker and
+`saya setup` do not offer `vertex`; choose it in `config.toml`.
 
 ### Choosing a provider from the environment
 

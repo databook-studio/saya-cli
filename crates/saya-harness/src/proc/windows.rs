@@ -13,11 +13,17 @@ unsafe extern "system" {
     fn OpenProcess(access: u32, inherit_handle: i32, process_id: u32) -> isize;
 }
 
+/// Kills `pid` and its tree: through its job object when it has one, else
+/// through `taskkill.exe` (see [`kill_with_taskkill`]).
+pub(super) fn kill_process_tree(pid: u32) -> io::Result<()> {
+    super::windows_job::kill_tree(pid, kill_with_taskkill)
+}
+
 /// Kills `pid` and descendants through the Windows-supplied `taskkill.exe`.
 /// A nonzero `taskkill` result is accepted only if the child exited in the
 /// race before the command inspected it; other cleanup failures are returned
 /// so the timeout path does not wait forever for a still-running child.
-pub(super) fn kill_process_tree(pid: u32) -> io::Result<()> {
+fn kill_with_taskkill(pid: u32) -> io::Result<()> {
     let taskkill = system_taskkill().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::NotFound,

@@ -28,6 +28,8 @@ Flags:
   pause.
 - `--max-budget-usd <USD>` — the job's cost ceiling; reaching it ends
   `error_max_budget_usd`.
+- `--json-schema <FILE_OR_JSON>` — finish with a final answer that is a single
+  JSON value matching a schema; see [Structured final answer](#structured-final-answer).
 - `--format text|json|ndjson` — text prints the answer and puts `job <id>` and
   any failure on stderr; json prints the one result object; ndjson streams
   progress and ends with that object. `--output-format` is an alias, and
@@ -45,6 +47,12 @@ one of the three may be stated. On `-p`, `bypass` is ungated.
 | `plan` | refused, exit 2 | — | — |
 
 `--write` under a non-edit consent is refused with exit 2.
+
+The sandbox column holds where a sandbox is proven: macOS and Linux. On Linux
+the sandbox cannot be write-denied, so the read-only rows have no shell there;
+Windows has no sandbox, so no row has one without `bypass`. See [files and
+shell](../capabilities/files-and-shell.md#the-sandbox-on-linux) and
+[scheduling](../using/scheduling.md).
 
 In a folder no in-place job can root (the home directory, a filesystem root),
 `-p` runs with no workspace, as a session does there: the model is offered no
@@ -73,7 +81,44 @@ Exit codes:
 | 2 | usage or consent refusal; nothing started |
 | 5 | failed |
 | 6 | paused (guard stop; resumable) |
+| 7 | the final answer did not match `--json-schema` after one repair turn |
 | 130 | cancelled |
+
+### Structured final answer
+
+`--json-schema` takes a file path, or inline JSON when the value starts with
+`{`. The schema is read and checked before anything starts, bounded to 64 KiB;
+a schema that is not a JSON object, is not valid JSON, or uses a keyword
+outside the subset below is refused with exit `2`.
+
+The turn's message gains a short instruction to finish with a single JSON value
+matching the schema (the system prompt and tool list are unchanged, and a run
+without the flag sends exactly what it sent before). After the run the answer
+is read as JSON: the whole answer, or its one fenced `json` block. If it does
+not match, the model gets one repair turn that quotes the validation errors
+(bounded to 1500 characters), run as a second job of its own over the same
+conversation. If the answer still does not match, the run ends with subtype
+`error_structured_output` and exit `7`; `structured` is `null` and
+`structured_errors` lists up to 20 errors, each at most 200 characters.
+
+On a match, `--format json` and `ndjson` add `structured` (the parsed value)
+to the result object, and `--format text` prints that JSON value only. When a
+repair turn ran, `usage`, `num_turns`, `duration_api_ms` and `total_cost_usd`
+sum both jobs, `job_id` names the final (repair) job, `jobs` lists both ids, and
+`--resume <session_id>` continues the conversation with the repaired answer.
+
+Supported subset: `type` (one name or a list: `null`, `boolean`, `object`,
+`array`, `number`, `integer`, `string`), `properties`, `required`, `items`
+(one schema), `enum`, `additionalProperties` (`false`, `true`, or a schema),
+`minimum`, `maximum`, `minLength`, `maxLength`. Annotation keywords such as
+`title` and `description` are ignored. Combinators and other validators
+(`$ref`, `oneOf`, `anyOf`, `allOf`, `not`, `pattern`, `format`, `const`, …) are
+refused rather than silently ignored.
+
+```bash
+saya --format json -p "list the crates" --json-schema schema.json
+saya -p "how many files?" --json-schema '{"type":"object","required":["n"]}'
+```
 
 ```bash
 saya -p "fix the failing test"

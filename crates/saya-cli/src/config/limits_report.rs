@@ -5,7 +5,7 @@
 //! engine receives a ceiling from here.
 
 use crate::config::runtime::RuntimeConfig;
-use saya_config::{BudgetLimit, ResolvedAnsweringLimits, ResolvedJobLimits, ResolvedRunLimits};
+use saya_config::{BudgetLimit, ResolvedAnsweringLimits, ResolvedJobLimits};
 use saya_types::CodingBudgetMode;
 
 /// One line per ceiling, in table order. `unlimited` is the resolved answer,
@@ -15,9 +15,23 @@ pub(crate) fn lines(runtime: &RuntimeConfig) -> Vec<String> {
     let mut lines = Vec::new();
     push_answering(&mut lines, "limits.session", limits.session);
     push_answering(&mut lines, "limits.ask", limits.ask);
-    push_run(&mut lines, &limits.run);
     lines.extend(job_guards(runtime));
     lines
+}
+
+/// One line per present section that parses but is no longer read: `saya run`
+/// became a job, so `[limits.run]` and `[jobs.fetch]` shape nothing. Empty when
+/// neither is stated.
+pub(crate) fn ignored_section_lines(runtime: &RuntimeConfig) -> Vec<String> {
+    let resolved = &runtime.resolved;
+    [
+        resolved.limits.run.ignored_note(),
+        resolved.jobs.fetch_ignored_note(),
+    ]
+    .into_iter()
+    .flatten()
+    .map(str::to_owned)
+    .collect()
 }
 
 /// The run's `[limits.job]` guards alone, one line per ceiling: what `/status`'s
@@ -51,25 +65,6 @@ fn push_answering(lines: &mut Vec<String>, prefix: &str, limits: ResolvedAnsweri
     ] {
         lines.push(format!("{prefix}.{name}: {}", limit(value)));
     }
-}
-
-fn push_run(lines: &mut Vec<String>, limits: &ResolvedRunLimits) {
-    for (name, value) in [
-        ("wall_clock_seconds", limits.wall_clock_seconds),
-        ("turns", limits.turns),
-        ("tool_calls", limits.tool_calls),
-    ] {
-        lines.push(format!("limits.run.{name}: {}", limit(value)));
-    }
-    lines.push(format!(
-        "limits.run.tokens_per_endpoint: {}",
-        tokens(&limits.tokens_per_endpoint)
-    ));
-    lines.push(format!(
-        "limits.run.no_progress_turns: {}",
-        limits.no_progress_turns
-    ));
-    lines.push(format!("limits.run.repeat_limit: {}", limits.repeat_limit));
 }
 
 fn push_job(lines: &mut Vec<String>, limits: &ResolvedJobLimits) {
@@ -117,17 +112,6 @@ fn limit(value: BudgetLimit) -> String {
     value
         .value()
         .map_or_else(|| "unlimited".to_owned(), |value| value.to_string())
-}
-
-fn tokens(endpoints: &std::collections::BTreeMap<String, u64>) -> String {
-    if endpoints.is_empty() {
-        return "none".to_owned();
-    }
-    endpoints
-        .iter()
-        .map(|(name, tokens)| format!("{name}={tokens}"))
-        .collect::<Vec<_>>()
-        .join(",")
 }
 
 fn mode(mode: CodingBudgetMode) -> &'static str {
