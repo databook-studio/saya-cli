@@ -4,12 +4,24 @@ use saya_agent::{
 };
 use saya_config::{AiProvider, OpenAiApi, ResolvedAi, SecretResolver};
 
+#[path = "provider_bedrock.rs"]
+mod bedrock;
 #[path = "provider_cloud.rs"]
 mod cloud;
 
 pub(crate) fn build(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
+) -> Result<Box<dyn ChatProvider>, ProviderError> {
+    build_with_env(config, resolver, &|name| std::env::var(name).ok())
+}
+
+/// `build` with the environment as a lookup: the Bedrock region and AWS
+/// credential chain read it, and only when Bedrock is the provider chosen.
+pub(crate) fn build_with_env(
+    config: &ResolvedAi,
+    resolver: &dyn SecretResolver,
+    env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Box<dyn ChatProvider>, ProviderError> {
     let settings = ProviderSettings::new(config.model.clone(), config.base_url.clone())
         .with_temperature(config.temperature)
@@ -71,10 +83,7 @@ pub(crate) fn build(
                 key.as_ref().map(|value| value.expose()),
             )?))
         }
-        // The wire is built (saya-agent); the provider is wired in the next slice.
-        AiProvider::Bedrock => Err(ProviderError::configuration(
-            "Amazon Bedrock is not available in this build yet",
-        )),
+        AiProvider::Bedrock => bedrock::build(config, resolver, settings, env),
     }
 }
 
@@ -181,6 +190,9 @@ mod tests {
 #[cfg(test)]
 #[path = "provider_api_tests.rs"]
 mod api_tests;
+#[cfg(test)]
+#[path = "provider_bedrock_tests.rs"]
+mod bedrock_tests;
 #[cfg(test)]
 #[path = "provider_cloud_tests.rs"]
 mod cloud_tests;

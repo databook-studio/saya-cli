@@ -56,3 +56,54 @@ fn a_region_is_lowercase_letters_digits_and_hyphens_only() {
         assert!(validate_region(bad).is_err(), "{bad:?}");
     }
 }
+
+fn lookup(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+    move |key| {
+        pairs
+            .iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| (*value).to_owned())
+    }
+}
+
+#[test]
+fn the_region_comes_from_config_then_aws_region_then_the_default_region_variable() {
+    use super::bedrock_url::bedrock_region;
+    let env = lookup(&[
+        ("AWS_REGION", "eu-west-1"),
+        ("AWS_DEFAULT_REGION", "us-west-2"),
+    ]);
+    assert_eq!(
+        bedrock_region(Some("ap-south-1"), &env).unwrap(),
+        ("ap-south-1".to_owned(), "ai.cloud.region")
+    );
+    assert_eq!(
+        bedrock_region(None, &env).unwrap(),
+        ("eu-west-1".to_owned(), "AWS_REGION")
+    );
+    let only_default = lookup(&[("AWS_DEFAULT_REGION", "us-west-2")]);
+    assert_eq!(
+        bedrock_region(None, &only_default).unwrap(),
+        ("us-west-2".to_owned(), "AWS_DEFAULT_REGION")
+    );
+}
+
+#[test]
+fn a_missing_or_invalid_region_is_an_error_naming_the_settings_and_never_guessed() {
+    use super::bedrock_url::bedrock_region;
+    let error = bedrock_region(None, &lookup(&[])).unwrap_err().to_string();
+    assert!(
+        error.contains("ai.cloud.region") && error.contains("AWS_REGION"),
+        "{error}"
+    );
+    assert!(bedrock_region(Some("Bad Region"), &lookup(&[])).is_err());
+    assert!(bedrock_region(None, &lookup(&[("AWS_REGION", "x.evil.example")])).is_err());
+    assert!(bedrock_region(None, &lookup(&[("AWS_REGION", "  ")])).is_err());
+}
+
+#[test]
+fn a_base_url_with_a_query_or_fragment_is_refused() {
+    for base in ["http://h/?x=1", "http://h/#f"] {
+        assert!(stream_url(Some(base), "us-east-1", "m").is_err(), "{base}");
+    }
+}

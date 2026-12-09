@@ -24,6 +24,33 @@ pub(super) fn validate_region(region: &str) -> Result<(), ProviderError> {
     }
 }
 
+/// The region to use and the setting it came from: `[ai.cloud] region`, else
+/// `AWS_REGION`, else `AWS_DEFAULT_REGION`. Never guessed: a request to the
+/// wrong region is a different bill and a different data residency.
+pub fn bedrock_region(
+    configured: Option<&str>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<(String, &'static str), ProviderError> {
+    let stated = configured
+        .map(|region| (region.to_owned(), "ai.cloud.region"))
+        .into_iter()
+        .chain(
+            ["AWS_REGION", "AWS_DEFAULT_REGION"]
+                .into_iter()
+                .filter_map(|name| Some((env(name)?, name)))
+                .filter(|(region, _)| !region.trim().is_empty()),
+        )
+        .next();
+    let Some((region, source)) = stated else {
+        return Err(ProviderError::configuration(
+            "no AWS region: set ai.cloud.region (or AWS_REGION), such as us-east-1",
+        ));
+    };
+    let region = region.trim().to_owned();
+    validate_region(&region)?;
+    Ok((region, source))
+}
+
 /// The ConverseStream URL. `base` replaces the regional host (a VPC endpoint
 /// or a test server) and keeps any path prefix it states. The model id is one
 /// path segment, so `:` and `/` in an id or an inference-profile ARN are
@@ -35,6 +62,11 @@ pub(super) fn stream_url(
 ) -> Result<String, ProviderError> {
     validate_region(region)?;
     let root = match base.map(str::trim).filter(|base| !base.is_empty()) {
+        Some(base) if base.contains(['?', '#']) => {
+            return Err(ProviderError::configuration(
+                "the Bedrock base_url must not carry a query or a fragment",
+            ));
+        }
         Some(base) => base.trim_end_matches('/').to_owned(),
         None => format!("https://bedrock-runtime.{region}.amazonaws.com"),
     };
