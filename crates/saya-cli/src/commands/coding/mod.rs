@@ -261,6 +261,10 @@ mod background_writer_type_tests;
 #[path = "background_writer_tests.rs"]
 mod background_writer_tests;
 
+#[cfg(test)]
+#[path = "background_writer_batch_tests.rs"]
+mod background_writer_batch_tests;
+
 #[cfg(all(test, unix))]
 #[path = "parent_turn_background_tests.rs"]
 mod parent_turn_background_tests;

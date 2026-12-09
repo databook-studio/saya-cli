@@ -89,7 +89,8 @@ threshold and the same bounds on names, descriptions, schemas and results.
 With `auth = "oauth"`, Saya signs in with OAuth 2.1 authorization code and PKCE
 (`S256`), against the authorization server the MCP server advertises
 (protected-resource metadata, then authorization-server metadata, then dynamic
-client registration):
+client registration). The server URL is sent on as the OAuth `resource`, so with
+`auth = "oauth"` it must carry no query string; put secrets in `headers`:
 
 ```bash
 saya mcp login team      # opens your browser; waits on a local port

@@ -70,8 +70,8 @@ impl BackgroundHelpers {
         job: JobId,
         token: CancellationToken,
     ) {
-        place.committed = true;
         let mut inner = self.lock();
+        place.commit(&mut inner);
         inner
             .rows
             .push(Row::new(id.clone(), kind, description, None));
@@ -102,11 +102,6 @@ impl BackgroundHelpers {
             writer.kept = changes.files > 0;
             writer.changes = Some(changes);
         }
-    }
-
-    /// Whether a helper of this id is already listed, running or finished.
-    pub(crate) fn has_row(&self, id: &AgentId) -> bool {
-        self.lock().rows.iter().any(|row| &row.id == id)
     }
 
     /// What the writing helper `id` changed, once it ended.

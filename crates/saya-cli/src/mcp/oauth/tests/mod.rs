@@ -5,5 +5,6 @@ mod discovery;
 mod fake_auth;
 mod flow;
 mod pkce;
+mod query;
 mod refresh;
 mod store;

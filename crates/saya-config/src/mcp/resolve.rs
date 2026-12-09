@@ -96,6 +96,14 @@ fn resolve_remote(
     let parsed = remote::parse_endpoint(url)
         .map_err(|why| invalid(format!("mcp_servers.{name}.url {why}")))?;
     let oauth = matches!(entry.auth, Some(McpAuthFile::Oauth));
+    // Sign-in sends the URL on as the OAuth `resource`, to an authorization
+    // server that may be another origin: a query (maybe a credential) must not.
+    if oauth && parsed.query().is_some() {
+        return Err(invalid(format!(
+            "mcp_servers.{name}.url carries a query, and sign-in needs a URL without one: \
+             put secrets in `headers`"
+        )));
+    }
     if entry.headers.len() > remote::MAX_MCP_HEADERS {
         return Err(invalid(format!(
             "mcp_servers.{name}.headers holds {} headers; the limit is {}",

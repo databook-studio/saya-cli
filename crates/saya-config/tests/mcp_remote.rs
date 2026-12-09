@@ -172,6 +172,28 @@ fn bad_header_names_are_refused() {
     }
 }
 
+/// The URL becomes the OAuth `resource`; a query would travel to the
+/// authorization server, so sign-in refuses one and never repeats it.
+#[test]
+fn oauth_refuses_a_url_with_a_query_without_echoing_it() {
+    let reason = refusal(
+        "[mcp_servers.r]\nurl = \"https://mcp.example.test/mcp?token=s3cret\"\nauth = \"oauth\"\n",
+    );
+    assert!(
+        reason.contains("mcp_servers.r.url") && reason.contains("headers"),
+        "{reason}"
+    );
+    assert!(
+        !reason.contains("s3cret") && !reason.contains("token="),
+        "{reason}"
+    );
+}
+
+#[test]
+fn a_query_stays_allowed_without_oauth() {
+    resolved(&remote_url("https://mcp.example.test/mcp?v=1"));
+}
+
 #[test]
 fn an_authorization_header_conflicts_with_oauth() {
     let reason = refusal(

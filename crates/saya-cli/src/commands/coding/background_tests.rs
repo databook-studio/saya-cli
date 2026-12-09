@@ -12,12 +12,43 @@ fn registry(cap: usize) -> BackgroundHelpers {
     BackgroundHelpers::new(&agents)
 }
 
+/// A place under the cap with an assigned id.
+fn take(helpers: &BackgroundHelpers) -> Result<super::Place<'_>, CodingError> {
+    let start = saya_types::AgentId::parse("helper-1").unwrap();
+    helpers.reserve_id(&start, true).map(|(place, _)| place)
+}
+
+fn id(text: &str) -> saya_types::AgentId {
+    saya_types::AgentId::parse(text).unwrap()
+}
+
+#[test]
+fn two_assigned_ids_asked_for_together_are_distinct() {
+    let helpers = registry(3);
+    let (first, a) = helpers.reserve_id(&id("helper-1"), true).unwrap();
+    let (second, b) = helpers.reserve_id(&id("helper-1"), true).unwrap();
+    assert_eq!((a.as_str(), b.as_str()), ("helper-1", "helper-2"));
+    drop((first, second));
+}
+
+#[test]
+fn a_duplicate_explicit_id_is_refused_and_a_dropped_place_frees_its_id() {
+    let helpers = registry(3);
+    let (first, _) = helpers.reserve_id(&id("scout"), false).unwrap();
+    let refused = helpers.reserve_id(&id("scout"), false).err();
+    assert!(matches!(refused, Some(CodingError::InvalidRequest)));
+    assert_eq!(helpers.running(), 1, "the refusal took no place");
+    drop(first);
+    assert_eq!(helpers.running(), 0);
+    helpers.reserve_id(&id("scout"), false).unwrap();
+}
+
 #[test]
 fn a_launch_over_the_cap_is_refused_and_says_how_many_run() {
     let helpers = registry(2);
-    let first = helpers.reserve().unwrap();
-    let second = helpers.reserve().unwrap();
-    let refused = helpers.reserve().err().expect("a third place is refused");
+    let first = take(&helpers).unwrap();
+    let second = take(&helpers).unwrap();
+    let refused = take(&helpers).err().expect("a third place is refused");
     assert!(matches!(refused, CodingError::BackgroundCap { running: 2 }));
     assert_eq!(
         refused.to_string(),
@@ -29,9 +60,9 @@ fn a_launch_over_the_cap_is_refused_and_says_how_many_run() {
 #[test]
 fn a_place_dropped_without_a_launch_is_given_back() {
     let helpers = registry(1);
-    drop(helpers.reserve().unwrap());
+    drop(take(&helpers).unwrap());
     assert_eq!(helpers.running(), 0);
-    helpers.reserve().unwrap();
+    take(&helpers).unwrap();
 }
 
 #[test]
@@ -42,8 +73,8 @@ fn the_cap_never_exceeds_the_child_bound() {
         ..saya_config::ResolvedAgents::default()
     };
     let helpers = BackgroundHelpers::new(&agents);
-    let _first = helpers.reserve().unwrap();
-    assert!(helpers.reserve().is_err());
+    let _first = take(&helpers).unwrap();
+    assert!(take(&helpers).is_err());
 }
 
 #[test]
