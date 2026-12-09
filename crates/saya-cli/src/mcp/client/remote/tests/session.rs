@@ -37,16 +37,25 @@ fn serve(state: &Arc<State>) -> FakeServer {
             };
         }
         let current = format!("sess-{}", state.generation.load(Ordering::SeqCst));
-        let forgotten = method == "tools/call"
-            && state
-                .forget
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-                .is_ok();
+        let forgotten = method == "tools/call" && take_one(&state.forget);
         if forgotten || (!sessionless && request.header("mcp-session-id") != Some(&current)) {
             return Reply::status(404);
         }
         mcp.reply(request)
     })
+}
+
+/// Decrements `counter` when it is above zero; true when it did. A plain
+/// compare-exchange loop, which builds on the minimum supported Rust.
+fn take_one(counter: &AtomicUsize) -> bool {
+    let mut seen = counter.load(Ordering::SeqCst);
+    while let Some(next) = seen.checked_sub(1) {
+        match counter.compare_exchange(seen, next, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(actual) => seen = actual,
+        }
+    }
+    false
 }
 
 fn count(server: &FakeServer, method: &str) -> usize {
