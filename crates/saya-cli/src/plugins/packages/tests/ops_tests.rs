@@ -11,15 +11,15 @@ use super::super::trust::Trust;
 use super::fixtures::SAYA;
 use super::repo_fixture::Repo;
 
-struct Home {
-    config: tempfile::TempDir,
-    state: tempfile::TempDir,
-    work: tempfile::TempDir,
+pub(super) struct Home {
+    pub(super) config: tempfile::TempDir,
+    pub(super) state: tempfile::TempDir,
+    pub(super) work: tempfile::TempDir,
     scratch: tempfile::TempDir,
 }
 
 impl Home {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             config: tempfile::tempdir().unwrap(),
             state: tempfile::tempdir().unwrap(),
@@ -28,7 +28,7 @@ impl Home {
         }
     }
 
-    fn roots(&self) -> Roots {
+    pub(super) fn roots(&self) -> Roots {
         Roots {
             config_home: self.config.path().into(),
             state_dir: self.state.path().into(),
@@ -39,7 +39,11 @@ impl Home {
         Fetcher::local_for_tests(self.scratch.path().into())
     }
 
-    fn plan(&self, repo: &Repo, reference: Option<&str>) -> Result<ops::AddPlan, OpError> {
+    pub(super) fn plan(
+        &self,
+        repo: &Repo,
+        reference: Option<&str>,
+    ) -> Result<ops::AddPlan, OpError> {
         let source = Source {
             url: repo.url(),
             reference: reference.map(str::to_owned),
@@ -52,7 +56,7 @@ impl Home {
     }
 }
 
-fn repo() -> (Repo, String) {
+pub(super) fn repo() -> (Repo, String) {
     let repo = Repo::new();
     let commit = repo.good().commit();
     (repo, commit)
@@ -119,7 +123,7 @@ fn a_project_add_is_recorded_trusted_and_needs_a_workspace() {
 }
 
 #[test]
-fn remove_unpins_and_frees_the_files_unless_another_lock_needs_them() {
+fn remove_unpins_and_never_deletes_the_shared_store() {
     let home = Home::new();
     let (repo, _) = repo();
     let plan = home.plan(&repo, None).unwrap();
@@ -134,9 +138,6 @@ fn remove_unpins_and_frees_the_files_unless_another_lock_needs_them() {
         "team-prompts",
     )
     .unwrap();
-    Store::new(home.state.path())
-        .verify(&user.digest)
-        .expect("the project still needs it");
     ops::remove(
         &home.roots(),
         Scope::Project,
@@ -144,7 +145,10 @@ fn remove_unpins_and_frees_the_files_unless_another_lock_needs_them() {
         "team-prompts",
     )
     .unwrap();
-    assert!(Store::new(home.state.path()).verify(&user.digest).is_err());
+    // Another workspace may pin the same digest in a lock this one cannot see.
+    Store::new(home.state.path())
+        .verify(&user.digest)
+        .expect("remove keeps the shared content");
     assert!(!Trust::new(home.state.path()).is_trusted(&project, home.work.path()));
     assert_eq!(
         ops::remove(&home.roots(), Scope::User, None, "team-prompts"),

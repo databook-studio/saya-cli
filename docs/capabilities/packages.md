@@ -61,7 +61,7 @@ saya package update [NAME] [--project] [--yes]
 
 `update` re-fetches the ref a package was added from. If it now points at another commit, Saya shows the old and new commit, the files added, removed and changed, and the commands and skills the package would then hold, and re-pins only after your yes. It is never automatic. A package that no longer passes the rules, or that changed its name, is refused and keeps its old pin. For a project package the new pin is trusted by that same yes, and the old one is forgotten.
 
-`remove` unpins the package and deletes its files unless another lock you can see still needs them.
+A lock holds at most 32 packages. `add` at that limit is refused before anything is fetched, and `update` still works. `remove` unpins the package and forgets its trust, and keeps its files: the store is shared by every project, and another project may pin the same files in a lock that this one cannot see. The store never shrinks on its own; each package is at most 2 MiB, so it grows by at most that for every distinct version you install.
 
 ## How the fetch is kept safe
 
