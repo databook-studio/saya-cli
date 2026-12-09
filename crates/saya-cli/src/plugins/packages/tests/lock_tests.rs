@@ -100,6 +100,7 @@ fn too_many_entries_and_oversize_files_are_refused() {
     assert!(read_text(&"#".repeat(70_000)).is_err());
 }
 
+#[cfg(unix)]
 #[test]
 fn a_symlinked_lock_is_refused() {
     let dir = tempfile::tempdir().unwrap();

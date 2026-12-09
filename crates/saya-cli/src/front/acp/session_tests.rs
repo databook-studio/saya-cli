@@ -223,6 +223,8 @@ async fn more_than_four_open_sessions_are_refused() {
 /// The first request a session sends is the one the full-screen surface sends
 /// for the same message: same system text, same tools, same context. Only what
 /// is the folder's or the session's own name differs, and is normalised.
+/// (The surface fixture it compares with is Unix-only.)
+#[cfg(unix)]
 #[tokio::test]
 async fn the_first_request_is_the_one_the_surface_sends() {
     use crate::front::tui::run_cmd::CmdPort;

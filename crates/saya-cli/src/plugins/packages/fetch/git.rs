@@ -261,6 +261,8 @@ fn stop(child: &mut std::process::Child) {
 }
 
 fn finish(status: ExitStatus, err_path: &Path, run: &Run<'_>) -> Result<(), FetchError> {
+    #[cfg(not(unix))]
+    let _ = run;
     if status.success() {
         return Ok(());
     }
