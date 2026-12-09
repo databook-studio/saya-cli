@@ -76,6 +76,11 @@ impl Store {
 
     /// Re-reads the installed package and checks it still hashes to `digest`.
     pub(crate) fn verify(&self, digest_text: &str) -> Result<PathBuf, StoreError> {
+        self.read(digest_text).map(|(dir, _)| dir)
+    }
+
+    /// The verified folder and the files it holds.
+    pub(crate) fn read(&self, digest_text: &str) -> Result<(PathBuf, Vec<File>), StoreError> {
         let dir = self.checked(digest_text)?;
         match fs::symlink_metadata(&dir) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -95,7 +100,7 @@ impl Store {
         if digest(&files) != digest_text {
             return Err(StoreError::Tampered("its contents differ".into()));
         }
-        Ok(dir)
+        Ok((dir, files))
     }
 
     pub(crate) fn remove(&self, digest_text: &str) -> Result<(), StoreError> {

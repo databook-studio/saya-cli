@@ -53,6 +53,12 @@ saya package verify    re-check every package; exits 1 if any changed or is miss
 saya package remove NAME [--project]
 ```
 
+```
+saya package update [NAME] [--project] [--yes]
+```
+
+`update` re-fetches the ref a package was added from. If it now points at another commit, Saya shows the old and new commit, the files added, removed and changed, and the commands and skills the package would then hold, and re-pins only after your yes. It is never automatic. A package that no longer passes the rules, or that changed its name, is refused and keeps its old pin. For a project package the new pin is trusted by that same yes, and the old one is forgotten.
+
 `remove` unpins the package and deletes its files unless another lock you can see still needs them.
 
 ## How the fetch is kept safe

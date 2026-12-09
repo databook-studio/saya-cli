@@ -9,7 +9,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 - **Prompt-only packages.** `saya package add <git-url>[@ref]` installs a bundle
   of slash commands and skills from a Git repository over https or ssh, pinned
-  to the commit it resolves to; `list`, `verify` and `remove` manage them. A
+  to the commit it resolves to; `list`, `verify` and `remove` manage them, and `update` shows what a ref
+  now points at and re-pins only on your yes. A
   package holds text only (no hook, server, setting, executable, symbolic link
   or submodule), is checked against size, count, depth and name limits before
   anything is written, and is fetched with the system `git` without a checkout

@@ -22,6 +22,19 @@ pub enum PackageCommand {
     List,
     /// Re-check every installed package against its recorded digest.
     Verify,
+    /// Re-fetch the ref a package was added from and, when it points at a new
+    /// commit, show what changes and re-pin on your yes. Never automatic.
+    Update {
+        /// The package to update; omit it to check every package in the scope.
+        #[arg(value_name = "NAME")]
+        name: Option<String>,
+        /// Update this project's packages instead of yours.
+        #[arg(long)]
+        project: bool,
+        /// Re-pin without asking; the changes are still shown first.
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
     /// Remove an installed package.
     Remove {
         /// The package's name, as `saya package list` shows it.

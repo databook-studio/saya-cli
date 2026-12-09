@@ -11,3 +11,4 @@ mod source_tests;
 mod store_tests;
 mod tree_tests;
 mod trust_tests;
+mod update_tests;

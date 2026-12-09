@@ -2,7 +2,7 @@
 //! colour, so the CLI prints it as is and the TUI card wraps it.
 
 use super::lock::Entry;
-use super::ops::{AddPlan, Row, Status};
+use super::ops::{AddPlan, Change, Row, Status, UpdatePlan};
 use super::registry::Scope;
 use super::tree::Item;
 
@@ -135,4 +135,46 @@ pub(crate) fn installed_line(entry: &Entry, scope: Scope) -> String {
             "project"
         }
     )
+}
+
+/// Most changed files listed before the rest are only counted.
+const MAX_CHANGES_SHOWN: usize = 30;
+
+/// What an update would change, for the confirmation before it re-pins.
+pub(crate) fn update_text(plan: &UpdatePlan) -> String {
+    let (added, removed, changed) =
+        plan.changes
+            .iter()
+            .fold((0, 0, 0), |(a, r, c), change| match change {
+                Change::Added(_) => (a + 1, r, c),
+                Change::Removed(_) => (a, r + 1, c),
+                Change::Changed(_) => (a, r, c + 1),
+            });
+    let mut out = format!(
+        "{}: {} -> {}\n  from {}\n  {} added, {} removed, {} changed",
+        plan.old.name,
+        short(&plan.old.commit),
+        plan.new.commit,
+        plan.old.url,
+        added,
+        removed,
+        changed
+    );
+    for change in plan.changes.iter().take(MAX_CHANGES_SHOWN) {
+        let (mark, path) = match change {
+            Change::Added(p) => ('+', p),
+            Change::Removed(p) => ('-', p),
+            Change::Changed(p) => ('~', p),
+        };
+        out.push_str(&format!("\n    {mark} {path}"));
+    }
+    if plan.changes.len() > MAX_CHANGES_SHOWN {
+        out.push_str(&format!(
+            "\n    ... and {} more",
+            plan.changes.len() - MAX_CHANGES_SHOWN
+        ));
+    }
+    items(&mut out, "commands now", "/", &plan.new.package.commands);
+    items(&mut out, "skills now", "", &plan.new.package.skills);
+    out
 }

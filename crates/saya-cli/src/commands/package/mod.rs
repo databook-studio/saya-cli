@@ -85,6 +85,7 @@ pub(crate) fn run_with(
                 failure_message(EXIT_PACKAGE_ERROR, text, format)
             }
         }
+        PackageCommand::Update { name, project, yes } => update(name, project, yes, format, env),
         PackageCommand::Remove { name, project } => {
             let scope = scope_of(project);
             match ops::remove(&env.roots, scope, env.workspace.as_deref(), &name) {
@@ -150,3 +151,91 @@ fn add(
 
 #[cfg(test)]
 mod tests;
+
+/// `saya package update`: for each package, show what the ref points at now
+/// and re-pin only on a yes. One failure does not stop the others.
+fn update(
+    name: Option<String>,
+    project: bool,
+    yes: bool,
+    format: RenderFormat,
+    env: &mut Env<'_>,
+) -> Result<i32, Box<dyn std::error::Error>> {
+    let scope = scope_of(project);
+    let version = env!("CARGO_PKG_VERSION");
+    let names = match name {
+        Some(name) => vec![name],
+        None => {
+            let (rows, _) = ops::rows(&env.roots, env.workspace.as_deref());
+            rows.into_iter()
+                .filter(|row| row.scope == scope)
+                .map(|row| row.entry.name)
+                .collect()
+        }
+    };
+    if names.is_empty() {
+        return result("No packages to update.".into(), format);
+    }
+    let (mut lines, mut failed) = (Vec::new(), false);
+    for name in names {
+        let outcome = ops::plan_update(
+            &env.roots,
+            scope,
+            env.workspace.as_deref(),
+            &env.fetcher,
+            &name,
+            version,
+        );
+        let plan = match outcome {
+            Ok(ops::Outcome::UpToDate(entry)) => {
+                lines.push(format!("{} is up to date.", entry.name));
+                continue;
+            }
+            Ok(ops::Outcome::Plan(plan)) => plan,
+            Err(error) => {
+                failed = true;
+                lines.push(format!("{name}: {error}"));
+                continue;
+            }
+        };
+        let text = render::update_text(&plan);
+        let go = yes
+            || match (env.confirm)(&text) {
+                Some(answer) => answer,
+                None => {
+                    failed = true;
+                    lines.push(format!(
+                        "{text}\n{name}: no terminal to ask on; left as it was. Use --yes."
+                    ));
+                    continue;
+                }
+            };
+        if !go {
+            failed = true;
+            lines.push(format!("{name}: left as it was."));
+            continue;
+        }
+        match ops::apply_update(&env.roots, env.workspace.as_deref(), &plan) {
+            Ok(entry) => lines.push(format!(
+                "{}Updated {} to {}.",
+                if yes {
+                    format!("{text}\n")
+                } else {
+                    String::new()
+                },
+                entry.name,
+                &entry.commit[..7]
+            )),
+            Err(error) => {
+                failed = true;
+                lines.push(format!("{name}: {error}"));
+            }
+        }
+    }
+    let text = lines.join("\n");
+    if failed {
+        failure_message(EXIT_PACKAGE_ERROR, text, format)
+    } else {
+        result(text, format)
+    }
+}

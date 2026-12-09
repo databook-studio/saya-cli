@@ -138,6 +138,10 @@ impl Fetcher {
         Vec::new()
     }
 
+    pub(crate) fn is_strict(&self) -> bool {
+        !self.local()
+    }
+
     /// Fetches `source` and returns its commit and files.
     pub(crate) fn fetch(&self, source: &Source) -> Result<Fetched, FetchError> {
         if !(self.local() && source.url.starts_with("file://")) {
