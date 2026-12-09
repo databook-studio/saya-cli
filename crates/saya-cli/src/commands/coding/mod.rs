@@ -23,7 +23,9 @@ mod background;
 mod background_launch;
 mod background_writer;
 mod background_writer_operator;
+mod execution_root;
 pub(crate) use background::view::{HelperRow, HelperState};
+pub(crate) use execution_root::JobSlot;
 mod child_composition;
 mod child_controls;
 mod controls;
@@ -202,6 +204,10 @@ mod root_checkout_tests;
 #[cfg(all(test, unix))]
 #[path = "root_verify_once_tests.rs"]
 mod root_verify_once_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_card_tests.rs"]
+mod background_writer_card_tests;
 
 #[cfg(all(test, unix))]
 #[path = "delegate_direct_tests/fixture.rs"]

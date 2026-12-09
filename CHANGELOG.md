@@ -104,6 +104,12 @@ start every kind of detached work as a job.
 
 ### Fixed
 
+- **Approval cards name where a job or writing helper really works.** A card for
+  a job started with a checkout, or for a writing background helper, says "in
+  helper-1's checkout" (or the job's) with the checkout's path instead of the
+  folder you opened Saya in, and a background helper's card is titled with its
+  id. Such a card opens without taking the keyboard, so keys you type are never
+  read as an answer; press `Tab` to answer it.
 - `saya config doctor` now warns when `SAYA_API_KEY` is set alongside the key
   variable your provider names (for example `OPENROUTER_API_KEY`). It says
   `SAYA_API_KEY` is in use instead and that `unset SAYA_API_KEY` stops it. Only

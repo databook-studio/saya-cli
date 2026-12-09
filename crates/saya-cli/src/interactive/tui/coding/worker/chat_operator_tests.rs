@@ -4,6 +4,7 @@
 use super::super::CodingMessage;
 use super::ChatOperator;
 use crate::agent::tools::consent::{Answer, Operator};
+use crate::commands::coding::JobSlot;
 use saya_agent::{ApprovalChoice, CancellationToken};
 use serde_json::json;
 use std::sync::mpsc;
@@ -11,7 +12,7 @@ use std::sync::mpsc;
 /// Asks the operator one call and returns the queued question's parts.
 async fn asked(arguments: serde_json::Value) -> (String, Vec<String>) {
     let (sender, queue) = mpsc::sync_channel::<CodingMessage>(4);
-    let operator = ChatOperator::new(sender, CancellationToken::new());
+    let operator = ChatOperator::new(sender, CancellationToken::new(), JobSlot::default());
     let answer = tokio::spawn(async move { operator.answer("job: write", &arguments).await });
     let message = loop {
         match queue.try_recv() {

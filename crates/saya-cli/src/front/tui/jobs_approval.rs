@@ -25,7 +25,7 @@ impl Model {
     /// not.
     pub(crate) fn ask_background(&mut self, question: Question) -> bool {
         if self.card.is_none() && self.composer.is_empty() {
-            self.show_card(question);
+            self.show_background_card(question);
             return true;
         }
         self.deferred.push(question);
@@ -40,8 +40,17 @@ impl Model {
             return false;
         }
         let next = self.deferred.remove(0);
-        self.show_card(next);
+        self.show_background_card(next);
         true
+    }
+
+    /// A background helper's card opens without the keyboard, whatever the
+    /// quiet window says: it opens at a moment the operator did not choose,
+    /// so a key typed while no card was on screen is never an answer to it
+    /// (`y`, `n`, `d`, `s` and `p` would answer). `Tab` takes the keyboard.
+    fn show_background_card(&mut self, question: Question) {
+        self.show_card(question);
+        self.seat = super::model_card::Seat::Composer;
     }
 
     /// `a` on a helper's row: the card for the call `call` names, now, whatever

@@ -100,6 +100,7 @@ fn the_plumbings_own_call_question_is_read_as_a_card_too() {
             subject: String::from("the shell tool"),
             target: String::from("$ cargo test"),
             change: Vec::new(),
+            checkout: None,
             respond,
         },
     );
@@ -117,6 +118,33 @@ fn the_plumbings_own_call_question_is_read_as_a_card_too() {
 }
 
 #[test]
+fn a_job_in_a_checkout_asks_with_the_checkout_its_executor_states() {
+    let (front, mut queue) = front();
+    let (respond, _answer) = oneshot::channel();
+    front.deliver_job(
+        "fix-flaky",
+        CodingMessage::Question {
+            subject: String::from("the shell tool"),
+            target: String::from("in: .\n$ cargo test"),
+            change: Vec::new(),
+            checkout: Some(String::from("/state/worktrees/work-9f")),
+            respond,
+        },
+    );
+    let Some(Msg::Worker(worker)) = queue.try_recv().ok() else {
+        panic!("a call lands on the queue");
+    };
+    let Some(JobReport::Ask { question, .. }) = worker.job else {
+        panic!("a call is asked");
+    };
+    let card = super::view::approval(&question, Some("/home/me/proj"), 24);
+    assert_eq!(
+        card.place().unwrap().line(),
+        "in job fix-flaky's checkout /state/worktrees/work-9f \u{b7} on your machine, not sandboxed"
+    );
+}
+
+#[test]
 fn a_file_change_question_keeps_the_diff_rows_the_job_sent() {
     let (front, mut queue) = front();
     let (respond, _answer) = oneshot::channel();
@@ -131,6 +159,7 @@ fn a_file_change_question_keeps_the_diff_rows_the_job_sent() {
             subject: String::from("the write tool"),
             target: String::from("path: notes.md"),
             change: rows.clone(),
+            checkout: None,
             respond,
         },
     );

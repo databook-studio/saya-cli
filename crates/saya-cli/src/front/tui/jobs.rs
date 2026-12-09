@@ -130,6 +130,11 @@ impl Model {
     /// the open one otherwise — in the order the asks arrived. True when the
     /// call took the card.
     pub(crate) fn ask(&mut self, question: Question) -> bool {
+        // A background helper's ask has one door, whoever carried it here: it
+        // waits for a free moment instead of taking one.
+        if question.background.is_some() {
+            return self.ask_background(question);
+        }
         if self.card.is_some() {
             self.held.push(question);
             return false;

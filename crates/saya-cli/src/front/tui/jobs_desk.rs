@@ -86,10 +86,15 @@ impl JobDesk {
                 subject,
                 target,
                 change,
+                checkout,
                 respond,
             } => {
                 let mut question = self.question(&format!("{job}: {subject}"), summary(&target));
                 question.change = change;
+                question.checkout = checkout.map(|path| crate::chat::Checkout {
+                    owner: format!("job {job}"),
+                    path,
+                });
                 let id = question.id;
                 self.waiting.insert(id, Waiting::Call(respond));
                 self.owed(job, id);
@@ -137,6 +142,7 @@ impl JobDesk {
             always: None,
             change: Vec::new(),
             background: None,
+            checkout: None,
         }
     }
 

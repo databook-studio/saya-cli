@@ -95,7 +95,8 @@ impl NativeCodingJob {
         task: CodingTask,
         token: CancellationToken,
     ) -> Result<(Arc<NativeCodingJob>, JobId), CodingError> {
-        let (application, request) = self.writer_application(&task, &token).await?;
+        let slot = super::JobSlot::default();
+        let (application, request) = self.writer_application(&task, &token, &slot).await?;
         let (application, proposed, plan, _) = application.plan_for_start(&request, &token).await?;
         if application.is_in_place() {
             return Err(CodingError::BackgroundWriter);
@@ -105,6 +106,7 @@ impl NativeCodingJob {
         let job = application
             .create_for_start(request, plan, &consent, token)
             .await?;
+        slot.bind(&job);
         Ok((job, job_id))
     }
 
@@ -115,6 +117,7 @@ impl NativeCodingJob {
         &self,
         task: &CodingTask,
         token: &CancellationToken,
+        slot: &super::JobSlot,
     ) -> Result<(Arc<CodingApplication>, CodingJobRequest), CodingError> {
         let host = &self.application;
         let (application, fallback) = CodingApplication::open_for_start(
@@ -143,9 +146,11 @@ impl NativeCodingJob {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(shape.into());
         let application = Launch::Attached(self.approval_policy()).compose(application);
         let application = match self.operator() {
-            Some(operator) => {
-                application.with_operator(Arc::new(AsHelper::new(operator, task.agent_id.clone())))
-            }
+            Some(operator) => application.with_operator(Arc::new(AsHelper::new(
+                operator,
+                task.agent_id.clone(),
+                slot.clone(),
+            ))),
             None => application,
         };
         let millis = std::time::SystemTime::now()

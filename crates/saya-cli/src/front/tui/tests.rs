@@ -52,6 +52,9 @@ mod jobs_desk_tests;
 #[cfg(test)]
 #[path = "jobs_helpers_approval_tests.rs"]
 mod jobs_helpers_approval_tests;
+#[cfg(test)]
+#[path = "jobs_helpers_typing_tests.rs"]
+mod jobs_helpers_typing_tests;
 
 #[path = "jobs_helpers_forward_tests.rs"]
 mod jobs_helpers_forward_tests;

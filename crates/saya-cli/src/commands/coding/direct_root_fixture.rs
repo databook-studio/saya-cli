@@ -97,6 +97,26 @@ pub(super) async fn fixture_with_endpoint_and_agent_files(
     .await
 }
 
+/// The endpoint fixture whose job's operator is `operator`.
+#[cfg(unix)]
+pub(super) async fn fixture_with_endpoint_and_operator(
+    case: &str,
+    write_paths: Vec<String>,
+    endpoint: &str,
+    operator: std::sync::Arc<dyn crate::agent::tools::consent::Operator>,
+) -> RootFixture {
+    root_fixture(
+        super::delegate_direct_fixture::fixture_with_endpoint_and_operator(
+            case,
+            write_paths,
+            endpoint,
+            operator,
+        )
+        .await,
+    )
+    .await
+}
+
 #[cfg(unix)]
 async fn root_fixture(base: super::delegate_direct_fixture::Fixture) -> RootFixture {
     base.job.ensure_root_checkout().await.unwrap();

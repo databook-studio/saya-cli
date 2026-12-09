@@ -57,7 +57,7 @@ pub(crate) use compact::{Compacted, Compaction};
 #[allow(unused_imports)]
 pub(crate) use compose::{RunComposition, SessionRun};
 #[allow(unused_imports)]
-pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Question};
+pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Checkout, Question};
 #[allow(unused_imports)]
 pub(crate) use front::ChatFront;
 #[allow(unused_imports)]
