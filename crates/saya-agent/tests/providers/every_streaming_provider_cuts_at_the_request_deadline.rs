@@ -79,4 +79,29 @@ async fn every_streaming_provider_cuts_at_the_request_deadline() {
         ),
         "an Ollama stream is cut at the deadline: {error:?}"
     );
+
+    let responses_body = "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"partial answer\"}\n\n";
+    let (base, handle) = keep_open_server(responses_body);
+    let error = saya_agent::OpenAiResponsesProvider::new(
+        ProviderSettings::new("m", Some(format!("{base}/v1")))
+            .with_retry_delays(Vec::new())
+            .with_idle_timeout(Duration::from_secs(5))
+            .with_request_timeout(Duration::from_millis(80)),
+        Some("k"),
+    )
+    .unwrap()
+    .complete(request())
+    .await
+    .unwrap_err();
+    handle.join().unwrap();
+    assert!(
+        matches!(
+            error,
+            ProviderError::StreamCut {
+                estimated_tokens,
+                ..
+            } if estimated_tokens > 0
+        ),
+        "a Responses stream is cut at the deadline: {error:?}"
+    );
 }

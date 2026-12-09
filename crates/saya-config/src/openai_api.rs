@@ -41,6 +41,25 @@ pub(crate) fn default_api(provider: AiProvider, base_url: Option<&str>, model: &
     }
 }
 
+/// The API a per-prompt override (`/model`, `/provider`) leaves a route on. A
+/// moved route starts from its own default; on the same route a Responses-only
+/// model switches to Responses and anything else keeps the API in use, so an
+/// operator's choice survives an ordinary model change.
+pub fn api_after_override(
+    current: OpenAiApi,
+    moved_route: bool,
+    provider: AiProvider,
+    base_url: Option<&str>,
+    model: &str,
+) -> OpenAiApi {
+    let default = default_api(provider, base_url, model);
+    if moved_route || default == OpenAiApi::Responses {
+        default
+    } else {
+        current
+    }
+}
+
 /// The API a route resolves to: the stated value, else the default. A stated
 /// value on a protocol that has only one request API is a typed error.
 pub(crate) fn resolve_api(

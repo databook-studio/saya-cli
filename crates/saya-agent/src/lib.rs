@@ -66,7 +66,7 @@ pub use protocol::tool_transcript::{
 };
 pub use providers::{
     AnthropicProvider, GeminiProvider, MAX_QUIRK_NOTES, OllamaProvider, OpenAiCompatibleProvider,
-    ProviderSettings, QuirkNote, provider_quirk_notes,
+    OpenAiResponsesProvider, ProviderSettings, QuirkNote, provider_quirk_notes,
 };
 
 pub use protocol::streaming::{PhysicalAttemptObservation, client_clock_stamp_ns};

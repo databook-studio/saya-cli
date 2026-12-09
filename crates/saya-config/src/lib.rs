@@ -83,6 +83,7 @@ pub use model::{
     HostCommandsFile, JobFile, JobLimitsFile, JobRootMode, JobsFile, MAX_CONFIG_FILE_BYTES,
     SessionCommandsFile, ToolsFile,
 };
+pub use openai_api::api_after_override;
 pub use permissions::saved::{
     AlwaysRefusal, LoadedRules, MAX_COMMANDS, MAX_SAVED_RULES, SavedRule, SavedRulesError,
     SavedRulesStore, always_allow_prefixes, is_offerable_prefix,

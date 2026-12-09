@@ -40,6 +40,7 @@ pub(super) enum ReplayDrop {
 }
 
 impl ReplayDrop {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(super) const fn reason(self) -> &'static str {
         match self {
             Self::Unparseable => "reasoning signature is not a Responses item list",

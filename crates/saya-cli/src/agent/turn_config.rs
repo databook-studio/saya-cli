@@ -109,9 +109,17 @@ pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> Re
     }
     // The small model is a name on the configured endpoint: off that endpoint
     // side work falls back to the main model.
-    if ai.provider != base.provider || ai.base_url != base.base_url {
+    let moved_route = ai.provider != base.provider || ai.base_url != base.base_url;
+    if moved_route {
         ai.small_model = None;
     }
+    ai.api = saya_config::api_after_override(
+        ai.api,
+        moved_route,
+        ai.provider,
+        ai.base_url.as_deref(),
+        &ai.model,
+    );
     ai
 }
 
@@ -196,6 +204,9 @@ pub(crate) fn with_next_step(error: AgentRuntimeError) -> AgentRuntimeError {
 #[path = "turn_config_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "turn_config_api_tests.rs"]
+mod api_tests;
 #[cfg(test)]
 #[path = "turn_config_leave_tests.rs"]
 mod leave_tests;
