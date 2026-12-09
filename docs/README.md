@@ -15,6 +15,7 @@ Saya is your everyday AI agent in the terminal, with your databases built in. Th
 - [Analysis work](using/analysis.md): databases, data files, charts and exports.
 - [Saved investigations](using/investigations.md): named, parameterised questions you can re-run.
 - [Run Saya in CI](using/ci.md): the GitHub Action, a plain-shell recipe, exit codes, safety defaults.
+- [Run Saya on a schedule](using/scheduling.md): cron, launchd, systemd timers and Windows Task Scheduler, keys, logs, exit codes.
 
 ## Capabilities
 

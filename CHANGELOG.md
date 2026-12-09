@@ -36,6 +36,22 @@ All notable changes to SAYA CLI are recorded here. This project follows
   `saya start --fetch`). Both still parse. The report no longer lists
   `limits.run.*` values, which nothing read.
 
+### Documentation
+
+- **Run Saya on a schedule.** [A new page](docs/using/scheduling.md) gives
+  copy-pasteable cron, launchd, systemd timer and Windows Task Scheduler
+  entries for `saya -p` and `saya start`: how the key reaches the job without
+  appearing in the entry, where results and logs go, the exit codes to alert
+  on, and why an unattended run must be read-only or explicitly scoped.
+- **The Linux sandbox is described.** Files and shell no longer says the sandbox
+  is proven on macOS only: it states what the Linux confinement (Landlock and
+  an unprivileged user and network namespace) allows and denies, what the host
+  needs, that a host without it has no sandbox lane, and that `read-only`
+  has no shell on Linux.
+- **What Saya contains on Windows is stated.** Windows has no OS sandbox; the
+  new section lists which commands run, which are refused when nobody can
+  approve, what `read-only` and `never` mean there, and what to use instead.
+
 ### Fixed
 
 - A stopped background helper's pending approval is withdrawn: its card leaves
