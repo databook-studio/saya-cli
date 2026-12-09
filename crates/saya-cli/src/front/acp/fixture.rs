@@ -10,7 +10,9 @@ use super::server::Settings;
 use crate::GlobalOptions;
 use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
 
-pub(super) const MODEL: &str = crate::front::tui::surface_fixture::MODEL;
+/// The model name the scripted surface fixture uses, so a request built by
+/// either front names the same model.
+pub(super) const MODEL: &str = "surface-model";
 
 pub(super) struct Rig {
     pub(super) root: PathBuf,
