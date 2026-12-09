@@ -78,6 +78,39 @@ impl Repo {
     }
 
     /// A package that passes validation.
+    /// A repository whose one commit holds a tree DAG: `depth` levels of
+    /// `width` entries, every entry of a level pointing at the same child tree.
+    /// The pack is a few kilobytes; listing it recursively names
+    /// `width^depth` paths.
+    pub(crate) fn dag(&self, width: usize, depth: usize) -> &Self {
+        let blob = git_in(self.path(), &["hash-object", "-w", "--stdin"], "x\n");
+        let mut tree = git_in(
+            self.path(),
+            &["mktree"],
+            &format!("100644 blob {blob}\tleaf.md\n"),
+        );
+        for _ in 0..depth {
+            let rows: String = (0..width)
+                .map(|n| format!("040000 tree {tree}\td{n:04}\n"))
+                .collect();
+            tree = git_in(self.path(), &["mktree"], &rows);
+        }
+        let commit = git_in(
+            self.path(),
+            &[
+                "-c",
+                "commit.gpgsign=false",
+                "commit-tree",
+                &tree,
+                "-m",
+                "dag",
+            ],
+            "",
+        );
+        git(self.path(), &["update-ref", "refs/heads/main", &commit]);
+        self
+    }
+
     pub(crate) fn good(&self) -> &Self {
         self.write("package.toml", super::fixtures::MANIFEST)
             .write("commands/review.md", super::fixtures::COMMAND)
@@ -89,4 +122,34 @@ pub(super) fn scratch_entries(work: &Path) -> Vec<PathBuf> {
     fs::read_dir(work)
         .map(|entries| entries.filter_map(Result::ok).map(|e| e.path()).collect())
         .unwrap_or_default()
+}
+
+/// Runs git with `input` on stdin and returns its trimmed stdout.
+pub(super) fn git_in(dir: &Path, args: &[&str], input: &str) -> String {
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new("git")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_SYSTEM", "/dev/null")
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@example.invalid")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@example.invalid")
+        .current_dir(dir)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("git runs");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(input.as_bytes())
+        .expect("input written");
+    let output = child.wait_with_output().expect("git finishes");
+    assert!(output.status.success(), "git {args:?}");
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }

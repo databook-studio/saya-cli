@@ -41,6 +41,8 @@ pub(crate) enum Refusal {
     TooManySkills,
     #[error("the skill folder {0} has no SKILL.md")]
     SkillWithoutFile(String),
+    #[error("the tree listing is larger than any allowed package")]
+    ListingTooLarge,
     #[error("the package holds no command and no skill")]
     Empty,
     #[error("{path} is refused: {reason}")]

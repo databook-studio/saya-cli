@@ -225,3 +225,28 @@ fn a_submodule_entry_is_refused() {
         "{error:?}"
     );
 }
+
+#[test]
+fn a_tree_dag_listing_stops_at_the_cap_quickly_and_writes_little() {
+    use std::time::Instant;
+    let repo = Repo::new();
+    // 100^5 paths, from a pack of a few kilobytes.
+    repo.dag(100, 5);
+    let work = tempfile::tempdir().unwrap();
+    let started = Instant::now();
+    let error = fetcher(work.path())
+        .with_limits(Duration::from_secs(8), 1 << 20)
+        .fetch(&source(&repo, None))
+        .unwrap_err();
+    assert_eq!(
+        error,
+        FetchError::Tree(Refusal::ListingTooLarge),
+        "the listing is refused at the cap, not left to the clock"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(scratch_entries(work.path()).is_empty());
+}

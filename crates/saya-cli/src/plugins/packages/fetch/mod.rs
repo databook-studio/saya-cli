@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::limits::{FETCH_TIMEOUT, MAX_PACK_BYTES};
+use super::limits::{FETCH_TIMEOUT, MAX_PACK_BYTES, MAX_TOTAL_BYTES};
 use super::refusal::Refusal;
 use super::tree::{File, Meta, check_listing};
 pub(crate) use git::unique;
@@ -202,6 +202,7 @@ fn read_tree(git: &Git, source: &Source) -> Result<Fetched, FetchError> {
         stdin: None,
         stdout: None,
         watch: None,
+        limit: None,
     })?;
     let objects = repo.join("objects");
     git.run(&Run {
@@ -221,6 +222,7 @@ fn read_tree(git: &Git, source: &Source) -> Result<Fetched, FetchError> {
         stdin: None,
         stdout: None,
         watch: Some(&objects),
+        limit: None,
     })?;
     let out = git.scratch.join("out");
     git.run(&Run {
@@ -235,6 +237,7 @@ fn read_tree(git: &Git, source: &Source) -> Result<Fetched, FetchError> {
         stdin: None,
         stdout: Some(&out),
         watch: None,
+        limit: None,
     })?;
     let commit = fs::read_to_string(&out).map_err(io)?.trim().to_owned();
     if !is_oid(&commit) {
@@ -255,10 +258,11 @@ fn read_tree(git: &Git, source: &Source) -> Result<Fetched, FetchError> {
         ],
         stdin: None,
         stdout: Some(&out),
-        watch: None,
+        watch: Some(&out),
+        limit: Some(MAX_LISTING_BYTES),
     })?;
     if fs::metadata(&out).map_err(io)?.len() > MAX_LISTING_BYTES {
-        return Err(Refusal::TooManyFiles(usize::MAX).into());
+        return Err(Refusal::ListingTooLarge.into());
     }
     let rows = parse_listing(&fs::read(&out).map_err(io)?)?;
     // Counts, kinds, names and sizes are judged before a single blob is read.
@@ -271,7 +275,9 @@ fn read_tree(git: &Git, source: &Source) -> Result<Fetched, FetchError> {
         args: &["-C", &repo_arg, "cat-file", "--batch"],
         stdin: Some(&wanted),
         stdout: Some(&out),
-        watch: None,
+        watch: Some(&out),
+        // The listing already bounded the sizes; headers add a few bytes each.
+        limit: Some(MAX_TOTAL_BYTES + 64 * 1024),
     })?;
     let files = read_blobs(&out, &rows)?;
     Ok(Fetched { commit, files })

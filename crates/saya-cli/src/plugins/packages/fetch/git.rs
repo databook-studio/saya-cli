@@ -10,7 +10,11 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use super::FetchError;
+use crate::plugins::packages::refusal::Refusal;
 
+/// Room above a limit for the files git writes beside the one watched.
+#[cfg(unix)]
+const FILE_SLACK: u64 = 1 << 20;
 const POLL: Duration = Duration::from_millis(20);
 /// Most bytes of a failed command's stderr kept for a message.
 const STDERR_KEPT: u64 = 1024;
@@ -24,6 +28,8 @@ pub(super) struct Run<'a> {
     pub(super) stdout: Option<&'a Path>,
     /// A folder whose growth is bounded while the command runs.
     pub(super) watch: Option<&'a Path>,
+    /// The most bytes the watched path may reach; the pack cap when unset.
+    pub(super) limit: Option<u64>,
 }
 
 /// The git runner for one fetch: its settings are fixed at construction.
@@ -70,6 +76,9 @@ impl Git {
             .env("GIT_LFS_SKIP_SMUDGE", "1")
             .env("GIT_OPTIONAL_LOCKS", "0")
             .env("GIT_NO_REPLACE_OBJECTS", "1")
+            // ssh must never ask on the terminal: a missing key or an unknown
+            // host is a refusal, not a prompt.
+            .env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
             .env("LC_ALL", "C");
         for pair in &self.extra_config {
             command.arg("-c").arg(pair);
@@ -89,6 +98,10 @@ impl Git {
             "core.attributesFile=",
             "credential.helper=",
             "transfer.fsckObjects=true",
+            // Keep objects in the pack git received instead of inflating them
+            // loose through `unpack-objects`.
+            "fetch.unpackLimit=1",
+            "transfer.unpackLimit=1",
             "fetch.recurseSubmodules=false",
             "submodule.recurse=false",
             "http.followRedirects=false",
@@ -125,6 +138,24 @@ impl Git {
         {
             use std::os::unix::process::CommandExt;
             command.process_group(0);
+            // A hard bound beside the polling: past this no process of the
+            // command can grow a file, whatever happens between two polls.
+            let bytes = self.limit_of(run).saturating_add(FILE_SLACK) as libc::rlim_t;
+            // SAFETY: `setrlimit` is async-signal-safe and this closure does
+            // nothing else between fork and exec.
+            unsafe {
+                command.pre_exec(move || {
+                    let limit = libc::rlimit {
+                        rlim_cur: bytes,
+                        rlim_max: bytes,
+                    };
+                    if libc::setrlimit(libc::RLIMIT_FSIZE, &limit) == 0 {
+                        Ok(())
+                    } else {
+                        Err(std::io::Error::last_os_error())
+                    }
+                });
+            }
         }
         let mut child = command.spawn().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
@@ -133,32 +164,74 @@ impl Git {
                 io(error)
             }
         })?;
+        let status = self.supervise(&mut child, run)?;
+        finish(status, &err_path, run)
+    }
+    /// The bytes the watched path may reach: the run's own, else the pack cap.
+    fn limit_of(&self, run: &Run<'_>) -> u64 {
+        run.limit.unwrap_or(self.max_pack)
+    }
+
+    /// Waits for `child`, killing it at the deadline or when the watched path
+    /// outgrows its limit.
+    pub(super) fn supervise<P: Proc>(
+        &self,
+        child: &mut P,
+        run: &Run<'_>,
+    ) -> Result<ExitStatus, FetchError> {
         let started = Instant::now();
+        let limit = self.limit_of(run);
         let status = loop {
             if started.elapsed() >= self.timeout {
-                stop(&mut child);
+                child.stop();
                 return Err(FetchError::Timeout);
             }
-            if let Some(status) = child.try_wait().map_err(io)? {
-                break status;
+            match child.poll() {
+                Ok(Some(status)) => break status,
+                Ok(None) => {}
+                Err(error) => {
+                    // Not knowing whether it runs is no reason to leave it.
+                    child.stop();
+                    return Err(io(error));
+                }
             }
-            if run
-                .watch
-                .is_some_and(|dir| folder_bytes(dir) > self.max_pack)
-            {
-                stop(&mut child);
-                return Err(FetchError::PackTooLarge);
+            if run.watch.is_some_and(|dir| folder_bytes(dir) > limit) {
+                child.stop();
+                return Err(overflow(run));
             }
             std::thread::sleep(POLL);
         };
         // The pack may have landed between two polls.
-        if run
-            .watch
-            .is_some_and(|dir| folder_bytes(dir) > self.max_pack)
-        {
-            return Err(FetchError::PackTooLarge);
+        if run.watch.is_some_and(|dir| folder_bytes(dir) > limit) {
+            return Err(overflow(run));
         }
-        finish(status, &err_path)
+        Ok(status)
+    }
+}
+
+/// What an overrun means: the pack cap for the fetch, an oversize tree for any
+/// run that states its own limit (the listing and the blob read).
+fn overflow(run: &Run<'_>) -> FetchError {
+    match run.limit {
+        None => FetchError::PackTooLarge,
+        Some(_) => FetchError::Tree(Refusal::ListingTooLarge),
+    }
+}
+
+/// A running command the supervisor can poll and stop.
+pub(super) trait Proc {
+    fn poll(&mut self) -> std::io::Result<Option<ExitStatus>>;
+    /// Kills the command and everything it started, and reaps it.
+    fn stop(&mut self);
+}
+
+impl Proc for std::process::Child {
+    fn poll(&mut self) -> std::io::Result<Option<ExitStatus>> {
+        self.try_wait()
+    }
+
+    fn stop(&mut self) {
+        stop(self);
     }
 }
 
@@ -172,13 +245,31 @@ fn stop(child: &mut std::process::Child) {
             libc::kill(-group, libc::SIGKILL);
         }
     }
+    // TODO: replace with the job-object helper the w1 lane adds to
+    // `saya-harness`; until it lands, `taskkill /T` ends the whole tree
+    // (`index-pack`, the https transport), which `Child::kill` alone would not.
+    #[cfg(windows)]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &child.id().to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
     let _ = child.kill();
     let _ = child.wait();
 }
 
-fn finish(status: ExitStatus, err_path: &Path) -> Result<(), FetchError> {
+fn finish(status: ExitStatus, err_path: &Path, run: &Run<'_>) -> Result<(), FetchError> {
     if status.success() {
         return Ok(());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if status.signal() == Some(libc::SIGXFSZ) {
+            return Err(overflow(run));
+        }
     }
     let mut text = String::new();
     if let Ok(file) = fs::File::open(err_path) {
@@ -198,6 +289,11 @@ fn finish(status: ExitStatus, err_path: &Path) -> Result<(), FetchError> {
 
 /// The bytes under `dir`, bounded in the entries it will visit.
 pub(super) fn folder_bytes(dir: &Path) -> u64 {
+    if let Ok(meta) = fs::metadata(dir)
+        && meta.is_file()
+    {
+        return meta.len();
+    }
     let mut total = 0u64;
     let mut visited = 0usize;
     let mut pending = vec![dir.to_path_buf()];
@@ -237,3 +333,7 @@ pub(crate) fn unique() -> String {
 pub(super) fn io(error: std::io::Error) -> FetchError {
     FetchError::Io(error.kind().to_string())
 }
+
+#[cfg(test)]
+#[path = "git_tests.rs"]
+mod tests;
