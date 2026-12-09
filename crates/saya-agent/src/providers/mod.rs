@@ -30,6 +30,10 @@ mod entra;
 #[path = "entra_tests.rs"]
 mod entra_tests;
 pub(crate) mod framing;
+mod gcp_adc;
+#[cfg(test)]
+#[path = "gcp_adc_tests.rs"]
+mod gcp_adc_tests;
 mod gemini;
 mod gemini_request;
 mod gemini_response;
@@ -59,18 +63,22 @@ mod url_style;
 #[cfg(test)]
 #[path = "user_image_tests.rs"]
 mod user_image_tests;
+#[cfg(test)]
+#[path = "vertex_tests.rs"]
+mod vertex_tests;
 mod wire;
 
 pub use anthropic::AnthropicProvider;
 pub use auth::{AccessToken, RequestAuth, Secret, TokenCache, TokenSource};
 pub use entra::{DEFAULT_AUTHORITY, DEFAULT_SCOPE, EntraClientCredentials};
+pub use gcp_adc::{DEFAULT_GOOGLE_TOKEN_HOST, GoogleAuthorizedUser};
 pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;
 pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
 pub use responses::OpenAiResponsesProvider;
 pub use settings::ProviderSettings;
-pub use url_style::UrlStyle;
+pub use url_style::{UrlStyle, VertexPublisher};
 // The turn-level retry in `loop_runner::receive` shares the default backoff
 // schedule and the per-delay ceiling the HTTP establishment path uses, and the
 // loop's content-progress bound shares the streaming providers' stall window.

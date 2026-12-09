@@ -22,6 +22,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
   token is cached in memory until a minute before it expires, and a request the
   API rejects with HTTP 401 refreshes it once. The token request is bounded in
   time and size and never follows a redirect.
+- **Google Vertex AI (Gemini).** `provider = "vertex"` with `[ai.cloud] project`
+  and `location` (`global` allowed) reaches Gemini models in your own Google
+  Cloud project, authenticated with a bearer token. The token is a ready one
+  (`[ai.cloud] credentials`, or `GOOGLE_OAUTH_ACCESS_TOKEN`) or comes from your
+  Application Default Credentials file (`gcloud auth application-default
+  login`): the refresh token is exchanged, cached until a minute before expiry,
+  and refreshed once on an HTTP 401. A service-account key file is refused with
+  a clear message in this release. The credentials file is read only when
+  `vertex` is the chosen provider, and `saya config doctor` names its path
+  without opening it.
 - **`[job.check]`** runs a check command of yours (an argv array, such as
   `cargo check`) once after the main agent's edits and sends a failure back to the
   model at the next safe point. User config only; it runs under the same shell

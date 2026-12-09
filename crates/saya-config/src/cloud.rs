@@ -47,6 +47,8 @@ impl CloudAuth {
 pub enum CloudRoute {
     /// Azure OpenAI deployments.
     Azure,
+    /// Google Vertex AI: Gemini and Claude models in a project and location.
+    Vertex,
 }
 
 /// The `[ai.cloud]` table as written.

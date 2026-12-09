@@ -12,13 +12,13 @@ use std::{
     thread,
 };
 
-fn resolved_ai(config: &str) -> ResolvedAi {
+pub(super) fn resolved_ai(config: &str) -> ResolvedAi {
     let input = ResolutionInput::new(ConnectionsFile::default())
         .with_user(ConfigFile::from_toml(config).expect("fixture parses"));
     resolve(input).expect("fixture resolves").ai
 }
 
-fn resolver(secrets: &[(&str, &str)]) -> MapSecretResolver {
+pub(super) fn resolver(secrets: &[(&str, &str)]) -> MapSecretResolver {
     MapSecretResolver::new(
         secrets
             .iter()
@@ -35,7 +35,9 @@ fn error_of(ai: &ResolvedAi, secrets: &[(&str, &str)]) -> String {
 
 /// Serves one reply per connection and returns every request head and body,
 /// lowercased, in order.
-fn serve(replies: Vec<(u16, &'static str)>) -> (String, thread::JoinHandle<Vec<String>>) {
+pub(super) fn serve(
+    replies: Vec<(u16, &'static str)>,
+) -> (String, thread::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("loopback binds");
     let root = format!("http://{}", listener.local_addr().unwrap());
     let handle = thread::spawn(move || {
