@@ -25,6 +25,11 @@ pub enum McpCommand {
         #[arg(value_name = "SERVER")]
         server: String,
     },
+    /// List the configured MCP servers and, for each remote server that signs
+    /// in, whether it is signed in, signed out, or expired (and whether a
+    /// refresh token is kept). Reads the OS key store; prints no URL and no
+    /// token.
+    List,
     /// Forget the stored sign-in for a remote MCP server.
     Logout {
         /// The server's name in `[mcp_servers.<name>]`.

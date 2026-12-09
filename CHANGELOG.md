@@ -3,6 +3,24 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **A pre-registered OAuth client for remote MCP servers.** `oauth_client_id`
+  (and, for a confidential client, `oauth_client_secret` as a secret reference)
+  replace dynamic client registration for authorization servers that do not
+  offer it.
+- **`saya mcp list`** shows each configured MCP server and, for remote servers
+  that sign in, whether it is signed in, signed out, or expired (and whether it
+  can refresh), without printing a URL or a token.
+
+### Fixed
+
+- **A remote MCP server that forgets a session** (`404` for a request carrying
+  `Mcp-Session-Id`) no longer ends the call: Saya starts a new session and
+  retries once. A second `404` is an error.
+
 ## 0.5.6 — 2026-12-09
 
 Teach Saya your project's know-how with skills, connect MCP servers over HTTP

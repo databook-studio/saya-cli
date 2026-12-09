@@ -37,6 +37,8 @@ pub(crate) struct FakeAuth {
     pub(crate) refuse_refresh: bool,
     pub(crate) challenge: Arc<Mutex<Option<String>>>,
     pub(crate) token_forms: Arc<Mutex<Forms>>,
+    /// The `Authorization` header of each token-endpoint request, in order.
+    pub(crate) token_auth: Arc<Mutex<Vec<Option<String>>>>,
 }
 
 impl FakeAuth {
@@ -55,11 +57,19 @@ impl FakeAuth {
             refuse_refresh: false,
             challenge: Arc::new(Mutex::new(None)),
             token_forms: Arc::new(Mutex::new(Vec::new())),
+            token_auth: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
     pub(crate) fn token_calls(&self) -> Forms {
         self.token_forms
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    pub(crate) fn token_authorizations(&self) -> Vec<Option<String>> {
+        self.token_auth
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone()
@@ -129,6 +139,10 @@ impl FakeAuth {
 
     fn token(&self, request: &Recorded) -> Reply {
         let form = request.form();
+        self.token_auth
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(request.header("authorization").map(str::to_owned));
         self.token_forms
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())

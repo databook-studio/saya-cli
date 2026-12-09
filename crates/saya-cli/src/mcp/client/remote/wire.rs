@@ -17,11 +17,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
-use reqwest::{Client, Response, StatusCode, redirect};
+use reqwest::{Client, Response, StatusCode};
 use url::Url;
 
 use super::body::{describe, read_json, read_stream};
-use crate::mcp::client::bounds::{MAX_REMOTE_REDIRECTS, MAX_SESSION_ID_BYTES, SESSION_END_TIMEOUT};
+use super::client::build_client;
+use super::resume;
+use crate::mcp::client::bounds::{MAX_SESSION_ID_BYTES, SESSION_END_TIMEOUT};
 use crate::mcp::oauth::{self, TokenProvider};
 
 const SESSION_HEADER: &str = "mcp-session-id";
@@ -36,40 +38,10 @@ pub(super) struct Wire {
     name: String,
     headers: HeaderMap,
     provider: Option<Arc<TokenProvider>>,
-    session: Option<HeaderValue>,
+    pub(super) session: Option<HeaderValue>,
     version: Option<HeaderValue>,
-}
-
-/// The HTTP client for the MCP endpoint: same-origin redirects only.
-pub(super) fn build_client(url: &Url) -> Result<Client, String> {
-    let policy = redirect::Policy::custom(|attempt| {
-        let same_origin = attempt
-            .previous()
-            .first()
-            .is_some_and(|first| first.origin() == attempt.url().origin());
-        if same_origin && attempt.previous().len() < MAX_REMOTE_REDIRECTS {
-            attempt.follow()
-        } else {
-            // The 3xx itself comes back and is reported; nothing is sent on.
-            attempt.stop()
-        }
-    });
-    let mut builder = Client::builder()
-        .redirect(policy)
-        .connect_timeout(Duration::from_secs(10))
-        .user_agent(concat!("saya/", env!("CARGO_PKG_VERSION")));
-    if oauth::is_loopback(url) {
-        builder = builder.no_proxy();
-        if url.host_str() == Some("localhost") {
-            // `localhost` is pinned to the loopback address rather than left to
-            // the resolver: plain http is allowed here only because it cannot
-            // leave this machine, and a hosts-file entry must not change that.
-            builder = builder.resolve("localhost", std::net::SocketAddr::from(([127, 0, 0, 1], 0)));
-        }
-    }
-    builder
-        .build()
-        .map_err(|_| "the HTTP client could not be built".to_owned())
+    /// The `initialize` frame and its id, kept to start a session again.
+    pub(super) handshake: Option<(Vec<u8>, u64)>,
 }
 
 impl Wire {
@@ -89,6 +61,7 @@ impl Wire {
             provider,
             session: None,
             version: None,
+            handshake: None,
         })
     }
 
@@ -139,9 +112,20 @@ impl Wire {
             ),
             None => None,
         };
+        if let Some(id) = resume::initialize_id(frame) {
+            self.handshake = Some((frame.to_vec(), id));
+        }
         let mut renewed = false;
+        let mut resumed = false;
         loop {
             let response = self.send(frame, token.as_deref()).await?;
+            if response.status() == StatusCode::NOT_FOUND && self.session.is_some() && !resumed {
+                // The server forgot the session: start one, retry once.
+                self.session = None;
+                self.resume(token.as_deref()).await?;
+                resumed = true;
+                continue;
+            }
             if response.status() != StatusCode::UNAUTHORIZED {
                 return self.accept(response, id).await;
             }
@@ -165,7 +149,7 @@ impl Wire {
         }
     }
 
-    async fn send(&self, frame: &[u8], token: Option<&str>) -> Result<Response, String> {
+    pub(super) async fn send(&self, frame: &[u8], token: Option<&str>) -> Result<Response, String> {
         let mut request = self
             .client
             .post(self.url.clone())
@@ -186,7 +170,7 @@ impl Wire {
     }
 
     /// Reads the answer to one POST.
-    async fn accept(
+    pub(super) async fn accept(
         &mut self,
         response: Response,
         id: Option<u64>,

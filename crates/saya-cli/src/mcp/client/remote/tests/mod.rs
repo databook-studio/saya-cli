@@ -5,5 +5,6 @@ pub(crate) mod harness;
 
 mod bounds;
 mod secrets;
+mod session;
 mod sse;
 mod transport;

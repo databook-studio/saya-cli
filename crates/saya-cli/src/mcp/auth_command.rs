@@ -6,6 +6,7 @@
 //! protected, so a repository cannot name the server being signed in to) and
 //! reports to the terminal.
 
+use std::io::Write as _;
 use std::path::Path;
 
 use crate::cli::{GlobalOptions, McpCommand};
@@ -28,12 +29,16 @@ pub(crate) fn run(
             .block_on(oauth::login(
                 servers,
                 server,
-                keys,
+                &saya_config::MapSecretResolver::new(runtime.secret_values.clone()),
                 &SystemOpener,
                 oauth::LOGIN_WAIT,
                 &mut out,
             )),
         McpCommand::Logout { server } => oauth::sign_out(servers, server, keys, &mut out),
+        McpCommand::List => {
+            let listing = super::list::render(servers, keys, options.format);
+            out.write_all(listing.as_bytes()).map_err(|e| e.to_string())
+        }
         McpCommand::Serve { .. } => unreachable!("`mcp serve` is dispatched on its own"),
     }
     .map(|()| 0)

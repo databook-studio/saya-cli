@@ -37,6 +37,7 @@ pub(super) fn now_secs() -> u64 {
 pub(super) async fn exchange_code(
     client: &Client,
     registration: &Registration,
+    client_secret: Option<&str>,
     code: &str,
     verifier: &str,
     redirect_uri: &str,
@@ -49,7 +50,11 @@ pub(super) async fn exchange_code(
         .append_pair("code_verifier", verifier)
         .append_pair("resource", &registration.resource)
         .finish();
-    post(client, &registration.token_endpoint, body, None, "").await
+    let target = Target {
+        registration,
+        client_secret,
+    };
+    post(client, &target, body, None, "").await
 }
 
 /// Trades a refresh token for a new access token. A refusal of the grant is
@@ -57,6 +62,7 @@ pub(super) async fn exchange_code(
 pub(super) async fn refresh(
     client: &Client,
     registration: &Registration,
+    client_secret: Option<&str>,
     refresh_token: &str,
     server: &str,
 ) -> Result<TokenSet, AuthError> {
@@ -66,33 +72,50 @@ pub(super) async fn refresh(
         .append_pair("client_id", &registration.client_id)
         .append_pair("resource", &registration.resource)
         .finish();
-    post(
-        client,
-        &registration.token_endpoint,
-        body,
-        Some(refresh_token),
-        server,
-    )
-    .await
+    let target = Target {
+        registration,
+        client_secret,
+    };
+    post(client, &target, body, Some(refresh_token), server).await
+}
+
+/// Where a token request goes and who it says it is from.
+struct Target<'a> {
+    registration: &'a Registration,
+    client_secret: Option<&'a str>,
 }
 
 async fn post(
     client: &Client,
-    endpoint: &str,
+    target: &Target<'_>,
     body: String,
     previous_refresh: Option<&str>,
     server: &str,
 ) -> Result<TokenSet, AuthError> {
-    let request = client
-        .post(endpoint)
+    let mut request = client
+        .post(&target.registration.token_endpoint)
         .header("content-type", "application/x-www-form-urlencoded")
         .header("accept", "application/json")
         .body(body);
+    if let Some(secret) = target.client_secret {
+        // RFC 6749 2.3.1: HTTP Basic with both parts form-encoded. reqwest
+        // marks the header sensitive, so no debug output shows it.
+        request = request.basic_auth(
+            form_encode(&target.registration.client_id),
+            Some(form_encode(secret)),
+        );
+    }
     let reply = http::send(request, MAX_BODY_BYTES).await?;
     if !reply.status.is_success() {
         return Err(refusal(&reply.body, server));
     }
     parse_tokens(&reply.body, previous_refresh, now_secs())
+}
+
+fn form_encode(part: &str) -> String {
+    Serializer::new(String::new())
+        .append_key_only(part)
+        .finish()
 }
 
 /// The server's `error` code as an error. `invalid_grant` is the one that

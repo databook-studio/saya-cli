@@ -38,7 +38,7 @@ async fn sign_in(
     let outcome = login(
         servers,
         "fake",
-        Arc::clone(keys) as Arc<dyn KeyStore>,
+        &resolver_over(keys),
         browser,
         Duration::from_secs(10),
         &mut out,
@@ -155,7 +155,7 @@ async fn nobody_answering_times_out() {
     let outcome = login(
         &oauth_servers(&server),
         "fake",
-        keys as Arc<dyn KeyStore>,
+        &resolver_over(&keys),
         &browser,
         Duration::from_millis(300),
         &mut out,

@@ -27,6 +27,8 @@
 //! the client that composed it by more than that short request.
 
 mod body;
+mod client;
+mod resume;
 mod sse;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -85,8 +87,10 @@ impl RemoteTransport {
             map.insert(name, value);
         }
         let provider = if remote.oauth() {
+            let secret = crate::mcp::oauth::resolve_client_secret(server.name(), remote, resolver)
+                .map_err(|error| error.to_string())?;
             Some(std::sync::Arc::new(
-                TokenProvider::open(server.name(), remote.url(), resolver.key_store())
+                TokenProvider::open(server.name(), remote.url(), resolver.key_store(), secret)
                     .map_err(|error| error.to_string())?,
             ))
         } else {
@@ -161,7 +165,10 @@ impl Transport for RemoteTransport {
     fn live_secrets(&self) -> Vec<String> {
         self.provider
             .iter()
-            .map(|provider| provider.current())
+            .flat_map(|provider| {
+                std::iter::once(provider.current())
+                    .chain(provider.client_secret().map(str::to_owned))
+            })
             .collect()
     }
 
