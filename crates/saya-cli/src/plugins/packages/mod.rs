@@ -7,6 +7,7 @@
 //! is accepted, and nothing in a package grants a permission. Every bound is in
 //! [`limits`].
 
+pub(crate) mod fetch;
 pub(crate) mod limits;
 pub(crate) mod manifest;
 pub(crate) mod names;
