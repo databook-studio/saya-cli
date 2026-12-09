@@ -5,8 +5,13 @@
 //! process surface — the sink, the signal, and the terminal events.
 
 use super::{
-    CodingApplication, Launch, LaunchPlan, OneShotRequest, cli::find_git, generate_job_id,
-    oneshot_finish, oneshot_session::HeadlessSession, oneshot_start, root_mode::session_inputs,
+    CodingApplication, CodingError, Launch, LaunchPlan, OneShotRequest,
+    cli::find_git,
+    generate_job_id, oneshot_finish,
+    oneshot_session::HeadlessSession,
+    oneshot_start,
+    oneshot_structured::{self, StructuredSchema},
+    root_mode::session_inputs,
 };
 use crate::{
     cli::RootMode,
@@ -15,7 +20,7 @@ use crate::{
     render::{RenderFormat, TerminalEvent},
     stream_render::TerminalSink,
 };
-use saya_agent::{AgentEventSink, CancellationToken, NoopEventSink};
+use saya_agent::{AgentEventSink, AgentOutput, CancellationToken, NoopEventSink};
 use saya_store::SqliteStateStore;
 use std::{io::Write as _, path::Path, sync::Arc, time::Instant};
 
@@ -31,6 +36,7 @@ pub(crate) async fn run(
     format: RenderFormat,
     runtime: RuntimeConfig,
     resume: Option<String>,
+    schema: Option<StructuredSchema>,
 ) -> Result<i32, Box<dyn std::error::Error>> {
     let (state_root, program_dir) = session_inputs(&runtime)?;
     let git = find_git()?;
@@ -91,6 +97,13 @@ pub(crate) async fn run(
 
     let mode = request.mode;
     let task = request.task.clone();
+    let repair_request = request.clone();
+    // The instruction rides on the turn's message only when the flag is
+    // stated; the session still records the task as the user wrote it.
+    let turn_task = match schema.as_ref() {
+        Some(schema) => schema.task_with_instruction(&task),
+        None => task.clone(),
+    };
     let opened = session
         .open(&application, &state_root, async || {
             oneshot_start(&application, request, &plan, CancellationToken::new()).await
@@ -109,26 +122,37 @@ pub(crate) async fn run(
         eprintln!("skills: {skipped} skipped; `/skills` in a session says why");
     }
     let started = Instant::now();
+    let seed = opened.seed.clone();
     // Ndjson streams every event; json and text keep stdout for the result
     // alone. Both read the same job.
-    let sink: Arc<dyn AgentEventSink> = match format {
-        RenderFormat::Ndjson => Arc::new(TerminalSink::new(RenderFormat::Ndjson)),
-        RenderFormat::Text | RenderFormat::Json => Arc::new(NoopEventSink),
-    };
-    let work = job.run_as_session_seeded(sink, opened.seed, task.clone(), skills);
-    tokio::pin!(work);
-    let result = tokio::select! {
-        result = &mut work => result,
-        _ = tokio::signal::ctrl_c() => {
-            // Cancel first, then await the run so finalization records the
-            // Cancelled state the result and exit code read.
-            job.cancel();
-            work.await
-        }
-    };
+    let result = drive(
+        &job,
+        sink_for(format),
+        opened.seed,
+        turn_task.clone(),
+        skills,
+    )
+    .await;
 
-    let output = result.as_ref().ok().cloned();
+    let mut output = result.as_ref().ok().cloned();
     let result = oneshot_finish(&application, &job, result, started.elapsed()).await;
+    let structured = match (schema.as_ref(), output.as_ref()) {
+        (Some(schema), Some(first)) => {
+            let (checked, last) = structured_answer(
+                schema,
+                &application,
+                &job,
+                &plan,
+                repair_request,
+                (seed, turn_task, first.clone()),
+                format,
+            )
+            .await;
+            output = Some(last);
+            Some(checked)
+        }
+        _ => None,
+    };
     let session_id = session.id().to_owned();
     // The session's record is written before the result: a surface that reads
     // the result may resume the session at once.
@@ -136,12 +160,109 @@ pub(crate) async fn run(
         eprintln!("the session record could not be saved: {error}");
     }
     let mut value = result.value;
+    let mut exit_code = result.exit_code;
+    if let Some(checked) = structured.as_ref() {
+        let code =
+            oneshot_structured::settle(&mut value, checked, matches!(format, RenderFormat::Text));
+        if code != 0 {
+            exit_code = code;
+        }
+    }
     if let Some(object) = value.as_object_mut() {
         object.insert("session_id".into(), serde_json::Value::String(session_id));
     }
     emit_result(value, format);
     let _ = std::io::stdout().flush();
-    Ok(result.exit_code)
+    Ok(exit_code)
+}
+
+fn sink_for(format: RenderFormat) -> Arc<dyn AgentEventSink> {
+    match format {
+        RenderFormat::Ndjson => Arc::new(TerminalSink::new(RenderFormat::Ndjson)),
+        RenderFormat::Text | RenderFormat::Json => Arc::new(NoopEventSink),
+    }
+}
+
+/// Drives one job's run; Ctrl-C cancels it first, then awaits the run so
+/// finalization records the Cancelled state the result and exit code read.
+async fn drive(
+    job: &Arc<super::NativeCodingJob>,
+    sink: Arc<dyn AgentEventSink>,
+    seed: Vec<(String, String)>,
+    task: String,
+    skills: Arc<crate::plugins::skills::Skills>,
+) -> Result<AgentOutput, CodingError> {
+    let work = job.run_as_session_seeded(sink, seed, task, skills);
+    tokio::pin!(work);
+    tokio::select! {
+        result = &mut work => result,
+        _ = tokio::signal::ctrl_c() => {
+            job.cancel();
+            work.await
+        }
+    }
+}
+
+/// Validates the first answer; on a mismatch runs the one repair turn as a
+/// job of its own over the same conversation. Returns the verdict and the
+/// output the session records.
+async fn structured_answer(
+    schema: &StructuredSchema,
+    application: &Arc<CodingApplication>,
+    job: &Arc<super::NativeCodingJob>,
+    plan: &LaunchPlan,
+    mut request: OneShotRequest,
+    first: (Vec<(String, String)>, String, AgentOutput),
+    format: RenderFormat,
+) -> (Result<serde_json::Value, Vec<String>>, AgentOutput) {
+    let (mut seed, turn_task, output) = first;
+    // The job's own answer is the model's text; the run's output can carry the
+    // candidate's readiness report instead.
+    let answer = model_answer(job, &output);
+    let errors = match schema.check(&answer) {
+        Ok(value) => return (Ok(value), output),
+        Err(errors) => errors,
+    };
+    seed.push((turn_task, answer));
+    // The folder is the next job's to take.
+    job.release_folder_lease();
+    request.task = schema.repair_message(&errors);
+    request.job_id = Some(generate_job_id().to_string());
+    let repaired = async {
+        let job = oneshot_start(application, request.clone(), plan, CancellationToken::new())
+            .await
+            .map_err(|error| error.to_string())?;
+        let skills = job.load_skills();
+        let output = drive(&job, sink_for(format), seed, request.task.clone(), skills)
+            .await
+            .map_err(|error| error.to_string())?;
+        let answer = model_answer(&job, &output);
+        job.release_folder_lease();
+        Ok::<_, String>((output, answer))
+    }
+    .await;
+    match repaired {
+        Ok((second, answer)) => match schema.check(&answer) {
+            Ok(value) => (Ok(value), second),
+            Err(errors) => (Err(errors), second),
+        },
+        Err(error) => {
+            let mut errors = errors;
+            errors.push(format!("the repair turn did not run: {error}"));
+            (Err(errors), output)
+        }
+    }
+}
+
+/// The model's final text: the finished job's recorded answer, else the run's.
+fn model_answer(job: &super::NativeCodingJob, output: &AgentOutput) -> String {
+    job.outcome()
+        .and_then(|outcome| {
+            outcome
+                .get("answer")
+                .and_then(|a| a.as_str().map(str::to_owned))
+        })
+        .unwrap_or_else(|| output.answer.clone())
 }
 
 /// The stream's first line. Json keeps its one-object stdout contract, so it

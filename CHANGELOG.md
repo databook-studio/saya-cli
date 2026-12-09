@@ -5,6 +5,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Added
+
+- `saya -p --json-schema <file-or-json>` finishes with a final answer that
+  matches a JSON Schema (documented subset, 64 KiB bound). A mismatch gets one
+  bounded repair turn; a final mismatch exits `7` with the errors in the result.
+  The result object gains `structured`, and text output prints the JSON value.
+
 ### Fixed
 
 - A stopped background helper's pending approval is withdrawn: its card leaves
