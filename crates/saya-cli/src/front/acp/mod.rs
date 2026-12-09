@@ -49,9 +49,12 @@ pub(crate) mod protocol {
     //! `session/set_config_option`, plans, usage updates.
 }
 
+mod front;
 mod launch;
 mod schema;
 mod server;
+mod session;
+mod updates;
 mod wire;
 
 pub(crate) use launch::serve_process;
@@ -60,6 +63,17 @@ pub(crate) use server::Settings;
 
 #[cfg(test)]
 mod test_client;
+
+#[cfg(test)]
+mod fixture;
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod session_tests;
+
+#[cfg(test)]
+#[path = "updates_tests.rs"]
+mod updates_tests;
 
 #[cfg(test)]
 #[path = "wire_tests.rs"]
