@@ -1,0 +1,110 @@
+name: Run Saya
+description: Install a released Saya binary and run one headless `saya -p` job, read-only by default.
+author: databook-studio
+branding:
+  icon: terminal
+  color: blue
+
+inputs:
+  prompt:
+    description: The task for `saya -p`.
+    required: true
+  version:
+    description: Release to install, such as 0.5.7. Empty uses the action's own tag when it is a vX.Y.Z tag, otherwise the latest release.
+    required: false
+    default: ""
+  json-schema:
+    description: A JSON Schema file or inline JSON, passed as `--json-schema`. A mismatch exits 7.
+    required: false
+    default: ""
+  permission-mode:
+    description: Passed as `--mode`. The default is read-only; edit-capable modes are never the default.
+    required: false
+    default: read-only
+  args:
+    description: Extra `saya -p` flags, split on whitespace (no quoting, no globbing).
+    required: false
+    default: ""
+  api-key-env:
+    description: Name of the environment variable that holds the provider key. Set its value with `env:` on the step that uses this action; the action only checks that it is set.
+    required: false
+    default: SAYA_API_KEY
+  binary-path:
+    description: Use this saya binary instead of installing a release (for CI that builds Saya itself).
+    required: false
+    default: ""
+
+outputs:
+  result:
+    description: Path to the JSON result file (the one `job_result` object).
+    value: ${{ steps.run.outputs.result }}
+  exit-code:
+    description: The exit code of `saya -p`.
+    value: ${{ steps.run.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Saya
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_BINARY: ${{ inputs.binary-path }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        bin_dir="$RUNNER_TEMP/saya-bin"
+        mkdir -p "$bin_dir"
+        if [ -n "$INPUT_BINARY" ]; then
+          [ -x "$INPUT_BINARY" ] || { echo "::error::binary-path is not an executable file" >&2; exit 1; }
+          ln -sf "$(cd "$(dirname "$INPUT_BINARY")" && pwd)/$(basename "$INPUT_BINARY")" "$bin_dir/saya"
+        else
+          version="$INPUT_VERSION"
+          if [ -z "$version" ]; then
+            case "$ACTION_REF" in
+              v[0-9]*.[0-9]*.[0-9]*) version="${ACTION_REF#v}" ;;
+            esac
+          fi
+          version="${version#v}"
+          # install.sh verifies the archive against the release's SHA256SUMS.
+          if [ -n "$version" ]; then
+            sh "$ACTION_PATH/scripts/install.sh" --version "$version" --dir "$bin_dir"
+          else
+            sh "$ACTION_PATH/scripts/install.sh" --dir "$bin_dir"
+          fi
+        fi
+        echo "$bin_dir" >> "$GITHUB_PATH"
+
+    - name: Run saya -p
+      id: run
+      shell: bash
+      env:
+        INPUT_PROMPT: ${{ inputs.prompt }}
+        INPUT_SCHEMA: ${{ inputs.json-schema }}
+        INPUT_MODE: ${{ inputs.permission-mode }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_KEY_ENV: ${{ inputs.api-key-env }}
+      run: |
+        set -uo pipefail
+        result="$RUNNER_TEMP/saya-result.json"
+        # Check the key is present without printing it.
+        if [ -n "$INPUT_KEY_ENV" ] && [ -z "${!INPUT_KEY_ENV:-}" ]; then
+          echo "::warning::${INPUT_KEY_ENV} is empty; the provider call will fail unless the config needs no key."
+        fi
+        cmd=(saya -p "$INPUT_PROMPT" --mode "$INPUT_MODE" --format json)
+        if [ -n "$INPUT_SCHEMA" ]; then cmd+=(--json-schema "$INPUT_SCHEMA"); fi
+        if [ -n "$INPUT_ARGS" ]; then
+          set -f
+          read -r -a extra <<< "$INPUT_ARGS"
+          set +f
+          cmd+=("${extra[@]}")
+        fi
+        "${cmd[@]}" > "$result"
+        code=$?
+        echo "result=$result" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -ne 0 ]; then
+          echo "::error::saya -p exited $code"
+        fi
+        exit "$code"
