@@ -29,6 +29,9 @@ pub struct ResolvedRunLimits {
     /// Identical results from one call, in a row, before a step stops. Zero
     /// disables the guard.
     pub repeat_limit: u32,
+    /// Whether a layer stated any `[limits.run]` key. Nothing reads the table
+    /// since `saya run` became a job; this only lets `config doctor` say so.
+    pub stated: bool,
 }
 
 impl Default for ResolvedRunLimits {
@@ -41,11 +44,21 @@ impl Default for ResolvedRunLimits {
             tokens_per_endpoint: BTreeMap::new(),
             no_progress_turns: DEFAULT_NO_PROGRESS_TURNS,
             repeat_limit: DEFAULT_REPEAT_LIMIT,
+            stated: false,
         }
     }
 }
 
+const IGNORED_NOTE: &str = "[limits.run] is ignored since 0.5.6: `saya run` became a job and \
+    nothing reads this table. Set the ceilings in [limits.job]; remove the section to silence \
+    this note.";
+
 impl ResolvedRunLimits {
+    /// The one-line notice a stated `[limits.run]` earns, or `None`.
+    pub fn ignored_note(&self) -> Option<&'static str> {
+        self.stated.then_some(IGNORED_NOTE)
+    }
+
     /// The resolved ceilings as the run contract's budget shape. The result
     /// always satisfies the contract's own validation.
     pub fn budgets(&self) -> Budgets {
@@ -95,6 +108,7 @@ pub(crate) fn resolve(file: &RunLimitsFile) -> Result<ResolvedRunLimits, ConfigE
             defaults.repeat_limit,
             MAX_REPEAT_LIMIT,
         )?,
+        stated: file.is_stated(),
     })
 }
 

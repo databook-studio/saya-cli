@@ -154,37 +154,3 @@ async fn an_explicit_null_digest_is_the_create_form_over_an_existing_destination
     );
     assert_eq!(on_disk(&workspace), existing, "the file is untouched");
 }
-
-/// The run's definition advertises the optional argument with the same
-/// name and shape the guarded file tools use, and the required list is
-/// unchanged.
-#[test]
-fn the_run_lane_definition_advertises_the_optional_digest() {
-    let definition = http_download_definition();
-    let properties = definition.parameters["properties"]
-        .as_object()
-        .expect("the schema has properties");
-    let declared = properties
-        .get("expected_digest")
-        .expect("expected_digest is declared");
-    assert_eq!(declared["type"], "string", "the digest is a string");
-    let description = declared["description"].as_str().expect("described");
-    assert!(
-        description.contains("never invent or guess"),
-        "the description forbids invented digests: {description}"
-    );
-    assert!(
-        description.contains("read it first"),
-        "the description requires observing the digest from a read: {description}"
-    );
-    assert_eq!(
-        definition.parameters["required"],
-        serde_json::json!(["url", "destination"]),
-        "the required list is unchanged: the digest stays optional"
-    );
-    assert_eq!(
-        definition.parameters["additionalProperties"],
-        serde_json::json!(false),
-        "the schema stays closed"
-    );
-}

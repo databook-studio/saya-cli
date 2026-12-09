@@ -10,22 +10,25 @@
 use crate::ConfigError;
 
 /// The `[jobs]` keys that are not `[job]` settings, each with the fix: the
-/// table's one live setting, and the four run ceilings that live in
-/// `[limits.run]`. Named here rather than derived, because the guard
+/// table's ignored download budget, and the four run ceilings whose live
+/// home is `[limits.job]` (or, with no equivalent, are ignored). Named here rather than derived, because the guard
 /// must recognise a key `[jobs]` itself does not accept — the type cannot
 /// supply that.
 const JOBS_KEYS: &[(&str, &str)] = &[
-    ("fetch", "write [jobs.fetch] instead"),
+    (
+        "fetch",
+        "[jobs.fetch] is ignored since 0.5.6; limit a job's web fetch with `saya start --fetch`",
+    ),
     (
         "wall_clock_seconds",
-        "write limits.run.wall_clock_seconds instead",
+        "write limits.job.elapsed_seconds instead",
     ),
     (
         "tokens_per_endpoint",
-        "write limits.run.tokens_per_endpoint instead",
+        "it is ignored: a job has no per-endpoint token ceiling",
     ),
-    ("turns", "write limits.run.turns instead"),
-    ("tool_calls", "write limits.run.tool_calls instead"),
+    ("turns", "write limits.job.logical_requests instead"),
+    ("tool_calls", "write limits.job.tool_calls instead"),
 ];
 
 /// The `[job]` keys `[jobs]` must refuse by name.

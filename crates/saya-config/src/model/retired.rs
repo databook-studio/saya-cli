@@ -139,28 +139,29 @@ const RETIRED_KEYS: &[(&str, &str, &str)] = &[
     (
         "jobs",
         "wall_clock_seconds",
-        "[jobs] wall_clock_seconds was moved: write limits.run.wall_clock_seconds instead.",
+        "[jobs] wall_clock_seconds was moved: write limits.job.elapsed_seconds instead.",
     ),
     (
         "jobs",
         "tokens_per_endpoint",
-        "[jobs] tokens_per_endpoint was moved: write limits.run.tokens_per_endpoint instead.",
+        "[jobs] tokens_per_endpoint is ignored: a job has no per-endpoint token ceiling \
+         (limits.job.job_tokens bounds the whole job). Delete the key.",
     ),
     (
         "jobs",
         "turns",
-        "[jobs] turns was moved: write limits.run.turns instead.",
+        "[jobs] turns was moved: write limits.job.logical_requests instead.",
     ),
     (
         "jobs",
         "tool_calls",
-        "[jobs] tool_calls was moved: write limits.run.tool_calls instead.",
+        "[jobs] tool_calls was moved: write limits.job.tool_calls instead.",
     ),
     (
         "run",
         "max_iterations",
-        "[run] max_iterations was removed; `limits.run.turns` is the run's turn ceiling. \
-         Delete the key.",
+        "[run] max_iterations was removed; `limits.job.logical_requests` bounds a job's \
+         model requests. Delete the key.",
     ),
 ];
 

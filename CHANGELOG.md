@@ -5,6 +5,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Changed
+
+- `saya config doctor` says, once per table present, that `[limits.run]` and
+  `[jobs.fetch]` are ignored since 0.5.6 and what replaces them (`[limits.job]`;
+  `saya start --fetch`). Both still parse. The report no longer lists
+  `limits.run.*` values, which nothing read.
+
 ### Fixed
 
 - A stopped background helper's pending approval is withdrawn: its card leaves
@@ -16,6 +23,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - The session-end list of a writing background helper's changes says whether
   they were applied, or that they are waiting in the helper's checkout and how
   to apply them.
+
+### Removed
+
+- Unused `saya-harness` dependencies (`chrono`, `sqlparser`, and the
+  `saya-connectors` dev-dependency) and the `http_fetch` / `http_download` tool
+  definitions that only tests used.
 
 ## 0.5.6 — 2026-12-09
 
