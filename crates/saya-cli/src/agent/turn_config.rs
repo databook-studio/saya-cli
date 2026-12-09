@@ -79,7 +79,8 @@ pub(crate) fn is_local_endpoint(provider: AiProvider, base_url: Option<&str>) ->
         AiProvider::Openai
         | AiProvider::OpenaiCompatible
         | AiProvider::Anthropic
-        | AiProvider::Gemini => false,
+        | AiProvider::Gemini
+        | AiProvider::Bedrock => false,
     }
 }
 

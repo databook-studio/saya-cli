@@ -49,7 +49,7 @@ fn effort_name(effort: ReasoningEffort) -> &'static str {
 
 /// The explicit thinking budget for an effort the adaptive control does not
 /// cover.
-fn thinking_budget(effort: ReasoningEffort) -> Option<u32> {
+pub(super) fn thinking_budget(effort: ReasoningEffort) -> Option<u32> {
     match effort {
         ReasoningEffort::Minimal => Some(MIN_THINKING_BUDGET),
         ReasoningEffort::Low => Some(2048),

@@ -172,12 +172,14 @@ fn accepted_names_list_every_protocol_and_preset_once() {
         "openai",
         "anthropic",
         "gemini",
+        "bedrock",
         "groq",
         "zai",
     ] {
         assert_eq!(names.iter().filter(|n| **n == name).count(), 1, "{name}");
     }
-    assert_eq!(names.len(), 5 + PRESETS.len() - 3);
+    // Six protocol names; three presets share a protocol name.
+    assert_eq!(names.len(), 6 + PRESETS.len() - 3);
 }
 
 /// The first-run key table and the preset table describe the same providers;

@@ -25,6 +25,20 @@ mod aws_sigv4_tests;
 #[cfg(test)]
 #[path = "azure_tests.rs"]
 mod azure_tests;
+// Wired by the Bedrock provider in the next slice.
+#[allow(dead_code)]
+mod bedrock_request;
+#[cfg(test)]
+#[path = "bedrock_request_tests.rs"]
+mod bedrock_request_tests;
+#[cfg(test)]
+#[path = "bedrock_request_thinking_tests.rs"]
+mod bedrock_request_thinking_tests;
+#[allow(dead_code)]
+mod bedrock_url;
+#[cfg(test)]
+#[path = "bedrock_url_tests.rs"]
+mod bedrock_url_tests;
 mod entra;
 #[cfg(test)]
 #[path = "entra_tests.rs"]

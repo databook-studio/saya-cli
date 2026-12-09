@@ -87,6 +87,9 @@ pub(crate) enum Behaviour {
     NoTemperature,
     /// A Responses request asks for encrypted reasoning back and a summary.
     EncryptedReasoning,
+    /// A Converse request carries Claude's thinking budget in
+    /// `additionalModelRequestFields`.
+    BedrockThinking,
 }
 
 /// One row of the table.
@@ -131,6 +134,7 @@ pub(crate) struct Quirks {
     pub attribution_headers: bool,
     pub no_temperature: bool,
     pub encrypted_reasoning: bool,
+    pub bedrock_thinking: bool,
 }
 
 impl Quirks {
@@ -144,6 +148,7 @@ impl Quirks {
         attribution_headers: false,
         no_temperature: false,
         encrypted_reasoning: false,
+        bedrock_thinking: false,
     };
 
     pub(crate) fn resolve(protocol: &str, base_url: Option<&str>, model: &str) -> Self {
@@ -163,6 +168,7 @@ impl Quirks {
                 Behaviour::AttributionHeaders => resolved.attribution_headers = true,
                 Behaviour::NoTemperature => resolved.no_temperature = true,
                 Behaviour::EncryptedReasoning => resolved.encrypted_reasoning = true,
+                Behaviour::BedrockThinking => resolved.bedrock_thinking = true,
             }
         }
         resolved

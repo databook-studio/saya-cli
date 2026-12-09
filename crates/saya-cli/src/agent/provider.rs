@@ -71,6 +71,10 @@ pub(crate) fn build(
                 key.as_ref().map(|value| value.expose()),
             )?))
         }
+        // The wire is built (saya-agent); the provider is wired in the next slice.
+        AiProvider::Bedrock => Err(ProviderError::configuration(
+            "Amazon Bedrock is not available in this build yet",
+        )),
     }
 }
 
