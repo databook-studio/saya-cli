@@ -10,6 +10,9 @@ mod auth;
 #[cfg(test)]
 #[path = "auth_tests.rs"]
 mod auth_tests;
+#[cfg(test)]
+#[path = "azure_tests.rs"]
+mod azure_tests;
 mod civil_date;
 pub(crate) mod framing;
 mod gemini;
@@ -17,17 +20,21 @@ mod gemini_request;
 mod gemini_response;
 mod http;
 mod images;
+#[cfg(test)]
+mod loopback;
 mod ollama;
 mod ollama_chunks;
 mod ollama_stream;
 mod ollama_wire;
 mod openai;
 mod openai_chunks;
+mod openai_request;
 mod openai_stream;
 mod quirks;
 mod settings;
 mod stall;
 mod tool_assembly;
+mod url_style;
 #[cfg(test)]
 #[path = "user_image_tests.rs"]
 mod user_image_tests;
@@ -40,6 +47,7 @@ pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;
 pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
 pub use settings::ProviderSettings;
+pub use url_style::UrlStyle;
 // The turn-level retry in `loop_runner::receive` shares the default backoff
 // schedule and the per-delay ceiling the HTTP establishment path uses, and the
 // loop's content-progress bound shares the streaming providers' stall window.

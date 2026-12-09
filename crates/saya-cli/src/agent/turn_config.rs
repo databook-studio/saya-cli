@@ -160,6 +160,7 @@ fn leave_preset(base: &ResolvedAi, ai: &mut ResolvedAi) {
         return;
     }
     ai.preset = None;
+    ai.cloud = None;
     ai.api_key = saya_config::PRESETS
         .iter()
         .find(|row| AiProvider::parse(row.name) == Some(ai.provider))

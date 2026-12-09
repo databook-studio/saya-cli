@@ -7,6 +7,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Azure OpenAI.** `provider = "azure"` reaches a model deployed in your own
+  Azure OpenAI resource: `base_url` is the resource root and `model` the
+  deployment name, with an optional `[ai.cloud] api_version`. The key is sent
+  in an `api-key` header from a reference (`AZURE_OPENAI_API_KEY` by default).
+  The new `[ai.cloud]` table (every credential a reference, every value
+  bounded, protected from a project config) carries cloud settings, and
+  `saya config doctor` names the missing ones and where each credential comes
+  from without printing a value.
 - **A pre-registered OAuth client for remote MCP servers.** `oauth_client_id`
   (and, for a confidential client, `oauth_client_secret` as a secret reference)
   replace dynamic client registration for authorization servers that do not

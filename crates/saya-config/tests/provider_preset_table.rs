@@ -4,7 +4,7 @@
 use saya_config::{AiProvider, PRESETS, ProviderName, accepted_names, preset};
 
 /// name, display, protocol, base URL, key variable.
-const EXPECTED: [(&str, &str, AiProvider, &str, &str); 14] = [
+const EXPECTED: [(&str, &str, AiProvider, &str, &str); 15] = [
     (
         "openai",
         "OpenAI",
@@ -103,6 +103,14 @@ const EXPECTED: [(&str, &str, AiProvider, &str, &str); 14] = [
         "https://router.huggingface.co/v1",
         "HF_TOKEN",
     ),
+    // A cloud route has no shared host: the resource root is the user's.
+    (
+        "azure",
+        "Azure OpenAI",
+        AiProvider::OpenaiCompatible,
+        "",
+        "AZURE_OPENAI_API_KEY",
+    ),
 ];
 
 #[test]
@@ -129,7 +137,12 @@ fn preset_names_are_unique_lowercase_and_never_a_new_protocol() {
             "{}",
             row.name
         );
-        assert!(row.base_url.starts_with("https://"), "{}", row.name);
+        assert!(
+            row.base_url.starts_with("https://")
+                || (row.base_url.is_empty() && row.cloud.is_some()),
+            "{}",
+            row.name
+        );
         assert_ne!(row.protocol, AiProvider::Ollama, "{}", row.name);
     }
 }

@@ -7,7 +7,7 @@
 //! model. No row introduces new wire code: every protocol is one of the
 //! existing [`AiProvider`] values.
 
-use crate::{AiProvider, default_model};
+use crate::{AiProvider, CloudRoute, default_model};
 
 /// One provider preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,7 +19,8 @@ pub struct ProviderPreset {
     pub display: &'static str,
     /// The wire protocol used to talk to the provider.
     pub protocol: AiProvider,
-    /// The base URL used when no layer states one.
+    /// The base URL used when no layer states one; empty on a cloud route whose
+    /// host is the user's own resource.
     pub base_url: &'static str,
     /// The conventional environment variable holding the API key.
     pub key_env: &'static str,
@@ -174,6 +175,18 @@ pub const PRESETS: &[ProviderPreset] = &[
         key_env: "HF_TOKEN",
         model: "meta-llama/Llama-3.3-70B-Instruct",
         cloud: None,
+    },
+    // An Azure OpenAI resource: the base URL is `https://<resource>.openai.azure.com`,
+    // so it is the user's to state; the model is the deployment name.
+    // Docs: https://learn.microsoft.com/azure/ai-services/openai/reference
+    ProviderPreset {
+        name: "azure",
+        display: "Azure OpenAI",
+        protocol: AiProvider::OpenaiCompatible,
+        base_url: "",
+        key_env: "AZURE_OPENAI_API_KEY",
+        model: "gpt-4o-mini",
+        cloud: Some(CloudRoute::Azure),
     },
 ];
 

@@ -7,21 +7,13 @@
 //! built so the synchronous `build` closure the transport re-runs per attempt
 //! only ever applies a ready header.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the first provider to take a RequestAuth lands next"
-    )
-)]
-
 use crate::{ControlledProviderError, ProviderError};
 use async_trait::async_trait;
 use reqwest::{
     RequestBuilder,
     header::{AUTHORIZATION, HeaderName, HeaderValue},
 };
-use std::{fmt, future::Future, sync::Arc, time::Duration};
+use std::{fmt, sync::Arc, time::Duration};
 use tokio::{sync::Mutex, time::Instant};
 
 /// How long before its stated expiry a token stops being reused.
@@ -243,26 +235,24 @@ impl RequestAuth {
         }
     }
 
-    /// Runs `send` with ready auth; when it fails with an authentication
-    /// rejection and the credential can change, refreshes once and runs it
-    /// again. A second rejection is returned as is.
-    pub(crate) async fn send_refreshing<T, E, F, Fut>(&self, mut send: F) -> Result<T, E>
-    where
-        E: From<ProviderError> + AuthRejection,
-        F: FnMut(ReadyAuth) -> Fut,
-        Fut: Future<Output = Result<T, E>>,
-    {
-        let ready = self.ready().await?;
-        let result = send(ready.clone()).await;
-        let (Self::Token(cache), Err(error), Some(used)) = (self, &result, ready.token.as_ref())
-        else {
-            return result;
+    /// Fresh auth for one retry after `error`, or `None` when a retry cannot
+    /// help: the failure is not an authentication rejection, or the credential
+    /// is a fixed one. A token is dropped only if it is still the rejected
+    /// one, then fetched again. Callers retry once and report a second
+    /// rejection as is.
+    pub(crate) async fn refreshed_after(
+        &self,
+        used: &ReadyAuth,
+        error: &impl AuthRejection,
+    ) -> Result<Option<ReadyAuth>, ProviderError> {
+        let (Self::Token(cache), Some(rejected)) = (self, used.token.as_ref()) else {
+            return Ok(None);
         };
         if !error.is_auth_rejection() {
-            return result;
+            return Ok(None);
         }
-        cache.invalidate_if(used).await;
-        send(self.ready().await?).await
+        cache.invalidate_if(rejected).await;
+        self.ready().await.map(Some)
     }
 }
 

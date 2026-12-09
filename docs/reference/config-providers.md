@@ -67,6 +67,7 @@ provider = "groq"   # reads GROQ_API_KEY, sends to Groq's OpenAI-compatible endp
 | `zai` | Z.ai | `openai_compatible` | `https://api.z.ai/api/paas/v4` | `ZAI_API_KEY` | `glm-4.6` |
 | `moonshot` | Moonshot | `openai_compatible` | `https://api.moonshot.ai/v1` | `MOONSHOT_API_KEY` | `kimi-k2-0905-preview` |
 | `huggingface` | Hugging Face | `openai_compatible` | `https://router.huggingface.co/v1` | `HF_TOKEN` | `meta-llama/Llama-3.3-70B-Instruct` |
+| `azure` | Azure OpenAI | `openai_compatible` | your resource root (see [Azure OpenAI](#cloud-routes-azure-openai)) | `AZURE_OPENAI_API_KEY` | `gpt-4o-mini` (your deployment name) |
 
 A value you state wins: `base_url`, `model`, and `api_key` override the
 provider's. Only the unset ones are filled in, and the key is the environment
@@ -119,6 +120,52 @@ tunnel to a hosted service, so the other three runtimes do not count as local:
 setup and the doctor say plainly that values are not sent to them unless you
 set `allow_data_sharing = true`, and that is your call. The `/model` and
 `/provider` pickers do not search for local runtimes.
+
+### Cloud routes: Azure OpenAI
+
+A model hosted in your own Azure OpenAI resource is addressed by *deployment*,
+not by model, and signs requests with an `api-key` header instead of a bearer
+token. `provider = "azure"` selects that route; the resource root and the
+deployment are yours to state, so the preset leaves `base_url` empty and
+`saya config doctor` names what is still missing.
+
+```toml
+[ai]
+provider = "azure"
+base_url = "https://my-resource.openai.azure.com"   # the resource root
+model = "my-deployment"                             # the deployment name
+api_key = { env = "AZURE_OPENAI_API_KEY" }          # the default; a reference, never a value
+
+[ai.cloud]
+api_version = "2024-10-21"                          # optional
+```
+
+With `api_version` the request goes to
+`{base_url}/openai/deployments/{model}/chat/completions?api-version={api_version}`;
+without it, to the versionless `{base_url}/openai/v1/chat/completions`, where
+`model` is still the deployment name. Saya sends the key in `api-key` and no
+`Authorization` header. A rejected key (HTTP 401) is reported once and not
+resent.
+
+`[ai.cloud]` holds the settings a cloud route needs beyond a URL and a key. It
+is the user's file only: like `base_url` and `api_key`, a project
+`.saya/config.toml` cannot state or change it without `--trust-project-config`.
+Every value is bounded (2,048 characters), a plain value is a letter, digit or
+one of `. _ : -`, and every credential in it is a reference
+(`{ env = ... }`, `{ file = ... }` or `{ keyring = ... }`), never a literal.
+
+| key | meaning |
+| --- | --- |
+| `api_version` | the Azure `api-version` query value; unset selects the versionless surface |
+| `auth` | `key` (the default); the other spellings belong to other clouds and are refused by this route by name |
+| `credentials`, `tenant_id`, `client_id`, `client_secret`, `authority_host`, `scope` | parsed and bounded now, used by sign-in modes this route does not offer yet |
+| `region`, `profile`, `project`, `location` | reserved for the other cloud routes |
+
+`saya config doctor` shows where each credential comes from, by reference
+label (`env:NAME`, `keyring:NAME`; a file path is never printed), and which
+setting is missing. It reads no credential file and makes no network call.
+The `/provider` picker and `saya setup` do not offer `azure`, because the
+route needs these settings; choose it in `config.toml`.
 
 ### Choosing a provider from the environment
 

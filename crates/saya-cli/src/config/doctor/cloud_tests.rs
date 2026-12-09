@@ -27,3 +27,17 @@ fn a_cloud_route_reports_its_credential_source_and_what_is_missing() {
         "{text}"
     );
 }
+
+#[test]
+fn doctor_reports_an_unfinished_azure_config_from_the_real_report() {
+    let report = super::super::tests::test_report("[ai]\nprovider = 'azure'\n");
+    let text = report.lines.join("\n");
+    assert!(
+        text.contains("ai cloud: Azure OpenAI auth key, API key from env:AZURE_OPENAI_API_KEY"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  ai cloud: ai.base_url is not set"),
+        "{text}"
+    );
+}

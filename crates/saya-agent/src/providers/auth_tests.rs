@@ -135,24 +135,36 @@ fn an_access_token_is_bounded() {
     assert!(AccessToken::new("a".repeat(MAX_TOKEN_BYTES), hour).is_ok());
 }
 
+/// The retry shape a provider uses: one send, and at most one more after a
+/// refresh. `fail` says whether call `n` is rejected.
+async fn send_with_one_refresh(
+    auth: &RequestAuth,
+    calls: &AtomicUsize,
+    fail: impl Fn(usize) -> Option<ProviderError>,
+) -> Result<usize, ProviderError> {
+    let attempt = || {
+        let call = calls.fetch_add(1, Ordering::SeqCst);
+        fail(call).map_or(Ok(call), Err)
+    };
+    let ready = auth.ready().await?;
+    let Err(error) = attempt() else {
+        return Ok(calls.load(Ordering::SeqCst) - 1);
+    };
+    match auth.refreshed_after(&ready, &error).await? {
+        Some(fresh) => {
+            assert!(format!("{fresh:?}").contains("<redacted>"));
+            attempt()
+        }
+        None => Err(error),
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_rejection_refreshes_the_token_once_and_retries_once() {
     let source = Counting::new(3600);
     let auth = RequestAuth::token(source.clone());
     let calls = AtomicUsize::new(0);
-    let result: Result<usize, ProviderError> = auth
-        .send_refreshing(|ready| {
-            let call = calls.fetch_add(1, Ordering::SeqCst);
-            async move {
-                assert!(format!("{ready:?}").contains("<redacted>"));
-                if call == 0 {
-                    Err(unauthorized())
-                } else {
-                    Ok(call)
-                }
-            }
-        })
-        .await;
+    let result = send_with_one_refresh(&auth, &calls, |call| (call == 0).then(unauthorized)).await;
     assert_eq!(result.unwrap(), 1);
     assert_eq!(
         source.fetched(),
@@ -166,12 +178,7 @@ async fn a_second_rejection_is_returned_not_retried_again() {
     let source = Counting::new(3600);
     let auth = RequestAuth::token(source.clone());
     let calls = AtomicUsize::new(0);
-    let result: Result<(), ProviderError> = auth
-        .send_refreshing(|_| {
-            calls.fetch_add(1, Ordering::SeqCst);
-            async { Err(unauthorized()) }
-        })
-        .await;
+    let result = send_with_one_refresh(&auth, &calls, |_| Some(unauthorized())).await;
     assert!(result.unwrap_err().is_auth_rejection());
     assert_eq!(calls.load(Ordering::SeqCst), 2);
     assert_eq!(source.fetched(), 2);
@@ -181,24 +188,15 @@ async fn a_second_rejection_is_returned_not_retried_again() {
 async fn other_failures_and_static_credentials_are_not_retried() {
     let calls = AtomicUsize::new(0);
     let auth = RequestAuth::token(Counting::new(3600));
-    let _: Result<(), ProviderError> = auth
-        .send_refreshing(|_| {
-            calls.fetch_add(1, Ordering::SeqCst);
-            async { Err(ProviderError::Request("HTTP 400: request rejected".into())) }
-        })
-        .await;
+    let other = |_| Some(ProviderError::Request("HTTP 400: request rejected".into()));
+    let _ = send_with_one_refresh(&auth, &calls, other).await;
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     for fixed in [
         RequestAuth::bearer(SECRET),
         RequestAuth::header("api-key", SECRET),
     ] {
         calls.store(0, Ordering::SeqCst);
-        let result: Result<(), ControlledProviderError> = fixed
-            .send_refreshing(|_| {
-                calls.fetch_add(1, Ordering::SeqCst);
-                async { Err(unauthorized().into()) }
-            })
-            .await;
+        let result = send_with_one_refresh(&fixed, &calls, |_| Some(unauthorized())).await;
         assert!(result.unwrap_err().is_auth_rejection());
         assert_eq!(calls.load(Ordering::SeqCst), 1, "{fixed:?} cannot refresh");
     }

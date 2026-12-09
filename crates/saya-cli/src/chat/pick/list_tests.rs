@@ -169,3 +169,15 @@ fn a_listed_window_fills_a_provider_only_row_and_the_catalogue_still_wins() {
     assert_eq!(row("zz-custom").detail, "200K ctx · price unknown");
     assert_eq!(row("gpt-4o").detail, "128K ctx · $2.50/$10.00 per 1M");
 }
+
+#[test]
+fn a_cloud_preset_is_configured_not_picked() {
+    let list = providers("openai", None);
+    assert!(!values(&list).contains(&"azure"));
+    for row in saya_config::PRESETS
+        .iter()
+        .filter(|row| row.cloud.is_none())
+    {
+        assert!(values(&list).contains(&row.name), "{}", row.name);
+    }
+}

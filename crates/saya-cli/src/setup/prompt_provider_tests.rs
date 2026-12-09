@@ -73,9 +73,24 @@ fn the_menu_lists_every_preset_after_the_five_protocols() {
     let mut prompter = Prompter::new(&mut input, &mut output);
     let _ = collect_provider(&mut prompter);
     let out = String::from_utf8(output).unwrap();
-    for row in saya_config::PRESETS {
+    for row in saya_config::PRESETS
+        .iter()
+        .filter(|row| row.cloud.is_none())
+    {
         assert!(out.contains(row.name), "{} missing from the menu", row.name);
     }
+}
+
+/// A cloud route needs `[ai.cloud]` settings the questions cannot ask for, so
+/// it is configured in the file and the menu does not offer it.
+#[test]
+fn the_menu_does_not_offer_a_cloud_route() {
+    let mut input = Cursor::new("\n");
+    let mut output = Vec::new();
+    let mut prompter = Prompter::new(&mut input, &mut output);
+    let _ = collect_provider(&mut prompter);
+    let out = String::from_utf8(output).unwrap();
+    assert!(!out.contains("azure"), "{out}");
 }
 
 #[test]

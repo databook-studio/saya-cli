@@ -146,3 +146,15 @@ fn moving_provider_drops_the_small_model_and_staying_keeps_it() {
     let stayed = effective_ai(&base, &PromptOverrides::default());
     assert_eq!(stayed.small_model.as_deref(), Some("tiny"));
 }
+
+#[test]
+fn leaving_a_cloud_preset_drops_its_cloud_table_with_the_preset() {
+    let azure = base(
+        "[ai]\nprovider = \"azure\"\nbase_url = \"https://r.openai.azure.com\"\n\
+         [ai.cloud]\napi_version = \"2024-10-21\"\n",
+    );
+    assert!(azure.cloud.is_some());
+    let ai = effective_ai(&azure, &to(AiProvider::Openai));
+    assert_eq!(ai.preset, None);
+    assert_eq!(ai.cloud, None);
+}
