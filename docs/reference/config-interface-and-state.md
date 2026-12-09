@@ -204,13 +204,13 @@ the diagnostic quotes the message that names the fix:
 | `[ai] investigation_max_requested_tool_calls` | Write `limits.database.tool_calls` (and `limits.ask.tool_calls`). |
 | `[ai] investigation_max_elapsed_seconds` | Write `limits.database.elapsed_seconds` (and `limits.ask.elapsed_seconds`). |
 | `[ai] investigation_max_known_reported_tokens` | Write `limits.database.known_tokens` (and `limits.ask.known_tokens`). |
-| `[jobs] wall_clock_seconds` | Ignored since 0.5.6: `limits.run.wall_clock_seconds` is no longer read. Set the matching `[limits.job]` ceiling. |
-| `[jobs] tokens_per_endpoint` | Ignored since 0.5.6: `limits.run.tokens_per_endpoint` is no longer read. Set the matching `[limits.job]` ceiling. |
-| `[jobs] turns` | Ignored since 0.5.6: `limits.run.turns` is no longer read. Set the matching `[limits.job]` ceiling. |
-| `[jobs] tool_calls` | Ignored since 0.5.6: `limits.run.tool_calls` is no longer read. Set the matching `[limits.job]` ceiling. |
+| `[jobs] wall_clock_seconds` | Write `limits.job.elapsed_seconds`. |
+| `[jobs] tokens_per_endpoint` | Ignored: a job has no per-endpoint token ceiling. Delete the key. |
+| `[jobs] turns` | Write `limits.job.logical_requests`. |
+| `[jobs] tool_calls` | Write `limits.job.tool_calls`. |
 | `[jobs.runner]` | Move `program_dir` to `[job] program_dir` and delete the section. `allow` and `timeout_seconds` have no replacement. |
 | `[jobs.interpreter]` | Delete the section. |
-| `[run] max_iterations` | Delete the key. `SAYA_MAX_ITERATIONS` is no longer read; a job's turn bound is `limits.job.logical_requests`. |
+| `[run] max_iterations` | Delete the key. `SAYA_MAX_ITERATIONS` is no longer read; `limits.job.logical_requests` bounds a job's model requests. |
 | `[coding]` (whole table) | Rename it to `[job]`; its ceilings live in `[limits.job]`. |
 
 The messages, exactly as the parse error renders them:
@@ -237,19 +237,15 @@ The messages, exactly as the parse error renders them:
 [ai] investigation_max_requested_tool_calls was moved: write limits.session.tool_calls instead.
 [ai] investigation_max_elapsed_seconds was moved: write limits.session.elapsed_seconds instead.
 [ai] investigation_max_known_reported_tokens was moved: write limits.session.known_tokens instead.
-[jobs] wall_clock_seconds was moved: write limits.run.wall_clock_seconds instead.
-[jobs] tokens_per_endpoint was moved: write limits.run.tokens_per_endpoint instead.
-[jobs] turns was moved: write limits.run.turns instead.
-[jobs] tool_calls was moved: write limits.run.tool_calls instead.
+[jobs] wall_clock_seconds was moved: write limits.job.elapsed_seconds instead.
+[jobs] tokens_per_endpoint is ignored: a job has no per-endpoint token ceiling (limits.job.job_tokens bounds the whole job). Delete the key.
+[jobs] turns was moved: write limits.job.logical_requests instead.
+[jobs] tool_calls was moved: write limits.job.tool_calls instead.
 [jobs.runner] was removed; run_program no longer exists. Move program_dir to [job] program_dir and delete the section.
 [jobs.interpreter] was removed; run_program no longer exists. Delete the section.
-[run] max_iterations was removed; `limits.run.turns` is the run's turn ceiling. Delete the key.
+[run] max_iterations was removed; `limits.job.logical_requests` bounds a job's model requests. Delete the key.
 [coding] was renamed: the job host's own settings live in the [job] table, and its ceilings in [limits.job]. Move the section.
 ```
-
-The four `[jobs]` messages and the `[run] max_iterations` message still name
-`limits.run`; that table is ignored since 0.5.6, so set the `[limits.job]`
-ceiling instead.
 
 The four `[ai] investigation_*` messages still name `limits.session`; that
 table maps onto `[limits.database]` this release (see
