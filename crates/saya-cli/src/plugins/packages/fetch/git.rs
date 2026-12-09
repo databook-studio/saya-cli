@@ -202,7 +202,7 @@ pub(super) fn folder_bytes(dir: &Path) -> u64 {
     total
 }
 
-pub(super) fn unique() -> String {
+pub(crate) fn unique() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let nanos = std::time::SystemTime::now()

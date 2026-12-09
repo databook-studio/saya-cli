@@ -58,7 +58,7 @@ pub(super) fn parse_listing(bytes: &[u8]) -> Result<Vec<Row>, FetchError> {
     Ok(rows)
 }
 
-pub(super) fn is_oid(text: &str) -> bool {
+pub(crate) fn is_oid(text: &str) -> bool {
     matches!(text.len(), 40 | 64) && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 

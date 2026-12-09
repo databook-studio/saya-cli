@@ -8,11 +8,16 @@
 //! [`limits`].
 
 pub(crate) mod fetch;
+mod fsutil;
 pub(crate) mod limits;
+pub(crate) mod lock;
 pub(crate) mod manifest;
 pub(crate) mod names;
 pub(crate) mod refusal;
+pub(crate) mod registry;
+pub(crate) mod store;
 pub(crate) mod tree;
+pub(crate) mod trust;
 
 #[cfg(test)]
 mod tests;

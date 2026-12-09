@@ -21,8 +21,10 @@ use std::time::Duration;
 use super::limits::{FETCH_TIMEOUT, MAX_PACK_BYTES};
 use super::refusal::Refusal;
 use super::tree::{File, Meta, check_listing};
-use git::{Git, Run, io, unique};
-use listing::{MAX_LISTING_BYTES, is_oid, parse_listing, read_blobs};
+pub(crate) use git::unique;
+use git::{Git, Run, io};
+pub(crate) use listing::is_oid;
+use listing::{MAX_LISTING_BYTES, parse_listing, read_blobs};
 pub(crate) use source::Source;
 use source::SourceError;
 

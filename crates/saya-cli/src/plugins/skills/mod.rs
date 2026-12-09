@@ -46,6 +46,17 @@ pub(crate) fn parse_skill(text: &str) -> Result<(String, String), String> {
     parse::parse(text).map(|parsed| (parsed.name, parsed.description))
 }
 
+/// Reads one regular file under the skill byte cap, following no symlink.
+/// `Ok(None)` when it does not exist; `Err` is the reason it is refused. The
+/// package store and lock reuse the skills' own reader.
+pub(crate) fn read_capped(path: &std::path::Path) -> Result<Option<String>, String> {
+    match files::read_text(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(files::ReadError::Missing) => Ok(None),
+        Err(files::ReadError::Refused(reason)) => Err(reason),
+    }
+}
+
 /// At most this many skills load, across both places.
 pub(crate) const MAX_SKILLS: usize = 50;
 /// Byte ceiling for one `SKILL.md` (and for any other file a skill serves). A

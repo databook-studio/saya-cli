@@ -1,7 +1,11 @@
 mod fetch_tests;
 mod fixtures;
+mod lock_tests;
 mod path_tests;
+mod registry_tests;
 mod repo_fixture;
 mod sentinel_tests;
 mod source_tests;
+mod store_tests;
 mod tree_tests;
+mod trust_tests;
