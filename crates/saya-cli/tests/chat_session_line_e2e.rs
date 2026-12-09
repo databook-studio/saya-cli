@@ -184,3 +184,25 @@ fn stdin_eof_ends_the_line_front_with_exit_code_zero() {
         "a closed stdin ends the front cleanly, with no interrupt signal: {status:?}"
     );
 }
+
+/// A fresh session has no saved record to resume, so it never says a record
+/// "carries no run link": that sentence is for resuming an old record only.
+#[test]
+fn a_fresh_piped_session_does_not_claim_a_record_lacks_a_run_link() {
+    let mut mock = server(vec![ScriptStep::Natural]);
+    let mut child =
+        spawn_child_with_config_extra(&mock.address, &config(60), "line-e2e-fresh", &[]);
+    child.send(QUESTION);
+    wait_for_stream(&child.stdout_buf, ANSWER.as_bytes(), "the answer");
+    let (stdout, stderr) = (stdout_of(&child), stderr_of(&child));
+    child.close_stdin();
+    child.exit();
+    mock.join();
+
+    for stream in [&stdout, &stderr] {
+        assert!(
+            !stream.contains("no run link"),
+            "a fresh session has no record to resume: {stream}"
+        );
+    }
+}

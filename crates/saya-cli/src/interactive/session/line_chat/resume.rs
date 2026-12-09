@@ -105,6 +105,13 @@ pub(crate) fn opening(record: &RedactedSession, facts: Facts) -> Opening {
     }
 }
 
+/// Whether `record` is a session that has not started: no run link, no turn and
+/// no folded conversation. There is nothing to resume, so nothing about a
+/// record is worth saying — the "no run link" sentence is for an old record.
+pub(crate) fn is_fresh(record: &RedactedSession) -> bool {
+    record.run.is_none() && record.turns.is_empty() && record.compaction_summary.is_none()
+}
+
 /// A6's own decision for `record` over `facts`: the one answer this process's
 /// fronts read — the run a session opens, and the mark a row of the sessions
 /// picker carries (`crate::front::tui::sessions_picker`).
