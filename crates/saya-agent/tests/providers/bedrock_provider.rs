@@ -123,11 +123,11 @@ fn bedrock_paced(
     (base, handle)
 }
 
-fn bedrock_stalling(base: String) -> saya_agent::BedrockProvider {
+fn bedrock_stalling(base: String, stall: Duration) -> saya_agent::BedrockProvider {
     let mut settings = ProviderSettings::new("test-model", Some(base))
         .with_retry_delays(Vec::new())
         .with_idle_timeout(Duration::from_secs(5));
-    settings.stall_timeout = Duration::from_millis(150);
+    settings.stall_timeout = stall;
     bedrock_provider(settings)
 }
 
@@ -137,7 +137,7 @@ fn bedrock_stalling(base: String) -> saya_agent::BedrockProvider {
 async fn bedrock_stall_timer_counts_only_content() {
     let ticks = vec![bedrock_frames::event("contentBlockStop", r#"{"contentBlockIndex":0}"#)];
     let (base, handle) = bedrock_paced(ticks, Duration::from_millis(40), 12);
-    let mut stream = bedrock_stalling(base)
+    let mut stream = bedrock_stalling(base, Duration::from_millis(150))
         .stream(request(), CancellationToken::new())
         .await
         .unwrap();
@@ -161,11 +161,16 @@ async fn bedrock_keeps_a_slow_steady_reasoning_stream_alive() {
             "delta": {"reasoningContent": {"text": text}}});
         bedrock_frames::event("contentBlockDelta", &json.to_string())
     };
-    let mut frames: Vec<Vec<u8>> = ["a", "b", "c", "d"].map(reasoning).to_vec();
+    // Each gap (100 ms) is a tenth of the stall window (1 s), so a loaded
+    // runner cannot fake a stall, while the whole stream (~1.4 s) still
+    // outlasts the window.
+    let mut frames: Vec<Vec<u8>> = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"]
+        .map(reasoning)
+        .to_vec();
     frames.push(bedrock_text_frame("answer"));
     frames.push(bedrock_frames::event("messageStop", r#"{"stopReason":"end_turn"}"#));
-    let (base, handle) = bedrock_paced(frames.clone(), Duration::from_millis(50), 1);
-    let mut stream = bedrock_stalling(base)
+    let (base, handle) = bedrock_paced(frames.clone(), Duration::from_millis(100), 1);
+    let mut stream = bedrock_stalling(base, Duration::from_secs(1))
         .stream(request(), CancellationToken::new())
         .await
         .unwrap();
