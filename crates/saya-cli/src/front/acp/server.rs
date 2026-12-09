@@ -11,24 +11,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use saya_store::SqliteStateStore;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::{JoinSet, LocalSet};
 
-use super::schema;
-use super::session::{self, Session};
-use super::updates::one_line;
-use super::wire::{
-    self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, Inbound, LineReader,
-    METHOD_NOT_FOUND, Next, PARSE_ERROR, Rejected,
-};
+use super::peer::Peer;
+use super::session::Session;
+use super::wire::{self, INVALID_REQUEST, Inbound, LineReader, Next, PARSE_ERROR, Rejected};
 use crate::config::runtime::RuntimeConfig;
-
-/// Open sessions per process.
-const MAX_SESSIONS: usize = 4;
-/// The most prompt text one request may carry.
-const MAX_PROMPT_BYTES: usize = 256 * 1024;
 
 /// Frames waiting on the writer; bounded so a stalled stdout cannot grow memory.
 const OUT_DEPTH: usize = 256;
@@ -45,6 +36,8 @@ pub(crate) struct Settings {
     pub(crate) store: SqliteStateStore,
     /// Where jobs record, when not the configured root.
     pub(crate) state_root: Option<PathBuf>,
+    /// Where session records live.
+    pub(crate) session_dir: PathBuf,
     /// The user's config home: commands and skills are read from here.
     pub(crate) config_home: PathBuf,
 }
@@ -105,8 +98,10 @@ where
     let (frames, queued) = mpsc::channel(OUT_DEPTH);
     let (stop, stopped) = oneshot::channel();
     let writer = tokio::spawn(write_frames(writer, queued, stopped));
+    let out = Out(frames);
     let server = Rc::new(Server {
-        out: Out(frames),
+        peer: Arc::new(Peer::new(out.clone())),
+        out,
         settings: Arc::new(settings),
         sessions: RefCell::default(),
         opening: Cell::new(0),
@@ -120,9 +115,14 @@ where
                 let frame = wire::error(&Value::Null, INVALID_REQUEST, "request too large");
                 server.out.send(frame).await;
             }
-            Ok(Next::Eof) => break 0,
+            Ok(Next::Eof) => {
+                // No answer can come now: a call waiting on the editor is a no.
+                server.peer.close();
+                break 0;
+            }
             Err(error) => {
                 eprintln!("saya acp: stdin read failed: {}", error.kind());
+                server.peer.close();
                 break 1;
             }
         }
@@ -163,15 +163,16 @@ async fn write_frames<W: AsyncWrite + Unpin>(
     }
 }
 
-struct Server {
-    out: Out,
-    settings: Arc<Settings>,
-    sessions: RefCell<HashMap<String, Rc<Session>>>,
+pub(super) struct Server {
+    pub(super) out: Out,
+    pub(super) peer: Arc<Peer>,
+    pub(super) settings: Arc<Settings>,
+    pub(super) sessions: RefCell<HashMap<String, Rc<Session>>>,
     /// Sessions being composed: counted against the limit before they exist.
-    opening: Cell<usize>,
+    pub(super) opening: Cell<usize>,
     /// Opens and prompts in flight. They run beside the read loop, which must
     /// stay free to read the next frame (a second prompt, a cancel).
-    tasks: RefCell<JoinSet<()>>,
+    pub(super) tasks: RefCell<JoinSet<()>>,
 }
 
 impl Server {
@@ -194,100 +195,8 @@ impl Server {
                 }
             }
             // Notifications are never answered, known or not.
-            Ok(Inbound::Notification { .. }) => {}
-            Ok(Inbound::Response { .. }) => {}
-        }
-    }
-
-    /// The answer to one request, or `None` when a task answers it later.
-    fn request(self: &Rc<Self>, id: &Value, method: &str, params: Value) -> Option<String> {
-        let answered = match method {
-            "initialize" => match schema::offered_version(&params) {
-                Ok(_) => Ok(wire::response(id, schema::initialize_result())),
-                Err(message) => Err((INVALID_PARAMS, message.to_owned())),
-            },
-            "session/new" => return self.new_session(id, &params),
-            "session/prompt" => return self.prompt(id, &params),
-            _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
-        };
-        Some(answered.unwrap_or_else(|(code, message)| wire::error(id, code, &message)))
-    }
-
-    fn new_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
-        let cwd = match schema::session_folder(params) {
-            Ok(cwd) => cwd,
-            Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
-        };
-        if self.sessions.borrow().len() + self.opening.get() >= MAX_SESSIONS {
-            return Some(wire::error(id, INVALID_REQUEST, "too many open sessions"));
-        }
-        self.opening.set(self.opening.get() + 1);
-        let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
-            let session_id = crate::commands::coding::generate_job_id().to_string();
-            let opened =
-                session::open(&server.settings, server.out.clone(), session_id, &cwd).await;
-            server.opening.set(server.opening.get() - 1);
-            let frame = match opened {
-                Ok(session) => {
-                    let reply = wire::response(&id, json!({ "sessionId": session.id }));
-                    server
-                        .sessions
-                        .borrow_mut()
-                        .insert(session.id.clone(), Rc::new(session));
-                    reply
-                }
-                Err(message) => wire::error(&id, INTERNAL_ERROR, &one_line(&message)),
-            };
-            server.out.send(frame).await;
-        });
-        None
-    }
-
-    fn prompt(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
-        let invalid = |message: &str| Some(wire::error(id, INVALID_PARAMS, message));
-        let Some(name) = params.get("sessionId").and_then(Value::as_str) else {
-            return invalid("sessionId is required");
-        };
-        let Some(session) = self.sessions.borrow().get(name).cloned() else {
-            return invalid("unknown session");
-        };
-        let text = match schema::prompt_text(params, MAX_PROMPT_BYTES) {
-            Ok(text) => text,
-            Err(message) => return invalid(&message),
-        };
-        if session.busy.replace(true) {
-            return Some(wire::error(
-                id,
-                BUSY,
-                "a prompt is already running on this session",
-            ));
-        }
-        let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
-            let result = session.prompt(text).await;
-            session.busy.set(false);
-            let frame = match result {
-                Ok(reason) => wire::response(&id, json!({ "stopReason": reason })),
-                Err(message) => wire::error(&id, INTERNAL_ERROR, &message),
-            };
-            server.out.send(frame).await;
-        });
-        None
-    }
-
-    /// End of input: stop what runs, let it answer, close every run.
-    async fn shutdown(&self) {
-        let sessions: Vec<Rc<Session>> = self.sessions.borrow().values().cloned().collect();
-        for session in &sessions {
-            if session.busy.get() {
-                session.cancel().await;
-            }
-        }
-        let mut tasks = std::mem::take(&mut *self.tasks.borrow_mut());
-        while tasks.join_next().await.is_some() {}
-        for session in sessions {
-            session.close().await;
+            Ok(Inbound::Notification { method, params }) => self.notification(&method, &params),
+            Ok(Inbound::Response { id, outcome }) => self.peer.resolve(&id, outcome),
         }
     }
 }

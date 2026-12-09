@@ -112,11 +112,32 @@ impl Line {
     /// A model known not to take images refuses the message here, in one line,
     /// before anything is sent.
     fn composed(&mut self, message: String) -> Result<String, String> {
+        self.composed_with(message, Vec::new())
+    }
+
+    /// [`composed`](Self::composed) for a surface whose message also carries
+    /// images as data (an editor attaches them as bytes, not as a path in the
+    /// text): they ride the turn with the ones the text names, under the same
+    /// count bound and the same model refusal.
+    pub(crate) fn composed_with(
+        &mut self,
+        message: String,
+        extra: Vec<saya_agent::ImageBlock>,
+    ) -> Result<String, String> {
         let folder = match self.shape.workspace() {
             crate::chat::Workspace::None => None,
             _ => self.parts.folder.as_deref(),
         };
-        let attached = crate::chat::image_attach::attach(&message, folder);
+        let mut attached = crate::chat::image_attach::attach(&message, folder);
+        for image in extra {
+            if attached.images.len() == crate::chat::image_attach::MAX_IMAGES {
+                return Err(format!(
+                    "only {} images ride one message",
+                    crate::chat::image_attach::MAX_IMAGES
+                ));
+            }
+            attached.images.push(image);
+        }
         if !attached.images.is_empty() {
             let ai = &self.parts.runtime.resolved.ai;
             if let Some(refusal) =

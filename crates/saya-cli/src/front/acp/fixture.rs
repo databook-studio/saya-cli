@@ -10,21 +10,36 @@ use super::server::Settings;
 use crate::GlobalOptions;
 use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
 
-pub(super) const MODEL: &str = "acp-test-model";
+pub(super) const MODEL: &str = crate::front::tui::surface_fixture::MODEL;
 
 pub(super) struct Rig {
     pub(super) root: PathBuf,
     pub(super) folder: PathBuf,
     pub(super) provider: Scripted,
     config_home: PathBuf,
+    /// Whether the job state root is created (a workspace) or left absent
+    /// (no workspace, as the full-screen surface's fixtures run).
+    workspace: bool,
 }
 
 impl Rig {
     pub(super) fn new(label: &str, script: Vec<Reply>) -> Self {
-        let provider = Scripted::start_with_script(script);
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        // Outside the checkout: a job's state must not sit inside a repository.
+        let base = std::env::temp_dir().join(format!("saya-acp-{label}-{}", std::process::id()));
+        Self::at(base, script, true)
+    }
+
+    /// A rig inside the checkout's `target`, with no state root: no workspace, as
+    /// the full-screen surface's own fixtures run.
+    pub(super) fn in_checkout(label: &str, script: Vec<Reply>) -> Self {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../target")
             .join(format!("tmp-acp-{label}-{}", std::process::id()));
+        Self::at(base, script, false)
+    }
+
+    fn at(root: PathBuf, script: Vec<Reply>, workspace: bool) -> Self {
+        let provider = Scripted::start_with_script(script);
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("the rig root creates");
         let root = root.canonicalize().expect("the rig root resolves");
@@ -37,12 +52,31 @@ impl Rig {
             folder,
             provider,
             config_home,
+            workspace,
         }
     }
 
     /// Settings whose runtime talks to the scripted provider, with job records
     /// under `coding` in the rig's root.
     pub(super) fn settings(&self, coding: &str) -> Settings {
+        self.settings_denying(coding, &[])
+    }
+
+    /// The same, with `deny` command rules in force.
+    pub(super) fn settings_denying(&self, coding: &str, deny: &[&str]) -> Settings {
+        let deny: Vec<String> = deny.iter().map(|rule| (*rule).to_owned()).collect();
+        // The state root must exist: a folder is only a workspace when it can
+        // be told apart from it.
+        let state = self.root.join(coding);
+        if self.workspace {
+            fs::create_dir_all(&state).expect("the state root creates");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&state, fs::Permissions::from_mode(0o700))
+                    .expect("the state root is private");
+            }
+        }
         let endpoint = self.provider.endpoint.clone();
         let home = self.config_home.clone();
         Settings {
@@ -72,11 +106,22 @@ impl Rig {
                 effective.provider = saya_config::AiProvider::OpenaiCompatible;
                 effective.base_url = Some(endpoint.clone());
                 effective.api_key = None;
+                for rule in &deny {
+                    let rule = saya_config::CommandRule::parse(rule).map_err(|e| e.to_string())?;
+                    runtime.resolved.permissions.rules.deny.push(rule);
+                }
                 Ok(runtime)
             }),
             store: saya_store::SqliteStateStore::new(self.root.join("state.sqlite3")),
             state_root: Some(self.root.join(coding)),
+            session_dir: self.root.join("sessions"),
             config_home: self.config_home.clone(),
         }
+    }
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
     }
 }

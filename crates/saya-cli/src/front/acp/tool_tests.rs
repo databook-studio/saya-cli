@@ -11,7 +11,8 @@ use super::updates::Chunks;
 
 fn sink() -> (Arc<dyn AgentEventSink>, Receiver<String>) {
     let (out, queued) = Out::channel(256);
-    let front = AcpFront::new(Chunks::new(out, "s1"), false);
+    let peer = Arc::new(super::peer::Peer::new(out.clone()));
+    let front = AcpFront::new(Chunks::new(out, "s1"), false, peer, "s1");
     (crate::chat::ChatFront::sink(&front), queued)
 }
 
