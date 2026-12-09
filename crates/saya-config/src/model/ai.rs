@@ -85,6 +85,9 @@ pub struct AiFile {
     /// window (declared here or in the built-in table) supplies the token
     /// count; the byte budget remains the hard ceiling either way.
     pub compaction_trigger_percent: Option<u8>,
+    /// Settings a cloud-hosted route needs beyond a base URL and a key
+    /// (`[ai.cloud]`). Absent changes nothing.
+    pub cloud: Option<crate::CloudFile>,
     /// Named endpoints a run's roles can bind to (`[[ai.endpoints]]`). Empty
     /// by default: an absent section changes nothing for anyone, and every
     /// role keeps the plain `[ai]` block through the `orchestrator` fallback

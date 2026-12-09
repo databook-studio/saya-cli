@@ -6,6 +6,11 @@ mod attribution;
 #[cfg(test)]
 #[path = "attribution_tests.rs"]
 mod attribution_tests;
+mod auth;
+#[cfg(test)]
+#[path = "auth_tests.rs"]
+mod auth_tests;
+mod civil_date;
 pub(crate) mod framing;
 mod gemini;
 mod gemini_request;
@@ -29,6 +34,7 @@ mod user_image_tests;
 mod wire;
 
 pub use anthropic::AnthropicProvider;
+pub use auth::{AccessToken, RequestAuth, Secret, TokenCache, TokenSource};
 pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;

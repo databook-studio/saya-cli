@@ -210,6 +210,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         compaction: file.ai.compaction.unwrap_or_default(),
         compaction_trigger_percent,
         retry_delays_ms,
+        cloud: crate::cloud::resolve(file.ai.cloud.as_ref())?,
     };
     let endpoints = resolve_endpoints(&file.ai, &ai)?;
     let mut provenance = recorder.finish();

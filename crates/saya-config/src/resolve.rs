@@ -290,6 +290,8 @@ pub struct ResolvedAi {
     /// Share of a known context window, in percent, at which the agent loop
     /// compacts its conversation. Half the window by default.
     pub compaction_trigger_percent: u8,
+    /// `[ai.cloud]` when a layer stated it.
+    pub cloud: Option<crate::ResolvedCloud>,
 }
 
 #[path = "resolve/prices.rs"]

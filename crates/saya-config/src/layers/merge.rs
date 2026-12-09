@@ -72,6 +72,12 @@ pub(crate) fn merge(
     apply!(ai.show_thinking);
     apply!(ai.compaction);
     apply!(ai.compaction_trigger_percent);
+    if let Some(cloud) = layer.ai.cloud.as_ref() {
+        base.ai
+            .cloud
+            .get_or_insert_with(Default::default)
+            .merge(cloud, recorder, &source);
+    }
     apply!(run.read_only);
     apply!(run.max_rows);
     apply!(run.candidates);

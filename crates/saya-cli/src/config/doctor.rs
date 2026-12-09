@@ -5,9 +5,11 @@
 
 use super::runtime::RuntimeConfig;
 
+mod cloud;
 mod details;
 mod key_shadow;
 
+use cloud::cloud_lines;
 #[cfg(test)]
 use details::parse_host_port;
 pub(crate) use details::{profile_secrets, provider_endpoint};
@@ -95,6 +97,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
             "ai small_model: {small} (side summaries and `small` helpers)"
         ));
     }
+    lines.extend(cloud_lines(&runtime.resolved.ai));
     lines.extend(key_shadow_lines(
         &runtime.resolved.ai,
         &runtime.secret_values,

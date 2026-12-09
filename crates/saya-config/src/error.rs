@@ -147,6 +147,12 @@ pub enum ConfigError {
         value: usize,
         max: usize,
     },
+    /// An `[ai.cloud]` value that cannot be carried into a URL or a header.
+    #[error("setting ai.cloud.{field} {reason}")]
+    InvalidCloudSetting {
+        field: &'static str,
+        reason: &'static str,
+    },
     /// A string setting that must name something is empty or only whitespace.
     #[error("setting {field} is empty; remove it or name a model")]
     EmptySetting { field: &'static str },
