@@ -147,6 +147,12 @@ pub enum ConfigError {
         value: usize,
         max: usize,
     },
+    /// An `[ai.cloud]` value that cannot be carried into a URL or a header.
+    #[error("setting ai.cloud.{field} {reason}")]
+    InvalidCloudSetting {
+        field: &'static str,
+        reason: &'static str,
+    },
     /// `api` was set for a protocol that has only one request API.
     #[error("setting {field} applies only to the openai and openai_compatible protocols")]
     ApiNotSupported { field: &'static str },

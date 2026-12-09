@@ -32,6 +32,13 @@ pub(super) fn set_provider(state: &mut SessionState, value: String) -> SessionAc
         state.provider_preset = None;
         return SessionAction::Message(format!("Provider: {}", state.provider));
     };
+    if row.cloud.is_some() {
+        return SessionAction::Error(format!(
+            "{} needs [ai.cloud] settings: set `provider = \"{}\"` in config.toml \
+             and run `saya config doctor`.",
+            row.display, row.name
+        ));
+    }
     state.provider = row.protocol.as_str().to_owned();
     state.provider_preset = Some(row.name.to_owned());
     state.provider_endpoint = Some(row.base_url.to_owned());

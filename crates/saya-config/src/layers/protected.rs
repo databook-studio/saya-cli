@@ -70,6 +70,9 @@ pub(crate) struct ProtectedSettings {
     ai_base_url: Option<String>,
     ai_api_key: Option<SecretRef>,
     ai_allow_data_sharing: Option<bool>,
+    /// `[ai.cloud]`, protected whole: `authority_host` decides where a client
+    /// secret is sent and `credentials` decides which token authenticates.
+    ai_cloud: Option<crate::CloudFile>,
     /// The answering sub-tables of `[limits]`, protected whole — see
     /// [`limits`]. Protection is per sub-table so a future `[limits.run]` can
     /// stay ordinary without this one silently becoming unprotected.
@@ -109,6 +112,7 @@ pub(crate) fn snapshot_protected(file: &ConfigFile) -> ProtectedSettings {
         ai_base_url: file.ai.base_url.clone(),
         ai_api_key: file.ai.api_key.clone(),
         ai_allow_data_sharing: file.ai.allow_data_sharing,
+        ai_cloud: file.ai.cloud.clone(),
         limits: limits::snapshot(file),
         run_read_only: file.run.read_only,
         instructions_project: file.instructions.project,
@@ -170,6 +174,10 @@ pub(crate) fn revert_untrusted(file: &mut ConfigFile, before: &ProtectedSettings
     if file.ai.api_key != before.ai_api_key {
         file.ai.api_key = before.ai_api_key.clone();
         ignored.push("ai.api_key".into());
+    }
+    if file.ai.cloud != before.ai_cloud {
+        file.ai.cloud = before.ai_cloud.clone();
+        ignored.push("ai.cloud".into());
     }
     if file.ai.allow_data_sharing != before.ai_allow_data_sharing {
         file.ai.allow_data_sharing = before.ai_allow_data_sharing;

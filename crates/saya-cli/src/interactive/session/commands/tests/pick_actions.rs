@@ -66,3 +66,17 @@ fn an_unknown_provider_is_refused_and_names_the_accepted_ones() {
     assert!(words.contains("groq"), "{words}");
     assert_eq!(state.provider, "ollama");
 }
+
+#[test]
+fn a_cloud_preset_is_not_a_session_switch_and_points_at_the_config() {
+    let mut state = SessionState::new("test", None, "gpt-4o");
+    state.provider = "openai".into();
+    let action = state.apply(SlashCommand::Provider(Some("azure".into())), &[]);
+    let SessionAction::Error(said) = action else {
+        panic!("expected an error, got {action:?}");
+    };
+    assert!(said.contains("[ai.cloud]") && said.contains("config.toml"), "{said}");
+    assert_eq!(state.provider, "openai", "the session did not move");
+    assert_eq!(state.provider_endpoint, None);
+    assert_eq!(state.model, "gpt-4o");
+}

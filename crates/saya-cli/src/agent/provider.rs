@@ -4,6 +4,9 @@ use saya_agent::{
 };
 use saya_config::{AiProvider, OpenAiApi, ResolvedAi, SecretResolver};
 
+#[path = "provider_cloud.rs"]
+mod cloud;
+
 pub(crate) fn build(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
@@ -29,6 +32,9 @@ pub(crate) fn build(
     match config.provider {
         AiProvider::Ollama => Ok(Box::new(OllamaProvider::new(settings)?)),
         AiProvider::Openai | AiProvider::OpenaiCompatible => {
+            if let Some(route) = cloud::route_of(config) {
+                return cloud::build(route, config, resolver, settings);
+            }
             let key = config
                 .api_key
                 .as_ref()
@@ -171,6 +177,9 @@ mod tests {
 #[cfg(test)]
 #[path = "provider_api_tests.rs"]
 mod api_tests;
+#[cfg(test)]
+#[path = "provider_cloud_tests.rs"]
+mod cloud_tests;
 #[cfg(test)]
 #[path = "provider_preset_tests.rs"]
 mod preset_tests;

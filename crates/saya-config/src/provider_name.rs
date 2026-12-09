@@ -64,7 +64,9 @@ impl ProviderName {
 
     /// The preset's default base URL, `None` for a plain protocol name.
     pub(crate) fn preset_base_url(self) -> Option<&'static str> {
-        self.preset.map(|row| row.base_url)
+        self.preset
+            .map(|row| row.base_url)
+            .filter(|url| !url.is_empty())
     }
 
     /// The preset's conventional key reference, `None` for a plain protocol name.

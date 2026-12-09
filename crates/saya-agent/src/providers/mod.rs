@@ -6,6 +6,10 @@ mod attribution;
 #[cfg(test)]
 #[path = "attribution_tests.rs"]
 mod attribution_tests;
+mod auth;
+#[cfg(test)]
+#[path = "auth_tests.rs"]
+mod auth_tests;
 #[allow(dead_code)]
 mod aws_credentials;
 #[cfg(test)]
@@ -18,18 +22,28 @@ mod aws_sigv4;
 #[cfg(test)]
 #[path = "aws_sigv4_tests.rs"]
 mod aws_sigv4_tests;
+#[cfg(test)]
+#[path = "azure_tests.rs"]
+mod azure_tests;
+mod entra;
+#[cfg(test)]
+#[path = "entra_tests.rs"]
+mod entra_tests;
 pub(crate) mod framing;
 mod gemini;
 mod gemini_request;
 mod gemini_response;
 mod http;
 mod images;
+#[cfg(test)]
+mod loopback;
 mod ollama;
 mod ollama_chunks;
 mod ollama_stream;
 mod ollama_wire;
 mod openai;
 mod openai_chunks;
+mod openai_request;
 mod openai_stream;
 mod quirks;
 mod responses;
@@ -41,18 +55,22 @@ mod responses_stream;
 mod settings;
 mod stall;
 mod tool_assembly;
+mod url_style;
 #[cfg(test)]
 #[path = "user_image_tests.rs"]
 mod user_image_tests;
 mod wire;
 
 pub use anthropic::AnthropicProvider;
+pub use auth::{AccessToken, RequestAuth, Secret, TokenCache, TokenSource};
+pub use entra::{DEFAULT_AUTHORITY, DEFAULT_SCOPE, EntraClientCredentials};
 pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;
 pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
 pub use responses::OpenAiResponsesProvider;
 pub use settings::ProviderSettings;
+pub use url_style::UrlStyle;
 // The turn-level retry in `loop_runner::receive` shares the default backoff
 // schedule and the per-delay ceiling the HTTP establishment path uses, and the
 // loop's content-progress bound shares the streaming providers' stall window.

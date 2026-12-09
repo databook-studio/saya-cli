@@ -141,6 +141,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
                 preset: None,
                 model: "test-model".into(),
                 small_model: None,
+                cloud: None,
                 api: saya_config::OpenAiApi::Chat,
                 base_url: None,
                 api_key: None,

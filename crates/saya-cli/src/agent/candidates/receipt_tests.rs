@@ -181,6 +181,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                 preset: None,
                 model: "candidate-receipt-test".into(),
                 small_model: None,
+                cloud: None,
                 api: saya_config::OpenAiApi::Chat,
                 base_url: Some(base_url),
                 api_key: None,

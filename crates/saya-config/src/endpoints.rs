@@ -98,11 +98,12 @@ pub(crate) fn resolve_endpoints(
                     .clone()
                     .or_else(|| name.preset_model().map(str::to_owned))
                     .unwrap_or_else(|| ai.model.clone());
-                let base_url = endpoint
-                    .base_url
-                    .clone()
-                    .or_else(|| name.preset_base_url().map(str::to_owned))
-                    .or_else(|| ai.base_url.clone());
+                // A preset that states no base URL (a cloud resource root) is
+                // still that provider: `[ai]`'s URL belongs to another one.
+                let base_url = endpoint.base_url.clone().or_else(|| match name.preset() {
+                    Some(_) => name.preset_base_url().map(str::to_owned),
+                    None => ai.base_url.clone(),
+                });
                 // Only the endpoint's own statement counts: `[ai] api` belongs
                 // to the `[ai]` provider, not to the one named here.
                 let api = resolve_api(

@@ -71,6 +71,7 @@ fn sqlite_runtime(db: &Path, max_rows: usize) -> RuntimeConfig {
                 preset: None,
                 model: "test-model".into(),
                 small_model: None,
+                cloud: None,
                 api: saya_config::OpenAiApi::Chat,
                 base_url: None,
                 api_key: None,

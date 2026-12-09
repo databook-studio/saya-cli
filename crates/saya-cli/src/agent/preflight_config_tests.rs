@@ -12,6 +12,7 @@ fn ai(model: &str, explicit_window: Option<u64>, max_output_tokens: Option<u32>)
         preset: None,
         model: model.into(),
         small_model: None,
+        cloud: None,
         api: saya_config::OpenAiApi::Chat,
         base_url: None,
         api_key: None,
