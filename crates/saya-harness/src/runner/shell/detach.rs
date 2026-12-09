@@ -115,6 +115,7 @@ pub(super) async fn run(
     let mut child = command
         .spawn()
         .map_err(|source| RunnerError::Spawn { source })?;
+    crate::proc::contain(&child);
     let pgid = child.id();
     spawn::write_input(&mut child, call.stdin.as_deref());
     let sinks = OutputSinks {

@@ -29,6 +29,8 @@ pub(crate) use pipes::{OutputSinks, RawChunkSink};
 
 #[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+mod windows_job;
 /// The Windows default program search path, used when a child would
 /// otherwise receive no `PATH` at all.
 #[cfg(windows)]
@@ -37,6 +39,17 @@ pub use windows::default_search_path;
 /// and the tree-kill helper share one trusted location.
 #[cfg(windows)]
 pub(crate) use windows::system_shell;
+
+/// Puts a freshly spawned child in a Windows job object so stopping it kills
+/// its whole tree. Process-lifetime containment only, never a sandbox. A no-op
+/// on unix, where the child leads its own process group. Failure is silent by
+/// design: the `taskkill` fallback still covers the child.
+pub fn contain(child: &std::process::Child) {
+    #[cfg(windows)]
+    let _ = windows_job::adopt(child);
+    #[cfg(not(windows))]
+    let _ = child;
+}
 
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt as _;
@@ -61,7 +74,7 @@ pub struct Settled {
 
 /// Waits on a spawned child under the timeout and the cancellation token.
 /// Timeout and cancellation terminate the child's process tree. On unix that
-/// is its process group; on Windows it is `taskkill /T`. Once termination is
+/// is its process group; on Windows it is its job object, else `taskkill /T`. Once termination is
 /// accepted, the killed child's wait is awaited to completion before anything
 /// is reported, so the child is reaped before the caller sees the outcome.
 ///
@@ -172,8 +185,9 @@ pub fn kill_process_group(pgid: u32) -> io::Result<()> {
 }
 
 /// Terminates a Windows process and the descendants Windows can still find
-/// below it. Windows has no Unix process groups here, so `taskkill /T` is
-/// used for timeout and cancellation cleanup while the root process exists.
+/// below it. Windows has no Unix process groups, so the child's job object
+/// ([`contain`]) is terminated, falling back to `taskkill /T` while the root
+/// process exists.
 #[cfg(windows)]
 pub fn kill_process_group(pid: u32) -> io::Result<()> {
     windows::kill_process_tree(pid)
@@ -204,6 +218,10 @@ pub fn sweep_process_group(pgid: u32) -> bool {
 
 #[cfg(not(unix))]
 pub fn sweep_process_group(pgid: u32) -> bool {
+    // Closing the child's job kills any member that outlived it; the account
+    // stays `false` because Windows reports no orphan count.
+    #[cfg(windows)]
+    windows_job::release(pgid);
     let _ = pgid;
     false
 }
