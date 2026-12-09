@@ -32,10 +32,19 @@ every mode but `never`: the confinement is the consent. Inside it the command
 runs as `/bin/sh -c <command>`, with the working directory set to the root's
 working checkout or a folder inside it. Writes are allowed only inside the
 working checkout — `.git` included — and all network access is denied; the
-environment is empty except `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, `HOME` (the
+environment is empty except `PATH` (the toolchain directories below, then `/usr/bin:/bin:/usr/sbin:/sbin`), `HOME` (the
 working checkout), `LANG=C.UTF-8` and `TERM=dumb`, so no API keys or database
-credentials are visible. Programs outside `/bin`, `/usr/bin`, `/sbin` and
-`/usr/sbin` cannot run — for example `~/.cargo/bin/cargo`. The sandbox is proven
+credentials are visible. The sandbox may also read and run the host's toolchain
+directories, never write them: for each of `cargo`, `rustc`, `rustup`, `node`,
+`npm`, `npx`, `python3`, `pip3`, `go`, `uv` and `make` that resolves on the
+host's own `PATH`, the directory holding the program (symlinks resolved), plus
+the rustup toolchain root above its `bin`. At most 16 directories qualify, and
+they lead the command's `PATH`, so `cargo test` finds the compiler. Your home
+directory itself, Saya's state directories, and any path with a `.ssh`, `.aws`,
+`.gnupg`, `.config` or `.docker` component are never added. So a program
+runs only from `/bin`, `/usr/bin`, `/sbin`, `/usr/sbin` or one of those
+toolchain directories; a binary anywhere else, such as one under `~/bin`,
+cannot run. The sandbox is proven
 at startup, on macOS and Linux; a host the probe refuses has no sandbox lane, so a
 `sandbox: true` call is an ordinary host call there. Windows has no sandbox (see
 [What Saya contains on Windows](#what-saya-contains-on-windows)).
