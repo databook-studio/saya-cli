@@ -15,6 +15,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   bounded, protected from a project config) carries cloud settings, and
   `saya config doctor` names the missing ones and where each credential comes
   from without printing a value.
+- **Microsoft Entra ID for Azure OpenAI.** `[ai.cloud] auth = "entra"` sends a
+  bearer token instead of an API key: a ready token from a reference
+  (`credentials`), or a client-credentials sign-in (`tenant_id`, `client_id`,
+  `client_secret` as a reference, optional `authority_host` and `scope`). The
+  token is cached in memory until a minute before it expires, and a request the
+  API rejects with HTTP 401 refreshes it once. The token request is bounded in
+  time and size and never follows a redirect.
 - **A pre-registered OAuth client for remote MCP servers.** `oauth_client_id`
   (and, for a confidential client, `oauth_client_secret` as a secret reference)
   replace dynamic client registration for authorization servers that do not

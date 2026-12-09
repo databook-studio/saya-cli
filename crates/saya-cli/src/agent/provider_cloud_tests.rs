@@ -155,3 +155,103 @@ fn a_plain_provider_ignores_a_stated_cloud_table() {
     let ai = resolved_ai("[ai]\nprovider = 'groq'\n[ai.cloud]\nauth = 'aws'\n");
     assert!(super::build(&ai, &resolver(&[("GROQ_API_KEY", "k")])).is_ok());
 }
+
+const API_REPLY: &str =
+    "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n";
+const TOKEN: &str =
+    "{\"token_type\":\"Bearer\",\"expires_in\":3599,\"access_token\":\"entra-token-1\"}";
+
+fn entra_config(api_root: &str, cloud: &str) -> ResolvedAi {
+    resolved_ai(&format!(
+        "[ai]\nprovider = 'azure'\nmodel = 'dep'\nbase_url = '{api_root}'\n\
+         [ai.cloud]\nauth = 'entra'\n{cloud}"
+    ))
+}
+
+#[tokio::test]
+async fn a_ready_entra_token_is_sent_as_a_bearer_and_no_api_key_is_needed() {
+    let (root, server) = serve(vec![(400, "{}")]);
+    let ai = entra_config(&root, "credentials = { env = 'SAYA_AZ_TOKEN' }\n");
+    send(&ai, &[("SAYA_AZ_TOKEN", "ready-token-sentinel")]).await;
+    let seen = server.join().unwrap();
+    assert!(
+        seen[0].starts_with("post /openai/v1/chat/completions "),
+        "{}",
+        seen[0]
+    );
+    assert!(
+        seen[0].contains("authorization: bearer ready-token-sentinel"),
+        "{}",
+        seen[0]
+    );
+    assert!(!seen[0].contains("api-key:"), "{}", seen[0]);
+}
+
+#[tokio::test]
+async fn client_credentials_sign_in_through_the_stated_authority_then_call_the_api() {
+    let (authority, tokens) = serve(vec![(200, TOKEN)]);
+    let (root, api) = serve(vec![(200, API_REPLY)]);
+    let ai = entra_config(
+        &root,
+        &format!(
+            "tenant_id = 'tenant-1'\nclient_id = 'client-1'\n\
+             client_secret = {{ env = 'SAYA_AZ_SECRET' }}\nauthority_host = '{authority}'\n"
+        ),
+    );
+    send(&ai, &[("SAYA_AZ_SECRET", "secret-sentinel")]).await;
+    let token_request = tokens.join().unwrap().remove(0);
+    assert!(
+        token_request.starts_with("post /tenant-1/oauth2/v2.0/token "),
+        "{token_request}"
+    );
+    assert!(
+        token_request.contains("client_secret=secret-sentinel"),
+        "{token_request}"
+    );
+    let api_request = api.join().unwrap().remove(0);
+    assert!(
+        api_request.contains("authorization: bearer entra-token-1"),
+        "{api_request}"
+    );
+    assert!(!api_request.contains("secret-sentinel"), "{api_request}");
+}
+
+#[test]
+fn a_ready_token_wins_over_client_credentials() {
+    let ai = entra_config(
+        "https://r.openai.azure.com",
+        "credentials = { env = 'SAYA_AZ_TOKEN' }\ntenant_id = 't'\nclient_id = 'c'\n\
+         client_secret = { env = 'SAYA_AZ_SECRET' }\n",
+    );
+    // Only the token resolves: client credentials would need the secret.
+    assert!(super::build(&ai, &resolver(&[("SAYA_AZ_TOKEN", "t")])).is_ok());
+}
+
+#[test]
+fn an_unresolvable_entra_credential_is_a_value_free_error() {
+    let ai = entra_config(
+        "https://r.openai.azure.com",
+        "credentials = { env = 'SAYA_AZ_TOKEN' }\n",
+    );
+    let error = error_of(&ai, &[]);
+    assert!(error.contains("Entra credential unavailable"), "{error}");
+    let ai = entra_config(
+        "https://r.openai.azure.com",
+        "tenant_id = 't'\nclient_id = 'c'\nclient_secret = { env = 'SAYA_AZ_SECRET' }\n",
+    );
+    let error = error_of(&ai, &[]);
+    assert!(error.contains("Entra credential unavailable"), "{error}");
+}
+
+#[test]
+fn an_entra_route_missing_its_credentials_names_the_settings() {
+    let ai = entra_config("https://r.openai.azure.com", "");
+    let error = error_of(&ai, &[]);
+    assert!(error.contains("ai.cloud.credentials"), "{error}");
+    let ai = entra_config(
+        "https://r.openai.azure.com",
+        "tenant_id = 't'\nclient_id = 'c'\n",
+    );
+    let error = error_of(&ai, &[]);
+    assert!(error.contains("client_secret"), "{error}");
+}

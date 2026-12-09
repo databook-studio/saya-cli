@@ -157,9 +157,48 @@ one of `. _ : -`, and every credential in it is a reference
 | key | meaning |
 | --- | --- |
 | `api_version` | the Azure `api-version` query value; unset selects the versionless surface |
-| `auth` | `key` (the default); the other spellings belong to other clouds and are refused by this route by name |
-| `credentials`, `tenant_id`, `client_id`, `client_secret`, `authority_host`, `scope` | parsed and bounded now, used by sign-in modes this route does not offer yet |
+| `auth` | `key` (the default) or `entra`; `aws` and `adc` belong to other clouds and are refused by this route by name |
+| `credentials` | with `entra`: a reference to a ready access token |
+| `tenant_id`, `client_id`, `client_secret` | with `entra`: the client-credentials sign-in; the secret is a reference |
+| `authority_host` | the token authority; `https`, or `http` only to a loopback address; the public Entra authority when unset |
+| `scope` | the token scope; `https://cognitiveservices.azure.com/.default` when unset, stated for clouds whose host differs |
 | `region`, `profile`, `project`, `location` | reserved for the other cloud routes |
+
+#### Signing in with Microsoft Entra ID
+
+`auth = "entra"` sends `Authorization: Bearer <token>` instead of an API key,
+and needs no `api_key`. Give it one of two sources, in this order:
+
+- a ready access token, as a reference in `credentials`: for example the output
+  of `az account get-access-token --resource https://cognitiveservices.azure.com`
+  written to a file or an environment variable. Saya sends it as it is; it
+  cannot renew a token it did not request, so when the token expires the next
+  request fails with HTTP 401 and you supply a fresh one.
+- a client-credentials sign-in: `tenant_id`, `client_id` and `client_secret`
+  (a reference). Saya requests a token from
+  `{authority_host}/{tenant_id}/oauth2/v2.0/token`, keeps it in memory until a
+  minute before it expires, and requests a new one when it does. A request the
+  API rejects with HTTP 401 refreshes the token once and is sent once more; a
+  second rejection is reported.
+
+```toml
+[ai]
+provider = "azure"
+base_url = "https://my-resource.openai.azure.com"
+model = "my-deployment"
+
+[ai.cloud]
+auth = "entra"
+tenant_id = "00000000-0000-0000-0000-000000000000"
+client_id = "11111111-1111-1111-1111-111111111111"
+client_secret = { env = "AZURE_CLIENT_SECRET" }
+```
+
+The token request has a 15-second deadline, refuses redirects (the secret is
+never replayed to another host), reads at most 64 KiB of reply, and accepts a
+token lifetime of at most 24 hours. A failed sign-in names what to check
+(`tenant_id`, `client_id`, the client secret) and never the value. Managed
+identity is not supported.
 
 `saya config doctor` shows where each credential comes from, by reference
 label (`env:NAME`, `keyring:NAME`; a file path is never printed), and which

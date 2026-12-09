@@ -14,6 +14,10 @@ mod auth_tests;
 #[path = "azure_tests.rs"]
 mod azure_tests;
 mod civil_date;
+mod entra;
+#[cfg(test)]
+#[path = "entra_tests.rs"]
+mod entra_tests;
 pub(crate) mod framing;
 mod gemini;
 mod gemini_request;
@@ -42,6 +46,7 @@ mod wire;
 
 pub use anthropic::AnthropicProvider;
 pub use auth::{AccessToken, RequestAuth, Secret, TokenCache, TokenSource};
+pub use entra::{DEFAULT_AUTHORITY, DEFAULT_SCOPE, EntraClientCredentials};
 pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;

@@ -16,6 +16,7 @@ pub(super) struct Reply {
     status: u16,
     content_type: &'static str,
     body: String,
+    delay: Duration,
 }
 
 impl Reply {
@@ -25,6 +26,7 @@ impl Reply {
             status: 200,
             content_type: "text/event-stream",
             body: body.to_owned(),
+            delay: Duration::ZERO,
         }
     }
 
@@ -33,7 +35,14 @@ impl Reply {
             status,
             content_type: "application/json",
             body: body.to_owned(),
+            delay: Duration::ZERO,
         }
+    }
+
+    /// Waits before answering, to stand in for a server that has gone quiet.
+    pub(super) fn delayed(mut self, delay: Duration) -> Self {
+        self.delay = delay;
+        self
     }
 }
 
@@ -73,6 +82,7 @@ pub(super) fn serve(replies: Vec<Reply>) -> Loopback {
             };
             stream.set_nonblocking(false).unwrap();
             seen.push(read_request(&mut stream));
+            thread::sleep(reply.delay);
             let reason = if reply.status == 200 { "OK" } else { "Error" };
             let _ = write!(
                 stream,
