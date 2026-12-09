@@ -24,6 +24,9 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- A fresh piped session no longer says "this record carries no run link": there
+  is no record to resume, and that sentence is kept for an old record that
+  truly lacks a link.
 - A stopped background helper's pending approval is withdrawn: its card leaves
   the screen (or its held ask is dropped), the helper's request resolves as
   denied, and no later answer reaches it.

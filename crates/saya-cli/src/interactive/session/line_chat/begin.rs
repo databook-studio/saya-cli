@@ -136,7 +136,8 @@ pub(super) async fn decided(
                 run,
                 application,
                 shape,
-                said: Some(reason),
+                // A session that has not started has no record to explain.
+                said: (!resume::is_fresh(record)).then_some(reason),
             })))
         }
         Opening::Attach { job } => resumed(parts, &job, Vec::new(), front, metrics).await,
