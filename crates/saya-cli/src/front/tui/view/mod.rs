@@ -209,6 +209,9 @@ mod cards_tests;
 mod cards_panel_tests;
 
 #[cfg(test)]
+#[path = "cards_checkout_tests.rs"]
+mod cards_checkout_tests;
+#[cfg(test)]
 #[path = "cards_place_tests.rs"]
 mod cards_place_tests;
 

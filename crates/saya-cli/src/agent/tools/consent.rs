@@ -27,6 +27,8 @@ use saya_agent::{
 use saya_types::{AgentId, JobId};
 use serde_json::Value;
 
+use crate::chat::Checkout;
+
 /// What an operator's answer to one call leaves behind. A caller that owns a
 /// "yes for this run" store records it only for [`Answer::Session`], so the
 /// difference between the two yeses cannot be lost on the way back.
@@ -68,6 +70,23 @@ pub(crate) trait Operator: Send + Sync {
         } else {
             Answer::Deny
         }
+    }
+
+    /// [`Operator::ask`] for a call that happens in a checkout of its own: the
+    /// card names that checkout instead of the folder the session was opened
+    /// in. An operator with no card to paint ignores it.
+    async fn ask_at(&self, subject: &str, arguments: &Value, _checkout: Option<&Checkout>) -> bool {
+        self.ask(subject, arguments).await
+    }
+
+    /// [`Operator::answer`] for a call that happens in a checkout of its own.
+    async fn answer_at(
+        &self,
+        subject: &str,
+        arguments: &Value,
+        _checkout: Option<&Checkout>,
+    ) -> Answer {
+        self.answer(subject, arguments).await
     }
 
     /// The "yes for this run" store this operator records an
@@ -227,6 +246,32 @@ impl Operator for SerialisedOperator {
             guard = self.gate.lock() => guard,
         };
         let answer = self.inner.answer(subject, arguments).await;
+        drop(guard);
+        answer
+    }
+
+    /// The same gate, with the checkout the call happens in passed through.
+    async fn ask_at(&self, subject: &str, arguments: &Value, checkout: Option<&Checkout>) -> bool {
+        let guard = tokio::select! {
+            _ = self.cancellation.cancelled() => return false,
+            guard = self.gate.lock() => guard,
+        };
+        let answer = self.inner.ask_at(subject, arguments, checkout).await;
+        drop(guard);
+        answer
+    }
+
+    async fn answer_at(
+        &self,
+        subject: &str,
+        arguments: &Value,
+        checkout: Option<&Checkout>,
+    ) -> Answer {
+        let guard = tokio::select! {
+            _ = self.cancellation.cancelled() => return Answer::Deny,
+            guard = self.gate.lock() => guard,
+        };
+        let answer = self.inner.answer_at(subject, arguments, checkout).await;
         drop(guard);
         answer
     }

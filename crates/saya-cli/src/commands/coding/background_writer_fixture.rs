@@ -3,7 +3,9 @@
 //! helper write one file, and the readers of what the helper left behind.
 #![cfg(unix)]
 
-use super::direct_root_fixture::{RootFixture, fixture_with_endpoint_and_agent_files};
+use super::direct_root_fixture::{
+    RootFixture, fixture_with_endpoint_and_agent_files, fixture_with_endpoint_and_operator,
+};
 use super::parent_turn_provider::Scripted;
 use super::{CodingApplication, CodingError};
 use crate::cli::CodingCommand;
@@ -60,6 +62,28 @@ pub(super) async fn job_with_files(
         &provider.endpoint,
         agents,
         files,
+    )
+    .await;
+    let notes = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&notes);
+    inner
+        .job
+        .deliver_background_through(Arc::new(move |line| sink.lock().unwrap().push(line)));
+    Case { inner, notes }
+}
+
+/// The same job with an operator of the test's own, so what a writer asks is
+/// what the test reads.
+pub(super) async fn job_with_operator(
+    label: &str,
+    provider: &Scripted,
+    operator: Arc<dyn crate::agent::tools::consent::Operator>,
+) -> Case {
+    let inner = fixture_with_endpoint_and_operator(
+        label,
+        vec!["tracked.txt".into()],
+        &provider.endpoint,
+        operator,
     )
     .await;
     let notes = Arc::new(Mutex::new(Vec::new()));

@@ -75,6 +75,8 @@ pub struct NativeCodingJob {
     /// The helpers launched with `background: true`: their registry and the
     /// queue their results wait in until the loop's next safe point.
     pub(super) background: super::background::BackgroundHelpers,
+    /// The managed checkout this job's tools execute in, once composed.
+    pub(super) executes_in: std::sync::OnceLock<String>,
     pub(super) operation: tokio::sync::Mutex<()>,
     pub(super) active: tokio::sync::Mutex<Option<super::controls::LiveSession>>,
     pub(super) progress:

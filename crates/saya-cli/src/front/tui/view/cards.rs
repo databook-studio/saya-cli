@@ -196,8 +196,8 @@ pub(crate) fn approval_waiting(
     Card {
         kind: kind_of(family),
         family,
-        title: cards_family::title(family, waiting.max(1)),
-        place: cards_family::place(family, in_facts, folder),
+        title: cards_family::title(family, waiting.max(1), question.background.as_deref()),
+        place: cards_family::place(family, in_facts, folder, question.checkout.as_ref()),
         target,
         change: question.change.clone(),
         details,

@@ -213,6 +213,7 @@ impl CodingApplication {
             readiness_cache: super::readiness_cache::ReadinessCache::default(),
             root_checkout_seed: std::sync::Mutex::new(None),
             background: super::background::BackgroundHelpers::new(&self.runtime.resolved.agents),
+            executes_in: std::sync::OnceLock::new(),
             operation: tokio::sync::Mutex::new(()),
             active: tokio::sync::Mutex::new(None),
             progress: tokio::sync::broadcast::channel(128).0,

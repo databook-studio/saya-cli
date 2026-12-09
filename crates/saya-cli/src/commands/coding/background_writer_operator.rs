@@ -5,7 +5,9 @@
 //! rewords the subject; the answer, the grants and the order are the
 //! operator's own.
 
+use super::JobSlot;
 use crate::agent::tools::consent::{Answer, Operator};
+use crate::chat::Checkout;
 use async_trait::async_trait;
 use saya_agent::SessionGrants;
 use saya_types::AgentId;
@@ -15,11 +17,22 @@ use std::sync::Arc;
 pub(super) struct AsHelper {
     inner: Arc<dyn Operator>,
     agent: AgentId,
+    /// The writer's own job: where its tools execute is read from it at the
+    /// time of each ask, so a card names the checkout the call runs in.
+    job: JobSlot,
 }
 
 impl AsHelper {
-    pub(super) fn new(inner: Arc<dyn Operator>, agent: AgentId) -> Self {
-        Self { inner, agent }
+    pub(super) fn new(inner: Arc<dyn Operator>, agent: AgentId, job: JobSlot) -> Self {
+        Self { inner, agent, job }
+    }
+
+    /// The checkout this helper's calls happen in, as its executor states it.
+    fn checkout(&self) -> Option<Checkout> {
+        self.job.checkout().map(|path| Checkout {
+            owner: self.agent.as_str().to_owned(),
+            path,
+        })
     }
 
     /// `Run a shell command for job j-1` becomes `Helper helper-3 wants to
@@ -45,11 +58,17 @@ impl AsHelper {
 #[async_trait]
 impl Operator for AsHelper {
     async fn ask(&self, subject: &str, arguments: &Value) -> bool {
-        self.inner.ask(&self.subject(subject), arguments).await
+        let checkout = self.checkout();
+        self.inner
+            .ask_at(&self.subject(subject), arguments, checkout.as_ref())
+            .await
     }
 
     async fn answer(&self, subject: &str, arguments: &Value) -> Answer {
-        self.inner.answer(&self.subject(subject), arguments).await
+        let checkout = self.checkout();
+        self.inner
+            .answer_at(&self.subject(subject), arguments, checkout.as_ref())
+            .await
     }
 
     fn grants(&self) -> Option<SessionGrants> {
@@ -71,7 +90,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_root_line_is_asked_in_the_helpers_words() {
-        let operator = AsHelper::new(Arc::new(Echo), AgentId::parse("helper-3").unwrap());
+        let operator = AsHelper::new(
+            Arc::new(Echo),
+            AgentId::parse("helper-3").unwrap(),
+            JobSlot::default(),
+        );
         assert!(
             operator
                 .ask("Run a shell command for job j-1", &Value::Null)

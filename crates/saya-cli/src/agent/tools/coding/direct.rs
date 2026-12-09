@@ -144,6 +144,9 @@ impl RootTools {
         // The root's shell: built over the working checkout's own root, and
         // only when the config is on, the mode is not `never`, and the sandbox
         // (or, without one, the host lane) allows it.
+        // The directory the shell runs in is what the cards name: recorded from
+        // this one value, never worked out again.
+        job.note_executes_in(&workspace.checkout_root);
         let shell = super::root_shell::build(
             job,
             &workspace.checkout_root,
