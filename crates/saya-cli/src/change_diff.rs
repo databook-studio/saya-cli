@@ -71,7 +71,7 @@ pub(crate) fn rows_of(arguments: &Value) -> Vec<String> {
 /// Both are the call's own bytes. A shape the call does not fully state is
 /// `None`: an `edit` with no anchor and no chunk names no change, and so does a
 /// `write` with no content.
-fn sides(arguments: &Value) -> Option<(String, String)> {
+pub(crate) fn sides(arguments: &Value) -> Option<(String, String)> {
     text(arguments, "path")?;
     if let Some(content) = text(arguments, "content") {
         return Some((String::new(), content));

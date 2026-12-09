@@ -54,6 +54,8 @@ mod launch;
 mod schema;
 mod server;
 mod session;
+mod tool_kind;
+mod tool_report;
 mod updates;
 mod wire;
 
@@ -70,6 +72,14 @@ mod fixture;
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod session_tests;
+
+#[cfg(test)]
+#[path = "session_tool_tests.rs"]
+mod session_tool_tests;
+
+#[cfg(test)]
+#[path = "tool_tests.rs"]
+mod tool_tests;
 
 #[cfg(test)]
 #[path = "updates_tests.rs"]
