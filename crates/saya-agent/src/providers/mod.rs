@@ -20,6 +20,13 @@ mod openai;
 mod openai_chunks;
 mod openai_stream;
 mod quirks;
+// Wired into a provider by the next slice; until then only tests build it.
+#[allow(dead_code)]
+mod responses_items;
+#[allow(dead_code)]
+mod responses_replay;
+#[allow(dead_code)]
+mod responses_request;
 mod settings;
 mod stall;
 mod tool_assembly;
