@@ -134,3 +134,15 @@ fn the_missing_key_line_names_the_new_providers_variable() {
         Some("no API key for openai: set OPENAI_API_KEY (or saya config key set openai)")
     );
 }
+
+/// `small_model` names a model on the configured endpoint, so a session that
+/// moves to another provider or host falls back to the main model rather than
+/// sending a name the new endpoint never heard of.
+#[test]
+fn moving_provider_drops_the_small_model_and_staying_keeps_it() {
+    let base = base("[ai]\nprovider = \"groq\"\nsmall_model = \"tiny\"\n");
+    let moved = effective_ai(&base, &to(AiProvider::Openai));
+    assert_eq!(moved.small_model, None);
+    let stayed = effective_ai(&base, &PromptOverrides::default());
+    assert_eq!(stayed.small_model.as_deref(), Some("tiny"));
+}

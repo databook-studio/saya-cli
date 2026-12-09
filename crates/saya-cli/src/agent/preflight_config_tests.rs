@@ -11,6 +11,7 @@ fn ai(model: &str, explicit_window: Option<u64>, max_output_tokens: Option<u32>)
         provider: AiProvider::Ollama,
         preset: None,
         model: model.into(),
+        small_model: None,
         base_url: None,
         api_key: None,
         allow_data_sharing: true,

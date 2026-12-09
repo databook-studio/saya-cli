@@ -55,6 +55,14 @@ pub(crate) fn resolve_endpoints(
         });
     }
     require_endpoint_string("ai.model", ORCHESTRATOR_ROLE, &ai.model)?;
+    if let Some(small) = file.small_model.as_deref() {
+        if small.trim().is_empty() {
+            return Err(ConfigError::EmptySetting {
+                field: "ai.small_model",
+            });
+        }
+        require_endpoint_string("ai.small_model", ORCHESTRATOR_ROLE, small)?;
+    }
     if let Some(base_url) = ai.base_url.as_deref() {
         require_endpoint_string("ai.base_url", ORCHESTRATOR_ROLE, base_url)?;
     }

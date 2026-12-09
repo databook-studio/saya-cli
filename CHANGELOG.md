@@ -14,6 +14,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - **`saya mcp list`** shows each configured MCP server and, for remote servers
   that sign in, whether it is signed in, signed out, or expired (and whether it
   can refresh), without printing a URL or a token.
+- **`[ai] small_model`** is an optional cheaper model for the requests that
+  summarise or extract (compaction summaries, post-turn knowledge extraction) and
+  for helper types that say `model = "small"` (or `model: small` in a type
+  file). Unset, every request is exactly as before. `saya config doctor` names it
+  when set.
 
 ### Changed
 

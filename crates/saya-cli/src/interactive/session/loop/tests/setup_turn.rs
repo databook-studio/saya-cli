@@ -34,6 +34,7 @@ mod setup_turn_tests {
                     provider: AiProvider::Ollama,
                     preset: None,
                     model: "test-model".into(),
+                    small_model: None,
                     base_url: None,
                     api_key: None,
                     allow_data_sharing: true,

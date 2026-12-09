@@ -39,6 +39,7 @@ pub(crate) fn merge(
     });
     apply!(ai.provider);
     apply!(ai.model);
+    apply!(ai.small_model);
     apply!(ai.base_url);
     apply!(ai.allow_data_sharing);
     // The API key records the winning reference's redacted label, not just

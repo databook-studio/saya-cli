@@ -180,6 +180,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                 provider: AiProvider::OpenaiCompatible,
                 preset: None,
                 model: "candidate-receipt-test".into(),
+                small_model: None,
                 base_url: Some(base_url),
                 api_key: None,
                 allow_data_sharing: true,

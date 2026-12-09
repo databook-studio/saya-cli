@@ -40,6 +40,10 @@ mod ignored_sections_tests;
 #[path = "doctor/tools_deprecation_tests.rs"]
 mod tools_deprecation_tests;
 
+#[cfg(test)]
+#[path = "doctor/small_model_tests.rs"]
+mod small_model_tests;
+
 /// A doctor diagnosis: the report lines and whether the setup can plausibly run
 /// a query. `can_run_query` is false when nothing is configured or the selected
 /// profile cannot connect (an unresolved secret); warnings stay true here, so a
@@ -86,6 +90,11 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.ai.reasoning_effort,
         runtime.resolved.ai.compaction,
     ));
+    if let Some(small) = runtime.resolved.ai.small_model.as_deref() {
+        lines.push(format!(
+            "ai small_model: {small} (side summaries and `small` helpers)"
+        ));
+    }
     lines.extend(key_shadow_lines(
         &runtime.resolved.ai,
         &runtime.secret_values,

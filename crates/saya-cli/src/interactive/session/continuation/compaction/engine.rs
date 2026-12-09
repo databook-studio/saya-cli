@@ -140,7 +140,7 @@ pub(crate) async fn summarise(
             saya_agent::AgentMetricCount::CompactionStarted,
         ));
     }
-    match super::provider::summarise(&*provider, &ai.model, &plan).await {
+    match super::provider::summarise_side(&*provider, &ai, &plan).await {
         Ok(outcome) => Pass::Summarised {
             plan,
             summary: outcome.summary,

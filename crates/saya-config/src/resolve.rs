@@ -226,6 +226,9 @@ pub struct ResolvedAi {
     /// The provider preset the config named, `None` for a plain protocol name.
     pub preset: Option<&'static str>,
     pub model: String,
+    /// `[ai] small_model`: the cheaper model for side work and `small` helpers,
+    /// `None` unless a layer stated one. See [`Self::side_model`].
+    pub small_model: Option<String>,
     pub base_url: Option<String>,
     pub api_key: Option<saya_types::SecretRef>,
     pub allow_data_sharing: bool,

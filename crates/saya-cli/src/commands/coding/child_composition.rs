@@ -59,7 +59,11 @@ impl NativeCodingJob {
         // grant is a role fact, not a path list). The shape comes from the
         // job's registry, but the authority below is still narrowed per child
         // from the job's own scope, so a type can only narrow it.
-        let shape = super::helper_shape::helper_shape(self.helper_agents(), &task.subagent_type)?;
+        let shape = super::helper_shape::helper_shape(
+            self.helper_agents(),
+            &self.application.runtime.resolved.ai,
+            &task.subagent_type,
+        )?;
         let mut capabilities = Capabilities::default();
         capabilities.workspace_write = shape.write;
         let input = RootDelegationInput {

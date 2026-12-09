@@ -147,6 +147,9 @@ pub enum ConfigError {
         value: usize,
         max: usize,
     },
+    /// A string setting that must name something is empty or only whitespace.
+    #[error("setting {field} is empty; remove it or name a model")]
+    EmptySetting { field: &'static str },
     /// A map-valued setting carries a key that cannot name the thing it
     /// keys — a `[limits.run] tokens_per_endpoint` endpoint name that is
     /// empty, carries whitespace or control characters, or exceeds the name

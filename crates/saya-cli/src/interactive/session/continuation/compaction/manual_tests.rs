@@ -5,7 +5,7 @@
 use crate::interactive::session::continuation::compaction::manual::{
     apply, failure_message, pinned_tokens, plan, success_message, validate,
 };
-use crate::interactive::session::continuation::compaction::provider::summarise;
+use crate::interactive::session::continuation::compaction::provider::{summarise, summarise_side};
 use crate::interactive::session::state::SessionState;
 use async_trait::async_trait;
 use saya_agent::{ChatMessage, ChatProvider, ChatRequest, ChatResponse, ProviderError};
@@ -67,5 +67,7 @@ include!("manual_tests/planning.rs");
 include!("manual_tests/provider_failures.rs");
 
 include!("manual_tests/no_op_usage.rs");
+
+include!("manual_tests/small_model.rs");
 
 include!("manual_tests/surface.rs");

@@ -62,6 +62,7 @@ fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
         provider: draft.provider.protocol(),
         preset: draft.provider.preset().map(|row| row.name),
         model: draft.model.clone(),
+        small_model: None,
         base_url: draft.base_url.clone(),
         api_key: draft
             .api_key_env
