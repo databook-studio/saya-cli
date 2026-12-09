@@ -32,6 +32,29 @@ fn two_assigned_ids_asked_for_together_are_distinct() {
 }
 
 #[test]
+fn a_foreground_claim_and_a_background_place_never_share_an_id() {
+    let helpers = registry(1);
+    let (claim, a) = helpers.claim_id(&id("helper-1"), true).unwrap();
+    let (place, b) = helpers.reserve_id(&id("helper-1"), true).unwrap();
+    assert_eq!((a.as_str(), b.as_str()), ("helper-1", "helper-2"));
+    assert_eq!(helpers.running(), 1, "a foreground claim takes no place");
+    let (second, c) = helpers.claim_id(&id("helper-1"), true).unwrap();
+    assert_eq!(c.as_str(), "helper-3");
+    drop((claim, place, second));
+    helpers.claim_id(&id("helper-1"), false).unwrap();
+}
+
+#[test]
+fn a_foreground_claim_is_not_held_to_the_background_cap_and_refuses_a_taken_id() {
+    let helpers = registry(0);
+    let (held, _) = helpers.claim_id(&id("scout"), false).unwrap();
+    let refused = helpers.claim_id(&id("scout"), false).err();
+    assert!(matches!(refused, Some(CodingError::InvalidRequest)));
+    drop(held);
+    helpers.claim_id(&id("scout"), false).unwrap();
+}
+
+#[test]
 fn a_duplicate_explicit_id_is_refused_and_a_dropped_place_frees_its_id() {
     let helpers = registry(3);
     let (first, _) = helpers.reserve_id(&id("scout"), false).unwrap();

@@ -20,6 +20,7 @@ pub use cli::dispatch as dispatch_coding;
 pub(crate) use doctor_probe::READINESS_PROBE_TOOL;
 pub(crate) use worktrees::verify_root_checkout;
 mod background;
+mod background_kept;
 mod background_launch;
 mod background_writer;
 mod background_writer_operator;
@@ -252,6 +253,10 @@ mod background_writer_fixture;
 #[cfg(all(test, unix))]
 #[path = "background_writer_apply_tests.rs"]
 mod background_writer_apply_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_applied_tests.rs"]
+mod background_writer_applied_tests;
 
 #[cfg(all(test, unix))]
 #[path = "background_writer_type_tests.rs"]

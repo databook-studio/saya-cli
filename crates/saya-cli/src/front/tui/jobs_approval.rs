@@ -73,6 +73,47 @@ impl Model {
         self.deferred.iter().any(|ask| ask.id == call)
     }
 
+    /// Withdraws every ask of a helper that has ended (stopped, finished or
+    /// failed): its open card leaves the screen, its held asks are dropped, and
+    /// the slot goes to the next ask. The helper's own pending request is
+    /// resolved denied on the front's side, so nothing answers it later.
+    pub(crate) fn withdraw_ended(&mut self) {
+        let ended: Vec<String> = self
+            .jobs
+            .rows
+            .iter()
+            .filter(|row| {
+                row.kind == Kind::Helper
+                    && matches!(row.state, State::Finished | State::Stopped | State::Failed)
+            })
+            .map(|row| row.id.clone())
+            .collect();
+        let gone = |ask: &Question| {
+            ask.background
+                .as_deref()
+                .is_some_and(|id| ended.iter().any(|ended| ended == id))
+        };
+        let dropped: Vec<u64> = self
+            .deferred
+            .iter()
+            .chain(&self.held)
+            .filter(|ask| gone(ask))
+            .map(|ask| ask.id)
+            .collect();
+        self.deferred.retain(|ask| !gone(ask));
+        self.held.retain(|ask| !gone(ask));
+        for row in &mut self.jobs.rows {
+            if row.call.is_some_and(|call| dropped.contains(&call)) {
+                row.call = None;
+            }
+        }
+        if let Some(open) = self.card().filter(|card| gone(card)).map(|card| card.id) {
+            self.take_card();
+            self.answered(open);
+            self.promote_deferred();
+        }
+    }
+
     /// States on each helper's row the call it waits on, as the held asks say.
     pub(crate) fn mark_waiting_rows(&mut self) {
         for row in &mut self.jobs.rows {

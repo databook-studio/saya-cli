@@ -187,3 +187,34 @@ impl Forward {
         (tagged, Some((work, id)))
     }
 }
+
+/// How often an ask checks that its background helper still works.
+const HELPER_CHECK: std::time::Duration = std::time::Duration::from_millis(50);
+
+impl Forward {
+    /// The answer the card gives the ask `id`. A helper that ends (stopped by
+    /// the user, by quit, or on its own) withdraws the call it waited on: the
+    /// ask resolves denied and nothing is left waiting for a later answer.
+    pub(super) async fn await_answer(
+        &self,
+        answer: tokio::sync::oneshot::Receiver<crate::agent::tools::consent::Answer>,
+        id: u64,
+        helper: Option<HelperAsk>,
+    ) -> crate::agent::tools::consent::Answer {
+        let ended = async {
+            let Some((work, helper)) = helper else {
+                return std::future::pending().await;
+            };
+            while work.is_background(&helper) {
+                tokio::time::sleep(HELPER_CHECK).await;
+            }
+        };
+        tokio::select! {
+            Ok(answer) = answer => answer,
+            () = ended => {
+                self.pending().remove(&id);
+                crate::agent::tools::consent::Answer::Deny
+            }
+        }
+    }
+}
