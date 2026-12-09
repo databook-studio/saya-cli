@@ -53,6 +53,7 @@ async fn run_agent_loop(
     let invocation::AgentRunInvocation {
         mailbox,
         background,
+        checks,
         provider,
         tools,
         request,
@@ -117,6 +118,7 @@ async fn run_agent_loop(
     let mut state = RunState {
         mailbox,
         background,
+        checks,
         pending_steered: 0,
         progress,
         progress_report,
@@ -168,6 +170,9 @@ async fn run_agent_loop(
     if let Some(background) = &state.background {
         background.reclaim();
     }
+    if let Some(checks) = &state.checks {
+        checks.begin_run();
+    }
     loop {
         if let Some(mailbox) = state.mailbox.as_mut() {
             let delivered = mailbox
@@ -177,6 +182,9 @@ async fn run_agent_loop(
             // carries them: `receive` reports `Steered` once it is about to
             // send, so a run that stops first leaves the front holding them.
             state.pending_steered = state.pending_steered.saturating_add(delivered);
+        }
+        if let Some(checks) = &state.checks {
+            checks.poll(&state.cancellation).await;
         }
         // Finished background helpers join at the same boundary. Like a steer,
         // a result is reported only once a request carrying it is accepted.

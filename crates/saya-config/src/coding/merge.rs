@@ -20,6 +20,7 @@ pub(crate) fn merge(
     apply_clone!(automatic_lsp_profile);
     apply_clone!(program_dir);
     apply_clone!(root_mode);
+    apply_clone!(check);
     if let Some(profiles) = layer.extensions.as_ref() {
         base.extensions = Some(profiles.clone());
         recorder.record("job.extensions", source("extensions"));

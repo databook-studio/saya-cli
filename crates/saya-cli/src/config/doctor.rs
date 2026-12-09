@@ -31,6 +31,10 @@ mod ignored_override_tests;
 mod key_shadow_tests;
 
 #[cfg(test)]
+#[path = "doctor/check_tests.rs"]
+mod check_tests;
+
+#[cfg(test)]
 #[path = "doctor/host_commands_tests.rs"]
 mod host_commands_tests;
 
@@ -83,6 +87,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.tools.deprecation_notes(),
     ));
     lines.extend(host_commands_lines(&runtime.resolved.host_commands));
+    lines.extend(check_lines(runtime.resolved.coding.check.as_ref()));
     lines.extend(super::limits_report::ignored_section_lines(runtime));
     let secret_report = secret_lines(runtime);
     let selected_unresolved = secret_report.selected_unresolved;
@@ -206,6 +211,22 @@ fn tools_deprecation_lines(notes: &[String]) -> Vec<String> {
         .iter()
         .map(|note| format!("[tools] allow: {note}"))
         .collect()
+}
+
+/// The `[job.check]` line: empty unless a check is configured. Names the
+/// program and bounds only; the arguments stay out of the report.
+fn check_lines(check: Option<&saya_config::ResolvedCheck>) -> Vec<String> {
+    check
+        .map(|check| {
+            vec![format!(
+                "job check: {} ({} args, {}s, {} bytes of output); runs after edits, user config only",
+                check.program(),
+                check.args().len(),
+                check.timeout().as_secs(),
+                check.max_output_bytes()
+            )]
+        })
+        .unwrap_or_default()
 }
 
 /// The `[host_commands]` line: empty unless the section was stated.

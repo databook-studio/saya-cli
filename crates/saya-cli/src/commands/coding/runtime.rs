@@ -77,6 +77,8 @@ pub struct NativeCodingJob {
     pub(super) background: super::background::BackgroundHelpers,
     /// The managed checkout this job's tools execute in, once composed.
     pub(super) executes_in: std::sync::OnceLock<String>,
+    /// The configured `[job.check]`, installed once by the root's composition.
+    pub(super) check: std::sync::OnceLock<saya_agent::CheckResults>,
     pub(super) operation: tokio::sync::Mutex<()>,
     pub(super) active: tokio::sync::Mutex<Option<super::controls::LiveSession>>,
     pub(super) progress:

@@ -41,14 +41,25 @@ impl Drop for RootGuard {
 
 /// An in-place job over a plain folder, wired to `endpoint`.
 pub(crate) async fn in_place(case: &str, endpoint: &str) -> Fixture {
-    in_place_with(case, endpoint, None, false).await
+    in_place_with(case, endpoint, None, false, None).await
 }
 
 /// The same, with a whole-folder write scope: the root is offered the
 /// workspace write tools, so a turn can change a file of the folder every
 /// turn of the run is checkpointed from.
 pub(crate) async fn in_place_writing(case: &str, endpoint: &str) -> Fixture {
-    in_place_with(case, endpoint, None, true).await
+    in_place_with(case, endpoint, None, true, None).await
+}
+
+/// A writing job that states `[job.check]` (`argv` is its TOML array body) and
+/// runs under `mode`.
+pub(crate) async fn in_place_checked(
+    case: &str,
+    endpoint: &str,
+    argv: &str,
+    mode: saya_agent::ApprovalPolicy,
+) -> Fixture {
+    in_place_with(case, endpoint, None, true, Some((argv, mode))).await
 }
 
 /// The same, with the run's context byte budget stated by the test — the one
@@ -59,7 +70,7 @@ pub(crate) async fn in_place_with_budget(
     endpoint: &str,
     context_byte_budget: usize,
 ) -> Fixture {
-    in_place_with(case, endpoint, Some(context_byte_budget), false).await
+    in_place_with(case, endpoint, Some(context_byte_budget), false, None).await
 }
 
 async fn in_place_with(
@@ -67,6 +78,7 @@ async fn in_place_with(
     endpoint: &str,
     byte_budget: Option<usize>,
     writes: bool,
+    check: Option<(&str, saya_agent::ApprovalPolicy)>,
 ) -> Fixture {
     use std::os::unix::fs::PermissionsExt;
     let stamp = SystemTime::now()
@@ -97,6 +109,9 @@ async fn in_place_with(
     if let Some(byte_budget) = byte_budget {
         runtime.resolved.ai.context_byte_budget = byte_budget;
     }
+    if let Some((argv, _)) = check {
+        runtime.resolved.coding.check = Some(resolved_check(argv));
+    }
     let effective = runtime
         .resolved
         .endpoints
@@ -117,6 +132,10 @@ async fn in_place_with(
     )
     .await
     .expect("the in-place application opens");
+    let application = match check {
+        Some((_, mode)) => application.with_approval_policy(mode),
+        None => application,
+    };
     let request = CodingJobRequest::new(
         JobId::parse(&format!("turn-{case}")).unwrap(),
         "first message: read this folder".into(),
@@ -143,6 +162,19 @@ async fn in_place_with(
         job,
         _root: RootGuard(root),
     }
+}
+
+/// The resolved `[job.check]` a user config stating `argv` yields.
+fn resolved_check(argv: &str) -> saya_config::ResolvedCheck {
+    let file = saya_config::ConfigFile::from_toml(&format!("[job.check]\nargv = [{argv}]\n"))
+        .expect("the check parses");
+    let input =
+        saya_config::ResolutionInput::new(saya_config::ConnectionsFile::default()).with_user(file);
+    saya_config::resolve(input)
+        .expect("the check resolves")
+        .coding
+        .check
+        .expect("the check is stated")
 }
 
 /// A managed-checkout job: the shape this release runs one turn per run.

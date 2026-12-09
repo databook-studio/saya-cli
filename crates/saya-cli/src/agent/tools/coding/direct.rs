@@ -153,6 +153,8 @@ impl RootTools {
             workspace.tools.read_witnesses(),
             workspace.tools.workspace_handle(),
         );
+        // The configured diagnostics check, when there is one: it adds no tool.
+        super::root_check::install(job, &workspace.checkout_root);
         // The root's `web_fetch`: the job's own egress over the mode's
         // consent rule, and `None` in a mode that reaches no host.
         let web = super::root_web::build(job);
@@ -270,7 +272,7 @@ impl ToolExecutor for RootTools {
                     .execute_with_context(name, arguments, context)
                     .await;
                 direct.note_background_start(started, &outcome);
-                super::root_progress::note(&direct.coordinator.job, name);
+                super::root_progress::note(&direct.coordinator.job, name, outcome.is_ok());
                 outcome
             }
         }
@@ -288,7 +290,7 @@ impl ToolExecutor for RootTools {
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);
                 let outcome = direct.executor_for(name).execute(name, arguments).await;
                 direct.note_background_start(started, &outcome);
-                super::root_progress::note(&direct.coordinator.job, name);
+                super::root_progress::note(&direct.coordinator.job, name, outcome.is_ok());
                 outcome
             }
         }

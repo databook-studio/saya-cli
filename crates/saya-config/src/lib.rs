@@ -46,7 +46,10 @@ pub use catalogue::{
     all_models, context_window_tokens, cost, default_model, model_info, models_for,
 };
 pub use cloud::{CloudAuth, CloudFile, CloudRoute, ResolvedCloud};
-pub use coding::{ExtensionProfile, ExtensionProtocol, ExtensionToolEffect, ResolvedCoding};
+pub use coding::{
+    CheckFile, ExtensionProfile, ExtensionProtocol, ExtensionToolEffect, ResolvedCheck,
+    ResolvedCoding,
+};
 pub use diagnostics::{EndpointDiagnostics, RedactedDiagnostics, ResolvedDiagnostics};
 pub use endpoints::{MAX_ENDPOINT_STRING_CHARS, ORCHESTRATOR_ROLE, ResolvedEndpoint};
 pub use env_file::parse_explicit_env_file;

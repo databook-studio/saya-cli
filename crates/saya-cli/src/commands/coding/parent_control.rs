@@ -93,6 +93,12 @@ pub(super) fn build<'a>(
     } else {
         control
     };
+    // The configured check, polled at that same boundary; absent config adds
+    // nothing to the run.
+    let control = match job.check_results() {
+        Some(checks) => control.with_check_results(checks),
+        None => control,
+    };
     let control = control.with_request_preflight(
         crate::agent::preflight_config::request_preflight_config(&config.ai)
             .map_err(|_| CodingError::InvalidRequest)?,

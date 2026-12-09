@@ -71,4 +71,5 @@ pub mod local;
 pub mod snapshot;
 pub mod worktree;
 
+pub mod check;
 pub mod extensions;

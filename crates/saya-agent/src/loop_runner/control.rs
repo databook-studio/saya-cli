@@ -80,6 +80,7 @@ impl AnsweringScope {
 pub struct AgentRunControl<'a> {
     pub(super) mailbox: Option<super::steering::AgentMailbox>,
     pub(super) background: Option<super::background_results::BackgroundResults>,
+    pub(super) checks: Option<super::check_results::CheckResults>,
     pub(super) limits: AgentLimits,
     pub(super) answering_scope: AnsweringScope,
     /// The turn's deferred budget, armed on its first plugin use: unarmed, it
@@ -125,6 +126,7 @@ impl<'a> AgentRunControl<'a> {
         Self {
             mailbox: None,
             background: None,
+            checks: None,
             limits,
             answering_scope: AnsweringScope::new(answering, run.clone()),
             deferred_budget: None,
@@ -169,6 +171,19 @@ impl<'a> AgentRunControl<'a> {
         results: super::background_results::BackgroundResults,
     ) -> Self {
         self.background = Some(results);
+        self
+    }
+
+    /// Runs the configured check at the same boundary and before a turn may
+    /// end, delivering its result through the background queue. The queue is
+    /// the check's own unless the run already has one; the surface builds the
+    /// check over the queue it passes to [`Self::with_background_results`].
+    #[must_use]
+    pub fn with_check_results(mut self, checks: super::check_results::CheckResults) -> Self {
+        if self.background.is_none() {
+            self.background = Some(checks.queue().clone());
+        }
+        self.checks = Some(checks);
         self
     }
 

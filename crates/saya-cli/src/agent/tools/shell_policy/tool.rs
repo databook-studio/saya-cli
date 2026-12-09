@@ -23,7 +23,7 @@ use crate::agent::tools::consent::OwnApproval;
 /// one holds the other's answer.
 pub(crate) struct ShellTool {
     pub(super) shell: WorkspaceShell,
-    policy: ShellPolicy,
+    pub(super) policy: ShellPolicy,
     /// Whether this shell advertises — and serves — the background family.
     /// Composed where the shell is, because it is the same decision as the
     /// lanes: a surface whose shell does not outlive a call must not offer a

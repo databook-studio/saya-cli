@@ -24,6 +24,7 @@ mod background_kept;
 mod background_launch;
 mod background_writer;
 mod background_writer_operator;
+mod check_slot;
 mod execution_root;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
@@ -276,6 +277,10 @@ mod background_writer_batch_tests;
 #[cfg(all(test, unix))]
 #[path = "parent_turn_background_tests.rs"]
 mod parent_turn_background_tests;
+
+#[cfg(all(test, unix))]
+#[path = "parent_turn_check_tests.rs"]
+mod parent_turn_check_tests;
 
 #[cfg(all(test, unix))]
 #[path = "root_retained_tests.rs"]

@@ -49,6 +49,7 @@ pub(crate) const CLASS_TABLE: &[(&str, Class)] = &[
     ("agents_max_concurrent_model_requests", Class::Live),
     ("job_automatic_lsp_profile", Class::Live),
     ("job_extensions", Class::Live),
+    ("job_check", Class::Live),
     ("job_program_dir", Class::Live),
     ("job_root_mode", Class::Live),
     // The answering ceilings are read when a turn starts, from the runtime
