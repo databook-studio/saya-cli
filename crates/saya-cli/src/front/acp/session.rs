@@ -1,14 +1,15 @@
 //! One session: a run composed exactly as the full-screen surface composes its
 //! own, driven through the same chat session, with this protocol's front.
 
-use std::cell::Cell;
-use std::path::Path;
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use saya_agent::ApprovalPolicy;
 use saya_store::RedactedSession;
 use serde_json::json;
 
+use super::content::Prompt;
 use super::front::AcpFront;
 use super::modes;
 use super::peer::Peer;
@@ -21,13 +22,17 @@ use crate::interactive::session::line_chat::{Line, LineSession, open_surface};
 use crate::interactive::session::tasks::SessionTasks;
 use crate::plugins::database::DatabaseBudget;
 use crate::render::RenderFormat;
+use crate::slash::user_commands::UserCommands;
 
 pub(super) struct Session {
     pub(super) id: String,
     chat: Arc<ChatSession>,
     front: Arc<AcpFront>,
     /// Holds the run, and with it the folder's lease, for the session's life.
-    _line: Line,
+    line: RefCell<Line>,
+    pub(super) cwd: PathBuf,
+    /// The user's own commands, which a slash line may name.
+    pub(super) commands: UserCommands,
     /// The run's mode cell: what `session/set_mode` states a mode on.
     mode: ModeCell,
     /// A prompt is running: the next one is refused rather than queued.
@@ -84,6 +89,10 @@ pub(super) async fn open(
     };
     let opened = open_surface(parts, &record, Arc::clone(&front) as Arc<dyn ChatFront>).await?;
     let line = opened.into_line();
+    let commands = crate::slash::user_commands::load(
+        &settings.config_home,
+        Some(&cwd.join(".saya").join("commands")),
+    );
     let chat = line
         .chat()
         .ok_or_else(|| "the session's run could not be opened".to_owned())?;
@@ -95,7 +104,9 @@ pub(super) async fn open(
         mode,
         chat,
         front,
-        _line: line,
+        line: RefCell::new(line),
+        cwd: cwd.to_path_buf(),
+        commands,
         busy: Cell::new(false),
     })
 }
@@ -148,8 +159,19 @@ impl Session {
         self.front.chunks()
     }
 
-    /// Asks the turn in flight to stop.
+    /// The message the run receives for `prompt`: mentions read, images staged.
+    /// A refusal (a model that takes no images, too many images) is the
+    /// prompt's own and says so.
+    pub(super) fn compose(&self, prompt: Prompt) -> Result<String, String> {
+        self.line
+            .borrow_mut()
+            .composed_with(prompt.text, prompt.images)
+    }
+
+    /// The editor cancelled: a question waiting on it is a no, and the turn in
+    /// flight stops (its prompt then answers `cancelled`).
     pub(super) async fn cancel(&self) {
+        self.front.cancel_questions();
         self.chat.cancel().await;
     }
 

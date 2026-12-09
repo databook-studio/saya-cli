@@ -45,6 +45,13 @@ pub(crate) mod protocol {
     //!   `outcome` `{outcome: "selected", optionId}` or `{outcome: "cancelled"}`.
     //!   This server offers `allow_once`, `reject_once` and, only for a call
     //!   with a session grant, `allow_always` (read as "for this session").
+    //! - `session/cancel` (notification) params `sessionId`: stops the prompt in
+    //!   flight, which answers `stopReason: "cancelled"`; a question waiting on
+    //!   the client is answered no. Content blocks: `text`; `resource_link`
+    //!   (`uri`, `name`) for a file inside the session folder; `resource`
+    //!   (`resource {uri, text}`, text only); `image` (`data`, `mimeType`);
+    //!   `audio` is refused. `available_commands_update` carries
+    //!   `availableCommands [{name, description}]`.
     //! - `session/set_mode` params `sessionId`, `modeId`; `session/new` result
     //!   `modes {currentModeId, availableModes [{id, name}]}`; the
     //!   `current_mode_update` update carries `currentModeId`. Modes offered:
@@ -60,6 +67,7 @@ pub(crate) mod protocol {
     //! `session/set_config_option`, plans, usage updates.
 }
 
+mod content;
 mod front;
 mod launch;
 mod modes;
@@ -82,7 +90,19 @@ pub(crate) use server::Settings;
 mod test_client;
 
 #[cfg(test)]
+#[path = "cancel_tests.rs"]
+mod cancel_tests;
+
+#[cfg(test)]
+#[path = "content_tests.rs"]
+mod content_tests;
+
+#[cfg(test)]
 mod fixture;
+
+#[cfg(test)]
+#[path = "session_content_tests.rs"]
+mod session_content_tests;
 
 #[cfg(test)]
 #[path = "session_tests.rs"]

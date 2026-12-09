@@ -193,7 +193,7 @@ impl Server {
                 }
             }
             // Notifications are never answered, known or not.
-            Ok(Inbound::Notification { .. }) => {}
+            Ok(Inbound::Notification { method, params }) => self.notification(&method, &params),
             Ok(Inbound::Response { id, outcome }) => self.peer.resolve(&id, outcome),
         }
     }
