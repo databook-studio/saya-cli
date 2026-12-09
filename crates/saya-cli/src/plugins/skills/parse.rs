@@ -13,7 +13,7 @@ pub(super) struct Parsed {
 
 /// A skill name: lowercase letters, digits and `-`, at most [`MAX_NAME_CHARS`]
 /// of them, starting with a letter or digit.
-pub(super) fn is_safe_name(name: &str) -> bool {
+pub(crate) fn is_safe_name(name: &str) -> bool {
     !name.is_empty()
         && name.chars().count() <= MAX_NAME_CHARS
         && name

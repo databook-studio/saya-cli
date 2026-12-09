@@ -35,9 +35,16 @@ mod tests;
 use std::path::PathBuf;
 
 pub(crate) use listing::list_text;
+pub(crate) use parse::is_safe_name;
 pub(crate) use plugin::{job_plugins, plugin};
 #[cfg(test)]
 pub(crate) use tool::definition as tool_definition;
+
+/// Reads one `SKILL.md`: its name and description, or the reason it is refused.
+/// The package validator uses the loader's own reader.
+pub(crate) fn parse_skill(text: &str) -> Result<(String, String), String> {
+    parse::parse(text).map(|parsed| (parsed.name, parsed.description))
+}
 
 /// At most this many skills load, across both places.
 pub(crate) const MAX_SKILLS: usize = 50;
