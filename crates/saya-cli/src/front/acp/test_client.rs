@@ -148,6 +148,7 @@ pub(super) fn bare_settings() -> Settings {
             std::env::temp_dir().join("saya-acp-bare-unused.sqlite3"),
         ),
         state_root: None,
+        session_dir: std::env::temp_dir().join("saya-acp-bare-sessions"),
         config_home: std::env::temp_dir().join("saya-acp-bare-config"),
     }
 }

@@ -26,7 +26,7 @@ pub(crate) fn initialize_result() -> Value {
     json!({
         "protocolVersion": PROTOCOL_VERSION,
         "agentCapabilities": {
-            "loadSession": false,
+            "loadSession": true,
             "promptCapabilities": {
                 "image": true,
                 "audio": false,

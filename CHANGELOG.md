@@ -28,15 +28,19 @@ All notable changes to SAYA CLI are recorded here. This project follows
   policy as any host command, with a timeout, a process-tree kill, a tail-kept
   redacted output cap, and a guard against repeating the same failure. Unset,
   requests are exactly as before. See [Files and shell](docs/capabilities/files-and-shell.md).
-- **Editor integration over the Agent Client Protocol (initial support).**
-  `saya acp` speaks newline-delimited JSON-RPC on stdin and stdout so an editor
-  can use Saya as its agent. It answers `initialize` (protocol version 1; no
-  client file or terminal delegation; client-supplied MCP servers are ignored),
-  opens sessions over an absolute folder with the same workspace rules as the
-  terminal, and runs text prompts on the same run core the terminal uses,
-  streaming the answer as it arrives. Tool calls are reported as they run.
-  Approvals, cancel, attachments and resuming a session follow.
-
+- **Editor integration over the Agent Client Protocol.** `saya acp` speaks
+  newline-delimited JSON-RPC on stdin and stdout so an editor can use Saya as its
+  agent, on the same run the terminal uses. It opens sessions over an absolute
+  folder with the terminal's workspace rules, records them so `session/load` and
+  `saya --resume` can take them back, and streams answers with tool calls reported
+  as they run (kind, title, file, diff; redacted and bounded). Calls that need
+  approval are put to the editor as permission requests (once, for the session,
+  or reject; a saved project rule is never offered); `--deny` rules and the
+  read-only SQL layer decide first, and `bypass` cannot be selected. Prompts may
+  carry text, file links, the editor's unsaved buffers and images; `session/cancel`
+  stops a turn. File reads and writes stay with Saya's guarded tools, and
+  client-supplied MCP servers are ignored. It never prompts on the terminal. See
+  [Editors](docs/capabilities/editors.md).
 - **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
   installs a released binary with its checksum verified and runs a read-only
   `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)

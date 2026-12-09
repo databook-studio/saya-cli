@@ -71,8 +71,10 @@ mod content;
 mod front;
 mod launch;
 mod modes;
+mod opening;
 mod peer;
 mod permission;
+mod record;
 mod requests;
 mod schema;
 mod server;
@@ -127,6 +129,10 @@ mod wire_tests;
 #[cfg(test)]
 #[path = "permission_tests.rs"]
 mod permission_tests;
+
+#[cfg(test)]
+#[path = "record_tests.rs"]
+mod record_tests;
 
 #[cfg(test)]
 #[path = "server_tests.rs"]

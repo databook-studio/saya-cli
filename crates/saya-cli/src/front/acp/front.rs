@@ -23,6 +23,8 @@ pub(super) struct Sink {
     /// `[ui] show_thinking`: reasoning is shown only when the user asked for it.
     thinking: bool,
     calls: Mutex<Calls>,
+    /// The words of the turn's answer so far: what its record keeps.
+    answer: Mutex<String>,
 }
 
 impl Sink {
@@ -35,11 +37,24 @@ impl Sink {
 impl AgentEventSink for Sink {
     async fn emit(&self, event: AgentEvent) {
         match event {
-            AgentEvent::AssistantText { text } => self.chunks.push(Kind::Message, &text).await,
+            AgentEvent::AssistantText { text } => {
+                self.answer
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push_str(&text);
+                self.chunks.push(Kind::Message, &text).await;
+            }
             AgentEvent::ReasoningText { text } if self.thinking => {
                 self.chunks.push(Kind::Thought, &text).await;
             }
-            AgentEvent::TurnReset => self.chunks.push(Kind::Thought, RETRYING).await,
+            AgentEvent::TurnReset => {
+                // The retried stream says the whole answer again.
+                self.answer
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clear();
+                self.chunks.push(Kind::Thought, RETRYING).await;
+            }
             AgentEvent::TurnStarted => self.calls().new_turn(),
             // A helper's own calls are the helper's: only the root's are reported.
             AgentEvent::ToolRequested {
@@ -98,6 +113,7 @@ impl AcpFront {
                 chunks,
                 thinking,
                 calls: Mutex::default(),
+                answer: Mutex::default(),
             }),
             ended: Mutex::new(None),
         }
@@ -110,6 +126,17 @@ impl AcpFront {
     /// The editor cancelled: any question waiting on it is answered no.
     pub(super) fn cancel_questions(&self) {
         self.cancel.send_modify(|generation| *generation += 1);
+    }
+
+    /// The answer the turn said, taken once.
+    pub(super) fn take_answer(&self) -> String {
+        std::mem::take(
+            &mut *self
+                .sink
+                .answer
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        )
     }
 
     /// How the turn that just ended settled, taken once.

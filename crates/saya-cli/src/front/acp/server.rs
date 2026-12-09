@@ -36,6 +36,8 @@ pub(crate) struct Settings {
     pub(crate) store: SqliteStateStore,
     /// Where jobs record, when not the configured root.
     pub(crate) state_root: Option<PathBuf>,
+    /// Where session records live.
+    pub(crate) session_dir: PathBuf,
     /// The user's config home: commands and skills are read from here.
     pub(crate) config_home: PathBuf,
 }

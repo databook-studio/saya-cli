@@ -10,6 +10,7 @@ A capability can contribute tools the model may call, the context those tools ne
 | Files and shell | read, search and edit files; run commands, with approvals | [files-and-shell.md](files-and-shell.md) |
 | Web | fetch a page; search the web through a configured backend | [web.md](web.md) |
 | MCP | tools from MCP servers, and Saya's own tools served over MCP | [mcp.md](mcp.md) |
+| Editors | Saya as the agent inside an editor, over the Agent Client Protocol | [editors.md](editors.md) |
 | Hooks | your own commands at points in an agent's life | [hooks.md](hooks.md) |
 | Helpers and jobs | tracked units of work and bounded helper agents | [helpers-and-jobs.md](helpers-and-jobs.md), [job lifecycle](jobs-lifecycle.md) |
 | Skills | folders of instructions the model loads only when needed | [skills.md](skills.md) |

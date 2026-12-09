@@ -3,20 +3,18 @@
 //! read loop, which must stay free to read the next frame.
 
 use std::rc::Rc;
-use std::sync::Arc;
 
 use serde_json::{Value, json};
 
 use super::content;
-use super::modes;
 use super::schema;
 use super::server::Server;
-use super::session::{self, Session};
+use super::session::Session;
 use super::updates::one_line;
-use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND};
+use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND};
 
 /// Open sessions per process.
-const MAX_SESSIONS: usize = 4;
+pub(super) const MAX_SESSIONS: usize = 4;
 /// The most prompt text one request may carry.
 const MAX_PROMPT_BYTES: usize = 256 * 1024;
 
@@ -53,50 +51,12 @@ impl Server {
                 Err(message) => Err((INVALID_PARAMS, message.to_owned())),
             },
             "session/new" => return self.new_session(id, &params),
+            "session/load" => return self.load_session(id, &params),
             "session/prompt" => return self.prompt(id, &params),
             "session/set_mode" => return self.set_mode(id, &params),
             _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
         };
         Some(answered.unwrap_or_else(|(code, message)| wire::error(id, code, &message)))
-    }
-
-    fn new_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
-        let cwd = match schema::session_folder(params) {
-            Ok(cwd) => cwd,
-            Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
-        };
-        if self.sessions.borrow().len() + self.opening.get() >= MAX_SESSIONS {
-            return Some(wire::error(id, INVALID_REQUEST, "too many open sessions"));
-        }
-        self.opening.set(self.opening.get() + 1);
-        let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
-            let session_id = crate::commands::coding::generate_job_id().to_string();
-            let peer = Arc::clone(&server.peer);
-            let out = server.out.clone();
-            let opened = session::open(&server.settings, out, peer, session_id, &cwd).await;
-            server.opening.set(server.opening.get() - 1);
-            let frame = match opened {
-                Ok(session) => {
-                    let reply = wire::response(
-                        &id,
-                        json!({ "sessionId": session.id, "modes": modes::state(session.mode_id()) }),
-                    );
-                    let commands = content::available_commands(&session.commands);
-                    let chunks = session.chunks().clone();
-                    server
-                        .sessions
-                        .borrow_mut()
-                        .insert(session.id.clone(), Rc::new(session));
-                    server.out.send(reply).await;
-                    chunks.send(commands).await;
-                    return;
-                }
-                Err(message) => wire::error(&id, INTERNAL_ERROR, &one_line(&message)),
-            };
-            server.out.send(frame).await;
-        });
-        None
     }
 
     fn set_mode(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {

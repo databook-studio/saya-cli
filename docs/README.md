@@ -24,6 +24,7 @@ Saya is your everyday AI agent in the terminal, with your databases built in. Th
 - [Files and shell](capabilities/files-and-shell.md): the file tools, the shell tool, working in place, rewinding.
 - [Web](capabilities/web.md): fetching pages and searching.
 - [MCP](capabilities/mcp.md): loading MCP servers and serving Saya over MCP.
+- [Editors](capabilities/editors.md): `saya acp`, Saya as the agent in an editor.
 - [Hooks](capabilities/hooks.md): your own commands around tool calls.
 - [Helpers and jobs](capabilities/helpers-and-jobs.md) and [running a job to completion](capabilities/jobs-lifecycle.md).
 - [Skills](capabilities/skills.md): folders of instructions the model loads only when needed.

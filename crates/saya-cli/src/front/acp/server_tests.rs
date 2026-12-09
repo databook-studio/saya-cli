@@ -27,7 +27,7 @@ async fn initialize_advertises_what_this_server_does_and_nothing_else() {
     let (_, answer) = run(bare_settings(), async |client| client.initialize().await).await;
     let result = &answer["result"];
     let caps = &result["agentCapabilities"];
-    assert_eq!(caps["loadSession"], false);
+    assert_eq!(caps["loadSession"], true);
     assert_eq!(
         caps["mcpCapabilities"],
         json!({"http": false, "sse": false})
