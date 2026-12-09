@@ -7,6 +7,17 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Amazon Bedrock.** `provider = "bedrock"` reaches Claude, Amazon Nova and
+  other models through the Bedrock Converse API, in the region named by
+  `[ai.cloud] region` (or `AWS_REGION`). Authenticate with a Bedrock API key
+  (an `api_key` reference or `AWS_BEARER_TOKEN_BEDROCK`) or with AWS access keys
+  from the environment or a profile in the shared credentials file; each request
+  is signed when sent. Saya reads the credential chain only when Bedrock is the
+  provider, and single sign-on, assume-role and instance metadata are not read.
+  Claude ids use a thinking budget for a stated reasoning effort and cache
+  points on the system prompt and tools; a throttled request is retried on the
+  usual backoff. `saya config doctor` names the region and the credential
+  source without printing a value.
 - **Azure OpenAI.** `provider = "azure"` reaches a model deployed in your own
   Azure OpenAI resource: `base_url` is the resource root and `model` the
   deployment name, with an optional `[ai.cloud] api_version`. The key is sent

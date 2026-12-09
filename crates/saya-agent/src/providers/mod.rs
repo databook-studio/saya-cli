@@ -42,11 +42,17 @@ mod bedrock_eventstream_tests;
 pub mod bedrock_frame_fixture;
 mod bedrock_request;
 #[cfg(test)]
+#[path = "bedrock_request_cache_tests.rs"]
+mod bedrock_request_cache_tests;
+#[cfg(test)]
 #[path = "bedrock_request_tests.rs"]
 mod bedrock_request_tests;
 #[cfg(test)]
 #[path = "bedrock_request_thinking_tests.rs"]
 mod bedrock_request_thinking_tests;
+#[cfg(test)]
+#[path = "bedrock_retry_tests.rs"]
+mod bedrock_retry_tests;
 mod bedrock_stop;
 mod bedrock_stream;
 #[cfg(test)]

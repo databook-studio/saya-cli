@@ -48,11 +48,18 @@ pub(super) fn build_body(
     }
     let mut body = Map::new();
     if !system.is_empty() {
-        body.insert("system".into(), json!([{"text": system.join("\n\n")}]));
+        let mut blocks = vec![json!({"text": system.join("\n\n")})];
+        if quirks.bedrock_cache_points {
+            blocks.push(cache_point());
+        }
+        body.insert("system".into(), Value::Array(blocks));
     }
     body.insert("messages".into(), Value::Array(messages));
     if !request.tools.is_empty() {
-        body.insert("toolConfig".into(), tool_config(request.tools));
+        body.insert(
+            "toolConfig".into(),
+            tool_config(request.tools, quirks.bedrock_cache_points),
+        );
     }
     let budget = quirks
         .bedrock_thinking
@@ -90,8 +97,13 @@ fn thinking_budget(effort: ReasoningEffort, max_tokens: Option<u32>) -> Option<u
     Some(asked.min(ceiling.saturating_sub(1))).filter(|budget| *budget >= MIN_THINKING_BUDGET)
 }
 
-fn tool_config(tools: Vec<ToolDefinition>) -> Value {
-    let specs: Vec<Value> = tools
+/// Everything before this block, up to the model's minimum size, is cached.
+fn cache_point() -> Value {
+    json!({"cachePoint": {"type": "default"}})
+}
+
+fn tool_config(tools: Vec<ToolDefinition>, cache: bool) -> Value {
+    let mut specs: Vec<Value> = tools
         .into_iter()
         .map(|tool| {
             json!({"toolSpec": {
@@ -101,6 +113,11 @@ fn tool_config(tools: Vec<ToolDefinition>) -> Value {
             }})
         })
         .collect();
+    // The tool list is the largest stable block, so one point after the last
+    // tool covers it all.
+    if cache {
+        specs.push(cache_point());
+    }
     json!({"tools": specs})
 }
 

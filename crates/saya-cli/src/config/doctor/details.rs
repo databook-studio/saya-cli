@@ -154,6 +154,10 @@ pub(super) fn provider_lines(
     }
     match provider_endpoint(provider, base_url) {
         Some((host, port)) => lines.push(format!("configured endpoint: {host}:{port}")),
+        // The host depends on the region, which the `ai cloud` lines name.
+        None if provider == AiProvider::Bedrock && base_url.is_none() => {
+            lines.push("configured endpoint: the regional Bedrock runtime (see ai cloud)".into());
+        }
         None => lines.push("configured endpoint: none".to_string()),
     }
     lines

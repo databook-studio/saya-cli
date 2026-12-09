@@ -108,4 +108,13 @@ pub(super) const ROWS: &[Quirk] = &[
         summary: "thinking is a token budget in additionalModelRequestFields",
         reason: "Claude on Bedrock takes the Anthropic thinking object there (Bedrock extended-thinking guide)",
     },
+    Quirk {
+        id: "bedrock-claude-cache-points",
+        protocol: Some("bedrock"),
+        routes: &[],
+        model: ModelMatch::Family(CLAUDE_ON_BEDROCK),
+        behaviour: Behaviour::BedrockCachePoints,
+        summary: "the system block and the last tool carry a cachePoint",
+        reason: "Claude on Bedrock caches a prompt prefix at cachePoint blocks (Bedrock prompt-caching guide)",
+    },
 ];

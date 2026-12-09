@@ -23,6 +23,16 @@ pub(super) fn readiness_with(
     runtime: &RuntimeConfig,
     resolver: &dyn SecretResolver,
 ) -> TaskReadiness {
+    readiness_env(runtime, resolver, &|name| std::env::var(name).ok())
+}
+
+/// The readiness checks with the environment as a lookup, which the Bedrock
+/// region and credential chain read.
+pub(super) fn readiness_env(
+    runtime: &RuntimeConfig,
+    resolver: &dyn SecretResolver,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> TaskReadiness {
     let ai = &runtime.resolved.ai;
     let provider = if ai.model.is_empty() {
         check_hint(
@@ -40,8 +50,8 @@ pub(super) fn readiness_with(
     };
     let mut checks = vec![
         provider,
-        credentials_check(runtime, resolver),
-        endpoint_check(runtime),
+        credentials_check(runtime, resolver, env),
+        endpoint_check(runtime, env),
     ];
     checks.extend(quirk_checks(runtime));
     ready("ai", checks)
@@ -68,8 +78,27 @@ fn quirk_checks(runtime: &RuntimeConfig) -> Vec<super::TaskCheck> {
         .collect()
 }
 
-fn credentials_check(runtime: &RuntimeConfig, resolver: &dyn SecretResolver) -> super::TaskCheck {
+fn credentials_check(
+    runtime: &RuntimeConfig,
+    resolver: &dyn SecretResolver,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> super::TaskCheck {
     let ai = &runtime.resolved.ai;
+    // Bedrock authenticates through the AWS chain unless a key is stated.
+    if ai.provider == AiProvider::Bedrock && ai.api_key.is_none() {
+        return match super::super::doctor::bedrock::credentials(ai, env) {
+            Ok(source) => check("credentials", CheckStatus::Ok, source),
+            Err(reason) => check_hint(
+                "credentials",
+                CheckStatus::Fail,
+                reason,
+                format!(
+                    "Export AWS credentials, or set [ai] api_key to a Bedrock API key in {}.",
+                    user_config_file()
+                ),
+            ),
+        };
+    }
     let cloud = matches!(
         ai.provider,
         AiProvider::Openai | AiProvider::Anthropic | AiProvider::Gemini
@@ -166,8 +195,29 @@ fn unresolved_export_hint(reference: &SecretRef) -> Option<String> {
     }
 }
 
-fn endpoint_check(runtime: &RuntimeConfig) -> super::TaskCheck {
+fn endpoint_check(
+    runtime: &RuntimeConfig,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> super::TaskCheck {
     let ai = &runtime.resolved.ai;
+    if ai.provider == AiProvider::Bedrock && ai.base_url.is_none() {
+        return match super::super::doctor::bedrock::endpoint(ai, env) {
+            Some(host) => check(
+                "endpoint",
+                CheckStatus::Ok,
+                format!("configured endpoint: {host}:443"),
+            ),
+            None => check_hint(
+                "endpoint",
+                CheckStatus::Warn,
+                "configured endpoint: none — no AWS region is set",
+                format!(
+                    "Set [ai.cloud] region in {} (or export AWS_REGION).",
+                    user_config_file()
+                ),
+            ),
+        };
+    }
     match super::super::doctor::provider_endpoint(ai.provider, ai.base_url.as_deref()) {
         Some((host, port)) => check(
             "endpoint",

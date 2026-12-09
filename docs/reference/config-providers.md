@@ -157,12 +157,13 @@ one of `. _ : -`, and every credential in it is a reference
 | key | meaning |
 | --- | --- |
 | `api_version` | the Azure `api-version` query value; unset selects the versionless surface |
-| `auth` | `key` (the default) or `entra`; `aws` and `adc` belong to other clouds and are refused by this route by name |
+| `auth` | on Azure: `key` (the default) or `entra`; on [Bedrock](#cloud-routes-amazon-bedrock): `aws` (the default) or `key`. A value that belongs to another cloud is refused by name |
 | `credentials` | with `entra`: a reference to a ready access token |
 | `tenant_id`, `client_id`, `client_secret` | with `entra`: the client-credentials sign-in; the secret is a reference |
 | `authority_host` | the token authority; `https`, or `http` only to a loopback address; the public Entra authority when unset |
 | `scope` | the token scope; `https://cognitiveservices.azure.com/.default` when unset, stated for clouds whose host differs |
-| `region`, `profile`, `project`, `location` | reserved for the other cloud routes |
+| `region`, `profile` | Bedrock: the AWS region and the shared-credentials profile |
+| `project`, `location` | reserved for the other cloud routes |
 
 #### Signing in with Microsoft Entra ID
 
@@ -205,6 +206,74 @@ label (`env:NAME`, `keyring:NAME`; a file path is never printed), and which
 setting is missing. It reads no credential file and makes no network call.
 The `/provider` picker and `saya setup` do not offer `azure`, because the
 route needs these settings; choose it in `config.toml`.
+
+### Cloud routes: Amazon Bedrock
+
+`provider = "bedrock"` talks to Amazon Bedrock through its Converse API. It is
+a wire protocol of its own, not a preset, so there is no base URL to state: the
+request goes to the regional runtime host,
+`https://bedrock-runtime.<region>.amazonaws.com`, and `model` is the Bedrock
+model id or an inference-profile id (or ARN).
+
+```toml
+[ai]
+provider = "bedrock"
+model = "amazon.nova-lite-v1:0"      # the default; Claude ids work too
+
+[ai.cloud]
+region = "us-east-1"                 # or AWS_REGION / AWS_DEFAULT_REGION
+profile = "work"                     # optional: a profile in ~/.aws/credentials
+```
+
+**Region.** `[ai.cloud] region`, else `AWS_REGION`, else `AWS_DEFAULT_REGION`.
+Saya never guesses one: a request to the wrong region is a different bill and a
+different data residency. A region is lowercase letters, digits and hyphens.
+
+**Credentials.** Read only when Bedrock is the chosen provider, in this order:
+
+1. a Bedrock API key, as a reference in `[ai] api_key` (for example
+   `api_key = { env = "AWS_BEARER_TOKEN_BEDROCK" }`); the key is sent as a
+   bearer token and nothing is signed. `AWS_BEARER_TOKEN_BEDROCK` is also read
+   from the environment when no reference is stated;
+2. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN` for
+   temporary keys) from the environment;
+3. the static keys of a profile in the shared credentials file
+   (`~/.aws/credentials`, or `AWS_SHARED_CREDENTIALS_FILE`): `[ai.cloud] profile`,
+   else `AWS_PROFILE`, else `default`. Only that profile's three key entries are
+   read, the file is read at most 64 KiB, and it is read by Saya itself, never by
+   a tool the model can call.
+
+With keys, each request is signed with AWS Signature Version 4 when it is sent,
+so a retry carries a fresh signature. Single sign-on, assume-role,
+`credential_process`, web identity and instance metadata are not read; export
+short-lived keys instead, for example with
+`aws configure export-credentials --format env`. `[ai.cloud] auth` accepts `aws`
+(the default: a stated `api_key` reference first, then the chain) or `key` (the
+`api_key` reference is required); the other values belong to other clouds and
+are refused by name.
+
+**Models.** Anthropic Claude and Amazon Nova are the verified families. Other
+Bedrock models that take the Converse API are best effort: a model that does not
+support something Saya sends (tools, images, a tool result with an image) is
+refused by Bedrock, and Saya reports that as a request failure without echoing
+the response. For Claude ids (including regional and global inference profiles
+such as `us.anthropic.…`), a stated reasoning effort becomes an extended-thinking
+token budget, and the system prompt and the tool list carry cache points so a
+long session is not billed twice for the same prefix.
+
+**Limits.** A response frame is at most 1 MiB with at most 32 headers; one
+response reads at most 16 MiB from the wire and keeps at most 2 MiB of content;
+every frame carries two CRC32 checks, and a mismatch ends the stream. A throttled
+(HTTP 429) or unavailable (5xx) request is retried on the same backoff schedule
+as every other provider (`retry_delays_ms`); a request still throttled after the
+schedule is reported as a transient failure the agent loop retries once more on
+its own schedule.
+
+`saya config doctor` names the region and where it came from, the credential
+source (`env:NAME` for a reference, the variables or the profile and file for
+the chain), and what is missing. It never prints a key, a secret or a token.
+The `/provider` picker and `saya setup` do not offer `bedrock`; choose it in
+`config.toml`. `[ai.cloud]` is the user's file only, like `base_url`.
 
 ### Choosing a provider from the environment
 

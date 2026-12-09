@@ -90,6 +90,9 @@ pub(crate) enum Behaviour {
     /// A Converse request carries Claude's thinking budget in
     /// `additionalModelRequestFields`.
     BedrockThinking,
+    /// A Converse request marks the system block and the last tool as
+    /// cacheable with `cachePoint` blocks.
+    BedrockCachePoints,
 }
 
 /// One row of the table.
@@ -135,6 +138,7 @@ pub(crate) struct Quirks {
     pub no_temperature: bool,
     pub encrypted_reasoning: bool,
     pub bedrock_thinking: bool,
+    pub bedrock_cache_points: bool,
 }
 
 impl Quirks {
@@ -149,6 +153,7 @@ impl Quirks {
         no_temperature: false,
         encrypted_reasoning: false,
         bedrock_thinking: false,
+        bedrock_cache_points: false,
     };
 
     pub(crate) fn resolve(protocol: &str, base_url: Option<&str>, model: &str) -> Self {
@@ -169,6 +174,7 @@ impl Quirks {
                 Behaviour::NoTemperature => resolved.no_temperature = true,
                 Behaviour::EncryptedReasoning => resolved.encrypted_reasoning = true,
                 Behaviour::BedrockThinking => resolved.bedrock_thinking = true,
+                Behaviour::BedrockCachePoints => resolved.bedrock_cache_points = true,
             }
         }
         resolved
