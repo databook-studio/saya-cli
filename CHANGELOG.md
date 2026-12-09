@@ -3,6 +3,20 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- A stopped background helper's pending approval is withdrawn: its card leaves
+  the screen (or its held ask is dropped), the helper's request resolves as
+  denied, and no later answer reaches it.
+- A helper started in the foreground now claims its id through the same
+  reservation background helpers use, so two helpers of one turn never share an
+  id.
+- The session-end list of a writing background helper's changes says whether
+  they were applied, or that they are waiting in the helper's checkout and how
+  to apply them.
+
 ## 0.5.6 — 2026-12-09
 
 Teach Saya your project's know-how with skills, connect MCP servers over HTTP

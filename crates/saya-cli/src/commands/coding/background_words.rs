@@ -55,3 +55,18 @@ impl Drop for Place<'_> {
         }
     }
 }
+
+/// A foreground helper's claim on its id. Dropped, it frees the id.
+pub(crate) struct IdClaim<'a> {
+    pub(super) owner: &'a BackgroundHelpers,
+    pub(super) id: AgentId,
+}
+
+impl Drop for IdClaim<'_> {
+    fn drop(&mut self) {
+        self.owner
+            .lock()
+            .claimed
+            .retain(|claimed| claimed != &self.id);
+    }
+}

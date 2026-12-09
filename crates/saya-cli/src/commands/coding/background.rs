@@ -9,7 +9,6 @@
 //! the session, never by Esc. A reading helper runs in the session; a writing
 //! one runs as a job in a managed checkout of its own (`background_writer`).
 
-use super::CodingError;
 use saya_agent::{BackgroundOutcome, BackgroundResult, BackgroundResults};
 use saya_harness::coding::child::ChildControl;
 use saya_types::AgentId;
@@ -148,50 +147,6 @@ impl BackgroundHelpers {
         }
     }
 
-    /// Takes a place under the cap AND the helper id, in one locked step. An
-    /// explicit id that is already a row or claimed is refused; an assigned one
-    /// (`auto`) moves on to the next free `helper-N`. Dropping the place frees
-    /// both.
-    pub(crate) fn reserve_id(
-        &self,
-        id: &AgentId,
-        auto: bool,
-    ) -> Result<(Place<'_>, AgentId), CodingError> {
-        let mut inner = self.lock();
-        if inner.live >= self.cap {
-            return Err(CodingError::BackgroundCap {
-                running: inner.live,
-            });
-        }
-        let taken = |inner: &Inner, id: &AgentId| {
-            inner.rows.iter().any(|row| &row.id == id) || inner.claimed.contains(id)
-        };
-        let mut id = id.clone();
-        if auto {
-            let mut n = id
-                .as_str()
-                .strip_prefix("helper-")
-                .and_then(|n| n.parse::<usize>().ok())
-                .unwrap_or(1);
-            while taken(&inner, &id) {
-                n += 1;
-                id = AgentId::parse(&format!("helper-{n}")).map_err(CodingError::owner)?;
-            }
-        } else if taken(&inner, &id) {
-            return Err(CodingError::InvalidRequest);
-        }
-        inner.live += 1;
-        inner.claimed.push(id.clone());
-        Ok((
-            Place {
-                owner: self,
-                committed: false,
-                id: Some(id.clone()),
-            },
-            id,
-        ))
-    }
-
     /// Records the helper a place was taken for.
     pub(crate) fn register(
         &self,
@@ -276,13 +231,16 @@ impl BackgroundHelpers {
     }
 }
 
-pub(crate) use words::{Finished, Place, elapsed_text};
+pub(crate) use words::{Finished, IdClaim, Place, elapsed_text};
 
 #[path = "background_words.rs"]
 mod words;
 
 #[path = "background_view.rs"]
 pub(super) mod view;
+
+#[path = "background_ids.rs"]
+mod ids;
 
 #[path = "background_stop.rs"]
 mod stop;

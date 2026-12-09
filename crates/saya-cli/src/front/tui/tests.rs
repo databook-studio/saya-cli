@@ -58,6 +58,8 @@ mod jobs_helpers_typing_tests;
 
 #[path = "jobs_helpers_forward_tests.rs"]
 mod jobs_helpers_forward_tests;
+#[path = "jobs_helpers_withdraw_tests.rs"]
+mod jobs_helpers_withdraw_tests;
 
 #[path = "jobs_helpers_tests.rs"]
 mod jobs_helpers_tests;

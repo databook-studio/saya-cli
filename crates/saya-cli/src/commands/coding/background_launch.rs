@@ -229,19 +229,7 @@ impl NativeCodingJob {
         if !parts.is_empty() {
             self.background.notify(parts.join("; "));
         }
-        // A writer's checkout is never deleted with the session: each one that
-        // holds changes is listed once, with where it is and how to bring it in.
-        for kept in self.background.take_kept() {
-            let checkout = kept.changes.checkout.as_deref().unwrap_or("its checkout");
-            self.background.notify(format!(
-                "{}'s changes are kept at {checkout} ({}); review with {}, then \
-                 apply with `/job apply {job} {job}-review --source-sha256 <digest> --approve`",
-                kept.agent.as_str(),
-                super::background::writer_state::file_count(kept.changes.files),
-                super::background_writer::review_command(&kept.job),
-                job = kept.job,
-            ));
-        }
+        self.note_kept_changes().await;
     }
 }
 

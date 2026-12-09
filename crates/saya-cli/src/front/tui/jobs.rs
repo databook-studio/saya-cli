@@ -75,6 +75,7 @@ impl Model {
             JobReport::Helpers(helpers) => {
                 let jobs = self.job_rows();
                 self.settle_rows(jobs.into_iter().chain(helpers).collect());
+                self.withdraw_ended();
                 false
             }
             JobReport::Ask { job, question } => {
