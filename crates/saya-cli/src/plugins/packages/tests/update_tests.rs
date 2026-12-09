@@ -122,7 +122,7 @@ fn a_moved_ref_plans_the_change_without_writing_anything() {
 }
 
 #[test]
-fn applying_re_pins_loads_the_new_files_and_frees_the_old_ones() {
+fn applying_re_pins_loads_the_new_files_and_keeps_the_old_ones() {
     let world = World::new();
     let old = world.add(Scope::User);
     world
@@ -142,8 +142,8 @@ fn applying_re_pins_loads_the_new_files_and_frees_the_old_ones() {
         .verify(&entry.digest)
         .unwrap();
     assert!(
-        Store::new(world.state.path()).verify(&old.digest).is_err(),
-        "the old files are freed"
+        Store::new(world.state.path()).verify(&old.digest).is_ok(),
+        "the old files stay: another project may pin them"
     );
     assert_eq!(resolve(&world.roots(), None, false).installed.len(), 1);
 }

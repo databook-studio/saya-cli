@@ -90,7 +90,15 @@ impl Lock {
         Ok(lock)
     }
 
+    /// Whether one more distinct package would make the lock unreadable.
+    pub(crate) fn is_full(&self) -> bool {
+        self.entries.len() >= MAX_LOCK_ENTRIES
+    }
+
     pub(crate) fn write(&self, path: &Path) -> Result<(), LockError> {
+        if self.entries.len() > MAX_LOCK_ENTRIES {
+            return Err(refused(format!("more than {MAX_LOCK_ENTRIES} packages")));
+        }
         let document = Document {
             package: self.entries.clone(),
         };

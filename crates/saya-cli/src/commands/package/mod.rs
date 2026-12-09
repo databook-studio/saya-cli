@@ -116,6 +116,9 @@ fn add(
         Ok(source) => source,
         Err(error) => return fail(error.to_string()),
     };
+    if let Err(error) = ops::ensure_room(&env.roots, scope, env.workspace.as_deref()) {
+        return fail(error.to_string());
+    }
     let plan = match ops::plan_add(&env.fetcher, source, env!("CARGO_PKG_VERSION")) {
         Ok(plan) => plan,
         Err(error) => return fail(error.to_string()),

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use super::fetch::{Fetcher, Source};
 use super::lock::{Entry, Lock};
-use super::ops::{AddPlan, OpError, entry_of, free_if_unused, lock_path, plan_add, project_of};
+use super::ops::{AddPlan, OpError, entry_of, lock_path, plan_add, project_of};
 use super::registry::{Roots, Scope};
 use super::store::Store;
 use super::tree::File;
@@ -124,6 +124,5 @@ pub(crate) fn apply_update(
         trust.forget(&plan.old, project).map_err(OpError::Trust)?;
         trust.trust(&entry, project).map_err(OpError::Trust)?;
     }
-    free_if_unused(roots, workspace, &plan.old.digest)?;
     Ok(entry)
 }

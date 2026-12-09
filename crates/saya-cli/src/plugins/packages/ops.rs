@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use super::fetch::{FetchError, Fetcher, Source};
+use super::limits::MAX_LOCK_ENTRIES;
 use super::lock::{Entry, Lock, LockError};
 use super::registry::{Roots, Scope, project_lock};
 use super::store::{Store, StoreError};
@@ -23,6 +24,8 @@ pub(crate) enum OpError {
     Trust(String),
     #[error("a package named {0} is already installed here; `saya package update` moves it")]
     Exists(String),
+    #[error("this lock already holds {0} packages, the most it can; remove one first")]
+    LockFull(usize),
     #[error("no package named {0} is installed here")]
     NotInstalled(String),
     #[error(
@@ -76,6 +79,21 @@ pub(crate) fn lock_path(
     }
 }
 
+/// Refuses an add up front when the scope's lock cannot take another package,
+/// so nothing is fetched or written for it. An update replaces an entry and
+/// never needs room.
+pub(crate) fn ensure_room(
+    roots: &Roots,
+    scope: Scope,
+    workspace: Option<&Path>,
+) -> Result<(), OpError> {
+    let lock = Lock::read(&lock_path(roots, scope, workspace)?)?;
+    if lock.is_full() {
+        return Err(OpError::LockFull(MAX_LOCK_ENTRIES));
+    }
+    Ok(())
+}
+
 /// Fetches and validates `source`; nothing is written.
 pub(crate) fn plan_add(
     fetcher: &Fetcher,
@@ -114,6 +132,9 @@ pub(crate) fn install(
     let entry = entry_of(plan);
     if lock.get(&entry.name).is_some() {
         return Err(OpError::Exists(entry.name));
+    }
+    if lock.is_full() {
+        return Err(OpError::LockFull(MAX_LOCK_ENTRIES));
     }
     Store::new(&roots.state_dir).install(&plan.package)?;
     lock.put(entry.clone());
@@ -170,8 +191,9 @@ fn user_installed(roots: &Roots, entry: &Entry) -> bool {
     })
 }
 
-/// Removes a package from one scope's lock, and its files when nothing else
-/// the user or this project locks still needs them.
+/// Removes a package from one scope's lock, and its trust line. The files stay
+/// in the store: it is shared by every workspace, and another project may pin
+/// the same digest in a lock this one cannot see.
 pub(crate) fn remove(
     roots: &Roots,
     scope: Scope,
@@ -189,27 +211,7 @@ pub(crate) fn remove(
             .forget(&entry, project_of(workspace)?)
             .map_err(OpError::Trust)?;
     }
-    free_if_unused(roots, workspace, &entry.digest)?;
     Ok(entry)
-}
-
-/// Deletes a stored package unless a lock the user or this project holds still
-/// pins it.
-pub(super) fn free_if_unused(
-    roots: &Roots,
-    workspace: Option<&Path>,
-    digest: &str,
-) -> Result<(), OpError> {
-    let still_used = [Scope::User, Scope::Project].into_iter().any(|other| {
-        lock_path(roots, other, workspace)
-            .ok()
-            .and_then(|p| Lock::read(&p).ok())
-            .is_some_and(|l| l.entries.iter().any(|e| e.digest == digest))
-    });
-    if !still_used {
-        Store::new(&roots.state_dir).remove(digest)?;
-    }
-    Ok(())
 }
 
 /// How one locked package stands.

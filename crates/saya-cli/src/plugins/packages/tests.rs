@@ -1,9 +1,11 @@
 #[cfg(unix)]
 mod fetch_tests;
 mod fixtures;
+#[cfg(unix)]
+mod limit_tests;
 mod lock_tests;
 #[cfg(unix)]
-mod ops_tests;
+pub(super) mod ops_tests;
 mod path_tests;
 mod registry_tests;
 #[cfg(unix)]

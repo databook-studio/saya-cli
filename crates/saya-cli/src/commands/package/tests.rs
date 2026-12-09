@@ -291,3 +291,29 @@ fn clap_parses_the_package_subcommands() {
     assert!(parse(&["remove", "name", "--project"]).is_ok());
     assert!(parse(&["add"]).is_err() && parse(&["remove"]).is_err());
 }
+
+#[test]
+fn add_at_the_lock_limit_is_refused_before_any_fetch() {
+    use crate::plugins::packages::{limits::MAX_LOCK_ENTRIES, lock::Entry};
+    let home = Home::new();
+    // Nothing is served: a fetch would fail with a different message.
+    let mut lock = Lock::default();
+    for n in 0..MAX_LOCK_ENTRIES {
+        lock.put(Entry {
+            name: format!("filler-{n:02}"),
+            url: "https://example.com/other/filler.git".into(),
+            reference: None,
+            commit: "a".repeat(40),
+            digest: format!("{n:064x}"),
+        });
+    }
+    let path = home.roots().user_lock();
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    lock.write(&path).unwrap();
+    let before = fs::read(&path).unwrap();
+    let (code, out, err, asked) = home.run(add(PUBLIC, false, true), None);
+    assert_eq!(code, 1);
+    assert!(asked.is_empty());
+    assert!(format!("{out}{err}").contains("32 packages"), "{out}{err}");
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
