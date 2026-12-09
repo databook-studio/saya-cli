@@ -23,6 +23,8 @@ pub struct ResolvedCoding {
     /// Where a job works when its launch states no mode. `in_place` is the
     /// default: the folder itself, with tool edits captured as before-images.
     pub root_mode: JobRootMode,
+    /// The validated `[job.check]` command, from the trusted layers only.
+    pub check: Option<super::ResolvedCheck>,
 }
 
 pub(crate) fn resolve(file: &JobFile) -> Result<ResolvedCoding, ConfigError> {
@@ -48,5 +50,6 @@ pub(crate) fn resolve(file: &JobFile) -> Result<ResolvedCoding, ConfigError> {
         automatic_lsp_profile,
         program_dir,
         root_mode: file.root_mode.unwrap_or_default(),
+        check: super::check::resolve(file.check.as_ref())?,
     })
 }

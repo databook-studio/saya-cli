@@ -92,6 +92,8 @@ pub struct ResolvedDiagnostics {
     /// The trusted selected LSP profile, if automatic post-edit diagnostics
     /// are enabled. Selection does not grant runner authority.
     pub job_automatic_lsp_profile: Option<String>,
+    /// Safe summary of the `[job.check]` command; arguments are never included.
+    pub job_check: Option<serde_json::Value>,
     /// Safe effective profile summaries; argv bodies are never included.
     pub job_extensions: BTreeMap<String, serde_json::Value>,
     /// The effective helper agent types, keyed by the `subagent_type` a
@@ -199,6 +201,7 @@ impl ResolvedConfig {
                 .map(|path| path.display().to_string()),
             job_root_mode: self.coding.root_mode,
             job_automatic_lsp_profile: self.coding.automatic_lsp_profile.clone(),
+            job_check: self.coding.check.as_ref().map(|c| c.redacted_diagnostics()),
             job_extensions: self
                 .coding
                 .extensions
