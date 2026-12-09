@@ -6,6 +6,18 @@ mod attribution;
 #[cfg(test)]
 #[path = "attribution_tests.rs"]
 mod attribution_tests;
+#[allow(dead_code)]
+mod aws_credentials;
+#[cfg(test)]
+#[path = "aws_credentials_tests.rs"]
+mod aws_credentials_tests;
+#[allow(dead_code)]
+mod aws_date;
+#[allow(dead_code)]
+mod aws_sigv4;
+#[cfg(test)]
+#[path = "aws_sigv4_tests.rs"]
+mod aws_sigv4_tests;
 pub(crate) mod framing;
 mod gemini;
 mod gemini_request;
