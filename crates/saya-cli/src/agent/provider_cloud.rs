@@ -22,6 +22,7 @@ pub(super) fn build(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
     settings: ProviderSettings,
+    env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Box<dyn ChatProvider>, ProviderError> {
     // Doctor's list of what is missing, as the error: names settings only.
     if let Some(problem) = route
@@ -31,13 +32,14 @@ pub(super) fn build(
     {
         return Err(ProviderError::configuration(problem));
     }
-    if config.api == saya_config::OpenAiApi::Responses {
+    if route == CloudRoute::Azure && config.api == saya_config::OpenAiApi::Responses {
         return Err(ProviderError::configuration(
             "api = \"responses\" is not available on a cloud route yet",
         ));
     }
     match route {
         CloudRoute::Azure => azure(config, resolver, settings),
+        CloudRoute::Vertex => super::vertex::build(config, resolver, settings, env),
     }
 }
 

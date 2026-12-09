@@ -66,10 +66,10 @@ pub use protocol::tool_transcript::{
     TOOL_TRANSCRIPT_ELISION_MARKER, ToolCallTranscript, bound_tool_transcript,
 };
 pub use providers::{
-    AccessToken, AnthropicProvider, DEFAULT_AUTHORITY, DEFAULT_SCOPE, EntraClientCredentials,
-    GeminiProvider, MAX_QUIRK_NOTES, OllamaProvider, OpenAiCompatibleProvider,
-    OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth, Secret, TokenCache,
-    TokenSource, UrlStyle, provider_quirk_notes,
+    AccessToken, AnthropicProvider, DEFAULT_AUTHORITY, DEFAULT_GOOGLE_TOKEN_HOST, DEFAULT_SCOPE,
+    EntraClientCredentials, GeminiProvider, GoogleAuthorizedUser, MAX_QUIRK_NOTES, OllamaProvider,
+    OpenAiCompatibleProvider, OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth,
+    Secret, TokenCache, TokenSource, UrlStyle, VertexPublisher, provider_quirk_notes,
 };
 
 pub use protocol::streaming::{PhysicalAttemptObservation, client_clock_stamp_ns};

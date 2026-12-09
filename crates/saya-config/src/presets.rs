@@ -188,6 +188,20 @@ pub const PRESETS: &[ProviderPreset] = &[
         model: "gpt-4o-mini",
         cloud: Some(CloudRoute::Azure),
     },
+    // Google Vertex AI: the host follows from `[ai.cloud] location`, and the
+    // credentials are application default credentials or a ready token; the
+    // key variable is the conventional one for such a token. A Claude model
+    // name selects the Anthropic wire on the same route.
+    // Docs: https://cloud.google.com/vertex-ai/generative-ai/docs
+    ProviderPreset {
+        name: "vertex",
+        display: "Google Vertex AI",
+        protocol: AiProvider::Gemini,
+        base_url: "",
+        key_env: "GOOGLE_OAUTH_ACCESS_TOKEN",
+        model: "gemini-2.5-flash",
+        cloud: Some(CloudRoute::Vertex),
+    },
 ];
 
 /// The preset with this config name, if any.

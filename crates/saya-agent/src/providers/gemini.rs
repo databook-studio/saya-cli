@@ -1,5 +1,9 @@
 use super::{
-    attribution, gemini_request, gemini_response, http::RetryPolicy, settings::ProviderSettings,
+    attribution,
+    auth::{ReadyAuth, RequestAuth},
+    gemini_request, gemini_response,
+    http::RetryPolicy,
+    settings::ProviderSettings,
 };
 use crate::{
     CancellationToken, ChatProvider, ChatRequest, ChatResponse, ControlledProviderError,
@@ -13,12 +17,33 @@ pub struct GeminiProvider {
     client: reqwest::Client,
     settings: ProviderSettings,
     api_key: Option<String>,
+    /// A bearer credential that replaces the `x-goog-api-key` header: the
+    /// Vertex AI route.
+    auth: Option<RequestAuth>,
 }
 
 impl GeminiProvider {
     /// Creates a new `GeminiProvider` with the given settings and optional API key.
     pub fn new(settings: ProviderSettings, api_key: Option<&str>) -> Result<Self, ProviderError> {
+        Self::build(settings, api_key, None)
+    }
+
+    /// A provider that authenticates with `auth` (a bearer token source on
+    /// Vertex AI) instead of an API key header.
+    pub fn with_auth(
+        settings: ProviderSettings,
+        auth: Option<RequestAuth>,
+    ) -> Result<Self, ProviderError> {
+        Self::build(settings, None, auth)
+    }
+
+    fn build(
+        settings: ProviderSettings,
+        api_key: Option<&str>,
+        auth: Option<RequestAuth>,
+    ) -> Result<Self, ProviderError> {
         settings.validate_retries()?;
+        settings.url_style.validate(settings.base_url.as_deref())?;
         // Redirects are refused outright: `base_url` is user-configurable, so
         // a misconfigured or hostile endpoint could answer 307 and have the
         // default policy replay the POST to another host — prompt plus
@@ -34,6 +59,7 @@ impl GeminiProvider {
             client,
             settings,
             api_key: api_key.map(str::to_owned),
+            auth,
         })
     }
 }
@@ -145,13 +171,19 @@ impl GeminiProvider {
             .effective_reasoning_effort(request.reasoning_effort);
         let body =
             gemini_request::build_body(request, max_output_tokens, Some(self.settings.temperature));
-        let root = self
+        let url = self
             .settings
-            .base_url
-            .as_deref()
-            .unwrap_or("https://generativelanguage.googleapis.com/v1beta")
-            .trim_end_matches('/');
-        let url = format!("{root}/models/{model}:generateContent");
+            .url_style
+            .model_endpoint(self.settings.base_url.as_deref(), &model, "generateContent")
+            .unwrap_or_else(|| {
+                let root = self
+                    .settings
+                    .base_url
+                    .as_deref()
+                    .unwrap_or("https://generativelanguage.googleapis.com/v1beta")
+                    .trim_end_matches('/');
+                format!("{root}/models/{model}:generateContent")
+            });
         if let Some(control) = attempts.as_deref_mut() {
             control.bind_request(crate::PhysicalRequestMetadata::new(
                 "gemini",
@@ -160,34 +192,30 @@ impl GeminiProvider {
                 max_output_tokens,
             )?)?;
         }
-        let client = &self.client;
-        let key = self.api_key.as_deref();
-
-        let build = || {
-            let r = attribution::apply(client.post(&url).json(&body), &self.settings, "gemini");
-            if let Some(k) = key {
-                r.header("x-goog-api-key", k)
-            } else {
-                r
-            }
+        let ready = match &self.auth {
+            Some(auth) => Some(auth.ready().await?),
+            None => None,
         };
-        let retry = RetryPolicy::new(&self.settings.retry_delays);
-        // Gemini is non-streaming: the whole request is one read, so the
-        // total deadline is the read timeout.
-        let request_timeout = self.settings.timeout.min(self.settings.request_timeout);
-        let response = if let Some(control) = attempts {
-            super::http::send_stream_controlled(
-                build,
-                retry,
-                &cancellation,
+        let mut response = self
+            .send_once(
                 &url,
-                request_timeout,
-                control,
+                &body,
+                ready.as_ref(),
+                &cancellation,
+                attempts.as_deref_mut(),
             )
-            .await?
-        } else {
-            super::http::send_stream(build, retry, &cancellation, &url, request_timeout).await?
-        };
+            .await;
+        // A token the provider no longer accepts is refreshed and the request
+        // sent once more; a second rejection is the answer.
+        if let (Some(auth), Some(used), Err(error)) = (&self.auth, ready.as_ref(), &response)
+            && let Some(fresh) = auth.refreshed_after(used, error).await?
+        {
+            response = self
+                .send_once(&url, &body, Some(&fresh), &cancellation, attempts)
+                .await;
+        }
+        let response = response?;
+        let request_timeout = self.request_timeout_bound();
 
         let value: serde_json::Value = tokio::select! {
             _ = cancellation.cancelled() => return Err(ProviderError::Cancelled.into()),
@@ -201,5 +229,52 @@ impl GeminiProvider {
         };
 
         Ok(value)
+    }
+}
+
+impl GeminiProvider {
+    /// Gemini is non-streaming: the whole request is one read, so the total
+    /// deadline is the read timeout.
+    fn request_timeout_bound(&self) -> std::time::Duration {
+        self.settings.timeout.min(self.settings.request_timeout)
+    }
+
+    /// One establishment of the request with the retry schedule and deadlines
+    /// of [`ProviderSettings`], authenticated with `ready` when there is one.
+    async fn send_once(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+        ready: Option<&ReadyAuth>,
+        cancellation: &CancellationToken,
+        attempts: Option<&mut PhysicalAttemptControl<'_>>,
+    ) -> Result<reqwest::Response, ControlledProviderError> {
+        let build = || {
+            let request =
+                attribution::apply(self.client.post(url).json(body), &self.settings, "gemini");
+            match (ready, self.api_key.as_deref()) {
+                (Some(ready), _) => ready.apply(request),
+                (None, Some(key)) => request.header("x-goog-api-key", key),
+                (None, None) => request,
+            }
+        };
+        let retry = RetryPolicy::new(&self.settings.retry_delays);
+        let timeout = self.request_timeout_bound();
+        match attempts {
+            Some(control) => {
+                super::http::send_stream_controlled(
+                    build,
+                    retry,
+                    cancellation,
+                    url,
+                    timeout,
+                    control,
+                )
+                .await
+            }
+            None => super::http::send_stream(build, retry, cancellation, url, timeout)
+                .await
+                .map_err(ControlledProviderError::from),
+        }
     }
 }
