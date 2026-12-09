@@ -210,7 +210,7 @@ impl Forward {
             }
         };
         tokio::select! {
-            Ok(answer) = answer => answer,
+            answer = answer => answer.unwrap_or(crate::agent::tools::consent::Answer::Deny),
             () = ended => {
                 self.pending().remove(&id);
                 crate::agent::tools::consent::Answer::Deny
