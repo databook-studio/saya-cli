@@ -83,6 +83,10 @@ pub(crate) enum Behaviour {
     NoTemperatureWithAdaptive,
     /// OpenRouter's two app-attribution headers may be sent.
     AttributionHeaders,
+    /// Temperature is left out of a Responses request.
+    NoTemperature,
+    /// A Responses request asks for encrypted reasoning back and a summary.
+    EncryptedReasoning,
 }
 
 /// One row of the table.
@@ -125,6 +129,8 @@ pub(crate) struct Quirks {
     pub adaptive_medium_policy: bool,
     pub no_temperature_with_adaptive: bool,
     pub attribution_headers: bool,
+    pub no_temperature: bool,
+    pub encrypted_reasoning: bool,
 }
 
 impl Quirks {
@@ -136,6 +142,8 @@ impl Quirks {
         adaptive_medium_policy: false,
         no_temperature_with_adaptive: false,
         attribution_headers: false,
+        no_temperature: false,
+        encrypted_reasoning: false,
     };
 
     pub(crate) fn resolve(protocol: &str, base_url: Option<&str>, model: &str) -> Self {
@@ -153,6 +161,8 @@ impl Quirks {
                     resolved.no_temperature_with_adaptive = true;
                 }
                 Behaviour::AttributionHeaders => resolved.attribution_headers = true,
+                Behaviour::NoTemperature => resolved.no_temperature = true,
+                Behaviour::EncryptedReasoning => resolved.encrypted_reasoning = true,
             }
         }
         resolved

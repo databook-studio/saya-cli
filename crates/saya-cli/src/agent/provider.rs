@@ -1,8 +1,8 @@
 use saya_agent::{
     AnthropicProvider, ChatProvider, GeminiProvider, OllamaProvider, OpenAiCompatibleProvider,
-    ProviderError, ProviderSettings,
+    OpenAiResponsesProvider, ProviderError, ProviderSettings,
 };
-use saya_config::{AiProvider, ResolvedAi, SecretResolver};
+use saya_config::{AiProvider, OpenAiApi, ResolvedAi, SecretResolver};
 
 pub(crate) fn build(
     config: &ResolvedAi,
@@ -35,10 +35,11 @@ pub(crate) fn build(
                 .map(|reference| resolver.resolve(reference))
                 .transpose()
                 .map_err(|_| ProviderError::configuration("API key unavailable"))?;
-            Ok(Box::new(OpenAiCompatibleProvider::new(
-                settings,
-                key.as_ref().map(|value| value.expose()),
-            )?))
+            let key = key.as_ref().map(|value| value.expose());
+            match config.api {
+                OpenAiApi::Chat => Ok(Box::new(OpenAiCompatibleProvider::new(settings, key)?)),
+                OpenAiApi::Responses => Ok(Box::new(OpenAiResponsesProvider::new(settings, key)?)),
+            }
         }
         AiProvider::Anthropic => {
             let key = config
@@ -167,6 +168,9 @@ mod tests {
     }
 }
 
+#[cfg(test)]
+#[path = "provider_api_tests.rs"]
+mod api_tests;
 #[cfg(test)]
 #[path = "provider_preset_tests.rs"]
 mod preset_tests;

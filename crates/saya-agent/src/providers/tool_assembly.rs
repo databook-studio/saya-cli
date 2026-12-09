@@ -58,6 +58,26 @@ impl ToolAssembly {
         Ok(())
     }
 
+    pub(super) fn contains(&self, index: usize) -> bool {
+        self.calls.contains_key(&index)
+    }
+
+    /// Replaces a started call's arguments with the provider's final value.
+    /// The old fragments give their bytes back to the response budget first.
+    pub(super) fn set_arguments(
+        &mut self,
+        index: usize,
+        arguments: &str,
+    ) -> Result<(), ProviderError> {
+        let released = self
+            .calls
+            .get_mut(&index)
+            .map(|call| std::mem::take(&mut call.arguments).len())
+            .ok_or(ProviderError::InvalidResponse)?;
+        self.bytes = self.bytes.saturating_sub(released);
+        self.append_arguments(index, arguments)
+    }
+
     pub(super) fn push(
         &mut self,
         index: usize,

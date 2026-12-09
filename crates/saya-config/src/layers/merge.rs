@@ -56,6 +56,7 @@ pub(crate) fn merge(
     apply!(ai.max_output_tokens);
     apply!(ai.reasoning_effort);
     apply!(ai.app_attribution);
+    apply!(ai.api);
     apply!(ai.retry_delays_ms);
     apply!(ai.context_byte_budget);
     // The `[limits]` table merges sub-table by sub-table and key by key, so a
@@ -140,6 +141,9 @@ pub(crate) fn merge(
                 }
                 if endpoint.api_key.is_some() {
                     existing.api_key = endpoint.api_key.clone();
+                }
+                if endpoint.api.is_some() {
+                    existing.api = endpoint.api;
                 }
             }
             None => base.ai.endpoints.push(endpoint.clone()),

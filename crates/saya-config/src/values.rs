@@ -33,6 +33,26 @@ impl AiProvider {
     }
 }
 
+/// Which OpenAI request protocol a route speaks: the chat-completions API
+/// (the default for every route) or the Responses API. Only meaningful for the
+/// `openai` and `openai_compatible` protocols.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenAiApi {
+    #[default]
+    Chat,
+    Responses,
+}
+
+impl OpenAiApi {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Chat => "chat",
+            Self::Responses => "responses",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OutputFormat {

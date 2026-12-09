@@ -322,7 +322,7 @@ impl OpenAiRequest {
 
 /// Deterministic FNV-1a hash (stable across processes, unlike the std hasher),
 /// used to derive a stable prompt-cache key from the system prompt.
-fn fnv1a_hex(input: &str) -> String {
+pub(super) fn fnv1a_hex(input: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in input.bytes() {
         hash ^= u64::from(byte);

@@ -19,6 +19,7 @@ mod limits;
 mod mcp;
 mod memory;
 mod model;
+mod openai_api;
 mod permissions;
 mod postgres_env;
 mod presets;
@@ -82,6 +83,7 @@ pub use model::{
     HostCommandsFile, JobFile, JobLimitsFile, JobRootMode, JobsFile, MAX_CONFIG_FILE_BYTES,
     SessionCommandsFile, ToolsFile,
 };
+pub use openai_api::api_after_override;
 pub use permissions::saved::{
     AlwaysRefusal, LoadedRules, MAX_COMMANDS, MAX_SAVED_RULES, SavedRule, SavedRulesError,
     SavedRulesStore, always_allow_prefixes, is_offerable_prefix,
@@ -106,6 +108,7 @@ pub use tools::{
     is_valid_mcp_tool_segment, mcp_server_of, tool_successor,
 };
 pub use values::{
-    AiProvider, ColorChoice, CompactionMode, MemoryMode, OutputFormat, ReasoningEffort, ThemeChoice,
+    AiProvider, ColorChoice, CompactionMode, MemoryMode, OpenAiApi, OutputFormat, ReasoningEffort,
+    ThemeChoice,
 };
 pub use web_search::{MAX_ENDPOINT_BYTES, ResolvedWebSearch, WebSearchBackend, WebSearchFile};

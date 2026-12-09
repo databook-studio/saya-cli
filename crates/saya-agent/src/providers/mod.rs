@@ -20,6 +20,12 @@ mod openai;
 mod openai_chunks;
 mod openai_stream;
 mod quirks;
+mod responses;
+mod responses_events;
+mod responses_items;
+mod responses_replay;
+mod responses_request;
+mod responses_stream;
 mod settings;
 mod stall;
 mod tool_assembly;
@@ -33,6 +39,7 @@ pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;
 pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
+pub use responses::OpenAiResponsesProvider;
 pub use settings::ProviderSettings;
 // The turn-level retry in `loop_runner::receive` shares the default backoff
 // schedule and the per-delay ceiling the HTTP establishment path uses, and the

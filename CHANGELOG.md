@@ -23,6 +23,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   for helper types that say `model = "small"` (or `model: small` in a type
   file). Unset, every request is exactly as before. `saya config doctor` names it
   when set.
+- **`api = "responses"`** selects the OpenAI Responses API for `openai` and
+  `openai_compatible` routes, under `[ai]` or on a `[[ai.endpoints]]` entry. It
+  is stateless (`store: false`), replays encrypted reasoning when it fits the
+  replay bound, and streams under the same byte, event and time limits as the
+  other providers. Chat completions stays the default; only a Responses-only
+  model on the native OpenAI route switches on its own.
 
 - `saya -p --json-schema <file-or-json>` finishes with a final answer that
   matches a JSON Schema (documented subset, 64 KiB bound). A mismatch gets one

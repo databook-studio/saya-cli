@@ -141,6 +141,10 @@ OpenRouter's Top Apps lists Saya by name. It is on by default; set
 `app_attribution = false` (or `SAYA_APP_ATTRIBUTION=false`) to omit the two
 OpenRouter headers. They are never sent to any other host.
 
+`api` picks the OpenAI request protocol for `openai` and `openai_compatible`
+routes: `chat` (the default) or `responses`. See
+[the OpenAI Responses API](../providers.md#the-openai-responses-api).
+
 `context_window_tokens` declares the model's context window in tokens. saya
 keeps a small built-in table of published models — GLM, GPT, Claude, Gemini,
 and the common Ollama families — and looks a model up by exact name, so

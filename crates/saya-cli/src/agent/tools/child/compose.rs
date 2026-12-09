@@ -238,6 +238,13 @@ pub(crate) async fn compose_child(
     ai.model = options.model.clone();
     ai.base_url = endpoint.base_url.clone();
     ai.api_key = endpoint.api_key.clone();
+    ai.api = saya_config::api_after_override(
+        endpoint.api,
+        false,
+        ai.provider,
+        ai.base_url.as_deref(),
+        &ai.model,
+    );
     if options.request_preflight.is_none() {
         options.request_preflight = Some(
             crate::agent::preflight_config::request_preflight_config(&ai)

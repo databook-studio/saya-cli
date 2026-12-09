@@ -257,6 +257,10 @@ pub struct ResolvedAi {
     /// app-attribution headers. On unless a layer opted out; no other host
     /// ever receives them.
     pub app_attribution: bool,
+    /// The OpenAI request protocol this route speaks. `Chat` unless the
+    /// operator chose `responses` or the model is Responses-only on the
+    /// native OpenAI route. Ignored by every other protocol.
+    pub api: crate::OpenAiApi,
     /// Provider retry backoff in milliseconds, tried in order before the
     /// provider gives up. An empty list means one attempt with no sleeps.
     pub retry_delays_ms: Vec<u64>,
