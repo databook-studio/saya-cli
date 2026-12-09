@@ -14,6 +14,8 @@ mod session_tests;
 mod source_tests;
 #[cfg(unix)]
 mod store_tests;
+#[cfg(unix)]
+mod symlink_tests;
 mod tree_tests;
 mod trust_tests;
 #[cfg(unix)]

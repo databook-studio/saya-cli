@@ -25,6 +25,10 @@ pub(crate) enum OpError {
     Exists(String),
     #[error("no package named {0} is installed here")]
     NotInstalled(String),
+    #[error(
+        "the project's .saya folder or its packages.toml is a symbolic link, so it is not used"
+    )]
+    SymlinkedProjectState,
     #[error("a project package needs a workspace; run this inside a project folder")]
     NoWorkspace,
     #[error("the repository no longer has the pinned commit {0}")]
@@ -43,6 +47,9 @@ pub(crate) struct AddPlan {
     pub(crate) package: Package,
 }
 
+/// The lock file of a scope. A project's lock lives where the repository says,
+/// so neither `.saya` nor the file may be a symbolic link: one could point the
+/// next write anywhere the user can write.
 pub(crate) fn lock_path(
     roots: &Roots,
     scope: Scope,
@@ -50,7 +57,17 @@ pub(crate) fn lock_path(
 ) -> Result<std::path::PathBuf, OpError> {
     match scope {
         Scope::User => Ok(roots.user_lock()),
-        Scope::Project => workspace.map(project_lock).ok_or(OpError::NoWorkspace),
+        Scope::Project => {
+            let path = workspace.map(project_lock).ok_or(OpError::NoWorkspace)?;
+            let linked = |p: &Path| {
+                std::fs::symlink_metadata(p).is_ok_and(|meta| meta.file_type().is_symlink())
+            };
+            let state_folder = path.parent().unwrap_or(&path);
+            if linked(state_folder) || linked(&path) {
+                return Err(OpError::SymlinkedProjectState);
+            }
+            Ok(path)
+        }
     }
 }
 
@@ -198,8 +215,13 @@ pub(crate) fn rows(roots: &Roots, workspace: Option<&Path>) -> (Vec<Row>, Vec<St
     let trust = Trust::new(&roots.state_dir);
     let (mut rows, mut problems) = (Vec::new(), Vec::new());
     for scope in [Scope::User, Scope::Project] {
-        let Ok(path) = lock_path(roots, scope, workspace) else {
-            continue;
+        let path = match lock_path(roots, scope, workspace) {
+            Ok(path) => path,
+            Err(OpError::NoWorkspace) => continue,
+            Err(error) => {
+                problems.push(format!("the project's packages: {error}"));
+                continue;
+            }
         };
         match Lock::read(&path) {
             Ok(lock) => {
