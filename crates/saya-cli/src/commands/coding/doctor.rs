@@ -85,10 +85,11 @@ impl CodingApplication {
             );
             blocked.push(format!("Install a supported Git: {detail}"));
         }
-        // Host command confinement is a macOS capability: the Linux probe
-        // fails closed by design, so an unproven probe there is not a missing
-        // required capability. On macOS the promise is confinement, and a
-        // refusal blocks the install.
+        // Host command confinement is proven by a startup probe. A Linux host
+        // may lack what it needs (Landlock ABI 3, unprivileged user
+        // namespaces), so an unproven probe there is not a missing required
+        // capability. On macOS the promise is confinement, and a refusal
+        // blocks the install.
         if !confined {
             if cfg!(target_os = "macos") {
                 blocked.push(
