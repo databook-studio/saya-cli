@@ -14,6 +14,7 @@ Saya is your everyday AI agent in the terminal, with your databases built in. Th
 - [Coding work](using/coding.md): reading, editing and running commands in a project; jobs overview.
 - [Analysis work](using/analysis.md): databases, data files, charts and exports.
 - [Saved investigations](using/investigations.md): named, parameterised questions you can re-run.
+- [Run Saya in CI](using/ci.md): the GitHub Action, a plain-shell recipe, exit codes, safety defaults.
 
 ## Capabilities
 

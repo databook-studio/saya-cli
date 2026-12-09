@@ -7,6 +7,10 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
+  installs a released binary with its checksum verified and runs a read-only
+  `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)
+  covers the workflow, other CI systems, exit codes, and safety defaults.
 - **A pre-registered OAuth client for remote MCP servers.** `oauth_client_id`
   (and, for a confidential client, `oauth_client_secret` as a secret reference)
   replace dynamic client registration for authorization servers that do not

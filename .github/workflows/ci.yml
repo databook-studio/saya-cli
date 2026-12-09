@@ -142,6 +142,39 @@ jobs:
         shell: pwsh
         run: .\scripts\tests\test-install.ps1
 
+  # The composite action from this checkout, against the binary built here. No
+  # scripted provider exists for CI, so it runs `saya --version` and
+  # `saya -p --help`; the real-provider path is exercised by users, not CI.
+  action-smoke:
+    name: Run Saya action
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          shared-key: "perf-${{ runner.os }}"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --release --locked -p saya-cli --bin saya
+        env:
+          CARGO_BUILD_JOBS: "1"
+      - name: Action with a local binary
+        id: saya
+        uses: ./
+        with:
+          prompt: hello
+          binary-path: target/release/saya
+          args: --help
+      - name: Installed binary runs and the outputs are set
+        run: |
+          saya --version
+          saya -p --help | grep -q -- --json-schema
+          test -n "${{ steps.saya.outputs.exit-code }}"
+          test -n "${{ steps.saya.outputs.result }}"
+
   # Enforces the 250-line source file cap for the exact index contents.
   source-file-length:
     name: Source file length
