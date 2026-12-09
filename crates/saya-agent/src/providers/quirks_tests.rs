@@ -155,3 +155,43 @@ fn every_row_is_reachable_by_some_configuration() {
         );
     }
 }
+
+const REASONING_MODELS: [&str; 6] = [
+    "o1",
+    "o3-pro",
+    "o4-mini",
+    "gpt-5",
+    "gpt-5-codex",
+    "codex-mini-latest",
+];
+
+#[test]
+fn responses_reasoning_models_take_no_temperature_and_return_encrypted_reasoning() {
+    for model in REASONING_MODELS {
+        for base in [None, Some(GATEWAY)] {
+            let quirks = resolve("openai_responses", base, model);
+            assert!(quirks.no_temperature, "{model}");
+            assert!(quirks.encrypted_reasoning, "{model}");
+        }
+    }
+}
+
+#[test]
+fn responses_other_models_keep_temperature_and_ask_for_no_reasoning_extras() {
+    for model in ["gpt-4.1", "gpt-4o-mini", "deepseek-chat", "test-model"] {
+        let quirks = resolve("openai_responses", None, model);
+        assert!(!quirks.no_temperature, "{model}");
+        assert!(!quirks.encrypted_reasoning, "{model}");
+    }
+}
+
+#[test]
+fn the_responses_rows_never_reach_the_chat_protocol() {
+    for model in REASONING_MODELS {
+        let quirks = resolve("openai", None, model);
+        assert!(
+            !quirks.no_temperature && !quirks.encrypted_reasoning,
+            "{model}"
+        );
+    }
+}

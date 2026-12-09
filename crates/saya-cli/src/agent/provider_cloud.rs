@@ -31,6 +31,11 @@ pub(super) fn build(
     {
         return Err(ProviderError::configuration(problem));
     }
+    if config.api == saya_config::OpenAiApi::Responses {
+        return Err(ProviderError::configuration(
+            "api = \"responses\" is not available on a cloud route yet",
+        ));
+    }
     match route {
         CloudRoute::Azure => azure(config, resolver, settings),
     }

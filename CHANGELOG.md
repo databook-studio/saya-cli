@@ -22,6 +22,10 @@ All notable changes to SAYA CLI are recorded here. This project follows
   token is cached in memory until a minute before it expires, and a request the
   API rejects with HTTP 401 refreshes it once. The token request is bounded in
   time and size and never follows a redirect.
+- **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
+  installs a released binary with its checksum verified and runs a read-only
+  `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)
+  covers the workflow, other CI systems, exit codes, and safety defaults.
 - **A pre-registered OAuth client for remote MCP servers.** `oauth_client_id`
   (and, for a confidential client, `oauth_client_secret` as a secret reference)
   replace dynamic client registration for authorization servers that do not
@@ -34,6 +38,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   for helper types that say `model = "small"` (or `model: small` in a type
   file). Unset, every request is exactly as before. `saya config doctor` names it
   when set.
+- **`api = "responses"`** selects the OpenAI Responses API for `openai` and
+  `openai_compatible` routes, under `[ai]` or on a `[[ai.endpoints]]` entry. It
+  is stateless (`store: false`), replays encrypted reasoning when it fits the
+  replay bound, and streams under the same byte, event and time limits as the
+  other providers. Chat completions stays the default; only a Responses-only
+  model on the native OpenAI route switches on its own.
 
 - `saya -p --json-schema <file-or-json>` finishes with a final answer that
   matches a JSON Schema (documented subset, 64 KiB bound). A mismatch gets one
@@ -47,8 +57,27 @@ All notable changes to SAYA CLI are recorded here. This project follows
   `saya start --fetch`). Both still parse. The report no longer lists
   `limits.run.*` values, which nothing read.
 
+### Documentation
+
+- **Run Saya on a schedule.** [A new page](docs/using/scheduling.md) gives
+  copy-pasteable cron, launchd, systemd timer and Windows Task Scheduler
+  entries for `saya -p` and `saya start`: how the key reaches the job without
+  appearing in the entry, where results and logs go, the exit codes to alert
+  on, and why an unattended run must be read-only or explicitly scoped.
+- **The Linux sandbox is described.** Files and shell no longer says the sandbox
+  is proven on macOS only: it states what the Linux confinement (Landlock and
+  an unprivileged user and network namespace) allows and denies, what the host
+  needs, that a host without it has no sandbox lane, and that `read-only`
+  has no shell on Linux.
+- **What Saya contains on Windows is stated.** Windows has no OS sandbox; the
+  new section lists which commands run, which are refused when nobody can
+  approve, what `read-only` and `never` mean there, and what to use instead.
+
 ### Fixed
 
+- A fresh piped session no longer says "this record carries no run link": there
+  is no record to resume, and that sentence is kept for an old record that
+  truly lacks a link.
 - A stopped background helper's pending approval is withdrawn: its card leaves
   the screen (or its held ask is dropped), the helper's request resolves as
   denied, and no later answer reaches it.

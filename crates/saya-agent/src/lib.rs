@@ -66,8 +66,9 @@ pub use protocol::tool_transcript::{
 };
 pub use providers::{
     AccessToken, AnthropicProvider, DEFAULT_AUTHORITY, DEFAULT_SCOPE, EntraClientCredentials,
-    GeminiProvider, MAX_QUIRK_NOTES, OllamaProvider, OpenAiCompatibleProvider, ProviderSettings,
-    QuirkNote, RequestAuth, Secret, TokenCache, TokenSource, UrlStyle, provider_quirk_notes,
+    GeminiProvider, MAX_QUIRK_NOTES, OllamaProvider, OpenAiCompatibleProvider,
+    OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth, Secret, TokenCache,
+    TokenSource, UrlStyle, provider_quirk_notes,
 };
 
 pub use protocol::streaming::{PhysicalAttemptObservation, client_clock_stamp_ns};

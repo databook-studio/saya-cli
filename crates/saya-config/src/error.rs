@@ -153,6 +153,9 @@ pub enum ConfigError {
         field: &'static str,
         reason: &'static str,
     },
+    /// `api` was set for a protocol that has only one request API.
+    #[error("setting {field} applies only to the openai and openai_compatible protocols")]
+    ApiNotSupported { field: &'static str },
     /// A string setting that must name something is empty or only whitespace.
     #[error("setting {field} is empty; remove it or name a model")]
     EmptySetting { field: &'static str },

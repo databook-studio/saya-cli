@@ -1,5 +1,9 @@
 use super::{Behaviour, ModelMatch, Quirk, ReplayShape, Route};
 
+/// The model families that reason natively on the Responses API.
+// VERIFY: re-check the prefixes against the provider's model list.
+const RESPONSES_REASONING_FAMILIES: &[&str] = &["o1", "o3", "o4", "gpt-5", "codex-"];
+
 /// The table. Add a provider's special case as one row with its reason.
 pub(super) const ROWS: &[Quirk] = &[
     Quirk {
@@ -55,6 +59,24 @@ pub(super) const ROWS: &[Quirk] = &[
         behaviour: Behaviour::AdaptiveMediumPolicy,
         summary: "the routine medium effort uses adaptive thinking",
         reason: "Saya policy: OpenRouter's Anthropic route takes the adaptive control for medium",
+    },
+    Quirk {
+        id: "responses-no-temperature",
+        protocol: Some("openai_responses"),
+        routes: &[],
+        model: ModelMatch::Family(RESPONSES_REASONING_FAMILIES),
+        behaviour: Behaviour::NoTemperature,
+        summary: "temperature is left out of the request",
+        reason: "reasoning models reject a sampling temperature (OpenAI reasoning guide)",
+    },
+    Quirk {
+        id: "responses-encrypted-reasoning",
+        protocol: Some("openai_responses"),
+        routes: &[],
+        model: ModelMatch::Family(RESPONSES_REASONING_FAMILIES),
+        behaviour: Behaviour::EncryptedReasoning,
+        summary: "encrypted reasoning is requested and replayed statelessly",
+        reason: "a stateless request keeps reasoning only through `reasoning.encrypted_content` (Responses guide)",
     },
     Quirk {
         id: "openrouter-attribution-headers",

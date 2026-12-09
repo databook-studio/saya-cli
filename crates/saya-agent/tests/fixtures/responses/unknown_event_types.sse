@@ -1,0 +1,26 @@
+: keep-alive
+
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_test_1","status":"in_progress"}}
+
+event: response.future_thing.delta
+data: {"type":"response.future_thing.delta","payload":{"x":1}}
+
+event: response.output_item.added
+data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_test_1","role":"assistant","content":[]}}
+
+event: response.content_part.added
+data: {"type":"response.content_part.added","output_index":0,"content_index":0,"part":{"type":"output_text","text":""}}
+
+event: response.output_text.annotation.added
+data: {"type":"response.output_text.annotation.added","output_index":0,"annotation":{"type":"url_citation"}}
+
+event: response.output_text.delta
+data: {"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"fine"}
+
+event: response.mcp_call.completed
+data: {"type":"response.mcp_call.completed","item_id":"x"}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_test_1","status":"completed","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}}
+

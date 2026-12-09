@@ -12,6 +12,9 @@ use crate::{
 };
 use async_trait::async_trait;
 
+// The Responses adapter derives its cache key with the same hash.
+pub(super) use super::openai_request::fnv1a_hex;
+
 pub struct OpenAiCompatibleProvider {
     client: reqwest::Client,
     settings: ProviderSettings,

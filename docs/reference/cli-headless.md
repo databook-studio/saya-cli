@@ -48,6 +48,12 @@ one of the three may be stated. On `-p`, `bypass` is ungated.
 
 `--write` under a non-edit consent is refused with exit 2.
 
+The sandbox column holds where a sandbox is proven: macOS and Linux. On Linux
+the sandbox cannot be write-denied, so the read-only rows have no shell there;
+Windows has no sandbox, so no row has one without `bypass`. See [files and
+shell](../capabilities/files-and-shell.md#the-sandbox-on-linux) and
+[scheduling](../using/scheduling.md).
+
 In a folder no in-place job can root (the home directory, a filesystem root),
 `-p` runs with no workspace, as a session does there: the model is offered no
 file-changing or shell tool, and the task is answered from what it was given.

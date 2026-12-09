@@ -15,6 +15,7 @@ use saya_types::{MAX_ENDPOINT_BINDINGS, SecretRef, is_name_shaped};
 use crate::{
     AiProvider, ConfigError,
     model::{AiFile, EndpointFile},
+    openai_api::resolve_api,
     resolve::ResolvedAi,
 };
 
@@ -41,6 +42,7 @@ pub struct ResolvedEndpoint {
     pub model: String,
     pub base_url: Option<String>,
     pub api_key: Option<SecretRef>,
+    pub api: crate::OpenAiApi,
 }
 
 pub(crate) fn resolve_endpoints(
@@ -90,35 +92,64 @@ pub(crate) fn resolve_endpoints(
             // An endpoint naming a provider is that provider: a value the
             // endpoint states wins, else the preset's, never `[ai]`'s (which
             // belong to a different provider).
-            Some(name) => ResolvedEndpoint {
-                name: endpoint.name.clone(),
-                provider: name.protocol(),
-                preset: name.preset().map(|row| row.name),
-                model: endpoint
+            Some(name) => {
+                let model = endpoint
                     .model
                     .clone()
                     .or_else(|| name.preset_model().map(str::to_owned))
-                    .unwrap_or_else(|| ai.model.clone()),
+                    .unwrap_or_else(|| ai.model.clone());
                 // A preset that states no base URL (a cloud resource root) is
                 // still that provider: `[ai]`'s URL belongs to another one.
-                base_url: endpoint.base_url.clone().or_else(|| match name.preset() {
+                let base_url = endpoint.base_url.clone().or_else(|| match name.preset() {
                     Some(_) => name.preset_base_url().map(str::to_owned),
                     None => ai.base_url.clone(),
-                }),
-                api_key: endpoint
-                    .api_key
-                    .clone()
-                    .or_else(|| name.preset_api_key())
-                    .or_else(|| ai.api_key.clone()),
-            },
-            None => ResolvedEndpoint {
-                name: endpoint.name.clone(),
-                provider: ai.provider,
-                preset: ai.preset,
-                model: endpoint.model.clone().unwrap_or_else(|| ai.model.clone()),
-                base_url: endpoint.base_url.clone().or_else(|| ai.base_url.clone()),
-                api_key: endpoint.api_key.clone().or_else(|| ai.api_key.clone()),
-            },
+                });
+                // Only the endpoint's own statement counts: `[ai] api` belongs
+                // to the `[ai]` provider, not to the one named here.
+                let api = resolve_api(
+                    "ai.endpoints.api",
+                    name.protocol(),
+                    base_url.as_deref(),
+                    &model,
+                    endpoint.api,
+                )?;
+                ResolvedEndpoint {
+                    name: endpoint.name.clone(),
+                    provider: name.protocol(),
+                    preset: name.preset().map(|row| row.name),
+                    model,
+                    base_url,
+                    api_key: endpoint
+                        .api_key
+                        .clone()
+                        .or_else(|| name.preset_api_key())
+                        .or_else(|| ai.api_key.clone()),
+                    api,
+                }
+            }
+            None => {
+                let model = endpoint.model.clone().unwrap_or_else(|| ai.model.clone());
+                let base_url = endpoint.base_url.clone().or_else(|| ai.base_url.clone());
+                // An `[ai] api` the operator stated carries over; an unstated
+                // one is recomputed, because the endpoint may change the model
+                // or the base URL the default depends on.
+                let api = resolve_api(
+                    "ai.endpoints.api",
+                    ai.provider,
+                    base_url.as_deref(),
+                    &model,
+                    endpoint.api.or(file.api),
+                )?;
+                ResolvedEndpoint {
+                    name: endpoint.name.clone(),
+                    provider: ai.provider,
+                    preset: ai.preset,
+                    model,
+                    base_url,
+                    api_key: endpoint.api_key.clone().or_else(|| ai.api_key.clone()),
+                    api,
+                }
+            }
         };
         if map.insert(endpoint.name.clone(), resolved).is_some() {
             return Err(ConfigError::DuplicateEndpointName(endpoint.name.clone()));
@@ -132,6 +163,7 @@ pub(crate) fn resolve_endpoints(
             model: ai.model.clone(),
             base_url: ai.base_url.clone(),
             api_key: ai.api_key.clone(),
+            api: ai.api,
         });
     Ok(map)
 }

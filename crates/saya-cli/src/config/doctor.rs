@@ -43,6 +43,9 @@ mod ignored_sections_tests;
 mod tools_deprecation_tests;
 
 #[cfg(test)]
+#[path = "doctor/openai_api_tests.rs"]
+mod openai_api_tests;
+#[cfg(test)]
 #[path = "doctor/small_model_tests.rs"]
 mod small_model_tests;
 
@@ -98,6 +101,9 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         ));
     }
     lines.extend(cloud_lines(&runtime.resolved.ai));
+    if runtime.resolved.ai.api == saya_config::OpenAiApi::Responses {
+        lines.push("ai api: responses (OpenAI Responses API, stateless)".to_owned());
+    }
     lines.extend(key_shadow_lines(
         &runtime.resolved.ai,
         &runtime.secret_values,

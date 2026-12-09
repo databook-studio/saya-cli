@@ -10,10 +10,21 @@ mod auth;
 #[cfg(test)]
 #[path = "auth_tests.rs"]
 mod auth_tests;
+#[allow(dead_code)]
+mod aws_credentials;
+#[cfg(test)]
+#[path = "aws_credentials_tests.rs"]
+mod aws_credentials_tests;
+#[allow(dead_code)]
+mod aws_date;
+#[allow(dead_code)]
+mod aws_sigv4;
+#[cfg(test)]
+#[path = "aws_sigv4_tests.rs"]
+mod aws_sigv4_tests;
 #[cfg(test)]
 #[path = "azure_tests.rs"]
 mod azure_tests;
-mod civil_date;
 mod entra;
 #[cfg(test)]
 #[path = "entra_tests.rs"]
@@ -35,6 +46,12 @@ mod openai_chunks;
 mod openai_request;
 mod openai_stream;
 mod quirks;
+mod responses;
+mod responses_events;
+mod responses_items;
+mod responses_replay;
+mod responses_request;
+mod responses_stream;
 mod settings;
 mod stall;
 mod tool_assembly;
@@ -51,6 +68,7 @@ pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;
 pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
+pub use responses::OpenAiResponsesProvider;
 pub use settings::ProviderSettings;
 pub use url_style::UrlStyle;
 // The turn-level retry in `loop_runner::receive` shares the default backoff

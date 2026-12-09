@@ -64,6 +64,7 @@ fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
         model: draft.model.clone(),
         small_model: None,
         cloud: None,
+        api: saya_config::OpenAiApi::Chat,
         base_url: draft.base_url.clone(),
         api_key: draft
             .api_key_env

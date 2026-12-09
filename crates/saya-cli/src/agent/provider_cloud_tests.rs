@@ -255,3 +255,12 @@ fn an_entra_route_missing_its_credentials_names_the_settings() {
     let error = error_of(&ai, &[]);
     assert!(error.contains("client_secret"), "{error}");
 }
+
+#[test]
+fn the_responses_api_is_refused_on_a_cloud_route_rather_than_ignored() {
+    let ai = resolved_ai(
+        "[ai]\nprovider = 'azure'\nbase_url = 'https://r.openai.azure.com'\napi = 'responses'\n",
+    );
+    let error = error_of(&ai, &[("AZURE_OPENAI_API_KEY", "k")]);
+    assert!(error.contains("not available on a cloud route"), "{error}");
+}

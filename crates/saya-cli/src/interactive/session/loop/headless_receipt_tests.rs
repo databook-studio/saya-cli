@@ -42,6 +42,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
                 model: "test-model".into(),
                 small_model: None,
                 cloud: None,
+                api: saya_config::OpenAiApi::Chat,
                 base_url: None,
                 api_key: None,
                 allow_data_sharing: true,
@@ -111,6 +112,7 @@ pub(super) fn state_orchestrator_endpoint(runtime: &mut RuntimeConfig) {
             model: ai.model.clone(),
             base_url: ai.base_url.clone(),
             api_key: ai.api_key.clone(),
+            api: ai.api,
         },
     );
 }

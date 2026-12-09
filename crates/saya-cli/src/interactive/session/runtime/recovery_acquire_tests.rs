@@ -46,6 +46,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
                 model: "test-model".into(),
                 small_model: None,
                 cloud: None,
+                api: saya_config::OpenAiApi::Chat,
                 base_url: None,
                 api_key: None,
                 allow_data_sharing: true,
