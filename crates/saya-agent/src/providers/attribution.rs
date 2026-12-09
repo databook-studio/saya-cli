@@ -28,6 +28,10 @@ pub(super) fn apply(
     protocol: &str,
 ) -> reqwest::RequestBuilder {
     let request = request.header(reqwest::header::USER_AGENT, USER_AGENT);
+    let request = match settings.quota_project.as_deref() {
+        Some(project) => request.header("x-goog-user-project", project),
+        None => request,
+    };
     if settings.app_attribution_applies(protocol) {
         request
             .header("HTTP-Referer", APP_REFERER)

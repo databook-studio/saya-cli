@@ -85,6 +85,9 @@ pub struct ProviderSettings {
     /// How the request URL is built from `base_url` and the model. The
     /// default is the shape every route had before cloud routes existed.
     pub url_style: UrlStyle,
+    /// The Google project quota and billing are charged to, sent as
+    /// `x-goog-user-project` when stated. Only a Vertex route sets it.
+    pub quota_project: Option<String>,
 }
 
 impl ProviderSettings {
@@ -102,6 +105,7 @@ impl ProviderSettings {
             reasoning_effort: None,
             app_attribution: true,
             url_style: UrlStyle::Default,
+            quota_project: None,
         }
     }
 
@@ -182,6 +186,13 @@ impl ProviderSettings {
         self
     }
 
+    /// Names the project a Google request is charged to; an id that is not a
+    /// plain project identifier is dropped rather than sent.
+    pub fn with_quota_project(mut self, quota_project: Option<String>) -> Self {
+        self.quota_project = quota_project.filter(|id| valid_project_id(id));
+        self
+    }
+
     pub fn with_url_style(mut self, url_style: UrlStyle) -> Self {
         self.url_style = url_style;
         self
@@ -217,3 +228,13 @@ pub(super) fn endpoint(base: Option<&str>, default: &str, suffix: &str) -> Strin
 #[cfg(test)]
 #[path = "settings_tests.rs"]
 mod tests;
+
+/// A Google project id or number: short, and made only of the characters a
+/// project id may hold, so it can never break a header.
+fn valid_project_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+}

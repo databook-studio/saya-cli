@@ -55,10 +55,11 @@ pub(super) fn build(
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Box<dyn ChatProvider>, ProviderError> {
     let cloud = config.cloud.clone().unwrap_or_default();
-    let auth = auth(config, resolver, env)?;
+    let (auth, quota_project) = auth(config, resolver, env)?;
     // The model name selects the publisher: Claude models are Anthropic's
     // wire on the same route, everything else is Gemini's.
     let claude = is_claude(&config.model);
+    let settings = settings.with_quota_project(quota_project);
     let settings = settings.with_url_style(UrlStyle::Vertex {
         project: cloud.project.unwrap_or_default(),
         location: cloud.location.unwrap_or_default(),
@@ -89,13 +90,13 @@ fn auth(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
     env: &dyn Fn(&str) -> Option<String>,
-) -> Result<RequestAuth, ProviderError> {
+) -> Result<(RequestAuth, Option<String>), ProviderError> {
     let cloud = config.cloud.clone().unwrap_or_default();
     if let Some(reference) = cloud.credentials.as_ref() {
         let token = resolver
             .resolve(reference)
             .map_err(|_| ProviderError::configuration("Vertex AI credential unavailable"))?;
-        return Ok(RequestAuth::bearer(token.expose()));
+        return Ok((RequestAuth::bearer(token.expose()), None));
     }
     // The conventional token variable: unset is not an error, it means the
     // Application Default Credentials file is next.
@@ -104,7 +105,7 @@ fn auth(
         .as_ref()
         .and_then(|reference| resolver.resolve(reference).ok())
     {
-        return Ok(RequestAuth::bearer(token.expose()));
+        return Ok((RequestAuth::bearer(token.expose()), None));
     }
     let home = home_of(env);
     let Some(path) = adc_path(env, home.as_deref()) else {
@@ -121,7 +122,8 @@ fn auth(
             other => other,
         },
     )?;
-    Ok(RequestAuth::token(Arc::new(source)))
+    let quota = source.quota_project().map(str::to_owned);
+    Ok((RequestAuth::token(Arc::new(source)), quota))
 }
 
 fn no_credentials() -> ProviderError {

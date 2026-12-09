@@ -39,3 +39,14 @@ fn ai_names_the_openai_protocol_for_a_native_openai_provider() {
     assert_eq!(checks.len(), 1, "{checks:?}");
     assert!(checks[0].detail.starts_with("openai-native-no-reasoning-replay: "));
 }
+
+#[test]
+fn ai_names_the_anthropic_wire_for_a_claude_model_on_vertex() {
+    let vertex = quirk_checks("[ai]\nprovider = \"vertex\"\nmodel = \"claude-opus-5@20260101\"\n");
+    let native = quirk_checks("[ai]\nprovider = \"anthropic\"\nmodel = \"claude-opus-5@20260101\"\n");
+    assert!(!native.is_empty(), "the control row applies: {native:?}");
+    assert_eq!(vertex, native);
+    let gemini = quirk_checks("[ai]\nprovider = \"vertex\"\nmodel = \"gemini-2.5-flash\"\n");
+    let studio = quirk_checks("[ai]\nprovider = \"gemini\"\nmodel = \"gemini-2.5-flash\"\n");
+    assert_eq!(gemini, studio);
+}

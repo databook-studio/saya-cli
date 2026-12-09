@@ -136,6 +136,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
   whole process tree through a job object (kill on close, no breakaway), with
   `taskkill /T` as the fallback. This is process-lifetime containment only, not a
   sandbox: Windows still has no OS sandbox.
+- **Claude on Vertex AI.** A Claude model on the Vertex route is looked up as the
+  Anthropic model it is (context window, price, image input), including a
+  Vertex version suffix such as `@20250929`, and the doctor lists its Anthropic
+  notes. Gemini on Vertex is unchanged. A request also sends
+  `x-goog-user-project` when the credentials file states a `quota_project_id`.
 - A fresh piped session no longer says "this record carries no run link": there
   is no record to resume, and that sentence is kept for an old record that
   truly lacks a link.
