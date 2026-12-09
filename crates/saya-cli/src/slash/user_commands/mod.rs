@@ -14,6 +14,7 @@
 //! [`MAX_COMMAND_NAME_CHARS`] in a name. A file that breaks one is refused
 //! with a diagnostic, never truncated into something else.
 
+use crate::plugins::packages::provided::PackageSet;
 use crate::slash::catalog;
 use std::collections::BTreeMap;
 use std::fs;
@@ -44,6 +45,8 @@ pub(crate) enum CommandSource {
     /// and treated exactly like a user command: it can only ever expand to a
     /// user message.
     Project,
+    /// An installed package's `commands/` folder, read after the other two.
+    Package,
     /// Shipped with saya. It is an ordinary command body, and a user or
     /// project file with the same name replaces it.
     Builtin,
@@ -54,6 +57,7 @@ impl CommandSource {
         match self {
             Self::User => "user",
             Self::Project => "project",
+            Self::Package => "package",
             Self::Builtin => "built-in",
         }
     }
@@ -68,6 +72,9 @@ pub(crate) struct UserCommand {
     pub(crate) body: String,
     pub(crate) source: CommandSource,
     pub(crate) path: PathBuf,
+    /// `<name>@<short commit>` of the package a [`CommandSource::Package`]
+    /// command came from.
+    pub(crate) origin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,6 +172,7 @@ impl UserCommands {
 }
 
 include!("load.rs");
+include!("package_load.rs");
 include!("parse.rs");
 include!("expand.rs");
 include!("help.rs");

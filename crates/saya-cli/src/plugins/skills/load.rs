@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 use super::files::{ReadError, read_text};
 use super::parse::{is_safe_name, parse};
 use super::{
-    Loaded, MAX_NAME_CHARS, MAX_NOTICES, MAX_SCANNED_ENTRIES, MAX_SKILLS, Skill, SkillSource,
+    Loaded, MAX_NAME_CHARS, MAX_NOTICES, MAX_SCANNED_ENTRIES, MAX_SKILLS, PackageRef, Skill,
+    SkillSource,
 };
+use crate::plugins::packages::provided::PackageSet;
 
 /// The workspace's `.saya/skills/`. A repository may hold anything, so the
 /// directory itself must not be a symbolic link — nor `.saya` above it.
@@ -93,7 +95,7 @@ fn candidates(
         let folder = if kind.is_symlink() {
             // The user's own folder may be a link (a dotfiles manager makes
             // them); a repository's never is.
-            if source == SkillSource::Project {
+            if source != SkillSource::User {
                 notice(
                     loaded,
                     format!(
@@ -148,7 +150,7 @@ fn load_one(
     {
         return Err(format!(
             "`{folder}` is already defined by the {}'s skill at {}",
-            existing.source.label(),
+            existing.label(),
             existing.dir.display()
         ));
     }
@@ -157,6 +159,7 @@ fn load_one(
         description: parsed.description,
         source,
         dir: path.to_path_buf(),
+        package: None,
     }))
 }
 
@@ -170,4 +173,29 @@ fn notice(loaded: &mut Loaded, message: String) {
         )),
         _ => {}
     }
+}
+
+/// Loads every installed package's skills after `earlier` (the user's and the
+/// project's), in package order. A package's skill never displaces an earlier
+/// one: it is skipped with a diagnostic naming both.
+pub(super) fn packages(set: &PackageSet, earlier: &[Skill]) -> Loaded {
+    let mut out = Loaded::default();
+    for note in &set.notices {
+        notice(&mut out, note.clone());
+    }
+    for package in &set.provided {
+        let before: Vec<Skill> = earlier.iter().chain(&out.skills).cloned().collect();
+        let loaded = read_dir(SkillSource::Package, &package.skills_dir, &before);
+        for mut skill in loaded.skills {
+            skill.package = Some(PackageRef {
+                origin: package.origin.clone(),
+                project: package.project,
+            });
+            out.skills.push(skill);
+        }
+        for note in loaded.notices {
+            notice(&mut out, format!("package {}: {note}", package.origin));
+        }
+    }
+    out
 }

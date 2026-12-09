@@ -5,6 +5,7 @@ mod path_tests;
 mod registry_tests;
 mod repo_fixture;
 mod sentinel_tests;
+mod session_tests;
 mod source_tests;
 mod store_tests;
 mod tree_tests;

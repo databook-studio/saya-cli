@@ -55,9 +55,10 @@ pub(super) fn line_session(
         tasks: Some(SessionTasks::default()),
         facts: None,
         seed: Vec::new(),
-        skills: Arc::new(crate::plugins::skills::Skills::load(
+        skills: Arc::new(crate::plugins::skills::Skills::load_with(
             &settings.config_home,
             Some(cwd),
+            &crate::plugins::packages::session::headless(&settings.config_home, Some(cwd)),
         )),
     })
 }

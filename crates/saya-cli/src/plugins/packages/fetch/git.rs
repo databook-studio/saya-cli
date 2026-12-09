@@ -119,6 +119,13 @@ impl Git {
             None => Stdio::null(),
         });
         command.stderr(Stdio::from(fs::File::create(&err_path).map_err(io)?));
+        // Its own process group, so a kill reaches the helpers git starts
+        // (`index-pack`, the transport) and nothing keeps writing afterwards.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
         let mut child = command.spawn().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 FetchError::GitMissing
@@ -129,8 +136,7 @@ impl Git {
         let started = Instant::now();
         let status = loop {
             if started.elapsed() >= self.timeout {
-                let _ = child.kill();
-                let _ = child.wait();
+                stop(&mut child);
                 return Err(FetchError::Timeout);
             }
             if let Some(status) = child.try_wait().map_err(io)? {
@@ -140,8 +146,7 @@ impl Git {
                 .watch
                 .is_some_and(|dir| folder_bytes(dir) > self.max_pack)
             {
-                let _ = child.kill();
-                let _ = child.wait();
+                stop(&mut child);
                 return Err(FetchError::PackTooLarge);
             }
             std::thread::sleep(POLL);
@@ -155,6 +160,20 @@ impl Git {
         }
         finish(status, &err_path)
     }
+}
+
+/// Kills the command and everything it started, and reaps it.
+fn stop(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    if let Ok(group) = i32::try_from(child.id()) {
+        // SAFETY: `kill` with a negative pid signals one process group; the
+        // group is the one this child was started as the leader of.
+        unsafe {
+            libc::kill(-group, libc::SIGKILL);
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 fn finish(status: ExitStatus, err_path: &Path) -> Result<(), FetchError> {

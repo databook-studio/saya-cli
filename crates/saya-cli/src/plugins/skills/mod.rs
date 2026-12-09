@@ -34,6 +34,8 @@ mod tests;
 
 use std::path::PathBuf;
 
+use super::packages::provided::PackageSet;
+
 pub(crate) use listing::list_text;
 pub(crate) use parse::is_safe_name;
 pub(crate) use plugin::{job_plugins, plugin};
@@ -83,6 +85,8 @@ pub(crate) enum SkillSource {
     User,
     /// `<workspace>/.saya/skills/` — the repository's folders. Untrusted.
     Project,
+    /// An installed package's `skills/` folder, read after the other two.
+    Package,
 }
 
 impl SkillSource {
@@ -90,6 +94,7 @@ impl SkillSource {
         match self {
             Self::User => "user",
             Self::Project => "project",
+            Self::Package => "package",
         }
     }
 }
@@ -102,6 +107,33 @@ pub(crate) struct Skill {
     pub(crate) description: String,
     pub(crate) source: SkillSource,
     pub(crate) dir: PathBuf,
+    /// Which package a [`SkillSource::Package`] skill came from.
+    pub(crate) package: Option<PackageRef>,
+}
+
+/// The package a skill was read from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PackageRef {
+    /// `<name>@<short commit>`.
+    pub(crate) origin: String,
+    /// From a project lock: repository text, untrusted.
+    pub(crate) project: bool,
+}
+
+impl Skill {
+    /// How the user is told where it came from: `user`, `project`, or
+    /// `package <name>@<short commit>`.
+    pub(crate) fn label(&self) -> String {
+        match &self.package {
+            Some(package) => format!("package {}", package.origin),
+            None => self.source.label().to_owned(),
+        }
+    }
+
+    /// Whether the text comes from a repository rather than from the user.
+    pub(crate) fn is_untrusted(&self) -> bool {
+        self.source == SkillSource::Project || self.package.as_ref().is_some_and(|p| p.project)
+    }
 }
 
 /// What one directory contributed.
@@ -118,34 +150,68 @@ struct Loaded {
 pub(crate) struct Skills {
     user: Loaded,
     project: Loaded,
+    package: Loaded,
+    set: PackageSet,
 }
 
 impl Skills {
     /// Reads the user's skills from `config_home`, then the workspace's.
     pub(crate) fn load(config_home: &std::path::Path, workspace: Option<&std::path::Path>) -> Self {
+        Self::load_with(config_home, workspace, &PackageSet::default())
+    }
+
+    /// The same, with installed packages as the third source: they load last,
+    /// so they never displace a skill the user or the repository defines.
+    pub(crate) fn load_with(
+        config_home: &std::path::Path,
+        workspace: Option<&std::path::Path>,
+        packages: &PackageSet,
+    ) -> Self {
         let mut skills = Self {
             user: load::read_dir(SkillSource::User, &config_home.join("skills"), &[]),
             project: Loaded::default(),
+            package: Loaded::default(),
+            set: packages.clone(),
         };
         skills.project = load::project(workspace, &skills.user.skills);
+        skills.package = load::packages(packages, &skills.earlier());
         skills
+    }
+
+    /// The user's and the project's skills: what a package's must not displace.
+    fn earlier(&self) -> Vec<Skill> {
+        self.user
+            .skills
+            .iter()
+            .chain(&self.project.skills)
+            .cloned()
+            .collect()
     }
 
     /// The same user skills over another workspace.
     pub(crate) fn rebased(&self, workspace: Option<&std::path::Path>) -> Self {
-        Self {
+        let set = self.set.user_scope();
+        let mut skills = Self {
             user: self.user.clone(),
             project: load::project(workspace, &self.user.skills),
-        }
+            package: Loaded::default(),
+            set,
+        };
+        skills.package = load::packages(&skills.set, &skills.earlier());
+        skills
     }
 
     /// Every loaded skill, the user's first.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &Skill> {
-        self.user.skills.iter().chain(&self.project.skills)
+        self.user
+            .skills
+            .iter()
+            .chain(&self.project.skills)
+            .chain(&self.package.skills)
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.user.skills.is_empty() && self.project.skills.is_empty()
+        self.iter().next().is_none()
     }
 
     pub(crate) fn get(&self, name: &str) -> Option<&Skill> {
@@ -154,7 +220,11 @@ impl Skills {
 
     /// The loader's diagnostics, in load order.
     pub(crate) fn notices(&self) -> impl Iterator<Item = &String> {
-        self.user.notices.iter().chain(&self.project.notices)
+        self.user
+            .notices
+            .iter()
+            .chain(&self.project.notices)
+            .chain(&self.package.notices)
     }
 
     /// The one line said at startup when something was skipped.

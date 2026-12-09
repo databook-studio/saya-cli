@@ -30,6 +30,17 @@ pub(crate) fn user_command_help(command: &UserCommand) -> String {
              replaces it."
                 .to_owned()
         }
+        CommandSource::Package => {
+            let replaces = if is_builtin_name(&command.name) {
+                " It replaces the built-in command of the same name."
+            } else {
+                ""
+            };
+            format!(
+                "A command from package {}.{replaces}",
+                command.origin.as_deref().unwrap_or("?")
+            )
+        }
         source => {
             let replaces = if is_builtin_name(&command.name) {
                 " It replaces the built-in command of the same name."

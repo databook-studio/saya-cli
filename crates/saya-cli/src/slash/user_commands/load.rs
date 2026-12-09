@@ -1,13 +1,9 @@
 /// Loads the user-level and project-level command directories. The order is
 /// fixed and matters: the user's own directory first, so a project file can
 /// never displace a command the user wrote.
+#[cfg(test)]
 pub(crate) fn load(user_dir: &Path, project_dir: Option<&Path>) -> UserCommands {
-    let mut commands = UserCommands::default();
-    commands.load_dir(CommandSource::User, user_dir);
-    if let Some(dir) = project_dir {
-        commands.load_dir(CommandSource::Project, dir);
-    }
-    commands
+    load_with(user_dir, project_dir, &PackageSet::default())
 }
 
 impl UserCommands {
@@ -137,6 +133,7 @@ impl UserCommands {
                 body,
                 source,
                 path: path.to_path_buf(),
+                origin: None,
             }),
         );
     }
@@ -158,7 +155,14 @@ impl UserCommands {
     /// The path of the file that already holds this name, ready or refused.
     fn origin(&self, name: &str) -> Option<String> {
         match self.entries.get(name) {
-            Some(Entry::Ready(command)) => Some(command.path.display().to_string()),
+            Some(Entry::Ready(command)) => Some(match &command.origin {
+                Some(origin) => format!("the command from package {origin}"),
+                None => format!(
+                    "the {} command at {}",
+                    command.source.label(),
+                    command.path.display()
+                ),
+            }),
             Some(Entry::Refused { path, .. }) => Some(path.display().to_string()),
             None => None,
         }
