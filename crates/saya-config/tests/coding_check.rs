@@ -80,7 +80,7 @@ fn unsafe_or_oversized_checks_are_refused() {
         "argv = [\"cargo\", \"a\\u0000b\"]".to_owned(),
         "argv = [\"cargo\"]\ntimeout_seconds = 0".to_owned(),
         "argv = [\"cargo\"]\ntimeout_seconds = 301".to_owned(),
-        "argv = [\"cargo\"]\nmax_output_bytes = 0".to_owned(),
+        "argv = [\"cargo\"]\nmax_output_bytes = 255".to_owned(),
         "argv = [\"cargo\"]\nmax_output_bytes = 32769".to_owned(),
     ] {
         let text = format!("[job.check]\n{body}\n");

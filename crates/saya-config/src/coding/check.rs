@@ -8,6 +8,7 @@ use std::{fmt, time::Duration};
 const DEFAULT_TIMEOUT_SECONDS: u64 = 60;
 const MAX_TIMEOUT_SECONDS: u64 = 300;
 const DEFAULT_OUTPUT_BYTES: usize = 8192;
+const MIN_OUTPUT_BYTES: usize = 256;
 const MAX_OUTPUT_BYTES: usize = 32768;
 const MAX_ARGV: usize = 64;
 const MAX_ARG_BYTES: usize = 8192;
@@ -97,7 +98,7 @@ pub(super) fn resolve(file: Option<&CheckFile>) -> Result<Option<ResolvedCheck>,
             .any(|arg| arg.len() > MAX_ARG_BYTES || arg.contains('\0'))
         || file.argv.iter().map(String::len).sum::<usize>() > MAX_ARGV_BYTES
         || !(1..=MAX_TIMEOUT_SECONDS).contains(&timeout)
-        || !(1..=MAX_OUTPUT_BYTES).contains(&cap)
+        || !(MIN_OUTPUT_BYTES..=MAX_OUTPUT_BYTES).contains(&cap)
     {
         return Err(ConfigError::InvalidJobCheck);
     }

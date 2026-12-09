@@ -9,7 +9,7 @@ pub enum ConfigError {
     #[error("job extension profile is invalid or exceeds its bounds")]
     InvalidCodingExtension,
     #[error(
-        "[job.check] needs a bare program name first in `argv` and bounded arguments, timeout_seconds 1..=300 and max_output_bytes 1..=32768"
+        "[job.check] needs a bare program name first in `argv` and bounded arguments, timeout_seconds 1..=300 and max_output_bytes 256..=32768"
     )]
     InvalidJobCheck,
     /// An `[agents]` entry that is not a usable helper type: a name that is not

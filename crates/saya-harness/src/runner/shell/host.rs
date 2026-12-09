@@ -75,6 +75,13 @@ impl WorkspaceShell {
         self.spawn.is_some()
     }
 
+    /// Whether a foreground call that hits its timeout is moved to the
+    /// background instead of killed. A caller that must see the kill (the
+    /// check runner) refuses such a shell.
+    pub fn detaches_on_timeout(&self) -> bool {
+        self.detach_on_timeout
+    }
+
     /// Whether this shell allows a call to ask for the host path.
     pub fn allows_host(&self) -> bool {
         self.host.is_some()
