@@ -28,6 +28,15 @@ All notable changes to SAYA CLI are recorded here. This project follows
   policy as any host command, with a timeout, a process-tree kill, a tail-kept
   redacted output cap, and a guard against repeating the same failure. Unset,
   requests are exactly as before. See [Files and shell](docs/capabilities/files-and-shell.md).
+- **Editor integration over the Agent Client Protocol (initial support).**
+  `saya acp` speaks newline-delimited JSON-RPC on stdin and stdout so an editor
+  can use Saya as its agent. It answers `initialize` (protocol version 1; no
+  client file or terminal delegation; client-supplied MCP servers are ignored),
+  opens sessions over an absolute folder with the same workspace rules as the
+  terminal, and runs text prompts on the same run core the terminal uses,
+  streaming the answer as it arrives. Tool calls are reported as they run.
+  Approvals, cancel, attachments and resuming a session follow.
+
 - **Run Saya on pull requests.** A composite action (`databook-studio/saya-cli`)
   installs a released binary with its checksum verified and runs a read-only
   `saya -p`, exposing `result` and `exit-code`; [Run Saya in CI](docs/using/ci.md)

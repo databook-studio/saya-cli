@@ -167,6 +167,12 @@ pub enum Command {
         #[command(subcommand)]
         command: McpCommand,
     },
+    /// Serve the Agent Client Protocol over stdio, so an editor can use Saya
+    /// as its agent: the editor speaks newline-delimited JSON-RPC on this
+    /// process's stdin/stdout (protocol frames only; logs go to stderr) and the
+    /// process exits when stdin closes. Initial support: text prompts and
+    /// streamed answers.
+    Acp,
     /// Replace this binary with the latest release after verifying its
     /// published SHA-256 checksum. A Homebrew or cargo install is not
     /// replaced: the package manager's command is printed instead.

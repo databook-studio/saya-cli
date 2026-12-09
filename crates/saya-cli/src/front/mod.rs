@@ -5,6 +5,7 @@
 //! Both are presentation-free data so they can be asserted on without a
 //! terminal; the panes that paint them come later.
 
+pub(crate) mod acp;
 mod line;
 pub(crate) mod tui;
 mod view;
