@@ -97,7 +97,6 @@ fn paths_that_fold_to_one_collide() {
 #[test]
 fn a_path_outside_the_layout_is_refused() {
     for path in [
-        "README.md",
         "docs/guide.md",
         "hooks/pre.md",
         "commands/sub/x.md",
@@ -120,4 +119,22 @@ fn a_huge_path_is_refused_without_echoing_it() {
     let error = refusal(with(file(&path, "x")));
     assert!(matches!(error, Refusal::BadPath { .. }));
     assert!(error.to_string().len() < 300, "{error}");
+}
+
+#[test]
+fn readme_and_license_are_kept_but_never_loaded() {
+    for name in ["README.md", "LICENSE", "LICENSE.md", "LICENSE.txt"] {
+        let package = validate(with(file(name, "text")), SAYA).expect(name);
+        assert!(package.files.iter().any(|f| f.path == name));
+        assert!(
+            package
+                .commands
+                .iter()
+                .chain(&package.skills)
+                .all(|i| i.name != name)
+        );
+    }
+    for name in ["readme.md", "License", "docs/README.md", "README"] {
+        assert!(validate(with(file(name, "x")), SAYA).is_err(), "{name}");
+    }
 }

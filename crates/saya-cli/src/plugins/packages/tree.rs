@@ -15,6 +15,15 @@ use super::refusal::Refusal;
 use crate::plugins::skills::{is_safe_name, parse_skill};
 use crate::slash::user_commands::split_front_matter;
 
+/// Top-level files a package may carry for readers: stored, never loaded.
+const DOCUMENTS: &[&str] = &[
+    "README.md",
+    "README.txt",
+    "LICENSE",
+    "LICENSE.md",
+    "LICENSE.txt",
+];
+
 /// What a Git tree entry is. Only [`Kind::File`] is accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -80,6 +89,18 @@ pub(crate) fn check_listing(entries: &[Meta]) -> Result<(), Refusal> {
             Kind::Symlink => return Err(Refusal::Symlink { path }),
             Kind::Submodule => return Err(Refusal::Submodule { path }),
             Kind::Other => return Err(Refusal::NotRegular { path }),
+        }
+        if DOCUMENTS.contains(&entry.path.as_str()) {
+            // Kept on disk for people, never loaded into a prompt.
+            if entry.size > MAX_FILE_BYTES {
+                return Err(Refusal::FileTooLarge {
+                    path,
+                    size: entry.size,
+                    max: MAX_FILE_BYTES,
+                });
+            }
+            total = total.saturating_add(entry.size);
+            continue;
         }
         let parts = components(&entry.path)?;
         let file = parts.last().copied().unwrap_or_default();
