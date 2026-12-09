@@ -149,9 +149,9 @@ fn add(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod update_tests;
 
 /// `saya package update`: for each package, show what the ref points at now

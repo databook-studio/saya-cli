@@ -116,6 +116,7 @@ fn the_global_command_cap_is_shared_with_packages() {
     assert!(commands.ready().count() <= MAX_COMMAND_FILES);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_symlinked_or_oversize_package_command_is_refused() {
     let package = PackageDir::new("pkg-bad");

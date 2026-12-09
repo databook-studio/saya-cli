@@ -28,7 +28,7 @@ pub(crate) mod trust;
 mod tests;
 
 /// Test fixtures other modules' tests build on.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) mod test_support {
     pub(crate) use super::tests::repo_fixture::Repo;
 }
