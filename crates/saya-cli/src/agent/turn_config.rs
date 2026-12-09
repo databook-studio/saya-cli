@@ -107,6 +107,11 @@ pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> Re
     if let Some(value) = overrides.allow_data_sharing {
         ai.allow_data_sharing = value;
     }
+    // The small model is a name on the configured endpoint: off that endpoint
+    // side work falls back to the main model.
+    if ai.provider != base.provider || ai.base_url != base.base_url {
+        ai.small_model = None;
+    }
     ai
 }
 

@@ -8,6 +8,10 @@ pub struct AiFile {
     /// Provider model name. Endpoint resolution bounds this value, including
     /// when an endpoint inherits it from `[ai]`.
     pub model: Option<String>,
+    /// A cheaper model, on the same provider and endpoint as `model`, for side
+    /// requests that summarise or extract and for helpers a type names
+    /// `small`. Unset — the default — leaves every request on `model`.
+    pub small_model: Option<String>,
     /// Provider base URL. Endpoint resolution bounds this value, including
     /// when an endpoint inherits it from `[ai]`.
     pub base_url: Option<String>,

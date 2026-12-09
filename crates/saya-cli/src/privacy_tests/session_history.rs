@@ -28,6 +28,7 @@ fn changing_provider_clears_the_previous_provider_endpoint_in_both_directions() 
         provider: saya_config::AiProvider::Ollama,
         preset: None,
         model: "model".into(),
+        small_model: None,
         base_url: Some("http://ollama.invalid".into()),
         api_key: None,
         allow_data_sharing: false,

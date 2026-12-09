@@ -29,6 +29,7 @@ mod provider_name;
 mod resolve;
 mod secret;
 mod sensitive;
+mod small_model;
 mod tools;
 mod values;
 mod web_search;

@@ -248,3 +248,25 @@ known_tokens = 250000
 [limits.ask]
 tool_calls = 32   # every unset key falls back to [limits.database]
 ```
+
+## A cheaper model for side work
+
+`small_model` names a cheaper model on the same provider and endpoint as
+`model`. It is used for the requests that summarise or extract rather than
+answer: the summary a compaction writes, and the post-turn knowledge extraction.
+It is also what a helper type means by `model = "small"` (see
+[Helpers and jobs](../capabilities/helpers-and-jobs.md)). The main conversation
+turn and SQL generation always use `model`.
+
+```toml
+[ai]
+model = "my-large-model"
+small_model = "my-small-model"
+```
+
+Unset, nothing changes: every request goes to `model`, byte for byte as before.
+The value is a model name like `model`, bounded the same way and never empty. A
+session that switches provider or endpoint stops using it and falls back to the
+main model, since the name belongs to the endpoint it was configured for.
+`saya config doctor` prints an `ai small_model` line when one is set. The choice
+changes only which model answers: never a permission, tool, or limit.

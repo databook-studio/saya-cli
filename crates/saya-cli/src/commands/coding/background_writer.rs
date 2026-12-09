@@ -136,7 +136,11 @@ impl NativeCodingJob {
         if fallback.is_some() || application.is_in_place() {
             return Err(CodingError::BackgroundWriter);
         }
-        let shape = super::helper_shape::helper_shape(self.helper_agents(), &task.subagent_type)?;
+        let shape = super::helper_shape::helper_shape(
+            self.helper_agents(),
+            &self.application.runtime.resolved.ai,
+            &task.subagent_type,
+        )?;
         *application
             .helper_type
             .lock()

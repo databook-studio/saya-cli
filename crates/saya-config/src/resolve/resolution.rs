@@ -180,6 +180,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         provider: provider.protocol(),
         preset: provider.preset().map(|row| row.name),
         model,
+        small_model: file.ai.small_model.clone(),
         // Cloned, not moved: the endpoint map inherits these same fields as
         // its fallback, and the file is read again by `resolve_endpoints`.
         base_url: file

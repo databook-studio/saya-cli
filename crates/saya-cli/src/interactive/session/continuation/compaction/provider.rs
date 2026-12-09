@@ -68,6 +68,17 @@ pub(crate) async fn summarise(
     }
 }
 
+/// The summariser for a session's `[ai]`: its `small_model` when one is
+/// configured, else the main model. The one place the summariser's model is
+/// chosen, so the manual, automatic and headless triggers cannot disagree.
+pub(crate) async fn summarise_side(
+    provider: &dyn ChatProvider,
+    ai: &saya_config::ResolvedAi,
+    plan: &CompactionPlan,
+) -> Result<CompactionOutcome, String> {
+    summarise(provider, ai.side_model(), plan).await
+}
+
 /// Only transport failures are retried: a timeout or a request error may pass
 /// on a second attempt. A truncation, an empty summary, or a dropped pin is
 /// the model's answer, not the wire — retrying rewrites nothing.
