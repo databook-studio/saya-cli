@@ -1,6 +1,6 @@
 [package]
 name = "saya-harness"
-version = "0.5.6"
+version = "0.5.7"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -11,12 +11,12 @@ description = "Harness for SAYA CLI: workspace tools, shell runner, coding runti
 workspace = true
 
 [dependencies]
-saya-agent = { path = "../saya-agent", version = "0.5.6" }
+saya-agent = { path = "../saya-agent", version = "0.5.7" }
 # The credential-shape table and the vetted read-only command set are config's
 # trusted policy; the harness reads them rather than keeping a second copy.
-saya-config = { path = "../saya-config", version = "0.5.6" }
-saya-store = { path = "../saya-store", version = "0.5.6" }
-saya-types = { path = "../saya-types", version = "0.5.6" }
+saya-config = { path = "../saya-config", version = "0.5.7" }
+saya-store = { path = "../saya-store", version = "0.5.7" }
+saya-types = { path = "../saya-types", version = "0.5.7" }
 async-trait.workspace = true
 base64.workspace = true
 bytes.workspace = true
