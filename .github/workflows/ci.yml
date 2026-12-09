@@ -171,7 +171,7 @@ jobs:
       - name: Installed binary runs and the outputs are set
         run: |
           saya --version
-          saya -p --help | grep -q -- --json-schema
+          saya --help | grep -q -- --json-schema
           test -n "${{ steps.saya.outputs.exit-code }}"
           test -n "${{ steps.saya.outputs.result }}"
 

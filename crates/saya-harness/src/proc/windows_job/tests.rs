@@ -8,9 +8,11 @@ use std::{
 
 use super::{Job, adopt, adopt_with, jobs, kill_tree, release};
 
-/// Starts a child that starts a long-lived grandchild and records its pid,
-/// then returns the child and the grandchild's pid.
-fn spawn_tree(dir: &std::path::Path) -> (Child, u32) {
+/// Starts a child that starts a long-lived grandchild and records its pid.
+/// `contain` runs right after spawn, before the grandchild exists, as the
+/// runner's spawn sites do. Returns the child, what `contain` returned, and
+/// the grandchild's pid.
+fn spawn_tree(dir: &std::path::Path, contain: impl FnOnce(&Child) -> bool) -> (Child, bool, u32) {
     let pid_file = dir.join("grandchild.pid");
     let script = format!(
         "$p = Start-Process -PassThru -WindowStyle Hidden ping -ArgumentList '-n','120','127.0.0.1'; \
@@ -24,7 +26,8 @@ fn spawn_tree(dir: &std::path::Path) -> (Child, u32) {
         .stderr(Stdio::null())
         .spawn()
         .expect("spawn powershell");
-    (child, wait_for_pid(&pid_file))
+    let contained = contain(&child);
+    (child, contained, wait_for_pid(&pid_file))
 }
 
 fn scratch_dir(tag: &str) -> std::path::PathBuf {
@@ -71,8 +74,8 @@ fn assert_dies(pid: u32) {
 #[test]
 fn stopping_the_job_kills_the_grandchild() {
     let dir = scratch_dir("job");
-    let (mut child, grandchild) = spawn_tree(&dir);
-    assert!(adopt(&child), "the child must be adopted into a job");
+    let (mut child, adopted, grandchild) = spawn_tree(&dir, adopt);
+    assert!(adopted, "the child must be adopted into a job");
     kill_tree(child.id(), |_| panic!("fallback must not run")).expect("kill");
     child.wait().expect("reap");
     assert_dies(grandchild);
@@ -81,8 +84,8 @@ fn stopping_the_job_kills_the_grandchild() {
 #[test]
 fn dropping_the_job_kills_the_tree() {
     let dir = scratch_dir("job");
-    let (mut child, grandchild) = spawn_tree(&dir);
-    assert!(adopt(&child));
+    let (mut child, adopted, grandchild) = spawn_tree(&dir, adopt);
+    assert!(adopted);
     release(child.id());
     child.wait().expect("reap");
     assert_dies(grandchild);

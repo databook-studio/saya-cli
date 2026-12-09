@@ -155,7 +155,9 @@ async fn a_folder_with_no_workspace_still_opens_and_answers() {
     let (_, (answer, bodies)) = run(rig.settings("coding"), async |client| {
         // The filesystem root cannot root a job: the session opens without a
         // workspace, as the full-screen surface's does.
-        let id = new_session(client, std::path::Path::new("/")).await;
+        let temp = std::env::temp_dir();
+        let root = temp.ancestors().last().expect("a root");
+        let id = new_session(client, root).await;
         let answer = client.call("session/prompt", prompt(&id, "hi")).await;
         (answer, rig.provider.bodies())
     })

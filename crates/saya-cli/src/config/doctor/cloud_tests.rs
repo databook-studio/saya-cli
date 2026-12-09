@@ -64,7 +64,9 @@ fn vertex_names_the_credentials_file_path_when_no_ready_token_is_stated() {
     );
     let lines = super::vertex_lines(&ai, &env_of(&[("HOME", "/home/u")]));
     assert!(
-        lines[0].ends_with(".config/gcloud/application_default_credentials.json"),
+        lines[0]
+            .replace('\\', "/")
+            .ends_with(".config/gcloud/application_default_credentials.json"),
         "{lines:?}"
     );
 }

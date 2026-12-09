@@ -204,6 +204,8 @@ fn every_fixture_is_identical_split_at_any_byte_and_with_crlf_frames() {
         UNKNOWN,
         INCOMPLETE,
     ] {
+        // A Windows checkout may hold the fixture with CRLF line ends already.
+        let fixture = &fixture.replace("\r\n", "\n");
         let expected = whole(fixture);
         let crlf = fixture.replace('\n', "\r\n");
         for chunk in [1, 2, 3, 7, 64] {
