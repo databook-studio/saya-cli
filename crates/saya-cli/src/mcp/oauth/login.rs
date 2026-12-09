@@ -34,6 +34,7 @@ pub(crate) async fn run_login(
     out: &mut dyn Write,
 ) -> Result<(), AuthError> {
     let resource = server.url();
+    refuse_query(resource)?;
     let loopback = Url::parse(resource).is_ok_and(|url| http::is_loopback(&url));
     let client = http::client(loopback)?;
     let auth: AuthServer = discovery::discover(&client, resource).await?;
@@ -81,6 +82,21 @@ pub(crate) async fn run_login(
     .await?;
     TokenStore::new(Arc::clone(&context.keys), name).save(&registration, &tokens)?;
     let _ = writeln!(out, "Signed in to {name}.");
+    Ok(())
+}
+
+/// The URL becomes the OAuth `resource` and goes to the authorization server,
+/// which may be another origin: a query (possibly a credential) never does.
+/// Config validation refuses this first; this is the second line. The message
+/// never repeats the query.
+pub(super) fn refuse_query(resource: &str) -> Result<(), AuthError> {
+    if Url::parse(resource).is_ok_and(|url| url.query().is_some()) {
+        return Err(AuthError::Protocol(
+            "the server URL carries a query; sign-in needs a URL without one: put secrets in \
+             `headers`"
+                .to_owned(),
+        ));
+    }
     Ok(())
 }
 
