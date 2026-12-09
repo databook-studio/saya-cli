@@ -120,9 +120,12 @@ pub(super) async fn open(
     )
     .await?;
     let line = opened.into_line();
-    let commands = crate::slash::user_commands::load(
+    // The same packages the skills loaded, as the third source of commands;
+    // their notices were already said once, so this read is quiet.
+    let commands = crate::slash::user_commands::load_with(
         &settings.config_home,
         Some(&cwd.join(".saya").join("commands")),
+        &crate::plugins::packages::session::quiet(&settings.config_home, Some(cwd)),
     );
     let chat = line
         .chat()

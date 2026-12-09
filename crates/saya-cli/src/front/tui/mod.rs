@@ -56,6 +56,7 @@ pub(crate) mod ops_work;
 pub(crate) mod ops_work_io;
 pub(crate) mod overlay_keys;
 pub(crate) mod overlay_press;
+mod package_trust_worker;
 pub(crate) mod pick_keys;
 pub(crate) mod pick_open;
 pub(crate) mod reload;

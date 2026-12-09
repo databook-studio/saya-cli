@@ -103,40 +103,30 @@ fn refused_url_forms_never_start_git() {
 }
 
 #[test]
-fn tree_rules_apply_to_the_listing() {
+fn a_symlink_or_an_executable_file_is_refused_from_the_listing() {
+    use std::os::unix::fs::PermissionsExt;
     let work = tempfile::tempdir().unwrap();
-    let cases: Vec<(&str, Box<dyn Fn(&Repo)>)> = vec![
-        (
-            "symlink",
-            Box::new(|r| {
-                std::os::unix::fs::symlink("/etc/passwd", r.path().join("commands/link.md"))
-                    .unwrap();
-            }),
-        ),
-        (
-            "executable",
-            Box::new(|r| {
-                use std::os::unix::fs::PermissionsExt;
-                r.write("commands/run.md", "---\ndescription: d\n---\nb\n");
-                let path = r.path().join("commands/run.md");
-                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
-            }),
-        ),
-    ];
-    for (name, add) in cases {
+    for executable in [false, true] {
         let repo = Repo::new();
         repo.good();
-        add(&repo);
+        if executable {
+            repo.write("commands/run.md", "---\ndescription: d\n---\nb\n");
+            let path = repo.path().join("commands/run.md");
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        } else {
+            let link = repo.path().join("commands/link.md");
+            std::os::unix::fs::symlink("/etc/passwd", link).unwrap();
+        }
         repo.commit();
         let error = fetcher(work.path())
             .fetch(&source(&repo, None))
             .unwrap_err();
-        let kind = match (name, &error) {
-            ("symlink", FetchError::Tree(Refusal::Symlink { .. })) => true,
-            ("executable", FetchError::Tree(Refusal::Executable { .. })) => true,
-            _ => false,
+        let expected = if executable {
+            matches!(error, FetchError::Tree(Refusal::Executable { .. }))
+        } else {
+            matches!(error, FetchError::Tree(Refusal::Symlink { .. }))
         };
-        assert!(kind, "{name}: {error:?}");
+        assert!(expected, "executable={executable}: {error:?}");
     }
 }
 

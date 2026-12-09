@@ -151,6 +151,8 @@ fn add(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod update_tests;
 
 /// `saya package update`: for each package, show what the ref points at now
 /// and re-pin only on a yes. One failure does not stop the others.

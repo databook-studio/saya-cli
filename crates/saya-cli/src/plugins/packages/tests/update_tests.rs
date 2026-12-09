@@ -81,14 +81,14 @@ fn diff_lists_added_removed_and_changed_files_in_path_order() {
     let old = [blob("a.md", "1"), blob("b.md", "1"), blob("c.md", "1")];
     let new = [blob("c.md", "2"), blob("a.md", "1"), blob("d.md", "1")];
     assert_eq!(
-        ops::diff(&old, &new),
+        super::super::ops_update::diff(&old, &new),
         [
             Change::Removed("b.md".into()),
             Change::Changed("c.md".into()),
             Change::Added("d.md".into())
         ]
     );
-    assert!(ops::diff(&old, &old).is_empty());
+    assert!(super::super::ops_update::diff(&old, &old).is_empty());
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn applying_re_pins_loads_the_new_files_and_frees_the_old_ones() {
     assert_eq!(entry.reference.as_deref(), Some("main"));
     assert_eq!(entry.name, "team-prompts");
     let lock = Lock::read(&world.roots().user_lock()).unwrap();
-    assert_eq!(lock.entries, [entry.clone()]);
+    assert_eq!(lock.entries, std::slice::from_ref(&entry));
     Store::new(world.state.path())
         .verify(&entry.digest)
         .unwrap();
@@ -189,7 +189,7 @@ fn an_update_that_turns_the_package_invalid_is_refused_and_keeps_the_old_pin() {
     assert!(matches!(error, ops::OpError::Fetch(_)), "{error:?}");
     assert_eq!(
         Lock::read(&world.roots().user_lock()).unwrap().entries,
-        [old.clone()]
+        std::slice::from_ref(&old)
     );
     Store::new(world.state.path()).verify(&old.digest).unwrap();
 }

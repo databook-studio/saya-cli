@@ -43,3 +43,11 @@ pub(crate) fn headless(config_home: &Path, workspace: Option<&Path>) -> PackageS
     }
     session.set
 }
+
+/// The same set as [`headless`], without the stderr lines: for a second reader
+/// of one run's packages.
+pub(crate) fn quiet(config_home: &Path, workspace: Option<&Path>) -> PackageSet {
+    let mut roots = Roots::current();
+    roots.config_home = config_home.to_path_buf();
+    session_over(&roots, workspace, false).set
+}

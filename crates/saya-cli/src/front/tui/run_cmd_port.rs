@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use saya_agent::PermissionMode;
 
-use super::direct::{Direct, DirectOutcome};
+use super::direct::Direct;
 use super::direct_run::{DirectDeps, perform as perform_direct};
 use super::direct_trust;
 use super::jobs_open::JobDeps;
@@ -332,30 +332,7 @@ impl CmdPort for SessionPort {
     }
 
     fn trust_package(&self, entry: crate::plugins::packages::lock::Entry) {
-        // Fetching the pinned commit is network and file work: off the loop's
-        // thread, like every other worker here.
-        let front = Arc::clone(&self.front);
-        tokio::task::spawn_blocking(move || {
-            use crate::plugins::packages::{fetch::Fetcher, ops, registry::Roots};
-            let roots = Roots::current();
-            let fetcher = Fetcher::new(roots.state_dir.join("packages-tmp"));
-            let direct =
-                match ops::trust_and_install(&roots, &fetcher, &entry, env!("CARGO_PKG_VERSION")) {
-                    Ok(()) => DirectOutcome::Notice(format!(
-                        "Trusted the package {}. Its commands and skills load the next time Saya \
-                     starts in this folder.",
-                        entry.name
-                    )),
-                    Err(error) => DirectOutcome::Error(format!(
-                        "Could not trust the package {}: {error}",
-                        entry.name
-                    )),
-                };
-            front.deliver(Worker {
-                direct: Some(direct),
-                ..Worker::default()
-            });
-        });
+        super::package_trust_worker::spawn(Arc::clone(&self.front), entry);
     }
 
     fn cancel_job(&self, id: String) {
