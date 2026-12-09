@@ -86,7 +86,13 @@ fn normalize(text: &str) -> String {
 }
 
 fn mentions(text: &str, needle: &str) -> bool {
-    let text = normalize(&text.replace(".codex", ""));
+    // Model ids such as `gpt-5-codex` and `codex-mini` are provider model
+    // names, which may be named; only the bare product word is refused.
+    let text = text
+        .replace(".codex", "")
+        .replace("-codex", "")
+        .replace("codex-", "");
+    let text = normalize(&text);
     format!(" {text} ").contains(&format!(" {} ", normalize(needle)))
 }
 
@@ -125,4 +131,10 @@ fn the_product_does_not_name_other_coding_agents_or_a_private_evaluation_suite()
          evaluation suite; found:\n{}",
         offenders.join("\n")
     );
+}
+
+#[test]
+fn a_model_id_is_not_a_product_name_but_the_bare_word_is() {
+    assert!(!mentions("the gpt-5-codex and codex-mini models", "codex"));
+    assert!(mentions("works like Codex does", "codex"));
 }
