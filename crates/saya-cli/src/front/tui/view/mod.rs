@@ -104,297 +104,121 @@ mod turn_focus;
 mod turn_output;
 mod turn_rows;
 
-// This `pub(crate)` surface is the pane layer's boundary: the runtime and the
-// panes above read it. Nothing in the crate references it yet, so the
-// re-exports read as unused in a lib build — they are the boundary, not dead
-// code.
+mod exports;
 #[allow(unused_imports)]
-pub(crate) use cards::{
-    BODY_ROWS, Card, Choice, Family, Kind, approval, approval_waiting, cells, clarification,
-};
-#[allow(unused_imports)]
-pub(crate) use cards_diff::{Ink, Row as CardRow};
-#[allow(unused_imports)]
-pub(crate) use changes::{ROWS as CHANGES_ROWS, TITLE as CHANGES_TITLE, rows as changes_rows};
-#[allow(unused_imports)]
-pub(crate) use composer::{
-    COMPACT_IDLE_HINT, COMPACT_WIDTH, IDLE_HINT, QUEUED_HINT, Row, Run, State, hint, placeholder,
-    state, title,
-};
-#[allow(unused_imports)]
-pub(crate) use composer_frame::{fit, pad, rows};
-#[allow(unused_imports)]
-pub(crate) use empty::{Database, EmptyFacts, State as EmptyState, rows as empty_rows};
-#[allow(unused_imports)]
-pub(crate) use help::{
-    Context, ROWS as HELP_ROWS, rows as help_rows, rows_scrolled as help_scrolled,
-};
-#[allow(unused_imports)]
-pub(crate) use jobs::{
-    CARD_FIRST, DETAIL_UNIT, Drawer, Job, Kind as JobKind, NO_JOBS, State as JobState, TITLE,
-};
-#[allow(unused_imports)]
-pub(crate) use jobs_rows::{
-    Placement as JobsPlacement, SHEET_ROWS, SIDE_FROM, SIDE_WIDTH, placement as jobs_placement,
-    rows as jobs_rows, side_width,
-};
-#[allow(unused_imports)]
-pub(crate) use mention::{
-    HINT as MENTION_HINT, MAX_VISIBLE as MENTION_ROWS, TITLE as MENTION_TITLE,
-    height as mention_height, rows as mention_rows,
-};
-#[allow(unused_imports)]
-pub(crate) use meters::{Meters, cost_text};
-#[allow(unused_imports)]
-pub(crate) use mode_picker::{ModePicker, ROWS as MODE_PICKER_ROWS, rows as mode_picker_rows};
-#[allow(unused_imports)]
-pub(crate) use palette::{Palette, ROWS as PALETTE_ROWS};
-#[allow(unused_imports)]
-pub(crate) use palette_rows::rows as palette_rows;
-#[allow(unused_imports)]
-pub(crate) use pick_rows::{ROWS as PICK_ROWS, rows as pick_rows};
-#[allow(unused_imports)]
-pub(crate) use result::refusal as refusal_words;
-#[allow(unused_imports)]
-pub(crate) use result::rows as result_rows;
-#[allow(unused_imports)]
-pub(crate) use result_table::{Key as TableKey, PREVIEW_ROWS, TableView, full_rows};
-#[allow(unused_imports)]
-pub(crate) use sessions::{Command as SessionCommand, Picker};
-#[allow(unused_imports)]
-pub(crate) use sessions_row::{Facts as RowFacts, SessionRow, State as SessionState};
-#[allow(unused_imports)]
-pub(crate) use sessions_rows::rows as sessions_rows;
-#[allow(unused_imports)]
-pub(crate) use status::{ActivityState, StatusFacts, status_line};
-#[allow(unused_imports)]
-pub(crate) use toast::{TICK, Toast, row as toast_row};
-#[allow(unused_imports)]
-pub(crate) use transcript::{TranscriptFacts, rows as transcript_rows};
-#[allow(unused_imports)]
-pub(crate) use trust::ROWS as TRUST_ROWS;
-#[allow(unused_imports)]
-pub(crate) use trust::rows as trust_rows;
-
+pub(crate) use exports::*;
 #[cfg(test)]
-#[path = "cards_fixture.rs"]
-pub(crate) mod cards_fixture;
-
-#[cfg(test)]
-#[path = "blocks_fixture.rs"]
 mod blocks_fixture;
-
 #[cfg(test)]
-#[path = "blocks_stop_tests.rs"]
-mod blocks_stop_tests;
-
-#[cfg(test)]
-#[path = "blocks_wrap_tests.rs"]
-mod blocks_wrap_tests;
-
-#[cfg(test)]
-#[path = "blocks_tests.rs"]
-mod blocks_tests;
-
-#[cfg(test)]
-#[path = "blocks_ground_tests.rs"]
 mod blocks_ground_tests;
-
 #[cfg(test)]
-#[path = "cards_tests.rs"]
-mod cards_tests;
-
+mod blocks_stop_tests;
 #[cfg(test)]
-#[path = "cards_panel_tests.rs"]
-mod cards_panel_tests;
-
+mod blocks_tests;
 #[cfg(test)]
-#[path = "cards_checkout_tests.rs"]
+mod blocks_wrap_tests;
+#[cfg(test)]
 mod cards_checkout_tests;
 #[cfg(test)]
-#[path = "cards_place_tests.rs"]
-mod cards_place_tests;
-
-#[cfg(test)]
-#[path = "cards_diff_small_tests.rs"]
 mod cards_diff_small_tests;
 #[cfg(test)]
-#[path = "cards_diff_tests.rs"]
 mod cards_diff_tests;
-
 #[cfg(test)]
-#[path = "composer_steer_draft_tests.rs"]
+pub(crate) mod cards_fixture;
+#[cfg(test)]
+mod cards_panel_tests;
+#[cfg(test)]
+mod cards_place_tests;
+#[cfg(test)]
+mod cards_tests;
+#[cfg(test)]
 mod composer_steer_draft_tests;
 #[cfg(test)]
-#[path = "composer_tests.rs"]
 mod composer_tests;
-
 #[cfg(test)]
-#[path = "empty_fixture.rs"]
 mod empty_fixture;
-
 #[cfg(test)]
-#[path = "empty_snapshots.rs"]
 mod empty_snapshots;
-
 #[cfg(test)]
-#[path = "empty_tests.rs"]
 mod empty_tests;
-
 #[cfg(test)]
-#[path = "help_coverage_tests.rs"]
 mod help_coverage_tests;
-
 #[cfg(test)]
-#[path = "help_fixture.rs"]
 mod help_fixture;
-
 #[cfg(test)]
-#[path = "help_tests.rs"]
 mod help_tests;
-
 #[cfg(test)]
-#[path = "mode_picker_tests.rs"]
 mod mode_picker_tests;
-
 // The `@` list's pane: the rows it paints, their width and their ASCII form.
 #[cfg(test)]
-#[path = "mention_tests.rs"]
-mod mention_tests;
-
+mod detail_hint_tests;
 #[cfg(test)]
-#[path = "jobs_empty_tests.rs"]
 mod jobs_empty_tests;
-
 #[cfg(test)]
-#[path = "jobs_fixture.rs"]
 pub(crate) mod jobs_fixture;
-
 #[cfg(test)]
-#[path = "status_background_tests.rs"]
-mod status_background_tests;
-
-#[cfg(test)]
-#[path = "jobs_helper_tests.rs"]
 mod jobs_helper_tests;
-
 #[cfg(test)]
-#[path = "jobs_rows_tests.rs"]
 mod jobs_rows_tests;
-
 #[cfg(test)]
-#[path = "jobs_tests.rs"]
 mod jobs_tests;
-
 #[cfg(test)]
-#[path = "notice_collapse_tests.rs"]
+mod mention_tests;
+#[cfg(test)]
 mod notice_collapse_tests;
-
 #[cfg(test)]
-#[path = "palette_fixture.rs"]
 mod palette_fixture;
-
 #[cfg(test)]
-#[path = "palette_match_tests.rs"]
 mod palette_match_tests;
-
 #[cfg(test)]
-#[path = "palette_order_tests.rs"]
 mod palette_order_tests;
-
 #[cfg(test)]
-#[path = "palette_tests.rs"]
 mod palette_tests;
-
+#[cfg(test)]
+mod pick_rows_tests;
+#[cfg(test)]
+mod pick_tests;
 #[cfg(test)]
 mod result_fixture;
-
 #[cfg(test)]
 mod result_tests;
-
 #[cfg(test)]
 mod result_view_tests;
-
 #[cfg(test)]
-#[path = "pick_tests.rs"]
-mod pick_tests;
-
-#[cfg(test)]
-#[path = "pick_rows_tests.rs"]
-mod pick_rows_tests;
-
-#[cfg(test)]
-#[path = "sessions_fixture.rs"]
 mod sessions_fixture;
-
 #[cfg(test)]
-#[path = "sessions_pane_tests.rs"]
 mod sessions_pane_tests;
-
 #[cfg(test)]
-#[path = "sessions_rows_tests.rs"]
 mod sessions_rows_tests;
-
 #[cfg(test)]
-#[path = "sessions_tests.rs"]
 mod sessions_tests;
-
 #[cfg(test)]
-#[path = "status_fixture.rs"]
-mod status_fixture;
-
+mod status_background_tests;
 #[cfg(test)]
-#[path = "status_fit_tests.rs"]
 mod status_fit_tests;
-
 #[cfg(test)]
-#[path = "status_meter_tests.rs"]
+mod status_fixture;
+#[cfg(test)]
 mod status_meter_tests;
-
 #[cfg(test)]
-#[path = "status_tests.rs"]
 mod status_tests;
-
 #[cfg(test)]
-#[path = "toast_tests.rs"]
 mod toast_tests;
-
 #[cfg(test)]
-#[path = "transcript_fixture.rs"]
-mod transcript_fixture;
-
-#[cfg(test)]
-#[path = "transcript_tests.rs"]
-mod transcript_tests;
-
-#[cfg(test)]
-#[path = "transcript_focus_tests.rs"]
-mod transcript_focus_tests;
-
-#[cfg(test)]
-#[path = "transcript_rhythm_tests.rs"]
-mod transcript_rhythm_tests;
-
-#[cfg(test)]
-#[path = "transcript_steps_fixture.rs"]
-mod transcript_steps_fixture;
-
-#[cfg(test)]
-#[path = "transcript_detail_tests.rs"]
-mod transcript_detail_tests;
-
-#[cfg(test)]
-#[path = "transcript_output_tests.rs"]
-mod transcript_output_tests;
-
-#[cfg(test)]
-#[path = "transcript_bang_tests.rs"]
 mod transcript_bang_tests;
-
 #[cfg(test)]
-#[path = "detail_hint_tests.rs"]
-mod detail_hint_tests;
-
+mod transcript_detail_tests;
 #[cfg(test)]
-#[path = "welcome_suggestions_tests.rs"]
+mod transcript_fixture;
+#[cfg(test)]
+mod transcript_focus_tests;
+#[cfg(test)]
+mod transcript_output_tests;
+#[cfg(test)]
+mod transcript_rhythm_tests;
+#[cfg(test)]
+mod transcript_steps_fixture;
+#[cfg(test)]
+mod transcript_tests;
+#[cfg(test)]
 mod welcome_suggestions_tests;
