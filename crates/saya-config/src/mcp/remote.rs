@@ -65,7 +65,12 @@ pub struct RemoteMcpServer {
     pub(crate) url: String,
     pub(crate) headers: BTreeMap<String, SecretRef>,
     pub(crate) oauth: bool,
+    pub(crate) oauth_client_id: Option<String>,
+    pub(crate) oauth_client_secret: Option<SecretRef>,
 }
+
+/// A static client id's byte ceiling, far above any real one.
+pub(crate) const MAX_CLIENT_ID_BYTES: usize = 512;
 
 /// `Debug` shows the origin and path only: a query string may carry a
 /// credential, and a debug dump is the way one would reach a log.
@@ -80,6 +85,8 @@ impl std::fmt::Debug for RemoteMcpServer {
             .field("url", &shown)
             .field("headers", &self.headers.keys().collect::<Vec<_>>())
             .field("oauth", &self.oauth)
+            .field("oauth_client_id", &self.oauth_client_id.is_some())
+            .field("oauth_client_secret", &self.oauth_client_secret.is_some())
             .finish()
     }
 }
@@ -98,6 +105,16 @@ impl RemoteMcpServer {
     /// Whether the server is signed in to with `saya mcp login`.
     pub fn oauth(&self) -> bool {
         self.oauth
+    }
+
+    /// The pre-registered client id, when the server has no registration.
+    pub fn oauth_client_id(&self) -> Option<&str> {
+        self.oauth_client_id.as_deref()
+    }
+
+    /// The reference to the client secret. Resolved only at sign-in and refresh.
+    pub fn oauth_client_secret(&self) -> Option<&SecretRef> {
+        self.oauth_client_secret.as_ref()
     }
 }
 

@@ -135,7 +135,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     // Signing in to or out of a remote MCP server is a small command with its
     // own stdout, so it dispatches beside `mcp serve` and shares its guards.
     if let Command::Mcp {
-        command: auth @ (McpCommand::Login { .. } | McpCommand::Logout { .. }),
+        command: auth @ (McpCommand::Login { .. } | McpCommand::Logout { .. } | McpCommand::List),
     } = &command
     {
         refuse_workspace_on_subcommand(Some(&command), cli.options.workspace.as_deref())?;

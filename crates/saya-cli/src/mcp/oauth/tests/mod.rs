@@ -7,4 +7,6 @@ mod flow;
 mod pkce;
 mod query;
 mod refresh;
+mod static_client;
+mod status;
 mod store;

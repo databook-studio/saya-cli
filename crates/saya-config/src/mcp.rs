@@ -151,6 +151,15 @@ pub struct McpServerFile {
     /// only scheme is `"oauth"`, completed by `saya mcp login <server>`.
     #[serde(default)]
     pub auth: Option<McpAuthFile>,
+    /// A pre-registered OAuth client id, used instead of dynamic client
+    /// registration for a server that does not offer it. Needs
+    /// `auth = "oauth"`. It is an identifier, not a secret.
+    #[serde(default)]
+    pub oauth_client_id: Option<String>,
+    /// The matching client secret, as a reference — never a value. Needs
+    /// `oauth_client_id`; absent means a public client.
+    #[serde(default)]
+    pub oauth_client_secret: Option<SecretRef>,
     /// How long this server is given to answer `initialize`. Absent means
     /// [`DEFAULT_MCP_STARTUP_TIMEOUT_MS`].
     #[serde(default)]

@@ -82,6 +82,8 @@ threshold and the same bounds on names, descriptions, schemas and results.
 | `url` | remote | the endpoint: `https`, or `http` on loopback (up to 2048 bytes) |
 | `headers` | remote | up to 16 extra request headers, each a secret reference |
 | `auth` | remote | `"oauth"` to sign in with `saya mcp login <name>` |
+| `oauth_client_id` | remote, `auth = "oauth"` | a pre-registered client id, used instead of dynamic registration |
+| `oauth_client_secret` | remote, with `oauth_client_id` | the client secret as a secret reference (`env`, `file`, `keyring`) — never a literal; absent means a public client |
 | `startup_timeout_ms`, `call_timeout_ms` | both | per-server deadlines (defaults 5000 and 60000) |
 
 ### Signing in
@@ -95,7 +97,14 @@ client registration). The server URL is sent on as the OAuth `resource`, so with
 ```bash
 saya mcp login team      # opens your browser; waits on a local port
 saya mcp logout team     # forgets the sign-in
+saya mcp list            # each server and whether it is signed in
 ```
+
+`saya mcp list` shows `signed in`, `signed out`, `expired, refreshable` (the next
+session renews it on its own) or `expired, sign in again` for every server with
+`auth = "oauth"`, read from the key store. It prints no URL and no token, and
+takes `--format json` or `ndjson` (`sign_in` is `signed_in`, `signed_out`,
+`expired_refreshable`, `expired` or `unknown`).
 
 The sign-in finishes on a loopback listener (`127.0.0.1`, a random port) that
 checks the `state` and the `Host`, and ends the login on a mismatch. If no
@@ -104,9 +113,28 @@ only — never to config, a session, a log, or history — and are bound to the
 server's URL, so changing the `url` asks you to sign in again. The access token
 is refreshed before it ends and once after a rejection; when a session finds no
 sign-in, or one it can no longer refresh, the report says to run
-`saya mcp login <server>`. The token is sent to the server's origin only. The
-authorization server must offer client registration; every advertised endpoint
-must be HTTPS (or loopback), and no redirect is followed.
+`saya mcp login <server>`. The token is sent to the server's origin only. Every advertised endpoint must be
+HTTPS (or loopback), and no redirect is followed.
+
+By default the authorization server must offer client registration. For one that
+does not, register Saya there yourself (a native app, with a loopback redirect)
+and state the client in the table:
+
+```toml
+[mcp_servers.team]
+url = "https://mcp.example.com/mcp"
+auth = "oauth"
+oauth_client_id = "saya-cli"
+oauth_client_secret = { env = "TEAM_MCP_CLIENT_SECRET" }   # omit for a public client
+```
+
+No registration request is made then. The secret is resolved when you sign in
+and when a token is refreshed, sent only to the token endpoint, and never
+stored, printed or logged.
+
+If a server forgets a session (it answers `404` to a request carrying its
+`Mcp-Session-Id`), Saya starts a new one and retries that request once; a second
+`404` is reported as an error.
 
 ## Tools from MCP servers
 

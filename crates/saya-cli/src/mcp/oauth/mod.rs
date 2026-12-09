@@ -42,6 +42,7 @@ mod pkce;
 mod provider;
 mod random;
 mod register;
+mod status;
 mod store;
 mod token;
 
@@ -50,8 +51,10 @@ mod tests;
 
 pub(crate) use command::{LOGIN_WAIT, login, sign_out};
 pub(crate) use http::{client, is_loopback};
+pub(crate) use login::resolve_client_secret;
 pub(crate) use open::SystemOpener;
 pub(crate) use provider::TokenProvider;
+pub(crate) use status::{SignIn, status as sign_in_status};
 
 /// Why a sign-in could not be used or completed. Every variant reads as one
 /// sentence and carries no credential.

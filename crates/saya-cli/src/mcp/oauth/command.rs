@@ -5,7 +5,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::Duration;
 
-use saya_config::{KeyStore, McpTransport, ResolvedMcpServers};
+use saya_config::{KeyStore, McpTransport, ResolvedMcpServers, SecretResolver};
 
 use super::login::{LoginContext, logout, run_login};
 use super::open::Opener;
@@ -40,13 +40,17 @@ fn remote<'a>(
 pub(crate) async fn login(
     servers: &ResolvedMcpServers,
     name: &str,
-    keys: Arc<dyn KeyStore>,
+    resolver: &dyn SecretResolver,
     opener: &dyn Opener,
     wait: Duration,
     out: &mut dyn Write,
 ) -> Outcome {
     let remote = remote(servers, name)?;
-    let context = LoginContext { keys, opener, wait };
+    let context = LoginContext {
+        resolver,
+        opener,
+        wait,
+    };
     run_login(name, remote, &context, out)
         .await
         .map_err(|error| format!("sign-in to {name:?} failed: {error}"))

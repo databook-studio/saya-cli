@@ -5,6 +5,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Added
+
+- **A pre-registered OAuth client for remote MCP servers.** `oauth_client_id`
+  (and, for a confidential client, `oauth_client_secret` as a secret reference)
+  replace dynamic client registration for authorization servers that do not
+  offer it.
+- **`saya mcp list`** shows each configured MCP server and, for remote servers
+  that sign in, whether it is signed in, signed out, or expired (and whether it
+  can refresh), without printing a URL or a token.
+
 ### Changed
 
 - `saya config doctor` says, once per table present, that `[limits.run]` and
@@ -23,6 +33,10 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - The session-end list of a writing background helper's changes says whether
   they were applied, or that they are waiting in the helper's checkout and how
   to apply them.
+
+- **A remote MCP server that forgets a session** (`404` for a request carrying
+  `Mcp-Session-Id`) no longer ends the call: Saya starts a new session and
+  retries once. A second `404` is an error.
 
 ### Removed
 

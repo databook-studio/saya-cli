@@ -7,7 +7,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::Duration;
 
-use saya_config::{KeyStore, RemoteMcpServer};
+use saya_config::{KeyStore, RemoteMcpServer, SecretResolver};
 use url::Url;
 
 use super::callback::Listener;
@@ -20,7 +20,7 @@ use super::{AuthError, http, random, register, token};
 /// What a login is handed: where tokens go, how a browser is opened, and how
 /// long the user has.
 pub(crate) struct LoginContext<'a> {
-    pub(crate) keys: Arc<dyn KeyStore>,
+    pub(crate) resolver: &'a dyn SecretResolver,
     pub(crate) opener: &'a dyn Opener,
     pub(crate) wait: Duration,
 }
@@ -35,20 +35,26 @@ pub(crate) async fn run_login(
 ) -> Result<(), AuthError> {
     let resource = server.url();
     refuse_query(resource)?;
+    let client_secret = resolve_client_secret(name, server, context.resolver)?;
     let loopback = Url::parse(resource).is_ok_and(|url| http::is_loopback(&url));
     let client = http::client(loopback)?;
     let auth: AuthServer = discovery::discover(&client, resource).await?;
 
     let listener = Listener::bind().await.map_err(AuthError::Network)?;
     let redirect_uri = listener.redirect_uri();
-    let registration_endpoint = auth.registration_endpoint.as_deref().ok_or_else(|| {
-        AuthError::Protocol(
-            "the authorization server offers no client registration, so Saya has no client id \
-             to sign in with"
-                .to_owned(),
-        )
-    })?;
-    let client_id = register::register(&client, registration_endpoint, &redirect_uri).await?;
+    let client_id = match server.oauth_client_id() {
+        Some(id) => id.to_owned(),
+        None => {
+            let endpoint = auth.registration_endpoint.as_deref().ok_or_else(|| {
+                AuthError::Protocol(
+                    "the authorization server offers no client registration, so Saya has no \
+                     client id to sign in with: set `oauth_client_id` for this server"
+                        .to_owned(),
+                )
+            })?;
+            register::register(&client, endpoint, &redirect_uri).await?
+        }
+    };
 
     let pkce = Pkce::generate().map_err(AuthError::Protocol)?;
     let state = random::token(24).map_err(AuthError::Protocol)?;
@@ -75,14 +81,35 @@ pub(crate) async fn run_login(
     let tokens = token::exchange_code(
         &client,
         &registration,
+        client_secret.as_deref(),
         &code,
         pkce.verifier(),
         &redirect_uri,
     )
     .await?;
-    TokenStore::new(Arc::clone(&context.keys), name).save(&registration, &tokens)?;
+    TokenStore::new(context.resolver.key_store(), name).save(&registration, &tokens)?;
     let _ = writeln!(out, "Signed in to {name}.");
     Ok(())
+}
+
+/// The configured client secret's value, resolved now and held in memory only.
+/// The message names the setting, never the reference or a value.
+pub(crate) fn resolve_client_secret(
+    name: &str,
+    server: &RemoteMcpServer,
+    resolver: &dyn SecretResolver,
+) -> Result<Option<String>, AuthError> {
+    let Some(reference) = server.oauth_client_secret() else {
+        return Ok(None);
+    };
+    resolver
+        .resolve(reference)
+        .map(|secret| Some(secret.expose().to_owned()))
+        .map_err(|_| {
+            AuthError::Protocol(format!(
+                "mcp_servers.{name}.oauth_client_secret could not be resolved"
+            ))
+        })
 }
 
 /// The URL becomes the OAuth `resource` and goes to the authorization server,
