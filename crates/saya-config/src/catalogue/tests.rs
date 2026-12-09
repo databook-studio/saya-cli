@@ -133,3 +133,36 @@ fn a_default_the_catalogue_lacks_states_nothing_it_does_not_know() {
     assert_eq!(rows[0].context_window_tokens, None);
     assert_eq!(rows[0].price, None);
 }
+
+#[test]
+fn a_claude_model_on_vertex_resolves_as_the_anthropic_row() {
+    let plain = model_info("claude-sonnet-4-5").expect("row");
+    let dated = model_info("claude-sonnet-4-5@20250929").expect("vertex version suffix");
+    assert_eq!(dated, plain);
+    assert_eq!(
+        super::context_window_tokens("claude-sonnet-4-5@20250929"),
+        Some(200_000)
+    );
+    assert_eq!(
+        super::accepts_images("claude-haiku-4-5@20251001"),
+        Some(true)
+    );
+    assert!(
+        super::cost(
+            "claude-opus-5@20260101",
+            &Default::default(),
+            &Default::default()
+        )
+        .is_some()
+    );
+}
+
+#[test]
+fn a_version_suffix_matches_only_claude_ids() {
+    assert!(model_info("gemini-2.5-flash@001").is_none());
+    assert!(model_info("claude-unknown-9@20260101").is_none());
+    assert_eq!(
+        model_info("gemini-2.5-flash").map(|i| i.id),
+        Some("gemini-2.5-flash")
+    );
+}

@@ -64,6 +64,12 @@ fn quirk_checks(runtime: &RuntimeConfig) -> Vec<super::TaskCheck> {
     // Both OpenAI-style providers go out on the one OpenAI wire protocol.
     let protocol = match ai.provider {
         AiProvider::Openai | AiProvider::OpenaiCompatible => "openai",
+        // A Claude model on Vertex goes out on the Anthropic wire.
+        AiProvider::Gemini
+            if on_vertex(ai) && crate::agent::provider::vertex::is_claude(&ai.model) =>
+        {
+            "anthropic"
+        }
         other => other.as_str(),
     };
     provider_quirk_notes(protocol, ai.base_url.as_deref(), &ai.model)
@@ -76,6 +82,12 @@ fn quirk_checks(runtime: &RuntimeConfig) -> Vec<super::TaskCheck> {
             )
         })
         .collect()
+}
+
+fn on_vertex(ai: &saya_config::ResolvedAi) -> bool {
+    ai.preset
+        .and_then(saya_config::preset)
+        .is_some_and(|row| row.cloud == Some(saya_config::CloudRoute::Vertex))
 }
 
 fn credentials_check(

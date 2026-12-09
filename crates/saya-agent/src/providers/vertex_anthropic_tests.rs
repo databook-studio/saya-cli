@@ -172,3 +172,22 @@ fn a_vertex_route_without_project_or_location_does_not_build() {
     });
     assert!(AnthropicProvider::with_auth(settings, Some(RequestAuth::bearer("t"))).is_err());
 }
+
+#[tokio::test]
+async fn a_claude_request_carries_the_quota_project_when_stated() {
+    let api = serve(vec![Reply::stream(REPLY)]);
+    let settings = ProviderSettings::new(MODEL, Some(api.url()))
+        .with_url_style(style())
+        .with_quota_project(Some("billing-proj".into()))
+        .with_retry_delays(Vec::new());
+    AnthropicProvider::with_auth(settings, Some(RequestAuth::bearer("t")))
+        .unwrap()
+        .complete(request())
+        .await
+        .unwrap();
+    let seen = api.requests();
+    assert_eq!(
+        header(&seen[0], "x-goog-user-project").as_deref(),
+        Some("billing-proj")
+    );
+}

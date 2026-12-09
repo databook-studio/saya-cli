@@ -244,3 +244,11 @@ fn a_source_prints_no_secret() {
         "{text}"
     );
 }
+
+#[test]
+fn the_file_states_its_quota_project_and_it_is_absent_when_the_file_does_not() {
+    assert_eq!(source("http://x").quota_project(), Some("q"));
+    let bare = adc("authorized_user").replace(",\"quota_project_id\":\"q\"", "");
+    let source = GoogleAuthorizedUser::from_json(bare.as_bytes(), None).unwrap();
+    assert_eq!(source.quota_project(), None);
+}

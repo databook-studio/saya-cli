@@ -35,6 +35,7 @@ pub struct GoogleAuthorizedUser {
     client_id: String,
     client_secret: Secret,
     refresh_token: Secret,
+    quota_project: Option<String>,
 }
 
 impl std::fmt::Debug for GoogleAuthorizedUser {
@@ -50,6 +51,7 @@ struct AdcFile {
     client_id: Option<String>,
     client_secret: Option<String>,
     refresh_token: Option<String>,
+    quota_project_id: Option<String>,
 }
 
 impl GoogleAuthorizedUser {
@@ -130,7 +132,14 @@ impl GoogleAuthorizedUser {
             client_id,
             client_secret: Secret::new(client_secret),
             refresh_token: Secret::new(refresh_token),
+            quota_project: present(file.quota_project_id),
         })
+    }
+
+    /// The quota project the file states (`quota_project_id`), if any. It is a
+    /// project name, not a credential.
+    pub fn quota_project(&self) -> Option<&str> {
+        self.quota_project.as_deref()
     }
 }
 

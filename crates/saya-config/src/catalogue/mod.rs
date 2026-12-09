@@ -46,9 +46,24 @@ pub fn all_models() -> impl Iterator<Item = &'static ModelInfo> {
 pub fn model_info(model: &str) -> Option<&'static ModelInfo> {
     // Bedrock ids are not served by any gateway list, so they stay out of
     // `all_models` (which a gateway without a preset lists whole).
-    all_models()
-        .chain(rows_bedrock::ROWS.iter())
-        .find(|info| info.id == model)
+    let find = |id: &str| {
+        all_models()
+            .chain(rows_bedrock::ROWS.iter())
+            .find(|info| info.id == id)
+    };
+    find(model).or_else(|| find(vertex_claude_base(model)?))
+}
+
+/// The Anthropic id behind a Claude model named the Vertex way
+/// (`claude-sonnet-4-5@20250929`): the version suffix after `@` is Vertex's, so
+/// the model's facts are the Anthropic row of the same name. `None` for any id
+/// that is not a Claude id with such a suffix.
+fn vertex_claude_base(model: &str) -> Option<&str> {
+    let (base, version) = model.split_once('@')?;
+    let claude = base
+        .get(..7)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("claude-"));
+    (claude && !version.is_empty()).then_some(base)
 }
 
 /// Context window in tokens for a model identifier, matched exactly.

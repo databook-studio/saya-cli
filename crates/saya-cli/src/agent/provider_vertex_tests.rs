@@ -147,6 +147,32 @@ async fn an_authorized_user_file_signs_in_through_the_stated_host_then_calls_the
     assert!(!api_request.contains("rtoken") && !api_request.contains("csecret"));
 }
 
+#[tokio::test]
+async fn the_credentials_file_quota_project_is_sent_and_a_ready_token_sends_none() {
+    let scratch = Scratch::new();
+    let text = authorized_user("authorized_user").replace(
+        "\"rtoken\"",
+        "\"rtoken\",\"quota_project_id\":\"billing-proj\"",
+    );
+    let file = scratch.write("adc.json", &text);
+    let (authority, _tokens) = serve(vec![(200, TOKEN)]);
+    let (root, api) = serve(vec![(200, REPLY)]);
+    let ai = vertex(&root, &format!("authority_host = '{authority}'\n"));
+    let env = env_of(&[("GOOGLE_APPLICATION_CREDENTIALS", file.to_str().unwrap())]);
+    send(&ai, &[], &env).await;
+    let seen = api.join().unwrap();
+    assert!(
+        seen[0].contains("x-goog-user-project: billing-proj"),
+        "{}",
+        seen[0]
+    );
+
+    let (root, api) = serve(vec![(200, REPLY)]);
+    let ai = vertex(&root, "credentials = { env = 'SAYA_GCP_TOKEN' }\n");
+    send(&ai, &[("SAYA_GCP_TOKEN", "ready")], &env_of(&[])).await;
+    assert!(!api.join().unwrap()[0].contains("x-goog-user-project"));
+}
+
 #[test]
 fn a_service_account_file_is_refused_clearly_and_a_missing_file_names_its_path() {
     let scratch = Scratch::new();

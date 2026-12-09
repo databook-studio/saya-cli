@@ -157,3 +157,44 @@ fn a_vertex_route_without_project_or_location_does_not_build() {
     });
     assert!(GeminiProvider::with_auth(settings, Some(RequestAuth::bearer("t"))).is_err());
 }
+
+#[tokio::test]
+async fn a_stated_quota_project_travels_as_x_goog_user_project_and_only_then() {
+    let api = serve(vec![Reply::json(200, REPLY), Reply::json(200, REPLY)]);
+    let settings = |quota: Option<&str>| {
+        ProviderSettings::new("gemini-2.5-flash", Some(api.url()))
+            .with_url_style(style())
+            .with_quota_project(quota.map(str::to_owned))
+            .with_retry_delays(Vec::new())
+    };
+    for quota in [Some("billing-proj"), None] {
+        GeminiProvider::with_auth(settings(quota), Some(RequestAuth::bearer("t")))
+            .unwrap()
+            .complete(request())
+            .await
+            .unwrap();
+    }
+    let seen = api.requests();
+    assert_eq!(
+        header(&seen[0], "x-goog-user-project").as_deref(),
+        Some("billing-proj")
+    );
+    assert_eq!(header(&seen[1], "x-goog-user-project"), None);
+}
+
+#[tokio::test]
+async fn a_quota_project_that_is_not_a_project_id_is_never_sent() {
+    let api = serve(vec![Reply::json(200, REPLY)]);
+    let settings = ProviderSettings::new("gemini-2.5-flash", Some(api.url()))
+        .with_url_style(style())
+        .with_quota_project(Some("bad\r\nx-evil: 1".into()))
+        .with_retry_delays(Vec::new());
+    GeminiProvider::with_auth(settings, Some(RequestAuth::bearer("t")))
+        .unwrap()
+        .complete(request())
+        .await
+        .unwrap();
+    let seen = api.requests();
+    assert_eq!(header(&seen[0], "x-goog-user-project"), None);
+    assert_eq!(header(&seen[0], "x-evil"), None);
+}
