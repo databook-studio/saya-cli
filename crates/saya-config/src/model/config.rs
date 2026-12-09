@@ -197,24 +197,30 @@ fn agents_table_error(raw: &str) -> Option<ConfigError> {
 /// field, the location, and the fix.
 const SECRET_KEYS: &[&str] = &["password", "ssl_ca", "api_key", "private_key", "passphrase"];
 
-/// Names the first `[mcp_servers.<name>.env]` value written as a literal.
-/// Serde reports only "invalid type: string" against a field the user never
-/// wrote by that name; the fix — a reference — is what has to be said, so it
-/// is read from the text like the other shape hints above.
+/// Names the first `[mcp_servers.<name>.env]` or `.headers` value written as
+/// a literal. Serde reports only "invalid type: string" against a field the
+/// user never wrote by that name; the fix — a reference — is what has to be
+/// said, so it is read from the text like the other shape hints above. The
+/// value itself is never repeated.
 fn mcp_env_secret_hint(raw: &str) -> Option<String> {
     let value: toml::Value = toml::from_str(raw).ok()?;
     let servers = value.as_table()?.get("mcp_servers")?.as_table()?;
     for (name, entry) in servers {
-        let Some(env) = entry.as_table()?.get("env").and_then(toml::Value::as_table) else {
+        let Some(entry) = entry.as_table() else {
             continue;
         };
-        for (key, val) in env {
-            if val.is_str() {
-                return Some(format!(
-                    "secrets are not allowed inline (mcp_servers `{name}`: env.{key}): use a \
-                     reference like {{ env = \"SAYA_VAR\" }}, {{ file = \"...\" }}, or \
-                     {{ keyring = \"...\" }}"
-                ));
+        for field in ["env", "headers"] {
+            let Some(table) = entry.get(field).and_then(toml::Value::as_table) else {
+                continue;
+            };
+            for (key, val) in table {
+                if val.is_str() {
+                    return Some(format!(
+                        "secrets are not allowed inline (mcp_servers `{name}`: {field}.{key}): \
+                         use a reference like {{ env = \"SAYA_VAR\" }}, {{ file = \"...\" }}, or \
+                         {{ keyring = \"...\" }}"
+                    ));
+                }
             }
         }
     }

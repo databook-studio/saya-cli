@@ -126,27 +126,13 @@ pub async fn run(
         Command::Investigation { command } => {
             investigation::run_investigation(command, runtime, format, can_prompt, &state).await
         }
+        // A fresh run is lowered onto a job in `app::dispatch`; what reaches
+        // here is the read of a run that already exists.
         Command::Run {
-            prompt,
-            allow,
-            budget,
-            command,
-        } => {
-            run::run_command(
-                run::RunInvocation {
-                    prompt,
-                    allow,
-                    budget,
-                    command,
-                },
-                runtime,
-                format,
-                approval,
-                can_prompt,
-                &state,
-            )
-            .await
-        }
+            command: Some(command),
+            ..
+        } => run::run_command(command, runtime, format, &state).await,
+        Command::Run { command: None, .. } => unreachable!("lowered in dispatch"),
         // Completions are handled in app::dispatch before the runtime loads;
         // reaching here is a programming error.
         Command::Completions { .. } => unreachable!("handled in dispatch"),

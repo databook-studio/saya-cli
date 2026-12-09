@@ -24,10 +24,7 @@
 
 use crate::render::{RenderFormat, Rendered};
 use crate::render_usage::usage_line;
-use saya_harness::journal::{Journal, JournalWire};
 use saya_types::{PauseReason, RunEvent, RunFailureCode};
-use std::io::Write;
-use std::sync::Arc;
 
 /// The one serialization every JSON framing of a run event shares: the run
 /// journal, `saya run log`, and the live wire all emit these bytes.
@@ -49,28 +46,6 @@ pub fn render_run_event(event: &RunEvent, format: RenderFormat) -> Rendered {
             stderr: String::new(),
         },
     }
-}
-
-/// Prints one run event for the live run stream, exactly as `emit` prints a
-/// terminal event: data on stdout, nothing on stderr.
-pub(crate) fn print_run_event(event: &RunEvent, format: RenderFormat) {
-    let rendered = render_run_event(event, format);
-    print!("{}", rendered.stdout);
-    eprint!("{}", rendered.stderr);
-    let _ = std::io::stdout().flush();
-}
-
-/// The journal wire: renders every event the run journals onto the process
-/// stream, in journal write order. The wire and the durable record are the
-/// same stream — the renderer renders the journal's own write, so it cannot
-/// drift from it or duplicate it.
-pub(crate) fn run_wire(format: RenderFormat) -> JournalWire {
-    Arc::new(move |event: &RunEvent| print_run_event(event, format))
-}
-
-/// A journal that reports every append onto the run wire.
-pub(crate) fn wired_journal(journal: Journal, format: RenderFormat) -> Journal {
-    journal.with_wire(run_wire(format))
 }
 
 /// Shapes one run event's text line. Every lifecycle line says plainly what

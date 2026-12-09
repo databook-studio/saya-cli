@@ -144,6 +144,9 @@ impl RootTools {
         // The root's shell: built over the working checkout's own root, and
         // only when the config is on, the mode is not `never`, and the sandbox
         // (or, without one, the host lane) allows it.
+        // The directory the shell runs in is what the cards name: recorded from
+        // this one value, never worked out again.
+        job.note_executes_in(&workspace.checkout_root);
         let shell = super::root_shell::build(
             job,
             &workspace.checkout_root,
@@ -178,13 +181,16 @@ impl RootTools {
         );
         // The root's model-facing rewind over this job's own checkpoint store.
         // Attached here and nowhere else: helpers compose their own child
-        // toolset and `saya run` composes `RunTools`, so neither advertises it.
+        // toolset, so it advertises none.
         direct.attach_rewind(super::root_rewind::RootRewind::new(Arc::clone(job)));
         // The job's `[tools] allow` list, applied after the composition above
         // so it can only ever take a tool away. `direct.defs` is both the
         // advertisement and the dispatch gate (`advertises`), so one filter
         // covers both and they cannot drift.
         crate::agent::tools::narrow(&mut direct.defs, job.tools());
+        // Past the lane's threshold the family is found by `mcp_search`; the
+        // count is of what survived the list, so it follows what is offered.
+        direct.attach_mcp_search();
         Ok((
             RootTools::WorkingCheckout(Box::new(direct)),
             Some(workspace.verified),
@@ -255,7 +261,7 @@ impl ToolExecutor for RootTools {
             RootTools::WorkingCheckout(direct) => {
                 let name = crate::agent::tools::workspace::canonical_name(name);
                 if !direct.advertises(name) {
-                    return Err(ToolError::UnsupportedTool);
+                    return Err(direct.refusal_for(name));
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);
@@ -276,7 +282,7 @@ impl ToolExecutor for RootTools {
             RootTools::WorkingCheckout(direct) => {
                 let name = crate::agent::tools::workspace::canonical_name(name);
                 if !direct.advertises(name) {
-                    return Err(ToolError::UnsupportedTool);
+                    return Err(direct.refusal_for(name));
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);

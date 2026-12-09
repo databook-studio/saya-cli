@@ -160,7 +160,7 @@ pub enum CodingCommand {
         #[arg(long = "in-place")]
         in_place: bool,
         /// Create a managed checkout instead of editing this folder in place.
-        #[arg(long, conflicts_with = "in_place")]
+        #[arg(long, alias = "worktree", conflicts_with = "in_place")]
         managed: bool,
     },
     /// Send bounded steering to one child in this session's active job.
@@ -212,6 +212,11 @@ pub enum CodingCommand {
         /// Existing bounded, non-whitespace database profile name for read-only queries (repeatable).
         #[arg(long = "database-profile")]
         database_profiles: Vec<String>,
+        /// Web destinations the job's `web_fetch` is limited to, as
+        /// `<scheme>+<host>` (repeatable). Stating one is the approval for
+        /// that host: no prompt follows, and every other host is refused.
+        #[arg(long = "fetch", value_name = "SCHEME+HOST")]
+        fetch: Vec<String>,
         /// The session-only `--tools` words a `/start` states, filled by
         /// the session's slash parser.
         ///
@@ -237,11 +242,11 @@ pub enum CodingCommand {
         #[arg(long = "in-place")]
         in_place: bool,
         /// Run the job in a managed checkout of the repository — the opt-in
-        /// isolation. `--checkout` is the same mode under the name it ships
-        /// with; with neither flag the configured default decides. A folder Git
+        /// isolation. `--checkout` and `--worktree` are the same mode under
+        /// other names; with neither flag the configured default decides. A folder Git
         /// does not root is refused rather than served in place. A follow-up
         /// follows the job's own recorded mode instead.
-        #[arg(long, alias = "checkout", conflicts_with = "in_place")]
+        #[arg(long, aliases = ["checkout", "worktree"], conflicts_with = "in_place")]
         managed: bool,
     },
     /// List durable jobs for the selected repository. A job a chat session
@@ -332,31 +337,13 @@ impl CodingCommand {
     /// still shows this exact scope for approval. Other verbs, and the
     /// headless `saya start` (which builds its request in `dispatch`), keep
     /// the scope they were given.
-    pub(crate) fn with_session_write_scope(self) -> Self {
-        match self {
-            Self::Start {
-                id,
-                task,
-                write_paths,
-                database_profiles,
-                tools,
-                plan,
-                approve,
-                in_place,
-                managed,
-            } if write_paths.is_empty() => Self::Start {
-                id,
-                task,
-                write_paths: vec![".".to_owned()],
-                database_profiles,
-                tools,
-                plan,
-                approve,
-                in_place,
-                managed,
-            },
-            other => other,
+    pub(crate) fn with_session_write_scope(mut self) -> Self {
+        if let Self::Start { write_paths, .. } = &mut self
+            && write_paths.is_empty()
+        {
+            *write_paths = vec![".".to_owned()];
         }
+        self
     }
 
     /// The job id a lifecycle verb names, or `None` for a verb that names

@@ -1,6 +1,6 @@
 [package]
 name = "saya-config"
-version = "0.5.5"
+version = "0.5.6"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -11,12 +11,13 @@ description = "Layered configuration, profiles, and secret references for SAYA C
 workspace = true
 
 [dependencies]
-saya-types = { path = "../saya-types", version = "0.5.5" }
+saya-types = { path = "../saya-types", version = "0.5.6" }
 serde.workspace = true
 serde_json.workspace = true
 keyring-core.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+url.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store.workspace = true

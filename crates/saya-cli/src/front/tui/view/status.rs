@@ -78,6 +78,12 @@ pub(crate) struct StatusFacts {
     /// cost so far: one short segment, and absent entirely when nothing was
     /// reported.
     pub(crate) meters: Meters,
+    /// How many background helpers work now: `bg N`, and no segment at all
+    /// while none does.
+    pub(crate) background: usize,
+    /// How many background helpers' asks wait for the operator: said with the
+    /// key that shows them, and never dropped for width.
+    pub(crate) approvals_waiting: usize,
     /// Which token column paints the row.
     pub(crate) scheme: Scheme,
     /// Which glyph set the row draws with.
@@ -93,6 +99,8 @@ impl Default for StatusFacts {
             sharing: false,
             activity: ActivityState::default(),
             meters: Meters::default(),
+            background: 0,
+            approvals_waiting: 0,
             scheme: Scheme::Dark,
             charset: Charset::Utf8,
         }

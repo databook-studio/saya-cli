@@ -42,6 +42,17 @@ pub(super) fn steer(model: &mut Model, cmds: &mut Vec<Cmd>) {
 /// The loop said `count` steering messages reached the model: each is shown in
 /// the turn at the point it arrived.
 pub(super) fn delivered(model: &mut Model, event: &AgentEvent) {
+    if let AgentEvent::BackgroundDelivered { count } = event {
+        // A finished helper's result reached the model. It is the loop's own
+        // queue, so there is no ledger to settle: only the fact is shown.
+        let noun = if *count == 1 { "result" } else { "results" };
+        let message = format!("\u{21b3} sent {count} background helper {noun} to the model");
+        model
+            .transcript
+            .current()
+            .push(Entry::Notice(Notice { message }));
+        return;
+    }
     let AgentEvent::Steered { count } = event else {
         return;
     };

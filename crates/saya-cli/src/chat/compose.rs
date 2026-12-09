@@ -88,6 +88,9 @@ pub(crate) struct SessionRun {
     /// database, and a surface says so rather than naming a profile it does
     /// not hold (`/connect` opens a new run over one that is there).
     pub(crate) skipped_primary: Option<String>,
+    /// The skills this session loaded: the plugin that offers them is part of
+    /// the run's registry only when there is at least one.
+    pub(crate) skills: Arc<crate::plugins::skills::Skills>,
 }
 
 /// One session's composed run: the job that runs it, what its one open is given,
@@ -142,11 +145,14 @@ impl RunComposition {
             tasks,
             facts,
             skipped_primary,
+            skills,
         } = run;
         // The surface's own fact, stated beside the operator that answers its
         // asks: a front with nobody to ask cannot reach a write-shaped call, so
         // the run advertises none of them (see `saya_agent::mode_advertises`).
         let can_obtain_approval = front.can_obtain_approval();
+        let delivers_background = front.delivers_background();
+        let notices = Arc::clone(&front);
         let operator = Arc::new(SessionOperator::new(front));
         let application = Launch::Attached(mode).compose(application);
         application.with_approval_surface(can_obtain_approval);
@@ -164,6 +170,16 @@ impl RunComposition {
         let job = application
             .create(request, &approval, CancellationToken::new())
             .await?;
+        // A front that can deliver later takes the background helpers' notices
+        // and, with that, the `background` argument of `helpers`.
+        if delivers_background {
+            let panel = Arc::clone(&notices);
+            job.deliver_background_through(Arc::new(move |message| {
+                notices.emit(super::ChatEvent::Notice { message });
+            }));
+            // The same front lists and stops the helpers the run holds.
+            panel.attach_work(Arc::new(super::RunWork::new(Arc::clone(&job))));
+        }
         // The session's "always allow" answer saves into the launch project's
         // store; a session whose directory cannot be read offers none.
         if let Ok(cwd) = std::env::current_dir() {
@@ -187,6 +203,7 @@ impl RunComposition {
                 capture,
                 learning,
                 budget,
+                skills,
             },
         )
         .await?;
@@ -225,6 +242,7 @@ impl RunComposition {
                 capture: run.capture,
                 learning: run.learning,
                 budget: run.budget,
+                skills: run.skills,
             },
         )
         .await

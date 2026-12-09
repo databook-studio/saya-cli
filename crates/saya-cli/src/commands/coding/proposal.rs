@@ -178,6 +178,11 @@ impl CodingApplication {
         if let Some(stated) = request.tools()?.stated() {
             value["tools_allow"] = json!(stated);
         }
+        // The destinations a fetch-limited job may reach are what the operator
+        // approves; a job that states none omits the key, byte-identical.
+        if !request.fetch_scope.is_empty() {
+            value["fetch_scope"] = json!(request.fetch_scope);
+        }
         let proposal = CodingApprovalRequest { value };
         if proposal.value.to_string().len() > 12 * 1024 {
             return Err(CodingError::InvalidRequest);

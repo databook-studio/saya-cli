@@ -4,14 +4,12 @@ fn handle_allow(
 ) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let ActionParts {
         state,
-        runtime,
         session,
         format,
         store,
         save_refused,
         ..
     } = action_parts(ctx);
-    let runtime: &RuntimeConfig = &runtime;
     // `/allow <scopes…>` seeds the session's one grant store through the
     // shared behaviour — the same parser, the session surface, and the
     // same composition the prompts state: a token the session composed
@@ -22,7 +20,7 @@ fn handle_allow(
     // said in the message.
     let outcome = match crate::interactive::session::permissions::grants::allow(
         &tokens,
-        &session.universe().approval_facts(runtime),
+        &session.universe().approval_facts(),
         session.policy().grants(),
         &session.journal(),
     ) {
@@ -47,21 +45,19 @@ fn handle_permissions(
 ) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let ActionParts {
         state,
-        runtime,
         session,
         format,
         store,
         save_refused,
         ..
     } = action_parts(ctx);
-    let runtime: &RuntimeConfig = &runtime;
     // `/permissions` — one read-only view through the shared
     // `chat::ops_permissions` renderer the TUI prints too: the mode and the
     // grant store are the engine's own, the deny list is the runtime's, and
     // nothing here probes a provider, a database or the network. `/grants`
     // states the same request with its alias spelling, so its note rides the
     // one view.
-    let denied = session.universe().approval_facts(runtime).denied_programs;
+    let denied = session.universe().approval_facts().denied_programs;
     session_emit::emit_action(
         SessionAction::Message(crate::chat::ops_permissions_saved::answer_with_saved(
             state,

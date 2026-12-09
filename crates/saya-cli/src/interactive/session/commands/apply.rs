@@ -142,6 +142,9 @@ impl SessionState {
                     &self.task_list,
                 )),
             },
+            SlashCommand::Skills => {
+                SessionAction::Message(crate::plugins::skills::list_text(&self.skills))
+            }
             SlashCommand::Notes(command) => {
                 // `/notes …` — the user's own notes on the session's typed
                 // continuation record, through the one shared `run_notes`
@@ -198,6 +201,11 @@ impl SessionState {
             SlashCommand::Recovery(command) => SessionAction::Recovery(command),
             SlashCommand::Setup => SessionAction::Setup,
             SlashCommand::Reload => SessionAction::Reload,
+            // Running work belongs to the run, which this state layer does
+            // not hold: the surface that owns the run performs the three.
+            SlashCommand::Work => SessionAction::Work,
+            SlashCommand::Bg(task) => SessionAction::Bg(task),
+            SlashCommand::Stop(target) => SessionAction::Stop(target),
             // `/undo` and `/rewind` restore a job run's own checkpoints. This
             // session runs no job, and its recorded edits are the per-edit
             // store `/recovery` operates, so the answer names that store

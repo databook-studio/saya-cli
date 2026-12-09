@@ -21,15 +21,13 @@
 //! granted token names the destination the engine would fetch.
 
 mod family;
-mod primary;
 mod shell;
 mod token;
 mod wording;
 
 pub(crate) use family::SQL_FAMILY;
-pub(crate) use primary::TurnPrimary;
 pub(crate) use shell::{legacy_program_token, normalised_prefix, shell_token_for_host_route};
-pub(crate) use token::{grant_token, sql_token};
+pub(crate) use token::sql_token;
 pub(crate) use wording::{
     always_answer_suffix, always_prefixes_phrase, grant_family, session_answers_line,
 };

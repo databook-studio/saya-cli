@@ -21,7 +21,9 @@ use crate::agent::tools::consent::Prompt;
 /// outlives one.
 pub(crate) enum Background {
     /// The surface's shell lives for one call or one step: no background
-    /// family, and a `run_in_background` flag is refused.
+    /// family, and a `run_in_background` flag is refused. Composed by tests
+    /// only: every surface that composes a shell today owns its runs.
+    #[cfg_attr(not(test), allow(dead_code))]
     Off,
     /// The shell lives as long as the surface that composed it (a job's root,
     /// a helper): its registry and its cancellation token end with it.

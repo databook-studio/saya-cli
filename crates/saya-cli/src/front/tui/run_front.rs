@@ -24,6 +24,7 @@ use std::sync::Arc;
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
 
 use super::jobs_desk::JobDesk;
+use super::jobs_helpers::Waiting;
 use super::msg::{Msg, Worker};
 use crate::agent::tools::consent::Answer;
 use crate::chat::{ChatEvent, ChatFront, ChatOutcome, Question};
@@ -42,6 +43,8 @@ pub(crate) struct Forward {
     pub(super) desk: Mutex<JobDesk>,
     /// The panel a job of this run reports through, once one is running.
     pub(super) panel: Mutex<Option<CodingPanel>>,
+    /// The run's background helpers: its work, and the list last handed on.
+    pub(super) helpers: Mutex<super::jobs_helpers::Helpers>,
     /// This turn's stream, read the way the line front reads its own: the
     /// answer the operator saw and what the turn spent, taken once at the
     /// turn's settlement for the session's transcript and books.
@@ -67,6 +70,7 @@ impl Forward {
             pending: Mutex::new(HashMap::new()),
             desk: Mutex::new(JobDesk::default()),
             panel: Mutex::new(None),
+            helpers: Mutex::new(super::jobs_helpers::Helpers::default()),
             stream: Arc::new(TurnStream::default()),
             ended: Mutex::new(None),
             state: Mutex::new(None),
@@ -234,6 +238,10 @@ impl ChatFront for Forward {
     }
 
     async fn ask(&self, question: &Question) -> Answer {
+        let (question, helper) = self.tag_background(question);
+        let question = &question;
+        // A background helper's own call is what its row waits on.
+        let _waiting = helper.map(|(work, id)| Waiting::begin(work, id));
         let (respond, answer) = oneshot::channel();
         self.pending().insert(question.id, respond);
         if !self.send(ChatEvent::Question(question.clone())) {
@@ -252,6 +260,16 @@ impl ChatFront for Forward {
     /// surface stated the same fact through its modal).
     fn can_obtain_approval(&self) -> bool {
         true
+    }
+
+    /// The panel session shows a helper's notice and keeps its result for the
+    /// turn that follows, so it offers a background launch.
+    fn delivers_background(&self) -> bool {
+        true
+    }
+
+    fn attach_work(&self, work: Arc<dyn crate::chat::Work>) {
+        self.take_work(work);
     }
 
     fn emit(&self, event: ChatEvent) {

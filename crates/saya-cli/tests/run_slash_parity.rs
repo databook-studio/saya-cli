@@ -1,6 +1,6 @@
-//! Cross-adapter agreement for the `/runs` family: the `/runs` and `/run cancel`
-//! slash commands must call the *same* read path as the headless
-//! `saya run list|show|cancel` commands and add nothing — one dispatcher
+//! Cross-adapter agreement for the `/runs` family: the `/runs` slash command
+//! must call the *same* read path as the headless `saya run list|show`
+//! commands and add nothing — one dispatcher
 //! (`run_management`), one renderer (`crate::render_run`), so the two
 //! adapters cannot drift into two renderers for the same run.
 //!
@@ -172,15 +172,9 @@ async fn run_headless(
     format: RenderFormat,
 ) -> (i32, String, String) {
     capture_output_start();
-    let code = run_management(
-        command,
-        runtime,
-        format,
-        saya_agent::ApprovalPolicy::ReadOnly,
-        store,
-    )
-    .await
-    .unwrap();
+    let code = run_management(command, runtime, format, store)
+        .await
+        .unwrap();
     let (out, err) = capture_output_take();
     (code, out, err)
 }

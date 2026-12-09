@@ -46,6 +46,7 @@ fn start_removes_recognised_flags_from_the_task() {
         task,
         write_paths,
         database_profiles,
+        fetch: _,
         tools,
         plan,
         approve,
@@ -301,4 +302,19 @@ fn retired_coding_slash_names_the_new_spellings() {
         !error.0.contains("unknown command"),
         "the retired spelling is answered, not unknown: {error}"
     );
+}
+
+/// `/start --worktree` is `--checkout` under a shorter name, and it conflicts
+/// with `--in-place` like the others.
+#[test]
+fn slash_start_worktree() {
+    let Some(SlashCommand::Coding(crate::slash::JobRequest {
+        command: crate::cli::CodingCommand::Start { managed, .. },
+        ..
+    })) = parse_slash_command("/start --id job-a \"a task\" --worktree --approve").unwrap()
+    else {
+        panic!("the worktree start parses");
+    };
+    assert!(managed, "--worktree states the managed checkout mode");
+    assert!(parse_slash_command("/start --worktree --in-place a task").is_err());
 }

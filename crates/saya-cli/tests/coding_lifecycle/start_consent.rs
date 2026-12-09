@@ -20,6 +20,7 @@ fn start(id: &str, task: &str, write_paths: Vec<String>, approve: bool) -> Codin
         task: task.into(),
         write_paths,
         database_profiles: Vec::new(),
+        fetch: Vec::new(),
         tools: Vec::new(),
         plan: false,
         approve,

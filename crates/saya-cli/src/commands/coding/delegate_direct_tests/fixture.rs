@@ -57,7 +57,7 @@ impl Drop for Fixture {
 
 #[cfg(unix)]
 pub(super) async fn fixture(case: &str, write_paths: Vec<String>) -> Fixture {
-    fixture_with(case, write_paths, None, None, None).await
+    fixture_with(case, write_paths, None, None, None, &[]).await
 }
 
 /// The same fixture whose job carries the `[agents]` table it states — the
@@ -71,6 +71,7 @@ pub(super) async fn fixture_with_agents(case: &str, agents_toml: &str) -> Fixtur
         None,
         None,
         Some(agents_toml),
+        &[],
     )
     .await
 }
@@ -85,7 +86,7 @@ pub(super) async fn fixture_with_endpoint(
     endpoint: &str,
     max_children: Option<usize>,
 ) -> Fixture {
-    fixture_with(case, write_paths, Some(endpoint), max_children, None).await
+    fixture_with(case, write_paths, Some(endpoint), max_children, None, &[]).await
 }
 
 /// The endpoint fixture with an `[agents]` table as well, so a test can drive
@@ -98,7 +99,36 @@ pub(super) async fn fixture_with_endpoint_and_agents(
     endpoint: &str,
     agents_toml: &str,
 ) -> Fixture {
-    fixture_with(case, write_paths, Some(endpoint), None, Some(agents_toml)).await
+    fixture_with(
+        case,
+        write_paths,
+        Some(endpoint),
+        None,
+        Some(agents_toml),
+        &[],
+    )
+    .await
+}
+
+/// The endpoint fixture whose registry also holds the helper types the given
+/// agent files declare, read the way a user or project file is.
+#[cfg(unix)]
+pub(super) async fn fixture_with_endpoint_and_agent_files(
+    case: &str,
+    write_paths: Vec<String>,
+    endpoint: &str,
+    agents_toml: &str,
+    files: &[(saya_config::AgentFileSource, saya_config::AgentMarkdown)],
+) -> Fixture {
+    fixture_with(
+        case,
+        write_paths,
+        Some(endpoint),
+        None,
+        Some(agents_toml),
+        files,
+    )
+    .await
 }
 
 #[cfg(unix)]
@@ -108,6 +138,50 @@ async fn fixture_with(
     endpoint: Option<&str>,
     max_children: Option<usize>,
     agents_toml: Option<&str>,
+    files: &[(saya_config::AgentFileSource, saya_config::AgentMarkdown)],
+) -> Fixture {
+    fixture_with_operator(
+        case,
+        write_paths,
+        endpoint,
+        max_children,
+        agents_toml,
+        files,
+        None,
+    )
+    .await
+}
+
+/// The endpoint fixture over a job whose application carries `operator`, so a
+/// call a helper puts to the operator reaches a test's own.
+#[cfg(unix)]
+pub(super) async fn fixture_with_endpoint_and_operator(
+    case: &str,
+    write_paths: Vec<String>,
+    endpoint: &str,
+    operator: Arc<dyn crate::agent::tools::consent::Operator>,
+) -> Fixture {
+    fixture_with_operator(
+        case,
+        write_paths,
+        Some(endpoint),
+        None,
+        None,
+        &[],
+        Some(operator),
+    )
+    .await
+}
+
+#[cfg(unix)]
+async fn fixture_with_operator(
+    case: &str,
+    write_paths: Vec<String>,
+    endpoint: Option<&str>,
+    max_children: Option<usize>,
+    agents_toml: Option<&str>,
+    files: &[(saya_config::AgentFileSource, saya_config::AgentMarkdown)],
+    operator: Option<Arc<dyn crate::agent::tools::consent::Operator>>,
 ) -> Fixture {
     use std::os::unix::fs::PermissionsExt;
     let stamp = SystemTime::now()
@@ -182,6 +256,14 @@ async fn fixture_with(
         .expect("the agents fixture resolves")
         .agents;
     }
+    for (source, file) in files {
+        let notes = runtime
+            .resolved
+            .agents
+            .types
+            .add_files(*source, std::slice::from_ref(file));
+        assert!(notes.is_empty(), "{notes:?}");
+    }
     let store = SqliteStateStore::new(root.join("state.sqlite3"));
     let application = CodingApplication::open(
         runtime,
@@ -194,6 +276,10 @@ async fn fixture_with(
     )
     .await
     .unwrap();
+    let application = match operator {
+        Some(operator) => application.with_operator(operator),
+        None => application,
+    };
     let request = CodingJobRequest::new(
         JobId::parse(&format!("delegate-direct-{case}")).unwrap(),
         "exercise direct-mode delegation admission".into(),

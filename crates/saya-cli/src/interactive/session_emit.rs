@@ -74,6 +74,12 @@ pub(crate) fn emit_action(
         // runtime handle only on success; the arm keeps the match
         // exhaustive.
         | SessionAction::Reload
+        // `/work`, `/bg` and `/stop` are intercepted in the session loop: the
+        // running work belongs to the run the loop owns, and the one
+        // `RunWork` operation answers them.
+        | SessionAction::Work
+        | SessionAction::Bg(_)
+        | SessionAction::Stop(_)
         // `/status` is intercepted in the session loop: it reads the runtime's
         // settings, the instruction sources and the stored record's size. The
         // arm keeps the match exhaustive. `/usage` is intercepted there too:

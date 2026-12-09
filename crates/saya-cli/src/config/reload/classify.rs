@@ -45,6 +45,7 @@ pub(crate) const CLASS_TABLE: &[(&str, Class)] = &[
     // owed.
     ("agents", Class::Live),
     ("agents_max_children", Class::Live),
+    ("agents_max_background", Class::Live),
     ("agents_max_concurrent_model_requests", Class::Live),
     ("job_automatic_lsp_profile", Class::Live),
     ("job_extensions", Class::Live),

@@ -79,6 +79,7 @@ impl AnsweringScope {
 /// Inputs for the controlled answering API, grouped to keep its call surface small.
 pub struct AgentRunControl<'a> {
     pub(super) mailbox: Option<super::steering::AgentMailbox>,
+    pub(super) background: Option<super::background_results::BackgroundResults>,
     pub(super) limits: AgentLimits,
     pub(super) answering_scope: AnsweringScope,
     /// The turn's deferred budget, armed on its first plugin use: unarmed, it
@@ -123,6 +124,7 @@ impl<'a> AgentRunControl<'a> {
         // stop — a budget stop included — latches where the caller reads it.
         Self {
             mailbox: None,
+            background: None,
             limits,
             answering_scope: AnsweringScope::new(answering, run.clone()),
             deferred_budget: None,
@@ -156,6 +158,17 @@ impl<'a> AgentRunControl<'a> {
     #[must_use]
     pub fn with_mailbox(mut self, mailbox: super::steering::AgentMailbox) -> Self {
         self.mailbox = Some(mailbox);
+        self
+    }
+
+    /// Reads finished background helpers' results at the same boundary as the
+    /// mailbox, as untrusted input.
+    #[must_use]
+    pub fn with_background_results(
+        mut self,
+        results: super::background_results::BackgroundResults,
+    ) -> Self {
+        self.background = Some(results);
         self
     }
 

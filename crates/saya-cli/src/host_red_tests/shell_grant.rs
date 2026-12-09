@@ -2,17 +2,15 @@
 //! command prefix, only where the command is one plain segment, and never in
 //! the same words as `run_command`'s own family.
 
-use super::host_facts;
-use crate::approval_facts::ApprovalFacts;
-use crate::grant_token::grant_token;
+use crate::grant_token::shell_token_for_host_route;
 use proptest::prelude::*;
 use proptest::test_runner::TestRunner;
 use saya_agent::{ApprovalDecision, ApprovalPolicy, SessionPolicy};
 use serde_json::json;
 
-/// The suggester's answer for one `shell` command on the composed route.
+/// The suggester's answer for one `shell` command.
 fn suggested(command: &str) -> Option<String> {
-    grant_token("shell", &json!({ "command": command }), None, &host_facts())
+    shell_token_for_host_route(&json!({ "command": command }))
 }
 
 /// A plain command names its first two words — and a one-word command names
@@ -89,32 +87,21 @@ fn a_command_that_is_not_one_plain_segment_suggests_nothing() {
     }
 }
 
-/// No route, no command, no token: the same refusal shape every family's
-/// suggester has.
+/// No command, no token: the same refusal shape every family's suggester has.
 #[test]
-fn no_key_without_the_host_route_or_a_readable_command() {
-    assert_eq!(
-        grant_token(
-            "shell",
-            &json!({ "command": "cargo test" }),
-            None,
-            &ApprovalFacts::default()
-        ),
-        None,
-        "a shell token names the host route, so it is offered only where one composed"
-    );
+fn no_key_without_a_readable_command() {
     assert_eq!(
         suggested("cargo test"),
         Some("shell:cargo test".to_owned()),
-        "the composed route offers the key (the other cases here are the refusal)"
+        "a plain command offers the key (the other cases here are the refusal)"
     );
     assert_eq!(
-        grant_token("shell", &json!({}), None, &host_facts()),
+        shell_token_for_host_route(&json!({})),
         None,
         "a call with no `command` names nothing to grant"
     );
     assert_eq!(
-        grant_token("shell", &json!({ "command": 7 }), None, &host_facts()),
+        shell_token_for_host_route(&json!({ "command": 7 })),
         None,
         "a non-string command names nothing to grant"
     );
@@ -128,7 +115,7 @@ fn a_command_key_never_stands_in_for_a_shell_key() {
     let policy = SessionPolicy::new(ApprovalPolicy::Ask);
     policy.grants().grant("command:cargo");
     assert_eq!(
-        grant_token(&shell.name, &command, None, &host_facts()).as_deref(),
+        shell_token_for_host_route(&command).as_deref(),
         Some("shell:cargo test"),
         "the shell call's own key"
     );

@@ -174,8 +174,7 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
             }
         }
         Work::Permissions(request) => {
-            let runtime = deps.runtime.current();
-            let denied = deps.universe.approval_facts(&runtime).denied_programs;
+            let denied = deps.universe.approval_facts().denied_programs;
             let mut state = deps.state();
             let saved = crate::always_allow::store_for_launch();
             let text = crate::chat::ops_permissions_saved::answer_with_saved(
@@ -189,8 +188,7 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
             Asked::Notice(text)
         }
         Work::Allow(tokens) => {
-            let runtime = deps.runtime.current();
-            let facts = deps.universe.approval_facts(&runtime);
+            let facts = deps.universe.approval_facts();
             match crate::interactive::session::permissions::grants::allow(
                 &tokens,
                 &facts,

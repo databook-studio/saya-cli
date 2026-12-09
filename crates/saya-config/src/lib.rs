@@ -12,6 +12,7 @@ mod hooks;
 mod input;
 mod instructions;
 mod jobs;
+mod key_shadow;
 mod key_store;
 mod layers;
 mod limits;
@@ -32,7 +33,11 @@ mod tools;
 mod values;
 mod web_search;
 
-pub use agents::{EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents, ResolvedAgents};
+pub use agents::{
+    AgentFileSource, AgentMarkdown, EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents,
+    MAX_AGENT_DESCRIPTION_CHARS, MAX_AGENT_FILE_BYTES, MAX_AGENT_INSTRUCTION_BYTES, ResolvedAgents,
+    parse_agent_markdown,
+};
 pub use catalogue::{
     CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, accepts_images,
     all_models, context_window_tokens, cost, default_model, model_info, models_for,
@@ -54,6 +59,7 @@ pub use instructions::{
     PROJECT_INSTRUCTIONS_FILE, ResolvedInstructions, personal_instructions_path,
 };
 pub use jobs::{ResolvedFetchJobs, ResolvedHostCommands, ResolvedJobs, ResolvedSessionDeny};
+pub use key_shadow::shadowed_preset_key;
 pub use key_store::{
     BackendKeyStore, KEY_NAME_MAX, KEYRING_SERVICE, KeyStore, KeyStoreError, MemoryKeyStore,
     os_key_store, validate_key_name, validate_new_key_name,
@@ -62,10 +68,12 @@ pub use limits::{
     BudgetLimit, ResolvedAnsweringLimits, ResolvedJobLimits, ResolvedLimits, ResolvedRunLimits,
 };
 pub use mcp::{
-    DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_ARG_BYTES, MAX_MCP_ARGS,
-    MAX_MCP_CALL_TIMEOUT_MS, MAX_MCP_COMMAND_BYTES, MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS,
-    MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, McpServerFile,
-    McpServersFile, ResolvedMcpServer, ResolvedMcpServers, is_valid_server_name,
+    DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_SEARCH_THRESHOLD, DEFAULT_MCP_STARTUP_TIMEOUT_MS,
+    MAX_MCP_ARG_BYTES, MAX_MCP_ARGS, MAX_MCP_CALL_TIMEOUT_MS, MAX_MCP_COMMAND_BYTES,
+    MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_HEADERS, MAX_MCP_SEARCH_THRESHOLD,
+    MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_URL_BYTES,
+    McpAuthFile, McpServerFile, McpServersFile, McpTransport, RemoteMcpServer, ResolvedMcpServer,
+    ResolvedMcpServers, StdioMcpServer, check_mcp_url, is_valid_server_name,
 };
 pub use memory::ResolvedMemory;
 pub use model::{

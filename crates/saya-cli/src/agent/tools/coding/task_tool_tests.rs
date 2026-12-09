@@ -2,7 +2,7 @@
 //! rule the root prompt and the `delegate` schema carry, one call is one helper
 //! that works in the root's own working checkout, several calls in one turn run
 //! at the same time, and the assignment is capped at 32 KiB.
-use super::definition;
+use super::{definition, definition_for};
 use saya_agent::ToolConcurrency;
 
 #[test]
@@ -136,3 +136,100 @@ const EXPECTED_DEFAULT_DESCRIPTION: &str = "Optional. Use this only when the use
              requirements: do not invent requirements, formats or conventions where it leaves room, \
              prefer the most conventional reading, and mark any interpretation you add as 'my \
              reading' with the request sentence it interprets.";
+
+/// A type a file declared may carry a short description in the tool text; with
+/// no file the text is exactly what the built-ins always produced, and a file
+/// adds only its own description.
+#[test]
+fn a_file_description_is_the_only_text_a_file_adds() {
+    use saya_config::{AgentFileSource, AgentMarkdown, HelperAgents};
+    let base = definition(&HelperAgents::builtin());
+    let mut agents = HelperAgents::builtin();
+    agents.add_files(AgentFileSource::User, &[]);
+    assert_eq!(definition(&agents).description, base.description);
+    agents.add_files(
+        AgentFileSource::User,
+        &[AgentMarkdown {
+            name: "explore".to_owned(),
+            description: Some("Fast scout.".to_owned()),
+            role: None,
+            allow_write: None,
+            model: None,
+            instructions: Some("never advertised".to_owned()),
+        }],
+    );
+    let with = definition(&agents);
+    assert_eq!(
+        with.description.len(),
+        base.description.len() + " Fast scout.".len()
+    );
+    assert!(!with.description.contains("never advertised"));
+    assert_eq!(with.parameters, base.parameters);
+}
+
+/// The bytes the `background` argument and its one description sentence add to
+/// the `helpers` definition on a surface that can deliver results.
+///
+/// Reviewed budget change: the helpers-advertised request grows by exactly this
+/// many bytes on an interactive surface and by none anywhere else, because a
+/// background call is only worth offering where its result can come back.
+/// Writing helpers are admitted in a Git folder, so the text stopped saying
+/// "read-only": the sentence is ten bytes shorter and the argument's own
+/// description five bytes longer, 173 -> 168.
+const BACKGROUND_ADDED_BYTES: usize = 168;
+
+fn wire_bytes(task: &saya_agent::ToolDefinition) -> usize {
+    task.description.len() + serde_json::to_string(&task.parameters).unwrap().len()
+}
+
+/// Every surface that cannot deliver a result later - `saya -p`, a
+/// non-interactive run, a turn file, a job run - advertises the definition it
+/// always did, byte for byte.
+#[test]
+fn a_surface_that_cannot_deliver_advertises_no_background() {
+    let agents = saya_config::HelperAgents::default();
+    let task = definition_for(&agents, false);
+    let plain = definition(&agents);
+    assert_eq!(task.description, plain.description);
+    assert_eq!(task.parameters, plain.parameters);
+    assert!(!task.description.contains("background"));
+    assert!(task.parameters["properties"].get("background").is_none());
+}
+
+#[test]
+fn a_delivering_surface_advertises_background_with_one_short_sentence() {
+    let agents = saya_config::HelperAgents::default();
+    let plain = definition(&agents);
+    let task = definition_for(&agents, true);
+    let argument = &task.parameters["properties"]["background"];
+    assert_eq!(argument["type"], "boolean");
+    let text = argument["description"].as_str().unwrap();
+    assert_eq!(
+        text,
+        "Return at once; result arrives later. Writers need a Git folder."
+    );
+    assert!(text.len() <= 80, "{} bytes", text.len());
+    assert_eq!(
+        task.description,
+        format!(
+            "{} Set background=true for slow work you do not need yet.",
+            plain.description
+        )
+    );
+    assert_eq!(
+        task.parameters["required"], plain.parameters["required"],
+        "background is never required"
+    );
+    assert_eq!(task.parameters["additionalProperties"], false);
+    assert_eq!(
+        wire_bytes(&task) - wire_bytes(&plain),
+        BACKGROUND_ADDED_BYTES,
+        "the reviewed delta moved: update the constant and its reason together"
+    );
+}
+
+#[test]
+fn the_helpers_step_states_its_own_completion() {
+    let agents = saya_config::HelperAgents::default();
+    assert!(definition(&agents).completion.is_some());
+}

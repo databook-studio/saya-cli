@@ -112,7 +112,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     let profile = overlay_database_environment(profile, &input.env_file, &input.process_env)?;
     let tools = crate::tools::resolve(&file.tools)?;
     let web_search = crate::web_search::resolve(&file.web_search)?;
-    let mcp_servers = crate::mcp::resolve(&file.mcp_servers)?;
+    let mcp_servers = crate::mcp::resolve(&file.mcp_servers, file.tools.mcp_search_threshold)?;
     let permissions = crate::permissions::resolve(&file.permissions);
     let memory = crate::memory::resolve(&file.memory)?;
     let instructions = crate::instructions::resolve(&file.instructions)?;

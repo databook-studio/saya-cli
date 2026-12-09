@@ -118,6 +118,7 @@ pub async fn dispatch(
             task,
             write_paths,
             database_profiles,
+            fetch,
             tools,
             plan,
             approve,
@@ -136,6 +137,7 @@ pub async fn dispatch(
                 write_paths,
             )?
             .with_database_profiles(database_profiles)?
+            .with_fetch_scope(fetch)?
             .with_tools_allow(application.stated_tools(&tools)?)?
             .with_plan(plan)?;
             let token = CancellationToken::new();

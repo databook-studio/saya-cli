@@ -50,12 +50,24 @@ mod history_tests;
 #[path = "jobs_desk_tests.rs"]
 mod jobs_desk_tests;
 #[cfg(test)]
+#[path = "jobs_helpers_approval_tests.rs"]
+mod jobs_helpers_approval_tests;
+#[cfg(test)]
+#[path = "jobs_helpers_typing_tests.rs"]
+mod jobs_helpers_typing_tests;
+
+#[path = "jobs_helpers_forward_tests.rs"]
+mod jobs_helpers_forward_tests;
+
+#[path = "jobs_helpers_tests.rs"]
+mod jobs_helpers_tests;
+#[cfg(test)]
 #[path = "jobs_open_tests.rs"]
 mod jobs_open_tests;
 #[cfg(test)]
 #[path = "jobs_run_tests.rs"]
 mod jobs_run_tests;
-#[cfg(test)]
+
 #[path = "jobs_tests.rs"]
 mod jobs_tests;
 #[cfg(test)]

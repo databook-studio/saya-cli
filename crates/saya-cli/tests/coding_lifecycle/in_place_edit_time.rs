@@ -57,6 +57,7 @@ async fn run_edit_script(fixture: &Fixture, id: &str) {
         task: "edit, create and delete in the plain folder".into(),
         write_paths: vec![".".into()],
         database_profiles: vec![],
+        fetch: Vec::new(),
         tools: vec![
             "read".into(),
             "edit".into(),

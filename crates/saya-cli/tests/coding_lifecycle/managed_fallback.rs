@@ -24,6 +24,7 @@ fn start(id: &str, managed: bool) -> CodingCommand {
         task: "resolve the conflicted file".into(),
         write_paths: vec![".".into()],
         database_profiles: Vec::new(),
+        fetch: Vec::new(),
         tools: vec![
             "read".into(),
             "edit".into(),

@@ -159,6 +159,11 @@ impl SessionPort {
                 None => self.line.review(prompt),
             },
             Asked::Job(request) => self.perform_job(request),
+            // The running work: the run's one start, stop and listing, through
+            // the front that holds the run's work.
+            Asked::WorkList => self.front.list_work(),
+            Asked::Bg(task) => self.front.start_helper(task),
+            Asked::Stop(target) => self.front.stop_helpers(&target),
             // A rollover: the conversation's own two are the chat layer's
             // compaction and clear, which the session performs; the change
             // waits for a turn in flight, exactly as the line front's rule says.

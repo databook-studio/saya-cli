@@ -1,0 +1,156 @@
+//! The token endpoint: the code exchange and the refresh, and the one reader of
+//! what it answers.
+//!
+//! A response is untrusted: the reader is total, takes only the fields it
+//! needs, and refuses a token that could not be sent as a header value (a
+//! control character in a bearer token is a header-injection attempt, not a
+//! credential).
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use reqwest::Client;
+use serde_json::Value;
+use url::form_urlencoded::Serializer;
+
+use super::AuthError;
+use super::http::{self, MAX_BODY_BYTES};
+use super::store::{Registration, TokenSet};
+
+/// A token's byte ceiling: far above any real one, far below a memory problem.
+const MAX_TOKEN_BYTES: usize = 16 * 1024;
+
+/// An access token is refreshed this long before it ends, so a call that
+/// starts with a valid token does not finish with an expired one.
+pub(super) const EXPIRY_SKEW_SECS: u64 = 30;
+
+/// A lifetime longer than this is clamped: the server's word is not a reason to
+/// trust a token for a decade.
+const MAX_LIFETIME_SECS: u64 = 365 * 24 * 3600;
+
+pub(super) fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+/// Exchanges an authorization code for tokens.
+pub(super) async fn exchange_code(
+    client: &Client,
+    registration: &Registration,
+    code: &str,
+    verifier: &str,
+    redirect_uri: &str,
+) -> Result<TokenSet, AuthError> {
+    let body = Serializer::new(String::new())
+        .append_pair("grant_type", "authorization_code")
+        .append_pair("code", code)
+        .append_pair("redirect_uri", redirect_uri)
+        .append_pair("client_id", &registration.client_id)
+        .append_pair("code_verifier", verifier)
+        .append_pair("resource", &registration.resource)
+        .finish();
+    post(client, &registration.token_endpoint, body, None, "").await
+}
+
+/// Trades a refresh token for a new access token. A refusal of the grant is
+/// [`AuthError::Expired`]: the user has to sign in again.
+pub(super) async fn refresh(
+    client: &Client,
+    registration: &Registration,
+    refresh_token: &str,
+    server: &str,
+) -> Result<TokenSet, AuthError> {
+    let body = Serializer::new(String::new())
+        .append_pair("grant_type", "refresh_token")
+        .append_pair("refresh_token", refresh_token)
+        .append_pair("client_id", &registration.client_id)
+        .append_pair("resource", &registration.resource)
+        .finish();
+    post(
+        client,
+        &registration.token_endpoint,
+        body,
+        Some(refresh_token),
+        server,
+    )
+    .await
+}
+
+async fn post(
+    client: &Client,
+    endpoint: &str,
+    body: String,
+    previous_refresh: Option<&str>,
+    server: &str,
+) -> Result<TokenSet, AuthError> {
+    let request = client
+        .post(endpoint)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .header("accept", "application/json")
+        .body(body);
+    let reply = http::send(request, MAX_BODY_BYTES).await?;
+    if !reply.status.is_success() {
+        return Err(refusal(&reply.body, server));
+    }
+    parse_tokens(&reply.body, previous_refresh, now_secs())
+}
+
+/// The server's `error` code as an error. `invalid_grant` is the one that
+/// means "sign in again".
+fn refusal(body: &[u8], server: &str) -> AuthError {
+    let code = serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|value| value.get("error")?.as_str().map(str::to_owned))
+        .filter(|code| {
+            code.len() <= 64 && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        });
+    match code.as_deref() {
+        Some("invalid_grant") if !server.is_empty() => AuthError::Expired(server.to_owned()),
+        Some(code) => AuthError::Protocol(format!(
+            "the authorization server refused the request ({code})"
+        )),
+        None => AuthError::Protocol("the authorization server refused the request".to_owned()),
+    }
+}
+
+/// Reads one token response. A refresh that does not rotate the refresh token
+/// keeps the one it was given.
+pub(super) fn parse_tokens(
+    body: &[u8],
+    previous_refresh: Option<&str>,
+    now: u64,
+) -> Result<TokenSet, AuthError> {
+    let bad = |why: &str| AuthError::Protocol(format!("the token response {why}"));
+    let value: Value = serde_json::from_slice(body).map_err(|_| bad("was not JSON"))?;
+    let access = value
+        .get("access_token")
+        .and_then(Value::as_str)
+        .filter(|token| is_header_safe(token))
+        .ok_or_else(|| bad("carried no usable access_token"))?;
+    let kind = value.get("token_type").and_then(Value::as_str);
+    if !kind.is_some_and(|kind| kind.eq_ignore_ascii_case("bearer")) {
+        return Err(bad("was not a bearer token"));
+    }
+    let refresh_token = match value.get("refresh_token") {
+        None | Some(Value::Null) => previous_refresh.map(str::to_owned),
+        Some(Value::String(token)) if is_header_safe(token) => Some(token.clone()),
+        Some(_) => return Err(bad("carried an unusable refresh_token")),
+    };
+    let expires_at = value
+        .get("expires_in")
+        .and_then(Value::as_u64)
+        .map(|seconds| now.saturating_add(seconds.min(MAX_LIFETIME_SECS)));
+    Ok(TokenSet {
+        access_token: access.to_owned(),
+        refresh_token,
+        expires_at,
+    })
+}
+
+/// A token that can be a header value and a store entry: visible ASCII only,
+/// bounded, non-empty.
+fn is_header_safe(token: &str) -> bool {
+    !token.is_empty()
+        && token.len() <= MAX_TOKEN_BYTES
+        && token.bytes().all(|b| (0x21..=0x7e).contains(&b))
+}

@@ -11,7 +11,7 @@
 //!
 //! The names are collected from every composition a surface builds — the
 //! database composition, the interactive session's own members, the coding
-//! root, the helper, the `saya run` step builder, and the doctor's probe — not
+//! root, the helper, and the doctor's probe — not
 //! from a second hand-written list, so adding a definition is what moves this
 //! test.
 
@@ -45,11 +45,7 @@ fn database_names() -> Vec<String> {
     names
 }
 
-/// The session's own remaining member: the job-local checklist. The
-/// write-shaped and network tools it reworded for its old surface
-/// (`interactive/session_definitions`, deleted with the turn body) are the
-/// run surface's own definitions now, collected by
-/// `commands::run::tools_tests::widest_composed_names`.
+/// The session's own remaining member: the job-local checklist.
 fn session_names() -> Vec<String> {
     names(vec![
         crate::interactive::session::tasks::render::checklist_definition(),
@@ -148,8 +144,9 @@ fn composed_names() -> Vec<String> {
     names.extend(session_names());
     names.extend(helper_names());
     names.extend(coding_root_names());
-    names.extend(crate::commands::run::tools_tests::widest_composed_names());
     names.extend(mcp_names());
+    // The skills plugin's one tool, offered by the chat once a skill exists.
+    names.push(crate::plugins::skills::tool_definition().name);
     names.push(crate::commands::coding::READINESS_PROBE_TOOL.to_string());
     names
 }

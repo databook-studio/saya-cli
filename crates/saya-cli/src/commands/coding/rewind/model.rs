@@ -101,6 +101,9 @@ impl NativeCodingJob {
             turn,
             crate::interactive::session::continuation::now_unix_ms(),
         )?;
+        // A rewind is never refused for a background helper (it only reads),
+        // but what the helper saw is no longer on disk: its result says so.
+        self.background.note_rewind();
         Ok(result(turn, report))
     }
 }

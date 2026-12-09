@@ -48,6 +48,19 @@ impl Place {
         }
     }
 
+    /// A place that names the checkout a job or a writing helper works in:
+    /// whose it is, and where, as the executor's own root states it.
+    pub(crate) fn in_checkout(
+        checkout: &crate::chat::Checkout,
+        note: Option<&'static str>,
+    ) -> Self {
+        Self {
+            head: format!("in {}'s checkout ", checkout.owner),
+            folder: Some(checkout.path.clone()),
+            note,
+        }
+    }
+
     /// A place that names no folder: the words are the whole statement.
     pub(crate) fn words(words: impl Into<String>) -> Self {
         Self {

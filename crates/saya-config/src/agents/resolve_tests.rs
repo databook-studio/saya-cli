@@ -58,3 +58,23 @@ fn each_bound_keeps_its_own_range() {
         );
     }
 }
+
+/// `max_background` is how many helpers may run in the background at once: it
+/// defaults to the child bound, keeps the same one-to-three range, and is a
+/// setting, never a helper type.
+#[test]
+fn max_background_defaults_to_three_and_keeps_its_range() {
+    assert_eq!(resolved("").max_background, 3);
+    assert_eq!(resolved("[agents]\nmax_background = 1\n").max_background, 1);
+    for value in [0, 4] {
+        let error = refused(&format!("[agents]\nmax_background = {value}\n"));
+        assert!(
+            matches!(
+                &error,
+                ConfigError::SettingOutOfRange { field, value: actual, min: 1, max: 3 }
+                    if *field == "agents.max_background" && *actual == value
+            ),
+            "{error}"
+        );
+    }
+}

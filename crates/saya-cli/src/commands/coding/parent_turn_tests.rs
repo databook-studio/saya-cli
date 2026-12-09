@@ -188,6 +188,10 @@ mod records;
 #[path = "parent_turn_rewind_tests.rs"]
 mod rewind_turns;
 
+/// A rewind with a background helper running: allowed, and its result says so.
+#[path = "parent_turn_rewind_background_tests.rs"]
+mod rewind_background;
+
 /// The DB question budget a surface can hand the open run: it stops one turn
 /// and leaves the run taking turns, and a job turn with no policy is uncapped.
 #[path = "parent_turn_budget_tests.rs"]

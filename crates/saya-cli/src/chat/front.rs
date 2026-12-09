@@ -35,6 +35,19 @@ pub(crate) trait ChatFront: Send + Sync {
         false
     }
 
+    /// Whether this front is an interactive session that can show a helper's
+    /// notice and carry its result into a later message: the fact the `helpers`
+    /// tool's `background` argument is offered from. Closed by default, so
+    /// `saya -p`, a non-interactive run and a turn file never offer it.
+    fn delivers_background(&self) -> bool {
+        false
+    }
+
+    /// Hands the surface the run's running work once the run is composed, so
+    /// its panel can list helpers and stop them. A surface with no panel keeps
+    /// the default: nothing to hold.
+    fn attach_work(&self, _work: Arc<dyn super::Work>) {}
+
     /// Delivers one session event to the surface.
     fn emit(&self, event: ChatEvent);
 }

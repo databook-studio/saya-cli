@@ -199,6 +199,12 @@ impl NativeCodingJob {
         })
         .await
         .map_err(CodingError::owner)?;
+        if let Some(block) = shape.instructions.clone() {
+            composition.spec = composition
+                .spec
+                .with_helper_instructions(block)
+                .map_err(CodingError::owner)?;
+        }
         if let Some(context) = follow_up_context {
             composition.spec = composition
                 .spec

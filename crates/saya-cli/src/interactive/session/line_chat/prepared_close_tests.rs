@@ -100,6 +100,7 @@ fn session(base: &Path) -> LineSession {
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        skills: Default::default(),
     }
 }
 

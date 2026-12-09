@@ -120,6 +120,7 @@ pub(crate) fn compose(
         policy,
         prompt,
         cancellation,
+        scoped: false,
     })
 }
 
@@ -133,16 +134,31 @@ pub(crate) struct WebFetchTool {
     /// The job's own token: a cancelled job stops waiting at once, and a
     /// fetch that completed only after cancellation returns cancelled.
     cancellation: CancellationToken,
+    /// Whether the job stated the destinations this fetch may reach. The
+    /// statement is the approval: an asking mode neither prompts nor refuses
+    /// for want of an operator, and the fetch policy refuses every host the
+    /// statement does not name.
+    scoped: bool,
 }
 
 impl WebFetchTool {
+    /// This tool under a stated destination scope (see the field).
+    pub(crate) fn scoped(mut self) -> Self {
+        self.scoped = true;
+        self
+    }
+
     /// The refusal this tool's mode earns for every call, or `None` where the
     /// mode serves one. Read by both `approve` and `call`, so the two cannot
     /// disagree about whether a call may run.
     fn refusal(&self) -> Option<&'static str> {
         match self.policy {
             ApprovalPolicy::Bypass => None,
-            ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits if self.prompt.is_some() => None,
+            ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits
+                if self.prompt.is_some() || self.scoped =>
+            {
+                None
+            }
             ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => Some(WEB_APPROVAL_UNAVAILABLE),
             ApprovalPolicy::ReadOnly => Some(READ_ONLY_REFUSAL),
             ApprovalPolicy::Never => Some(NEVER_REFUSAL),
@@ -259,6 +275,7 @@ impl ApprovalDecider for WebFetchTool {
     async fn approve(&self, _tool: &ToolDefinition, arguments: &Value) -> bool {
         match self.policy {
             ApprovalPolicy::Bypass => true,
+            ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits if self.scoped => true,
             ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => match &self.prompt {
                 Some(prompt) => {
                     prompt
@@ -273,7 +290,9 @@ impl ApprovalDecider for WebFetchTool {
 
     fn would_ask(&self, _tool: &ToolDefinition, _arguments: &Value) -> Option<bool> {
         Some(match self.policy {
-            ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => self.prompt.is_some(),
+            ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => {
+                self.prompt.is_some() && !self.scoped
+            }
             ApprovalPolicy::Bypass | ApprovalPolicy::ReadOnly | ApprovalPolicy::Never => false,
         })
     }

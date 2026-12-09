@@ -99,8 +99,16 @@ pub(in crate::agent::tools) const GREP_TYPES: &[GrepType] = &[
 /// The names the tool accepts as one line, for the refusal message. A test
 /// holds it to
 /// [`GREP_TYPES`].
+#[cfg(test)]
 pub(in crate::agent::tools) const NAMES: &str = "c, cpp, cs, css, go, html, java, js, json, md, php, py, rb, rust, sh, sql, toml, ts, txt, \
      xml, yaml";
+
+/// [`NAMES`] plus what `type` is: the refusal text for a name outside the map,
+/// so a file-name misuse (`type: "file"`) points at `glob`. A test holds the
+/// prefix to [`NAMES`].
+pub(in crate::agent::tools) const SUPPORTED: &str = "c, cpp, cs, css, go, html, java, js, json, md, php, py, rb, rust, sh, sql, toml, ts, \
+     txt, xml, yaml. `type` is a language filter, e.g. rust; to filter by file name use \
+     `glob`";
 
 pub(in crate::agent::tools) fn lookup(name: &str) -> Option<&'static GrepType> {
     GREP_TYPES.iter().find(|entry| entry.name == name)
@@ -144,7 +152,7 @@ pub(in crate::agent::tools) fn head_limit_ceiling() -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{GREP_TYPES, NAMES, head_limit_ceiling};
+    use super::{GREP_TYPES, NAMES, SUPPORTED, head_limit_ceiling};
 
     /// The refusal message's hand-written line has to match the map exactly.
     #[test]
@@ -155,6 +163,11 @@ mod tests {
 
     /// A `type` is only useful if it selects something; an empty extension
     /// list would silently match every file.
+    #[test]
+    fn refusal_text_extends_the_names_line() {
+        assert!(SUPPORTED.starts_with(NAMES), "{SUPPORTED}");
+    }
+
     #[test]
     fn every_type_admits_an_extension() {
         for entry in GREP_TYPES {

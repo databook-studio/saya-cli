@@ -1,6 +1,6 @@
 # Headless and scripted use
 
-One-shot `saya -p`, scripted turns, `saya run`, and the `--tools` flag.
+One-shot `saya -p`, scripted turns, `saya run` (now a job), and the `--tools` flag.
 
 ## One-shot headless: `saya -p`
 
@@ -125,111 +125,50 @@ assistant text already streamed, starts no new tool call, and ends with the
 one `turn_result` (status `cancelled`). SIGTERM is unhandled: the process
 terminates immediately, without a result line.
 
-## Runs: `saya run`
+## `saya run` (now a job)
 
-`saya run "<goal>"` starts a long-running, resumable job: the model proposes a
-plan (ordered steps), and the engine executes each step against the configured
-database, pausing — never silently stopping — when a declared budget trips, a
-step keeps failing past its bounded retries, or the process holding the run
-dies. A run directory `runs/<id>/` holds the run's spec (`spec.json`), its
-bound plan (`plan.json`), the workspace the run's tools may write into, and
-the event journal (`events.ndjson`); the state store mirrors statuses for
-`saya run list`. The runs root follows `SAYA_RUNS_DIR`, then the platform data
-home.
+`saya run "<goal>" --allow <scopes>` starts a job: it is `saya start` for a
+goal, with the declared scopes as the job's approval. The plan is the one
+decision, and a command-line job has no operator to answer one, so in a
+terminal and headless alike the `--allow` declaration is the approval. The job
+is listed by `saya job list` and shown by `saya job show` like any job, and no
+run directory is created. The command prints one line on stderr: `saya run now
+starts a job; see saya job list`.
 
-`saya run` never prompts per tool call, whatever the approval mode: a run has
-no per-call question. Scopes must be declared up front with `--allow <scopes>`;
-a run without `--allow` refuses to start with exit `2` and creates nothing,
-and `--mode bypass` refuses at start too — a run's approval is its
-`--allow` scopes; bypass is a session mode.
-`--allow none` states the empty scope set — a deliberately read-only run: no
-capability is approved, and the episode's per-tool-call approval stays at its
-read-only default (read-shaped tools run, side-effecting tools are denied).
+Scopes must be declared up front: a run without `--allow` refuses to start
+with exit `2` and starts nothing, and `--mode bypass` refuses too — a run's
+approval is its `--allow` scopes; bypass is a session mode.
 
-The plan is the one decision point. The model proposes the ordered steps; the
-bound plan is persisted before you are asked, so a refusal or a crash leaves
-a resumable record either way. When the command is attached to a terminal,
-`saya run` asks exactly once: the prompt shows the goal, the scopes `--allow`
-granted, each step with the scopes it asks for, the declared budgets, and the
-workspace artifacts' digests as they stand. Only an explicit `y`/`yes`
-approves; a refusal exits `2`, and that run is not resumable — nothing was
-approved, so start a new run. Approve, and the episodes run without further
-prompts: the wall clock arms only at approval, read-shaped tools run, every
-step carries the `shell` tool, the
-approved scopes' own plan-gated tools run in the steps that asked for them
-(fetch's `http_fetch` and `http_download`), and
-anything needing an interactive decision or an
-external side effect is denied rather than asked about. One approval instead of one per tool call is what
-makes a long run usable and also what makes the approval matter, so the
-residual is stated here rather than buried: if users rubber-stamp plans, the
-security story leans on the sandbox, the bounds, and the sentinel tests.
-Headless — piped input, CI, or `--non-interactive` — there is no ask at all:
-the `--allow` declaration is the approval, and a plan asking for scopes
-outside it is refused with exit `2`, naming the missing scopes.
+| `--allow` | The job |
+| --- | --- |
+| `none` | is read-only (the empty scope set; it must stand alone) |
+| `workspace-write` | may write in the folder, as `saya start --write .` |
+| `fetch:<scheme>+<host>` | fetches that host without a prompt and no other, as `--fetch` |
+| `sql:<connection>` | may query that database profile, as `--database-profile` |
 
-**Today two scopes bind: `workspace-write` and `fetch`.**
-`fetch:<scheme>+<host>`
-gives the steps that asked for it two tools, gated by that scope's declared
-destinations and HTTPS-only, loopback/private/refused — `http_fetch` delivers
-one bounded GET's body into the model's context as a labelled, escaped,
-untrusted block (never raw bytes, never the system prompt), and
-`http_download` streams one file into the run workspace under the run's
-shared download budget: a tripped bound pauses the run fail-safe (`exit 6`),
-leaving a resumable partial.
+`command:`, `shell:`, `runner:` and `interpreter:` are refused with a usage
+error: a job runs commands with the `shell` tool under its own mode. So is
+`endpoint:<role>=<endpoint>`, because a job binds no per-step endpoint roles.
 
-Replacing an existing destination takes an optional `expected_digest`: the
-64 lowercase hex sha256 of the destination's current content, as a fresh
-`read` reports it. Without it the download is create-only — an
-existing destination (file, directory, or symlink) is refused before any
-request is made (best effort; the check is repeated at publication under the
-commit gate). With a matching digest the destination is replaced; a
-non-matching digest is refused with a message that does not reveal the real
-digest ("does not match the expected_digest you supplied; read the file with
-read …"), a digest for a missing destination is refused and
-nothing is created, and a malformed digest is refused before any request or
-budget use. A refused publication leaves the destination, the completed
-partial, and its sidecar in place, so a retry with the right precondition
-does not re-download — and the sidecar never grants permission to overwrite.
-Downloads are not covered by `/recovery`, and the digest guard is a
-stale-version check serialized among Saya's own writers, not an
-operating-system compare-and-swap.
+`--budget KEY=VALUE` maps onto the job's own limits: `wall-clock=<seconds>` is
+`--coding-max-elapsed-seconds`, `turns=<n>` is
+`--coding-max-logical-model-requests`, and `tokens.orchestrator=<n>` is
+`--coding-max-job-tokens`. A key with no job flag is refused with one line
+naming the config key to set — `tool-calls` is `tool_calls` under
+`[limits.job]` — and a zero is refused as a typo. Every other detail of a job
+— helpers, checkpoints, `--tools`, the approval mode — is the job's:
+[helpers and jobs](../capabilities/helpers-and-jobs.md#start-a-job-from-a-goal-saya-run).
 
-Note the destination list is the *only* network
-egress a run has: hosts outside it are refused, and every hop of a redirect
-is re-judged.
+**Runs made before this change** stay readable. `saya run list`, `saya run show
+<id>` and `saya run log <id>` read them, with a one-line note on stderr.
+`saya run resume <id>` and `saya run cancel <id>` refuse with exit `2` in one
+line: old runs can be read but not resumed or cancelled — read the goal with
+`saya run show <id>` and start it as a job. The runs root still follows
+`SAYA_RUNS_DIR`, then the platform data home, and nothing new is written
+there. `[limits.run]` is still accepted in config so existing files load, and
+nothing reads it.
 
-Every step also carries `shell`, the same tool the coding root advertises,
-composed once per run over the run's workspace: it runs a command on the host
-by default, in the sandbox when the call sets `sandbox: true`, and a host call
-a headless run cannot ask about falls back to the sandbox or is refused with a
-reason — the section below states the lanes in full. The `runner:<program>`
-and `interpreter:<program>` scopes are gone: a fresh plan or `--allow` naming
-either is a usage error (exit `2`) that points at `shell`, and a persisted
-plan or spec that still names one loads — the scope words are kept on the wire
-— but is refused as needs-approval at approval rather than read as an unknown
-scope.
-
-The grammar also parses `endpoint:<role>=<endpoint>`, and it is **refused
-with a usage error** that names what is missing, because no tool in a run's
-universe consumes it yet. It is refused rather than accepted-and-ignored on
-purpose: approving a capability that gates nothing would tell you the model
-may do something it cannot. It becomes available with the slice that wires
-it — per-step roles are not bound yet, every episode calls the orchestrator
-endpoint, and this document does not describe a capability a run cannot
-reach.
-
-The grammar also parses `sql:<connection>`, and it is wired on both surfaces
-now that headless runs sit on the same approval engine as interactive
-sessions. On a run, the stated token seeds the run's decider — the frozen
-session policy built from `--allow` — so under `--mode ask` the
-read-shaped SQL tools' calls that name that connection run without asking,
-and every other ask the seeds do not cover denies with the engine's own
-reason ("cannot prompt: a headless run's approval is its `--allow` scopes").
-The token builds no plan capability — it is a per-call grant word — and the
-run's journal carries it in the `PlanApproved` payload, so a resume
-re-derives the grant from the journal, never from an editable file. The
-scope is a session's word too — `/allow sql:<connection>` in an interactive
-session pre-answers the same asks for the session's lifetime.
+## Session grants: `/allow`
 
 Interactive sessions grant these words without a run: `/allow <scopes>`
 seeds the session's grant store through the same grammar judged for the

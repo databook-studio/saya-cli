@@ -1,79 +1,20 @@
 # Configuration: limits
 
-Every bound Saya enforces on a session, a database call, a run and a job.
+Every bound Saya enforces on a session, a database call and a job.
 
-## Run and fetch budgets
+## Run budgets
 
-The `[limits.run]` table sets the default budgets a `saya run` is declared with
-when its specification and each of its steps declare none. Each key is optional
-and independent; the run pauses when a declared budget trips rather than
-silently stopping.
+`saya run` starts a job, so a run is bounded by the job's limits: the
+`[limits.job]` table and the `--coding-max-*` flags. `saya run --budget`
+folds onto them for one invocation — `wall-clock=<seconds>` is
+`--coding-max-elapsed-seconds`, `turns=<n>` is
+`--coding-max-logical-model-requests`, `tokens.orchestrator=<n>` is
+`--coding-max-job-tokens` — and `tool-calls` is refused with the key to set,
+`tool_calls` under `[limits.job]`. A zero is refused as a typo, never clamped.
 
-```toml
-[limits.run]
-turns = 40                # per-episode turn ceiling
-tool_calls = 25           # per-episode tool-call ceiling
-wall_clock_seconds = 1800 # run wall-clock ceiling
-no_progress_turns = 8     # stop a step after this many idle turns (0 disables)
-repeat_limit = 3          # stop after this many identical results (0 disables)
-
-[limits.run.tokens_per_endpoint]
-"local-ollama" = 200_000  # token ceiling per named endpoint
-```
-
-`no_progress_turns` and `repeat_limit` are progress guards, not budgets: they
-stop a step whose loop is not getting anywhere and pause the run, after the
-model has taken one final turn to write its best state. A step that hits one
-pauses the run rather than being recorded complete.
-
-Each dimension is a positive integer or the exact string `"unlimited"`.
-`turns` has no default: unset means no ceiling, like `wall_clock_seconds`
-and `tool_calls` — a ceiling left unset is unlimited at the contract level,
-and the run pauses when a declared budget trips rather than overrunning.
-`wall_clock_seconds` measures first-party elapsed wall time from approved
-execution, including pauses and time between resume invocations. Its origin
-and observed high-water mark live in the run journal. A configured resume
-refuses when a legacy journal has no valid origin; start a newly approved
-run to obtain a new clock. Outside forced boundaries, raised observations
-persist at a one-second cadence; writes are forced at approval, resume,
-provider turns, tool requests, and lifecycle transitions. Forward clock jumps
-may expire early, and
-backward changes are refused when an observation detects them. Changes
-between observations may not be detectable. Each step also runs its own
-episode under that ceiling: the step's elapsed budget bounds the episode's
-control, so a provider that never answers cannot spend its whole retry
-schedule inside every attempt. This is not CPU time; a separate
-timer for stalled operations is planned independently. `tokens_per_endpoint` is
-keyed by run-scoped endpoint name (the same shape `[[ai.endpoints]]` uses);
-more than eight keys, or a key outside the name shape, is a rejected config.
-With several ceilings declared, the tightest binds today.
-
-A zero on any budget is refused as a typo rather than clamped — zero turns or
-zero tool calls would pause a run before its first turn — with a typed error
-naming the field. There is no upper bound; the unlimited case is "leave it
-unset".
-
-`[jobs.fetch]` sets the download budgets the `http_download` tool spends
-from. Every key is optional and resolves to a conservative default, so a run
-is download-bounded even when nothing is declared:
-
-```toml
-[jobs.fetch]
-max_file_bytes = 268435456   # per file; default 256 MiB
-max_run_bytes = 1073741824   # whole run; default 1 GiB
-timeout_seconds = 60         # per request; default 60
-```
-
-A zero there is refused the same way. No `[limits.run]` or `[jobs.fetch]` key
-has an environment override, deliberately: a run must be reproducible from its
-specification and config alone. Per-invocation overrides belong on the command
-line instead — `saya run --budget turns=40 --budget
-tokens.orchestrator=100000` — whose known keys are `wall-clock=<seconds>`,
-`turns=<n>`, `tool-calls=<n>`, and `tokens.orchestrator=<n>`: today every
-episode calls the orchestrator endpoint, so a `tokens.<role>` ceiling naming
-any other endpoint is refused at start (the map's shape is still validated
-here, at config resolve time). Unset keys fall back to `[limits.run]`, and a
-zero is refused as a typo there too.
+The `[limits.run]` and `[jobs.fetch]` tables are still accepted, so a config
+file written for the earlier `saya run` keeps loading, and `saya run` no
+longer reads either. Move a ceiling you depended on to `[limits.job]`.
 
 ## Limits at a glance
 
@@ -87,7 +28,7 @@ key below.
 | A chat session's reported spend | `[limits] session_cost_usd` | unset (no ceiling) |
 | `saya ask` | `[limits.ask]` | every unset key falls back to `[limits.database]` |
 | Job | `[limits.job]` | bounded: 2,000 logical requests, 6,000 transport attempts, 10,000 tool calls, a 604,800 s deadline, unlimited per-loop tokens; no job-wide token ceiling |
-| `saya run` | `[limits.run]` | `turns`, `tool_calls` and `wall_clock_seconds` unset (no ceiling); `tokens_per_endpoint` unset |
+| `saya run` | `[limits.job]` | a job's limits, as above |
 
 `[limits.database]` is the budget the database plugin spends: the database
 work one turn may do, counted from its first database call. Its four keys are

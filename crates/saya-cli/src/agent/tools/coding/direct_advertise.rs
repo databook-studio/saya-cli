@@ -24,6 +24,12 @@ impl DirectCodingTools {
     /// dispatch gate both read, so the two cannot disagree about what the model
     /// was offered.
     pub(super) fn advertises(&self, name: &str) -> bool {
+        if self.is_mcp_search(name) {
+            return true;
+        }
+        if self.mcp_search_withholds(name) {
+            return false;
+        }
         let evidence = self.evidence();
         self.defs.iter().any(|definition| {
             definition.name == name
@@ -100,6 +106,9 @@ impl DirectCodingTools {
     /// The advertisement itself: the composed definitions this run has
     /// reached, in composition order.
     pub(super) fn advertised_definitions(&self) -> Vec<ToolDefinition> {
+        if let Some(search) = &self.mcp_search {
+            return self.searching_definitions(search);
+        }
         self.defs
             .iter()
             .filter(|definition| self.advertises(&definition.name))

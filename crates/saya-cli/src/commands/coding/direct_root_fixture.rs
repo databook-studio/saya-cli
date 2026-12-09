@@ -75,6 +75,48 @@ pub(super) async fn fixture_with_endpoint_and_agents(
     root_fixture(build_endpoint_agents_job(case, write_paths, endpoint, agents_toml).await).await
 }
 
+/// The same fixture whose registry also holds the types the agent files declare.
+#[cfg(unix)]
+pub(super) async fn fixture_with_endpoint_and_agent_files(
+    case: &str,
+    write_paths: Vec<String>,
+    endpoint: &str,
+    agents_toml: &str,
+    files: &[(saya_config::AgentFileSource, saya_config::AgentMarkdown)],
+) -> RootFixture {
+    root_fixture(
+        super::delegate_direct_fixture::fixture_with_endpoint_and_agent_files(
+            case,
+            write_paths,
+            endpoint,
+            agents_toml,
+            files,
+        )
+        .await,
+    )
+    .await
+}
+
+/// The endpoint fixture whose job's operator is `operator`.
+#[cfg(unix)]
+pub(super) async fn fixture_with_endpoint_and_operator(
+    case: &str,
+    write_paths: Vec<String>,
+    endpoint: &str,
+    operator: std::sync::Arc<dyn crate::agent::tools::consent::Operator>,
+) -> RootFixture {
+    root_fixture(
+        super::delegate_direct_fixture::fixture_with_endpoint_and_operator(
+            case,
+            write_paths,
+            endpoint,
+            operator,
+        )
+        .await,
+    )
+    .await
+}
+
 #[cfg(unix)]
 async fn root_fixture(base: super::delegate_direct_fixture::Fixture) -> RootFixture {
     base.job.ensure_root_checkout().await.unwrap();

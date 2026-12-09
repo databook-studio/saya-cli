@@ -325,7 +325,7 @@ impl ChildFactory for CliChildFactory {
         // for them or the user named them in `[tools] allow`.
         tools.apply_evidence(crate::agent::tools::advertisement::Evidence::new(
             spec.request().prompt.clone(),
-            self.web.as_ref().is_some_and(|web| web.search_configured()),
+            self.web.as_ref().is_some_and(|web| web.web_stated()),
         ));
         // The helper's list is the one it has reached: the composed definitions
         // minus the notebook edit where the checkout holds none, and minus the

@@ -2,49 +2,58 @@
 //! surface may start and ask for tools.
 //!
 //! Saya is already an MCP *server* (`saya mcp serve`). This table is the other
-//! direction: each entry names a program the agent may run as a stdio MCP
-//! server, and every tool that server advertises becomes callable as
-//! `mcp__<name>__<tool>`.
+//! direction: each entry names a server the agent may use, and every tool that
+//! server advertises becomes callable as `mcp__<name>__<tool>`.
 //!
 //! ```toml
-//! [mcp_servers.files]
+//! [mcp_servers.files]            # a program, spoken to over stdio
 //! command = "mcp-server-files"
 //! args = ["--root", "."]
 //! env = { FILES_TOKEN = { env = "SAYA_FILES_TOKEN" } }
+//!
+//! [mcp_servers.team]             # a remote server, spoken to over HTTP
+//! url = "https://mcp.example.com/mcp"
+//! auth = "oauth"                 # `saya mcp login team` signs in
+//! headers = { X-Team = { env = "SAYA_TEAM" } }
 //! ```
 //!
-//! Three rules the table states once, here:
+//! Four rules the table states once, here:
 //!
 //! - **Nothing is started by default.** With no table, no server exists and no
 //!   surface advertises an `mcp__` tool at all.
-//! - **`command` is the only shape.** A remote (HTTP) server is out of scope
-//!   for this release and is refused with that reason rather than parsed and
-//!   ignored — an entry that resolved to "no server" would leave the user
-//!   believing they had configured one.
-//! - **`env` holds references, never values.** Each value is a
+//! - **`command` or `url`, never both.** An entry that named both would leave
+//!   the user unsure which one runs, and one that named neither would resolve
+//!   to "no server" while looking configured; both are refused ([`remote`]
+//!   holds the remote rules, including HTTPS-only off the loopback interface).
+//! - **`env` and `headers` hold references, never values.** Each value is a
 //!   [`SecretRef`] like every other secret in this tree, and a literal is
 //!   refused by [`crate::ConfigFile::from_toml`]'s inline-secret check before
 //!   this module sees it.
+//! - **A table that stays small.** Every bound is applied at resolve time.
 //!
 //! The table is protected whole (see [`crate::layers`]): a repository's
 //! `.saya/config.toml` is untrusted input, and every entry here names a
-//! program that runs on the user's host. A model-writable file must not be
-//! able to add a server, replace one, or retarget one at a different program.
+//! program that runs on the user's host or a host that receives the model's
+//! arguments. A model-writable file must not be able to add a server, replace
+//! one, or retarget one — `url`, `headers` and `auth` ride on that rule with
+//! no rule of their own.
 //!
 //! Every bound is applied at resolve time, so the client never has to
 //! re-check a command it is about to run.
 
 mod merge;
+mod remote;
+mod resolve;
 
 pub(crate) use merge::merge;
+pub use remote::{MAX_MCP_HEADERS, MAX_MCP_URL_BYTES, McpAuthFile, RemoteMcpServer, check_mcp_url};
+pub(crate) use resolve::resolve;
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use saya_types::SecretRef;
 use serde::Deserialize;
-
-use crate::ConfigError;
 
 /// How many servers one configuration may name. Each entry is a process, and
 /// they start at session or job start, so the count bounds that startup — not
@@ -81,6 +90,15 @@ pub const MAX_MCP_STARTUP_TIMEOUT_MS: u64 = 30_000;
 /// server from holding a turn forever.
 pub const DEFAULT_MCP_CALL_TIMEOUT_MS: u64 = 60_000;
 pub const MAX_MCP_CALL_TIMEOUT_MS: u64 = 600_000;
+
+/// How many MCP tools a surface advertises in full before it offers
+/// `mcp_search` instead (`[tools] mcp_search_threshold`). A setup at or below
+/// it advertises every tool exactly as it always did.
+pub const DEFAULT_MCP_SEARCH_THRESHOLD: usize = 10;
+
+/// The ceiling for that setting: the most tools eight servers can offer, so a
+/// larger number could only mean "never search", which this already says.
+pub const MAX_MCP_SEARCH_THRESHOLD: usize = 512;
 
 /// Whether `name` may be a server name. Lowercase letters, digits, `_` and
 /// `-`, and never `__`: the double underscore is the namespace separator, so a
@@ -121,11 +139,18 @@ pub struct McpServerFile {
     /// third-party program by accident.
     #[serde(default)]
     pub env: BTreeMap<String, SecretRef>,
-    /// A remote server's URL. Refused rather than supported: only stdio
-    /// servers exist in this release, and the field is here so that refusal
-    /// names the fix instead of reading as a typo.
+    /// A remote server's URL: `https`, or `http` on the loopback interface
+    /// only. Mutually exclusive with `command`.
     #[serde(default)]
     pub url: Option<String>,
+    /// Extra request headers for a remote server, each a reference — never a
+    /// value. Remote servers only.
+    #[serde(default)]
+    pub headers: BTreeMap<String, SecretRef>,
+    /// How a remote server is signed in to. Absent means no sign-in; the
+    /// only scheme is `"oauth"`, completed by `saya mcp login <server>`.
+    #[serde(default)]
+    pub auth: Option<McpAuthFile>,
     /// How long this server is given to answer `initialize`. Absent means
     /// [`DEFAULT_MCP_STARTUP_TIMEOUT_MS`].
     #[serde(default)]
@@ -136,24 +161,16 @@ pub struct McpServerFile {
     pub call_timeout_ms: Option<u64>,
 }
 
-/// One server, validated: everything the client needs to start it, with every
-/// bound already applied.
+/// A stdio server, validated: the program, its words, and the environment it
+/// is handed.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ResolvedMcpServer {
-    name: String,
-    command: String,
-    args: Vec<String>,
-    env: BTreeMap<String, SecretRef>,
-    startup_timeout: Duration,
-    call_timeout: Duration,
+pub struct StdioMcpServer {
+    pub(crate) command: String,
+    pub(crate) args: Vec<String>,
+    pub(crate) env: BTreeMap<String, SecretRef>,
 }
 
-impl ResolvedMcpServer {
-    /// The name its tools are namespaced under.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
+impl StdioMcpServer {
     /// The program to run.
     pub fn command(&self) -> &str {
         &self.command
@@ -169,6 +186,37 @@ impl ResolvedMcpServer {
     pub fn env(&self) -> &BTreeMap<String, SecretRef> {
         &self.env
     }
+}
+
+/// How a server is reached.
+#[derive(Debug, Clone, PartialEq)]
+pub enum McpTransport {
+    /// A program, spoken to over its stdin and stdout.
+    Stdio(StdioMcpServer),
+    /// A remote server, spoken to over HTTP.
+    Remote(RemoteMcpServer),
+}
+
+/// One server, validated: everything the client needs to reach it, with every
+/// bound already applied.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedMcpServer {
+    pub(crate) name: String,
+    pub(crate) transport: McpTransport,
+    pub(crate) startup_timeout: Duration,
+    pub(crate) call_timeout: Duration,
+}
+
+impl ResolvedMcpServer {
+    /// The name its tools are namespaced under.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// How this server is reached.
+    pub fn transport(&self) -> &McpTransport {
+        &self.transport
+    }
 
     /// How long this server is given to answer `initialize`.
     pub fn startup_timeout(&self) -> Duration {
@@ -183,9 +231,20 @@ impl ResolvedMcpServer {
 
 /// The resolved `[mcp_servers]` table. Empty — the default — is what "no MCP
 /// server is configured" means everywhere downstream.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedMcpServers {
     pub servers: Vec<ResolvedMcpServer>,
+    /// How many tools are advertised in full before `mcp_search` replaces them.
+    pub search_threshold: usize,
+}
+
+impl Default for ResolvedMcpServers {
+    fn default() -> Self {
+        Self {
+            servers: Vec::new(),
+            search_threshold: DEFAULT_MCP_SEARCH_THRESHOLD,
+        }
+    }
 }
 
 impl ResolvedMcpServers {
@@ -194,122 +253,4 @@ impl ResolvedMcpServers {
     pub fn is_empty(&self) -> bool {
         self.servers.is_empty()
     }
-}
-
-pub(crate) fn resolve(file: &McpServersFile) -> Result<ResolvedMcpServers, ConfigError> {
-    if file.servers.len() > MAX_MCP_SERVERS {
-        return Err(invalid(format!(
-            "the table names {} servers; the limit is {MAX_MCP_SERVERS}",
-            file.servers.len()
-        )));
-    }
-    let mut servers = Vec::with_capacity(file.servers.len());
-    for (name, entry) in &file.servers {
-        servers.push(resolve_one(name, entry)?);
-    }
-    Ok(ResolvedMcpServers { servers })
-}
-
-/// One entry, with every bound applied and every refusal naming the fix.
-fn resolve_one(name: &str, entry: &McpServerFile) -> Result<ResolvedMcpServer, ConfigError> {
-    if !is_valid_server_name(name) {
-        return Err(invalid(format!(
-            "{name:?} is not a server name: use up to {MAX_MCP_SERVER_NAME_CHARS} lowercase \
-             letters, digits, `_` or `-`, and no `__` (the double underscore separates the \
-             server from the tool in every tool name)"
-        )));
-    }
-    if entry.url.is_some() {
-        return Err(invalid(format!(
-            "mcp_servers.{name}.url is set: remote (HTTP) MCP servers are not supported; \
-             state a `command` to run a stdio server instead"
-        )));
-    }
-    let command = entry.command.as_deref().unwrap_or_default();
-    if command.is_empty() {
-        return Err(invalid(format!(
-            "mcp_servers.{name}.command is required: it names the program to run"
-        )));
-    }
-    if command.len() > MAX_MCP_COMMAND_BYTES {
-        return Err(invalid(format!(
-            "mcp_servers.{name}.command is longer than {MAX_MCP_COMMAND_BYTES} bytes"
-        )));
-    }
-    if entry.args.len() > MAX_MCP_ARGS {
-        return Err(invalid(format!(
-            "mcp_servers.{name}.args holds {} words; the limit is {MAX_MCP_ARGS}",
-            entry.args.len()
-        )));
-    }
-    if let Some(long) = entry.args.iter().find(|arg| arg.len() > MAX_MCP_ARG_BYTES) {
-        return Err(invalid(format!(
-            "mcp_servers.{name}.args holds a word of {} bytes; the limit is {MAX_MCP_ARG_BYTES}",
-            long.len()
-        )));
-    }
-    if entry.env.len() > MAX_MCP_ENV_VARS {
-        return Err(invalid(format!(
-            "mcp_servers.{name}.env holds {} variables; the limit is {MAX_MCP_ENV_VARS}",
-            entry.env.len()
-        )));
-    }
-    for key in entry.env.keys() {
-        if key.is_empty()
-            || key.chars().count() > MAX_MCP_ENV_NAME_CHARS
-            || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-            || key.starts_with(|c: char| c.is_ascii_digit())
-        {
-            return Err(invalid(format!(
-                "mcp_servers.{name}.env names {key:?}, which is not an environment variable \
-                 name: use up to {MAX_MCP_ENV_NAME_CHARS} letters, digits and `_`, not \
-                 starting with a digit"
-            )));
-        }
-    }
-    Ok(ResolvedMcpServer {
-        name: name.to_owned(),
-        command: command.to_owned(),
-        args: entry.args.clone(),
-        env: entry.env.clone(),
-        startup_timeout: Duration::from_millis(checked_timeout(
-            name,
-            "startup_timeout_ms",
-            entry.startup_timeout_ms,
-            DEFAULT_MCP_STARTUP_TIMEOUT_MS,
-            MAX_MCP_STARTUP_TIMEOUT_MS,
-        )?),
-        call_timeout: Duration::from_millis(checked_timeout(
-            name,
-            "call_timeout_ms",
-            entry.call_timeout_ms,
-            DEFAULT_MCP_CALL_TIMEOUT_MS,
-            MAX_MCP_CALL_TIMEOUT_MS,
-        )?),
-    })
-}
-
-/// One timeout setting: absent means the default, and a stated value over the
-/// ceiling is refused rather than clamped — a clamp would run under a bound
-/// the user did not write and did not see.
-fn checked_timeout(
-    name: &str,
-    field: &str,
-    stated: Option<u64>,
-    default: u64,
-    max: u64,
-) -> Result<u64, ConfigError> {
-    let Some(value) = stated else {
-        return Ok(default);
-    };
-    if value == 0 || value > max {
-        return Err(invalid(format!(
-            "mcp_servers.{name}.{field} = {value} is outside 1..={max}"
-        )));
-    }
-    Ok(value)
-}
-
-fn invalid(reason: String) -> ConfigError {
-    ConfigError::InvalidMcpServers { reason }
 }

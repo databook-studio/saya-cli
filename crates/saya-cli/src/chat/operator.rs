@@ -30,7 +30,7 @@ use async_trait::async_trait;
 use saya_agent::{CancellationToken, SessionGrants};
 use serde_json::Value;
 
-use super::{ChatFront, Question};
+use super::{ChatFront, Checkout, Question};
 use crate::agent::tools::consent::{Answer, Operator};
 use crate::agent::tools::shell_policy::sanitise_prompt_text;
 
@@ -111,7 +111,12 @@ impl SessionOperator {
 
     /// The question one call becomes, or `None` for a call whose facts cannot
     /// be shown in full — a refusal, never an empty question.
-    fn question(&self, caller: &str, arguments: &Value) -> Option<Question> {
+    fn question(
+        &self,
+        caller: &str,
+        arguments: &Value,
+        checkout: Option<&Checkout>,
+    ) -> Option<Question> {
         let facts = facts(arguments)?;
         Some(Question {
             id: self.next_id.fetch_add(1, Ordering::Relaxed) + 1,
@@ -122,6 +127,8 @@ impl SessionOperator {
             // The change the call makes, from its own bytes: the panel paints
             // it under the path, so the operator answers for what they read.
             change: crate::change_diff::rows_of(arguments),
+            background: None,
+            checkout: checkout.cloned(),
         })
     }
 }
@@ -141,7 +148,20 @@ impl Operator for SessionOperator {
     }
 
     async fn answer(&self, caller: &str, arguments: &Value) -> Answer {
-        let Some(question) = self.question(caller, arguments) else {
+        self.answer_at(caller, arguments, None).await
+    }
+
+    async fn ask_at(&self, caller: &str, arguments: &Value, checkout: Option<&Checkout>) -> bool {
+        self.answer_at(caller, arguments, checkout).await != Answer::Deny
+    }
+
+    async fn answer_at(
+        &self,
+        caller: &str,
+        arguments: &Value,
+        checkout: Option<&Checkout>,
+    ) -> Answer {
+        let Some(question) = self.question(caller, arguments, checkout) else {
             return Answer::Deny;
         };
         let turn = self.current_turn();

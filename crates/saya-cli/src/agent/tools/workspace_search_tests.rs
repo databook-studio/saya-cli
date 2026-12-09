@@ -119,3 +119,6 @@ mod large_repository;
 
 #[path = "workspace_search_tests/context.rs"]
 mod context;
+
+#[path = "workspace_search_tests/vcs.rs"]
+mod vcs;

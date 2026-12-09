@@ -72,6 +72,7 @@ mod tests {
             task: "edit the folder".into(),
             write_paths: vec![".".into()],
             database_profiles: Vec::new(),
+            fetch: Vec::new(),
             tools: Vec::new(),
             plan: false,
             approve: true,

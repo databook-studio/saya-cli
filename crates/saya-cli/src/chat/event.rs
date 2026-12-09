@@ -70,6 +70,23 @@ pub(crate) struct Question {
     /// the operator answers for what the panel paints. Empty for a call that
     /// changes no file text. Presentation only: no answer reads it.
     pub(crate) change: Vec<String>,
+    /// The id of the background helper asking, when the asker is one: a
+    /// surface may hold such a card until the operator is not typing.
+    pub(crate) background: Option<String>,
+    /// The checkout the call really happens in, when the asker works in one
+    /// of its own (a job or a writing helper) rather than in the folder the
+    /// session was opened in. Read from the value the executor works in, never
+    /// computed again; presentation only, no answer reads it.
+    pub(crate) checkout: Option<Checkout>,
+}
+
+/// The checkout a call happens in, and who works there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Checkout {
+    /// Who works in it, as the card says it (`helper-1`, `job j-1`).
+    pub(crate) owner: String,
+    /// Where it is, exactly as the executor's own root states it.
+    pub(crate) path: String,
 }
 
 /// How one turn ended.

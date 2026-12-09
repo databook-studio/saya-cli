@@ -4,10 +4,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use saya_agent::{AgentEvent, AgentEventSink};
-use std::{
-    io::{self, Write},
-    sync::Mutex,
-};
+use std::sync::Mutex;
 
 include!("stream_render/sink.rs");
 include!("stream_render/text_groups.rs");

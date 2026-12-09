@@ -18,9 +18,9 @@ call_timeout_ms = 30000
 The server speaks MCP over stdio, and each tool it advertises reaches the model
 as `mcp__files__<tool>`. Off until configured. `env` values are secret
 *references* (`{ env = "NAME" }` or `{ file = "path" }`), never literals — a
-literal is refused with the reference form named. Remote (HTTP) servers are not
-supported in this release: a table that states a `url` is refused with a message
-naming `command`. Bounds: 8 servers, 64 tools per server, 1024 characters per
+literal is refused with the reference form named. A server can also be remote:
+state a `url` instead of a `command` (see [Remote servers](#remote-servers)).
+Bounds: 8 servers, 64 tools per server, 1024 characters per
 description (truncated, not refused), 16 KiB per input schema, 30 s for the
 whole startup pass, and `startup_timeout_ms` per server (default 5000, ceiling
 30000; `call_timeout_ms` defaults to 60000 with a ceiling of 600000).
@@ -36,6 +36,78 @@ answer is bounded and has the server's own `env` credentials scrubbed out.
 `[mcp_servers]` is protected: a project-layer config cannot add a server,
 replace one, or retarget one at a different program.
 
+## Remote servers
+
+A server that runs elsewhere is reached over HTTP (MCP Streamable HTTP: one
+JSON-RPC POST per message, answered with JSON or an event stream):
+
+```toml
+[mcp_servers.team]
+url = "https://mcp.example.com/mcp"
+auth = "oauth"                                   # optional; see "Signing in"
+headers = { X-Team = { env = "SAYA_TEAM" } }     # optional; references only
+call_timeout_ms = 30000
+```
+
+Its tools join the same `mcp__team__<tool>` family as a stdio server's, with the
+same consent rule, the same `[tools] allow` governance, the same `mcp_search`
+threshold and the same bounds on names, descriptions, schemas and results.
+
+- **`url` or `command`, never both.** An entry with both, or with neither, is
+  refused. `args` and `env` belong to a program, `headers` and `auth` to a
+  remote server; mixing them is refused by name.
+- **HTTPS only.** `http://` is accepted only for `localhost`, `127.0.0.0/8` and
+  `::1`, where it cannot leave the machine. A URL with a user name, password or
+  `#fragment` is refused, and Saya never prints a URL — it names the server.
+- **`headers` are references.** Each value is `{ env = "NAME" }`,
+  `{ file = "path" }` or `{ keyring = "name" }`, resolved when the server
+  connects; a literal is refused with the reference form named. `Host`,
+  `Content-Type`, `Accept`, `Mcp-Session-Id` and the other headers Saya owns
+  cannot be set. The resolved values are scrubbed from what the server echoes
+  back and never appear in a report or an error.
+- **Protected.** `url`, `headers` and `auth` are part of the protected table: a
+  project-layer config can neither add a remote server nor point yours at
+  another host.
+- **Bounds.** One request in flight per server; a request is at most 1 MiB; a
+  response frame at most 4 MiB and a whole response at most 8 MiB;
+  `startup_timeout_ms` and `call_timeout_ms` cover connect through the last byte.
+  Redirects are followed only within the server's origin (at most 3) — one to
+  any other origin is refused before a byte, or a credential, is sent. The
+  server's `Mcp-Session-Id` is kept for the connection and the session is ended
+  when the client drops.
+
+| Key | Applies to | Meaning |
+| --- | --- | --- |
+| `command`, `args`, `env` | program | what to run, its words, its credential references |
+| `url` | remote | the endpoint: `https`, or `http` on loopback (up to 2048 bytes) |
+| `headers` | remote | up to 16 extra request headers, each a secret reference |
+| `auth` | remote | `"oauth"` to sign in with `saya mcp login <name>` |
+| `startup_timeout_ms`, `call_timeout_ms` | both | per-server deadlines (defaults 5000 and 60000) |
+
+### Signing in
+
+With `auth = "oauth"`, Saya signs in with OAuth 2.1 authorization code and PKCE
+(`S256`), against the authorization server the MCP server advertises
+(protected-resource metadata, then authorization-server metadata, then dynamic
+client registration). The server URL is sent on as the OAuth `resource`, so with
+`auth = "oauth"` it must carry no query string; put secrets in `headers`:
+
+```bash
+saya mcp login team      # opens your browser; waits on a local port
+saya mcp logout team     # forgets the sign-in
+```
+
+The sign-in finishes on a loopback listener (`127.0.0.1`, a random port) that
+checks the `state` and the `Host`, and ends the login on a mismatch. If no
+browser can be opened, the address is printed. Tokens go to the OS key store
+only — never to config, a session, a log, or history — and are bound to the
+server's URL, so changing the `url` asks you to sign in again. The access token
+is refreshed before it ends and once after a rejection; when a session finds no
+sign-in, or one it can no longer refresh, the report says to run
+`saya mcp login <server>`. The token is sent to the server's origin only. The
+authorization server must offer client registration; every advertised endpoint
+must be HTTPS (or loopback), and no redirect is followed.
+
 ## Tools from MCP servers
 
 A trusted `[mcp_servers.<name>]` table names a program to run over stdio —
@@ -45,9 +117,7 @@ the job and each tool they advertise joins the surface as
 `mcp__<server>__<tool>`. Nothing starts without the table: the default is off.
 
 The table is protected, so a repository's `.saya/config.toml` cannot add a
-server, replace one, or retarget one at a different program. Remote (HTTP)
-servers are not supported in this release; a table that states a `url` is
-refused with a message naming `command`.
+server, replace one, or retarget one at a different program or host.
 
 **A server's tool definitions are untrusted input.** What the model reads is
 the server's own words, prefixed with `[MCP server "<name>"] ` so the origin is
@@ -82,14 +152,38 @@ is reported at start and its tools are simply absent — never silently mistaken
 for a server with nothing to offer.
 
 Which surfaces advertise MCP tools: the interactive session, the coding root
-and its helpers, a `saya run` step, and `saya ask`. Each narrows the family
+and its helpers, and `saya ask`. Each narrows the family
 through its own `[tools] allow` list and applies the consent rule above. A
-helper puts a call to the job's operator, exactly as the root does. A run step
-and a headless `ask` have no operator, so under `ask` they refuse with the same
+helper puts a call to the job's operator, exactly as the root does. A headless `ask`
+has no operator, so under `ask` they refuse with the same
 typed reason naming `--approval-mode bypass`; a helper of a job with no
 operator does the same. A helper's servers are its own connection, started when
-the helper is composed and closed when it ends; a run's lane is built once for
-the run and a one-shot `ask`'s once for its turn.
+the helper is composed and closed when it ends; a one-shot `ask`'s lane is
+built once for its turn.
+
+**Many tools: `mcp_search`.** Every advertised tool definition is sent again on
+every request, so a long tool list slows each turn. When the servers offer more
+tools than `[tools] mcp_search_threshold` allows, a job or session advertises
+one short `mcp_search` tool (last in the list) instead of the `mcp__` family:
+
+```toml
+[tools]
+mcp_search_threshold = 10   # default; 0 always searches, 512 is the ceiling
+```
+
+The model calls `mcp_search` with a few words. The search is local — it reads
+the tool lists already fetched at start, reaches no server, and needs no
+approval — and matches those words case-insensitively against each tool's name
+and description. It returns up to 5 tools (name and a one-line description,
+best match first, ties in listing order). Each match is then advertised in full
+from the *next* request on, so the model calls it as usual; at most 20 found
+tools are kept, and the oldest is dropped past that. A call to an `mcp__` tool
+that has not been found is refused with a line naming `mcp_search`. The count
+against the threshold is of the tools `[tools] allow` leaves, the search covers
+only those, and every call to a found tool is consented exactly as before.
+At or below the threshold nothing changes: every definition is advertised as
+it always was. Helper agents fix their tool list when they start, so they keep
+advertising the whole family.
 
 ## MCP: `saya mcp serve`
 

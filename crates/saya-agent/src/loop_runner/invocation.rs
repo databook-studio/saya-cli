@@ -18,6 +18,7 @@ pub(super) struct AgentRunInvocation<'a> {
     pub(super) request: AgentRequest,
     pub(super) definitions: Vec<ToolDefinition>,
     pub(super) mailbox: Option<AgentMailbox>,
+    pub(super) background: Option<super::background_results::BackgroundResults>,
     pub(super) limits: AgentLimits,
     pub(super) approval: &'a dyn ApprovalDecider,
     pub(super) sink: &'a dyn AgentEventSink,

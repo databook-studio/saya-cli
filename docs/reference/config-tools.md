@@ -5,7 +5,7 @@ What the model may call, what asks first, and the helper lane. MCP servers are i
 ## Model tool allow list
 
 `[tools] allow` is one list that governs every agent surface — the interactive
-session, `saya ask`, `saya run`, and jobs with their helpers:
+session, `saya ask`, and jobs (`saya start`, `saya run`) with their helpers:
 
 ```toml
 [tools]
@@ -73,6 +73,12 @@ launch by shape. See [MCP servers](../capabilities/mcp.md#loading-mcp-servers-mc
 
 `[tools]` is protected like `[job]`: an untrusted project config cannot set
 it, and a reverted attempt is reported as `tools`.
+
+`[tools] mcp_search_threshold` is the one other key in `[tools]`: how many MCP
+tools a job or session advertises in full before it offers a single `mcp_search`
+tool instead. The default is 10, `0` always searches, and the ceiling is 512. It
+is a trusted-layer setting like `allow`. See
+[MCP](../capabilities/mcp.md#tools-from-mcp-servers).
 
 ## Permissions
 
@@ -246,6 +252,7 @@ by the `subagent_type` a call sends.
 [agents]
 max_children = 3                     # helper children running at once
 max_concurrent_model_requests = 4    # model requests in flight at once
+max_background = 3                   # helpers running in the background at once
 
 [agents.reviewer]
 role = "analyst"        # read-only; the default for a new type
@@ -262,7 +269,13 @@ how many model requests the job may have in flight at once, root and helpers
 together, so it must admit at least the two a coordinator needs. Both are whole
 numbers; anything outside its range is a typed resolve error naming the key.
 `--agents-max-children` and `--agents-max-concurrent-model-requests` override
-them for one invocation. The two names are reserved: a key in `[agents]` that is
+them for one invocation. `max_background` (default `3`, `1..=3`) is how many
+helpers may run in the background at once (see
+[Background helpers](../capabilities/helpers-and-jobs.md#background-helpers)).
+Background helpers hold child slots, so it is counted together with
+`max_children` and can never exceed it. Like the rest of `[agents]` it is read
+from your own config only; a project layer cannot change it. The three names
+are reserved: a key in `[agents]` that is
 not one of them is a helper type, and one of them written as a table is refused
 rather than read as a type.
 
@@ -287,3 +300,22 @@ way the root is. It never changes a helper's authority.
 bound nor add or retarget a type, and a reverted attempt is reported as
 `agents`. It is a top-level table rather than a `[job]` key because a helper
 type is not coding-only — the same shape a session or a run would advertise.
+
+### Helper types from a file
+
+A helper type may also be a Markdown file: `agents/<name>.md` in the config
+home (yours, trusted) or `.saya/agents/<name>.md` in the workspace (the
+repository's, untrusted). Front matter keys are `name`, `description` (up to 160
+characters), `role`, `allow_write` and `model`, with the meanings above; any
+other key skips the file. The body is the type's extra instructions, up to 8
+KiB, and is handed to that type's helpers as user context that grants nothing.
+
+A file follows the `[agents]` rules: it may add a read-only type or narrow one
+that exists, never widen. A project file is held to one rule more: it cannot
+choose a `model`, cannot add a writing type, and cannot redefine a type your
+config or your own files declare. When `[agents]` and a file declare the same
+name, the config wins and one note says so. At most 16 declared types load
+across config and files together. A malformed, oversized or symlinked file is
+skipped with one note and never stops the run. `saya config show` lists each
+file type with its source and description. With no `agents/` directory present,
+nothing changes.

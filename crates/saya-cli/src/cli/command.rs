@@ -115,43 +115,30 @@ pub enum Command {
         #[command(subcommand)]
         command: InvestigationCommand,
     },
-    /// Run a long-running, resumable job against the configured database:
-    /// `saya run "<goal>"` plans and executes it step by step, pausing (never
-    /// silently stopping) when a budget trips; `saya run
-    /// resume|cancel|list|show|log` manage runs. Scopes must be declared up front with `--allow`:
-    /// a headless run pre-authorizes them, an interactive terminal approves
-    /// the bound plan, its scopes, and its budgets once.
+    /// Start a job from a goal: `saya run "<goal>" --allow <scopes>` is the
+    /// job `saya start` starts, with the scopes as its approval, listed by
+    /// `saya job list` like any job. `saya run list|show|log` read runs made
+    /// before runs became jobs; `resume` and `cancel` refuse, because an old
+    /// run is read, never continued.
     Run {
-        /// The run's goal.
+        /// The job's goal.
         prompt: Option<String>,
-        /// Approved capability scopes, comma-separated. `none` states a
-        /// deliberately read-only run — the empty scope set — and must stand
-        /// alone. The wired scopes bind: `workspace-write` (writes outside
-        /// reads), `fetch:<scheme>+<host>`
-        /// (network fetches to that scheme and bare host), and
-        /// `sql:<connection>` seeds the run's decider with the connection's
-        /// per-call grant: under `--approval-mode ask`, the read-shaped SQL
-        /// tools' calls that name that connection run without asking, and a
-        /// resume re-derives the grant from the run's journal.
-        /// `command:<program>` is refused with a usage error: a run is
-        /// unattended and this scope names unconfined host execution — a
-        /// run's steps run commands with the `shell` tool instead.
-        /// `shell:<command prefix>` is refused with a usage error: it names a
-        /// session's grant for the `shell` tool, and a run composes no session
-        /// grant store.
-        /// `runner:<program>` and `interpreter:<program>` are refused with a
-        /// usage error: those doors do not exist, and the `shell` tool runs
-        /// a run's commands. `endpoint:<role>=<endpoint>` is refused with a
-        /// usage error: per-step endpoint roles are not bound. A run states
-        /// its scopes up front or does not start —
-        /// nothing runs unapproved.
+        /// The job's approved scopes, comma-separated, stated up front.
+        /// `none` states a read-only job and must stand alone;
+        /// `workspace-write` lets it write in the folder (`--write .`);
+        /// `fetch:<scheme>+<host>` limits its web fetch to that host
+        /// (`--fetch`), approved without a prompt; `sql:<connection>` names a
+        /// database profile it may query (`--database-profile`).
+        /// `command:<program>`, `shell:<command prefix>`, `runner:<program>`,
+        /// `interpreter:<program>` and `endpoint:<role>=<endpoint>` are
+        /// refused with a usage error.
         #[arg(long, value_name = "SCOPES", value_delimiter = ',')]
         allow: Vec<String>,
-        /// Budget overrides as KEY=VALUE: `wall-clock=<seconds>`,
-        /// `turns=<n>`, `tool-calls=<n>`, or `tokens.orchestrator=<n>` —
-        /// the only token ceiling a run accepts, since every episode calls
-        /// the orchestrator endpoint. Unset keys fall back to `[limits.run]`; a
-        /// zero ceiling is refused as a typo, not clamped.
+        /// Job limits as KEY=VALUE: `wall-clock=<seconds>`
+        /// (`--coding-max-elapsed-seconds`), `turns=<n>`
+        /// (`--coding-max-logical-model-requests`) or `tokens.orchestrator=<n>`
+        /// (`--coding-max-job-tokens`). Any other key is refused with the
+        /// `[limits.job]` key to set; a zero is refused as a typo.
         #[arg(long, value_name = "KEY=VALUE")]
         budget: Vec<String>,
         #[command(subcommand)]

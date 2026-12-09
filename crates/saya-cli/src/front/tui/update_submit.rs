@@ -29,6 +29,9 @@ const SLASH_MODE: &str = "/mode";
 /// The other one: bare `/job` opens the background jobs drawer (`02` §8).
 const SLASH_JOB: &str = "/job";
 
+/// Its alias: `/work` opens the same drawer.
+const SLASH_WORK: &str = "/work";
+
 /// The third: bare `/help` opens `02` §11's key sheet. `/help <command>` is
 /// still the chat layer's read of the catalogue, so a topic keeps its answer.
 const SLASH_HELP: &str = "/help";
@@ -63,7 +66,7 @@ pub(super) fn submit(model: &mut Model, cmds: &mut Vec<Cmd>) {
             model.open_mode_picker();
             return;
         }
-        if line == SLASH_JOB {
+        if line == SLASH_JOB || line == SLASH_WORK {
             model.forget_turn();
             model.open_jobs();
             return;

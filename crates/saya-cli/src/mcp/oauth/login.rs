@@ -1,0 +1,127 @@
+//! One login: discovery, registration, the browser, the code exchange, and the
+//! store. The order matters: the loopback port is bound before the client is
+//! registered (the registration names the exact redirect), and nothing is
+//! stored until the exchange has produced a token.
+
+use std::io::Write;
+use std::sync::Arc;
+use std::time::Duration;
+
+use saya_config::{KeyStore, RemoteMcpServer};
+use url::Url;
+
+use super::callback::Listener;
+use super::discovery::{self, AuthServer};
+use super::open::Opener;
+use super::pkce::{METHOD, Pkce};
+use super::store::{Registration, TokenStore};
+use super::{AuthError, http, random, register, token};
+
+/// What a login is handed: where tokens go, how a browser is opened, and how
+/// long the user has.
+pub(crate) struct LoginContext<'a> {
+    pub(crate) keys: Arc<dyn KeyStore>,
+    pub(crate) opener: &'a dyn Opener,
+    pub(crate) wait: Duration,
+}
+
+/// Signs in to `server` and stores the tokens. Progress goes to `out`; no
+/// token, code, verifier or `state` ever does.
+pub(crate) async fn run_login(
+    name: &str,
+    server: &RemoteMcpServer,
+    context: &LoginContext<'_>,
+    out: &mut dyn Write,
+) -> Result<(), AuthError> {
+    let resource = server.url();
+    refuse_query(resource)?;
+    let loopback = Url::parse(resource).is_ok_and(|url| http::is_loopback(&url));
+    let client = http::client(loopback)?;
+    let auth: AuthServer = discovery::discover(&client, resource).await?;
+
+    let listener = Listener::bind().await.map_err(AuthError::Network)?;
+    let redirect_uri = listener.redirect_uri();
+    let registration_endpoint = auth.registration_endpoint.as_deref().ok_or_else(|| {
+        AuthError::Protocol(
+            "the authorization server offers no client registration, so Saya has no client id \
+             to sign in with"
+                .to_owned(),
+        )
+    })?;
+    let client_id = register::register(&client, registration_endpoint, &redirect_uri).await?;
+
+    let pkce = Pkce::generate().map_err(AuthError::Protocol)?;
+    let state = random::token(24).map_err(AuthError::Protocol)?;
+    let url = authorization_url(&auth, &client_id, &redirect_uri, &pkce, &state, resource)?;
+
+    let _ = writeln!(out, "Sign in to {name} in your browser:\n{url}");
+    if context.opener.open(&url).is_err() {
+        let _ = writeln!(
+            out,
+            "(Saya could not open a browser; open the address above.)"
+        );
+    }
+    let _ = out.flush();
+
+    let code = listener
+        .wait(&state, context.wait)
+        .await
+        .map_err(AuthError::Protocol)?;
+    let registration = Registration {
+        resource: resource.to_owned(),
+        client_id,
+        token_endpoint: auth.token_endpoint,
+    };
+    let tokens = token::exchange_code(
+        &client,
+        &registration,
+        &code,
+        pkce.verifier(),
+        &redirect_uri,
+    )
+    .await?;
+    TokenStore::new(Arc::clone(&context.keys), name).save(&registration, &tokens)?;
+    let _ = writeln!(out, "Signed in to {name}.");
+    Ok(())
+}
+
+/// The URL becomes the OAuth `resource` and goes to the authorization server,
+/// which may be another origin: a query (possibly a credential) never does.
+/// Config validation refuses this first; this is the second line. The message
+/// never repeats the query.
+pub(super) fn refuse_query(resource: &str) -> Result<(), AuthError> {
+    if Url::parse(resource).is_ok_and(|url| url.query().is_some()) {
+        return Err(AuthError::Protocol(
+            "the server URL carries a query; sign-in needs a URL without one: put secrets in \
+             `headers`"
+                .to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+/// Removes `name`'s stored sign-in. Returns whether there was one.
+pub(crate) fn logout(name: &str, keys: Arc<dyn KeyStore>) -> Result<bool, AuthError> {
+    TokenStore::new(keys, name).delete()
+}
+
+fn authorization_url(
+    auth: &AuthServer,
+    client_id: &str,
+    redirect_uri: &str,
+    pkce: &Pkce,
+    state: &str,
+    resource: &str,
+) -> Result<String, AuthError> {
+    let mut url = Url::parse(&auth.authorization_endpoint)
+        .map_err(|_| AuthError::Protocol("the authorization endpoint is not a URL".to_owned()))?;
+    url.query_pairs_mut()
+        .append_pair("response_type", "code")
+        .append_pair("client_id", client_id)
+        .append_pair("redirect_uri", redirect_uri)
+        .append_pair("code_challenge", pkce.challenge())
+        .append_pair("code_challenge_method", METHOD)
+        .append_pair("state", state)
+        .append_pair("resource", resource);
+    Ok(url.into())
+}

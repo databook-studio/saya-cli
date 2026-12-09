@@ -22,6 +22,7 @@ pub(super) fn rows() -> Vec<Job> {
             helpers: 2,
             summary: String::from("query demo · 3 rows"),
             call: None,
+            ..Job::default()
         },
         Job {
             id: String::from("docs-pass"),

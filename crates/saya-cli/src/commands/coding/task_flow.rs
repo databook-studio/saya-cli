@@ -29,7 +29,11 @@ impl NativeCodingJob {
         self: &std::sync::Arc<Self>,
         args: Value,
     ) -> Result<Value, CodingError> {
-        let task = one_helper(self, &args)?;
+        let (task, background) = one_helper(self, &args)?;
+        if background {
+            let auto_id = args.get("agent_id").and_then(Value::as_str).is_none();
+            return self.background_launch(task, auto_id).await;
+        }
         let waiters = self.delegate(vec![task]).await?;
         self.summarize_helpers(waiters).await
     }
@@ -48,9 +52,45 @@ impl NativeCodingJob {
         // must leave the session's in-flight count even when its summary could
         // not be read.
         let launched = waiters.len();
-        let summaries = self.collect_summaries(waiters).await;
+        let summaries = self.collect_guarded(waiters).await;
         self.release_helpers(launched).await;
         summaries
+    }
+
+    /// Where a session's helpers outlive Esc (background helpers share its one
+    /// live session), the session no longer follows the turn's stop, so this
+    /// call's own helpers are cancelled when the turn is: Esc still ends the
+    /// helper a turn launched in the foreground.
+    async fn collect_guarded(
+        &self,
+        waiters: Vec<(AgentId, oneshot::Receiver<ChildOutcome>)>,
+    ) -> Result<Value, CodingError> {
+        let turn = self
+            .background
+            .delivers()
+            .then(|| self.turn_cancellation())
+            .flatten();
+        let Some(turn) = turn else {
+            return self.collect_summaries(waiters).await;
+        };
+        let agents: Vec<AgentId> = waiters.iter().map(|(agent, _)| agent.clone()).collect();
+        let collect = self.collect_summaries(waiters);
+        tokio::pin!(collect);
+        tokio::select! {
+            result = &mut collect => result,
+            () = turn.cancelled() => {
+                // With nothing in the background the turn's stop ends the whole
+                // session, as it always did; otherwise only this call's own
+                // helpers go, and the background ones carry on.
+                let reason = turn.reason().unwrap_or(saya_agent::CancellationReason::User);
+                if self.background.running() > 0 || !self.stop_session(reason).await {
+                    for agent in &agents {
+                        let _ = self.cancel_child(agent).await;
+                    }
+                }
+                collect.await
+            }
+        }
     }
 
     async fn collect_summaries(
@@ -71,7 +111,7 @@ impl NativeCodingJob {
 
 /// The summary of a helper that never started: its waiter was dropped before
 /// it could run, so there is no durable completion to read.
-fn not_started_summary(agent: &AgentId) -> ChildSummary {
+pub(super) fn not_started_summary(agent: &AgentId) -> ChildSummary {
     ChildSummary {
         agent: agent.clone(),
         outcome: CodingResultOutcome::Failed,
@@ -92,12 +132,12 @@ fn not_started_summary(agent: &AgentId) -> ChildSummary {
 /// `write_paths` is tolerated and ignored, not read: helpers share W, so
 /// declared paths mean nothing. It stays accepted because scripted fixtures
 /// still send it.
-fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<CodingTask, CodingError> {
+fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<(CodingTask, bool), CodingError> {
     let object = args.as_object().ok_or(CodingError::InvalidRequest)?;
     if object.keys().any(|key| {
         !matches!(
             key.as_str(),
-            "description" | "prompt" | "subagent_type" | "agent_id" | "write_paths"
+            "description" | "prompt" | "subagent_type" | "agent_id" | "write_paths" | "background"
         )
     }) {
         return Err(CodingError::InvalidRequest);
@@ -126,6 +166,16 @@ fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<CodingTask, CodingE
         .and_then(Value::as_str)
         .ok_or(CodingError::InvalidRequest)?
         .to_owned();
+    // Background means "return now, deliver later": refused where nothing can
+    // deliver later. A type that writes is admitted by the launch, which runs it
+    // in a checkout of its own.
+    let background = match object.get("background") {
+        None => false,
+        Some(value) => value.as_bool().ok_or(CodingError::InvalidRequest)?,
+    };
+    if background && !job.background.delivers() {
+        return Err(CodingError::InvalidRequest);
+    }
     let agent_id = match object.get("agent_id").and_then(Value::as_str) {
         Some(id) => AgentId::parse(id).map_err(|_| CodingError::InvalidRequest)?,
         None => {
@@ -136,11 +186,14 @@ fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<CodingTask, CodingE
             AgentId::parse(&format!("helper-{n}")).map_err(CodingError::owner)?
         }
     };
-    Ok(CodingTask {
-        agent_id,
-        task: assignment,
-        subagent_type,
-        write_paths: Vec::new(),
-        dependencies: Vec::new(),
-    })
+    Ok((
+        CodingTask {
+            agent_id,
+            task: assignment,
+            subagent_type,
+            write_paths: Vec::new(),
+            dependencies: Vec::new(),
+        },
+        background,
+    ))
 }

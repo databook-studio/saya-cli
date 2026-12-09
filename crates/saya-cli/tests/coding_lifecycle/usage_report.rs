@@ -150,6 +150,7 @@ async fn saya_start_result_reports_the_same_usage_totals() {
             task: "Read the tracked file".into(),
             write_paths: vec!["tracked.txt".into()],
             database_profiles: Vec::new(),
+            fetch: Vec::new(),
             tools: Vec::new(),
             plan: false,
             approve: true,

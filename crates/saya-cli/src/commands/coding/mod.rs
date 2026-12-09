@@ -19,6 +19,13 @@ pub use cli::dispatch as dispatch_coding;
 #[cfg(test)]
 pub(crate) use doctor_probe::READINESS_PROBE_TOOL;
 pub(crate) use worktrees::verify_root_checkout;
+mod background;
+mod background_launch;
+mod background_writer;
+mod background_writer_operator;
+mod execution_root;
+pub(crate) use background::view::{HelperRow, HelperState};
+pub(crate) use execution_root::JobSlot;
 mod child_composition;
 mod child_controls;
 mod controls;
@@ -89,6 +96,10 @@ mod host;
 mod host_mode_tests;
 pub(crate) use host::mode::Launch;
 mod host_root;
+mod job_skills;
+#[cfg(all(test, unix))]
+#[path = "job_skills_tests.rs"]
+mod job_skills_tests;
 // A run's shape reads the folder's root identity and its lease before any job
 // exists, and must never take the lease to ask about it: `chat::workspace_shape`
 // is their one reader outside this module.
@@ -195,6 +206,10 @@ mod root_checkout_tests;
 mod root_verify_once_tests;
 
 #[cfg(all(test, unix))]
+#[path = "background_writer_card_tests.rs"]
+mod background_writer_card_tests;
+
+#[cfg(all(test, unix))]
 #[path = "delegate_direct_tests/fixture.rs"]
 mod delegate_direct_fixture;
 
@@ -217,6 +232,42 @@ mod task_merge_summary_tests;
 #[cfg(all(test, unix))]
 #[path = "task_flow_concurrency_tests.rs"]
 mod task_flow_concurrency_tests;
+
+#[cfg(all(test, unix))]
+#[path = "task_flow_background_fixture.rs"]
+mod task_flow_background_fixture;
+
+#[cfg(all(test, unix))]
+#[path = "task_flow_background_tests.rs"]
+mod task_flow_background_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_user_tests.rs"]
+mod background_user_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_fixture.rs"]
+mod background_writer_fixture;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_apply_tests.rs"]
+mod background_writer_apply_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_type_tests.rs"]
+mod background_writer_type_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_tests.rs"]
+mod background_writer_tests;
+
+#[cfg(test)]
+#[path = "background_writer_batch_tests.rs"]
+mod background_writer_batch_tests;
+
+#[cfg(all(test, unix))]
+#[path = "parent_turn_background_tests.rs"]
+mod parent_turn_background_tests;
 
 #[cfg(all(test, unix))]
 #[path = "root_retained_tests.rs"]

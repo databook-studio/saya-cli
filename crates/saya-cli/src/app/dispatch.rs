@@ -132,6 +132,18 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
         return crate::mcp::serve(&cli.options, profile.clone());
     }
+    // Signing in to or out of a remote MCP server is a small command with its
+    // own stdout, so it dispatches beside `mcp serve` and shares its guards.
+    if let Command::Mcp {
+        command: auth @ (McpCommand::Login { .. } | McpCommand::Logout { .. }),
+    } = &command
+    {
+        refuse_workspace_on_subcommand(Some(&command), cli.options.workspace.as_deref())?;
+        refuse_turn_file_on_subcommand(cli.options.turn_file.as_deref())?;
+        refuse_permission_mode_on_subcommand(cli.options.permission_mode.as_deref())?;
+        refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
+        return crate::mcp::auth_command::run(&cli.options, auth);
+    }
     warn_interrupted_setup();
     if let Command::Config {
         command: ConfigCommand::Init { project },
@@ -161,9 +173,26 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     refuse_turn_file_on_subcommand(cli.options.turn_file.as_deref())?;
     refuse_permission_mode_on_subcommand(cli.options.permission_mode.as_deref())?;
     refuse_session_launch_flags_on_subcommand(&command, &cli.options)?;
-    let options = command_options(&cli.options, &command);
+    // A fresh `saya run` is a job: it becomes the `saya start` it stands for,
+    // with its budgets folded onto the job's own limits, before the runtime
+    // loads them.
+    let (command, options, from_run) = match commands::run::as_job::lower(command, &cli.options) {
+        Ok(lowered) => lowered,
+        Err(message) => return commands::failure_message(2, message, cli.options.format.into()),
+    };
+    let options = command_options(&options, &command);
     let runtime = config::runtime::load(&options, Path::new("."))?;
     let approval = config::runtime::approval_mode(&options)?;
+    if from_run {
+        if approval == saya_agent::ApprovalPolicy::Bypass {
+            return commands::failure_message(
+                2,
+                commands::run::as_job::BYPASS_REFUSAL.to_owned(),
+                cli.options.format.into(),
+            );
+        }
+        eprintln!("{}", commands::run::as_job::NOTE);
+    }
     let format = config::runtime::format_name(&options, &runtime.resolved);
     let can_prompt = !options.non_interactive && std::io::stdin().is_terminal();
     tokio::runtime::Builder::new_current_thread()

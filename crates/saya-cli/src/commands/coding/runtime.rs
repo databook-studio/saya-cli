@@ -72,6 +72,11 @@ pub struct NativeCodingJob {
     /// root tool attempt moves the epoch and forces a live verification.
     pub(super) root_checkout_seed:
         std::sync::Mutex<Option<(u64, Arc<saya_harness::coding::worktree::VerifiedCheckout>)>>,
+    /// The helpers launched with `background: true`: their registry and the
+    /// queue their results wait in until the loop's next safe point.
+    pub(super) background: super::background::BackgroundHelpers,
+    /// The managed checkout this job's tools execute in, once composed.
+    pub(super) executes_in: std::sync::OnceLock<String>,
     pub(super) operation: tokio::sync::Mutex<()>,
     pub(super) active: tokio::sync::Mutex<Option<super::controls::LiveSession>>,
     pub(super) progress:
@@ -143,6 +148,17 @@ impl NativeCodingJob {
     /// dropping the lease closes its descriptor and clears this process's own
     /// record of it — or hands it to a dependent job still running — so the
     /// folder is free for the next job over it.
+    /// Whether this job still holds its folder's lease; `None` for a job that
+    /// has none to hold.
+    #[cfg(all(test, unix))]
+    pub(super) fn folder_lease_held(&self) -> Option<bool> {
+        self.in_place_lease.as_ref().map(|cell| {
+            cell.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_some()
+        })
+    }
+
     pub(super) fn release_folder_lease(&self) {
         let lease = self.in_place_lease.as_ref().and_then(|cell| {
             cell.lock()
@@ -237,8 +253,18 @@ impl NativeCodingJob {
     }
     /// The job's one web egress, shared by the root and every helper, or
     /// `None` where none could be composed.
+    ///
+    /// A job that stated fetch destinations gets its egress limited to them,
+    /// so the root and every helper read one scope from the request.
     pub(crate) fn web_egress(&self) -> Option<Arc<crate::agent::tools::web::WebEgress>> {
-        self.web_egress.clone()
+        let egress = self.web_egress.clone()?;
+        let destinations = self.request.fetch_destinations();
+        if destinations.is_empty() {
+            return Some(egress);
+        }
+        Some(Arc::new(
+            egress.as_ref().clone().with_fetch_scope(destinations),
+        ))
     }
     /// The job's plan gate, or `None` for a job that never entered plan mode.
     /// Carried on the job, not read from the runtime, so a resumed plan-first

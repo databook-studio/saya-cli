@@ -26,8 +26,8 @@ mod text_tests;
 pub(crate) use fetch::{Fetch, FetchSpec, MAX_BODY_BYTES, fetch_bytes, fetch_models};
 #[allow(unused_imports)]
 pub(crate) use list::{
-    DISPLAY_ENTRIES, Listing, MAX_ENTRIES, ModelSource, PickEntry, PickKind, PickList, models,
-    providers,
+    DISPLAY_ENTRIES, ListedModel, Listing, MAX_ENTRIES, ModelSource, PickEntry, PickKind, PickList,
+    models, providers,
 };
 #[allow(unused_imports)]
 pub(crate) use text::{TEXT_ROWS, text};

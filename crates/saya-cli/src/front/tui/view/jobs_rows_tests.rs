@@ -26,7 +26,7 @@ fn painted(drawer: &Drawer, width: usize, height: usize) -> Vec<String> {
 fn the_pane_names_itself_and_lists_the_three_states_with_their_facts() {
     let lines = painted(&drawer(), SIDE_WIDTH, SHEET_ROWS);
     assert!(
-        lines[0].contains("Background jobs"),
+        lines[0].contains("Running work"),
         "02 §8 titles the box: {lines:#?}"
     );
     let body = lines.join("\n");

@@ -149,3 +149,15 @@ fn an_mcp_name_resolves_from_a_config_table() {
     assert_eq!(allow.names().collect::<Vec<_>>(), ["mcp__files", "read"]);
     assert!(resolved.tools.admits("mcp__files__read_file"));
 }
+
+/// `skill` is a capability a list may take away: a list that names it keeps it,
+/// and a list that does not drops it, like every other governed tool.
+#[test]
+fn the_skill_tool_is_governed_by_the_list() {
+    assert!(saya_config::is_governed_tool("skill"));
+    let kept = ResolvedTools::from_stated(Some(&["skill".into(), "read".into()]))
+        .expect("`skill` is a name the list accepts");
+    assert!(kept.admits("skill"));
+    let dropped = ResolvedTools::from_stated(Some(&["read".into()])).expect("a valid list");
+    assert!(!dropped.admits("skill"));
+}

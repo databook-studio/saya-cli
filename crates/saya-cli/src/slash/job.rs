@@ -126,7 +126,7 @@ pub(super) fn parse_start(tail: &str) -> Result<SlashCommand, SlashParseError> {
                         .map(str::to_owned),
                 );
             }
-            "plan" | "in-place" | "managed" | "checkout" | "approve" => {
+            "plan" | "in-place" | "managed" | "checkout" | "worktree" | "approve" => {
                 if inline.is_some() {
                     return Err(SlashParseError(format!("`--{name}` takes no value")));
                 }
@@ -158,6 +158,7 @@ pub(super) fn parse_start(tail: &str) -> Result<SlashCommand, SlashParseError> {
             task: task.join(" "),
             write_paths: start.write_paths,
             database_profiles: start.database_profiles,
+            fetch: Vec::new(),
             tools: start.tools,
             plan: start.plan,
             approve: start.approve,
@@ -209,8 +210,8 @@ impl StartWords {
             "approve" => self.approve = true,
             "in-place" => self.in_place = true,
             // `--checkout` is the opt-in isolation's own spelling; `--managed`
-            // is the older name of the same one checkout mode.
-            "managed" | "checkout" => self.managed = true,
+            // and `--worktree` are other names of the same one checkout mode.
+            "managed" | "checkout" | "worktree" => self.managed = true,
             _ => {}
         }
     }

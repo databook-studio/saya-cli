@@ -19,6 +19,7 @@ fn start(id: &str, in_place: bool, managed: bool) -> CodingCommand {
         task: "edit, create and delete in the folder".into(),
         write_paths: vec![".".into()],
         database_profiles: Vec::new(),
+        fetch: Vec::new(),
         tools: vec![
             "read".into(),
             "edit".into(),

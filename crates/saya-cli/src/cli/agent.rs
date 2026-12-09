@@ -30,6 +30,10 @@ pub struct StartCommand {
     /// Existing database profiles for read-only queries (repeatable).
     #[arg(long = "database-profile")]
     pub database_profiles: Vec<String>,
+    /// Web destinations `web_fetch` is limited to, as `<scheme>+<host>`
+    /// (repeatable); stating one approves that host and no other.
+    #[arg(long = "fetch", value_name = "SCHEME+HOST")]
+    pub fetch: Vec<String>,
     /// Start plan-first: read tools only until an operator approves a plan.
     #[arg(long)]
     pub plan: bool,
@@ -40,7 +44,7 @@ pub struct StartCommand {
     #[arg(long = "in-place")]
     pub in_place: bool,
     /// Create a managed checkout instead of editing this folder in place.
-    #[arg(long, conflicts_with = "in_place")]
+    #[arg(long, visible_aliases = ["checkout", "worktree"], conflicts_with = "in_place")]
     pub managed: bool,
     /// Accepted for compatibility; the TUI owns the palette.
     #[arg(long, value_enum, hide = true, global = true)]
@@ -68,6 +72,7 @@ impl StartCommand {
             task,
             write_paths: self.write_paths,
             database_profiles: self.database_profiles,
+            fetch: self.fetch,
             tools: Vec::new(),
             plan: self.plan,
             approve: self.approve,
@@ -111,7 +116,7 @@ pub struct FollowUpCommand {
     #[arg(long = "in-place")]
     pub in_place: bool,
     /// Accepted and ignored: a follow-up follows the job's recorded mode.
-    #[arg(long, conflicts_with = "in_place")]
+    #[arg(long, alias = "worktree", conflicts_with = "in_place")]
     pub managed: bool,
 }
 
@@ -141,3 +146,6 @@ impl FollowUpCommand {
 #[cfg(test)]
 #[path = "agent_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "worktree_flag_tests.rs"]
+mod worktree_flag_tests;

@@ -15,6 +15,10 @@ pub(crate) fn merge(
         base.max_children = layer.max_children;
         recorder.record("agents.max_children", source("max_children"));
     }
+    if layer.max_background.is_some() {
+        base.max_background = layer.max_background;
+        recorder.record("agents.max_background", source("max_background"));
+    }
     if layer.max_concurrent_model_requests.is_some() {
         base.max_concurrent_model_requests = layer.max_concurrent_model_requests;
         recorder.record(

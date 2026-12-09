@@ -1,5 +1,5 @@
 //! `saya run list | show | log` — the read surfaces over the run mirror and
-//! the run directories.
+//! the run directories of runs made before `saya run` started jobs.
 //!
 //! The store is the metadata mirror (`saya run list` reads it); a run's
 //! goal, scopes, and budget live in its spec file, and its history in its
@@ -91,7 +91,7 @@ pub(super) async fn show(
         status: record.status.as_str(),
         failure_cause: match (record.status, record.failure_code) {
             (saya_store::RunStatus::Failed, Some(code)) => {
-                Some(super::exit::failure_code_cause(code))
+                Some(render_run::failure_code_cause(code))
             }
             _ => None,
         },

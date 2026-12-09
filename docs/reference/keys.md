@@ -51,7 +51,7 @@ reads the same paths typed in the line.
 | `v` | Show the card's whole body, or fold it back |
 | `↑`, `↓` on a card, `PgUp`, `PgDn` | Scroll the body the card withholds, a line or a screen at a time |
 | `Ctrl+G` | Drop the line held behind the running turn |
-| `Ctrl+J` | Open the background jobs drawer: `↑`/`↓` choose, `Enter` opens the selected job, `a` opens the card for the call it waits on, `x` asks before cancelling (`y`/`n` answers), `Esc` closes |
+| `Ctrl+J` | Open the Running work drawer (jobs and background helpers; `/work` opens it too): `↑`/`↓` choose, `Enter` opens the selected job or prints a finished helper's summary, `a` opens the card for the call it waits on, `x` asks before cancelling a job or stopping a helper (`y`/`n` answers), `Esc` closes |
 | `Alt+↑`, `Alt+↓` | Move the block cursor to the older or newer transcript entry |
 | `Enter` or `→` in cursor mode | Expand the block the cursor holds (`←` folds it) |
 | `c` in cursor mode | Copy the focused block's source text |

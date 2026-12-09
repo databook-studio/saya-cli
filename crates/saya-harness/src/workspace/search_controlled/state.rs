@@ -47,6 +47,7 @@ impl Scan<'_> {
     }
     pub(super) fn private(&self, path: &str) -> bool {
         crate::workspace::private_path(path)
+            || crate::workspace::vcs_metadata_path(path)
             || self.query.private_prefixes.iter().any(|prefix| {
                 prefix.is_empty()
                     || prefix == "."

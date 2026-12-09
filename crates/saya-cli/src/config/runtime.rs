@@ -74,6 +74,9 @@ pub fn load(options: &GlobalOptions, cwd: &Path) -> Result<RuntimeConfig, Runtim
     };
     super::auto_provider::announce(&runtime);
     warn_ignored_project_overrides(&runtime);
+    for note in &runtime.resolved.agents.file_notes {
+        eprintln!("note: {note}");
+    }
     warn_invalid_permission_rules(&runtime);
     Ok(runtime)
 }
@@ -226,6 +229,11 @@ fn load_with_provider(
             trust_project_config: options.trust_project_config,
         });
     let mut resolved = resolve(input)?;
+    // Helper types declared as Markdown files join the registry after
+    // resolution, under the same narrowing rules as `[agents]`; with no
+    // `agents/` directory present nothing changes.
+    resolved.agents.file_notes =
+        super::agent_files::merge_into(&mut resolved.agents.types, user_dir, &source_cwd);
     // The project's saved "always allow" rules join the allow list here, after
     // resolution: they sit outside every config layer, so a model-writable
     // repository file has no way to state one.

@@ -31,6 +31,7 @@ use super::CodingMessage;
 use super::wait_policy::{WaitPolicy, await_answer};
 use crate::agent::tools::consent::{Answer, Operator};
 use crate::agent::tools::shell_policy::sanitise_prompt_text;
+use crate::commands::coding::JobSlot;
 use async_trait::async_trait;
 use saya_agent::{ApprovalChoice, CancellationToken, SessionGrants};
 use serde_json::Value;
@@ -54,14 +55,22 @@ pub(super) struct ChatOperator {
     /// every helper of the job share it, and it ends with the job's operator:
     /// process-lifetime, never persisted.
     grants: SessionGrants,
+    /// This job, once it exists: where its tools execute is read from it at
+    /// the time of each ask, so the card names the checkout the call runs in.
+    job: JobSlot,
 }
 
 impl ChatOperator {
-    pub(super) fn new(sender: mpsc::SyncSender<CodingMessage>, token: CancellationToken) -> Self {
+    pub(super) fn new(
+        sender: mpsc::SyncSender<CodingMessage>,
+        token: CancellationToken,
+        job: JobSlot,
+    ) -> Self {
         Self {
             sender,
             token,
             grants: SessionGrants::default(),
+            job,
         }
     }
 }
@@ -157,6 +166,7 @@ impl Operator for ChatOperator {
                 subject: subject.to_owned(),
                 target,
                 change: crate::change_diff::rows_of(arguments),
+                checkout: self.job.checkout(),
                 respond,
             })
             .is_err()

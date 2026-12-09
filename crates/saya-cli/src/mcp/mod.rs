@@ -6,6 +6,7 @@
 //! [`replay_tools`] are the bodies. stdout carries protocol frames only;
 //! logs go to stderr.
 
+pub(crate) mod auth_command;
 mod catalog;
 pub(crate) mod client;
 mod connect_deadline;
@@ -13,6 +14,7 @@ mod connector;
 mod context;
 mod context_tools;
 mod line_gate;
+pub(crate) mod oauth;
 mod policy;
 mod query_cancellation;
 mod query_tool;

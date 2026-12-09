@@ -86,10 +86,15 @@ impl JobDesk {
                 subject,
                 target,
                 change,
+                checkout,
                 respond,
             } => {
                 let mut question = self.question(&format!("{job}: {subject}"), summary(&target));
                 question.change = change;
+                question.checkout = checkout.map(|path| crate::chat::Checkout {
+                    owner: format!("job {job}"),
+                    path,
+                });
                 let id = question.id;
                 self.waiting.insert(id, Waiting::Call(respond));
                 self.owed(job, id);
@@ -136,6 +141,8 @@ impl JobDesk {
             grant: None,
             always: None,
             change: Vec::new(),
+            background: None,
+            checkout: None,
         }
     }
 
@@ -232,6 +239,11 @@ impl Forward {
     /// Cancels the job this id names through today's panel (`02` §8's `x`), and
     /// says what the panel said when it could not.
     pub(crate) fn cancel_job(&self, id: &str) {
+        // A background helper is stopped through the one `/stop` operation; a
+        // job's id names nothing there, and goes on to the panel.
+        if self.stop_helper(id) {
+            return;
+        }
         let refused = match self.panel().as_mut() {
             Some(panel) => panel.cancel(id).err(),
             None => Some(NO_SUCH_JOB),

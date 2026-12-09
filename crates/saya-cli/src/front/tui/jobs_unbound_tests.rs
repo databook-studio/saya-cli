@@ -20,6 +20,7 @@ fn start() -> CodingCommand {
         task: String::from("count the rows"),
         write_paths: Vec::new(),
         database_profiles: Vec::new(),
+        fetch: Vec::new(),
         tools: Vec::new(),
         plan: false,
         approve: false,

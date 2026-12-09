@@ -76,6 +76,9 @@ and `gemini` are protocol names first: they resolve exactly as they always did,
 with no key or model filled in. An unknown name is refused with this list of
 accepted names. `saya config doctor` shows both the provider name and its
 protocol, and `saya setup` offers every provider in its provider question.
+A `SAYA_API_KEY` in the environment outranks the provider's key variable;
+`saya config doctor` warns when both are set, and `unset SAYA_API_KEY` lets the
+provider's variable apply.
 
 ### Local models
 
@@ -142,8 +145,9 @@ provider a layer states always wins over the environment.
 
 ## Named endpoints: `[[ai.endpoints]]`
 
-The `[[ai.endpoints]]` array declares the named endpoints a run's roles can
-bind to (`saya run --allow endpoint:<role>=<endpoint>`). Each entry is a delta
+The `[[ai.endpoints]]` array declares named endpoints. Per-step role binding
+(`saya run --allow endpoint:<role>=<endpoint>`) is refused: a job calls the one
+configured endpoint. Each entry is a delta
 over the plain `[ai]` block: a field the entry declares wins, an unset field
 inherits `[ai]`'s resolved value, and `name` never inherits. The resolved pool
 is keyed by name and always contains `orchestrator` — the plain `[ai]` block

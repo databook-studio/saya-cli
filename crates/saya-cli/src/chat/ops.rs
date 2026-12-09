@@ -29,10 +29,10 @@ use super::ops_status::Section;
 use crate::interactive::session::permissions::mode;
 use crate::slash::SlashCommand;
 
-/// The wording a `/run` in a chat session gets: the run engine is a separate
-/// engine, and a chat session does not drive it.
-const RUN_ELSEWHERE: &str = "`/run` drives the separate `saya run` engine, which a chat session \
-     does not: run `saya run` from your shell.";
+/// The wording a `/run` in a chat session gets: `saya run` starts a job from
+/// the shell, and a chat session does not start one that way.
+const RUN_ELSEWHERE: &str = "`/run` is not available in a chat session: start a job with `/start`, \
+     or run `saya run` from your shell.";
 
 /// The class of operation one command maps to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,7 +170,7 @@ impl ChatOps {
                 Op::Read(ReadOp::Investigation(command.clone()))
             }
             SlashCommand::Runs(id) => Op::Read(ReadOp::Runs(id.clone())),
-            // The run engine is separate, and a chat session does not drive it.
+            // `saya run` is a shell command, and a chat session does not start jobs that way.
             SlashCommand::Run(_) | SlashCommand::RunCancel(_) => Op::Unavailable(RUN_ELSEWHERE),
             SlashCommand::Allow(tokens) => Op::Session(SessionOp::Allow(tokens.clone())),
             // One read-only view of the session's permissions, and the alias
@@ -187,11 +187,17 @@ impl ChatOps {
             SlashCommand::Thinking(shown) => Op::Session(SessionOp::Thinking(*shown)),
             SlashCommand::Help(name) => Op::Read(ReadOp::Help(name.clone())),
             SlashCommand::Tasks(tail) => Op::Read(ReadOp::Tasks(tail.clone())),
+            SlashCommand::Skills => Op::Read(ReadOp::Skills),
             SlashCommand::Notes(command) => Op::Read(ReadOp::Notes(command.clone())),
             SlashCommand::Recovery(command) => Op::Read(ReadOp::Recovery(command.clone())),
             // The run's own checkpoints: the session's to restore, never a turn
             // of the run, so both are session ops and neither runs mid-turn.
             SlashCommand::Undo => Op::Session(SessionOp::Undo),
+            // Running work: listed, started and stopped through the run's
+            // one `RunWork`, by whichever surface owns the run.
+            SlashCommand::Work => Op::Session(SessionOp::Work),
+            SlashCommand::Bg(task) => Op::Session(SessionOp::Bg(task.clone())),
+            SlashCommand::Stop(target) => Op::Session(SessionOp::Stop(target.clone())),
             SlashCommand::Rewind(request) => Op::Session(SessionOp::Rewind(request.clone())),
             // Continue a paused turn: a session op that states the one message,
             // sent by the adapter through the typed line's own path.

@@ -151,7 +151,6 @@ async fn run_log(
         },
         runtime,
         format,
-        saya_agent::ApprovalPolicy::ReadOnly,
         store,
     )
     .await
@@ -189,3 +188,6 @@ mod ndjson;
 
 #[path = "run_log_reads/empty_journal.rs"]
 mod empty_journal;
+
+#[path = "run_log_reads/old_runs_read_only.rs"]
+mod old_runs_read_only;

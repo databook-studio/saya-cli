@@ -235,7 +235,7 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
         // scope type reaches both checks.
         let seeded = crate::interactive::session::permissions::grants::seed_launch_allow(
             &cli.options.allow,
-            &session.universe().approval_facts(&runtime),
+            &session.universe().approval_facts(),
             session.policy().grants(),
         )
         .map_err(|error| format!("invalid --allow seed: {error}"))?;
@@ -272,6 +272,15 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
             .map(|root| root.join(".saya").join("commands"))
             .as_deref(),
     );
+    // The skills, read once per process like the commands above: the user's own
+    // `skills/` folders under the config home, then the workspace's
+    // `.saya/skills/`. Reading is read-only and grants nothing — a skill is text
+    // the model loads on request (`plugins::skills`), so the untrusted project
+    // directory needs no further gate. A skill skipped is said once at startup.
+    state.skills = std::sync::Arc::new(crate::plugins::skills::Skills::load(
+        &crate::config::sources::user_config_dir(),
+        session.root(),
+    ));
     // The launch stated the mode; a fresh session under bypass — or a
     // resume whose `--approval-mode` explicitly overrode the record — is an
     // activation, and the journal records it here, before anything runs. A

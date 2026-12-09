@@ -99,6 +99,15 @@ pub(crate) async fn run(
     let job = opened.job;
     emit_started(&application, &job, mode, &plan, format);
 
+    // The skills a job's run offers, read once like a session's: a skipped file
+    // is said once on stderr, where `-p` keeps its notes, and never on stdout.
+    let skills = job.load_skills();
+    // Counted, never quoted: a skipped name comes from the repository, and
+    // stderr is a terminal.
+    let skipped = skills.notices().count();
+    if skipped > 0 {
+        eprintln!("skills: {skipped} skipped; `/skills` in a session says why");
+    }
     let started = Instant::now();
     // Ndjson streams every event; json and text keep stdout for the result
     // alone. Both read the same job.
@@ -106,7 +115,7 @@ pub(crate) async fn run(
         RenderFormat::Ndjson => Arc::new(TerminalSink::new(RenderFormat::Ndjson)),
         RenderFormat::Text | RenderFormat::Json => Arc::new(NoopEventSink),
     };
-    let work = job.run_as_session_seeded(sink, opened.seed, task.clone());
+    let work = job.run_as_session_seeded(sink, opened.seed, task.clone(), skills);
     tokio::pin!(work);
     let result = tokio::select! {
         result = &mut work => result,

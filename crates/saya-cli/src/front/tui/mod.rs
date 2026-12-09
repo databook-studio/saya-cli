@@ -33,7 +33,9 @@ pub(crate) mod focus;
 mod focus_text;
 pub(crate) mod history_keys;
 pub(crate) mod jobs;
+mod jobs_approval;
 mod jobs_desk;
+mod jobs_helpers;
 pub(crate) mod jobs_open;
 pub(crate) mod keys;
 pub(crate) mod launch_database;
@@ -162,6 +164,9 @@ mod a11y_samples;
 #[path = "update_fixture.rs"]
 mod update_fixture;
 
+#[cfg(test)]
+#[path = "update_notice_midstream_tests.rs"]
+mod update_notice_midstream_tests;
 #[cfg(test)]
 #[path = "update_steer_blocks_tests.rs"]
 mod update_steer_blocks_tests;

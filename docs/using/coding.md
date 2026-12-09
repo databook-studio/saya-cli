@@ -149,8 +149,7 @@ decision a foreground call takes — `lane_notice` included when a headless `ask
 call is rerouted to the sandbox — and the readers reach only runs that shell
 started. The coding root, its helpers and the interactive session advertise the
 family; each run is killed and reaped with its surface, so a job, a helper or a
-session that ends leaves no process behind. A `saya run` step's shell lives for
-one call and advertises no background family.
+session that ends leaves no process behind.
 
 Every shell result the model reads — a foreground call or a `shell_output`
 read — is capped at 30,000 characters across stdout and stderr. A larger
@@ -160,8 +159,8 @@ under the job's private state directory, never inside the workspace, and is
 bounded per file and per job. The marker names the path and says to read it
 with `read`/`grep`: this job's own tools reach exactly that spool directory,
 under the existing read caps, and no other session's. A surface with no job
-state directory — an interactive session's shell, a `saya run` step — saves
-nothing, and its marker says so.
+state directory — an interactive session's shell — saves nothing, and its
+marker says so.
 The result's `truncated` flag is set for either cut, the capture's own ring or
 the inline bound, so a dropped middle is never silent. The shell description
 asks for the narrowest relevant test first, a full suite only when the task

@@ -83,6 +83,7 @@ pub struct ResolvedDiagnostics {
     pub limits_job_max_cost_usd: Option<f64>,
     /// The two `[agents]` bounds, effective: the helper lane this job opens.
     pub agents_max_children: usize,
+    pub agents_max_background: usize,
     pub agents_max_concurrent_model_requests: usize,
     pub job_program_dir: Option<String>,
     /// The effective root mode: `in_place` unless `[job] root_mode` says
@@ -189,6 +190,7 @@ impl ResolvedConfig {
                 .max_cost_micros
                 .map(|micros| micros as f64 / 1_000_000.0),
             agents_max_children: self.agents.max_children,
+            agents_max_background: self.agents.max_background,
             agents_max_concurrent_model_requests: self.agents.max_concurrent_model_requests,
             job_program_dir: self
                 .coding
@@ -208,14 +210,19 @@ impl ResolvedConfig {
                 .types
                 .iter()
                 .map(|(name, agent)| {
-                    (
-                        name.to_owned(),
-                        serde_json::json!({
-                            "role": agent.role.as_str(),
-                            "allow_write": agent.allow_write,
-                            "model": agent.model,
-                        }),
-                    )
+                    let mut shape = serde_json::json!({
+                        "role": agent.role.as_str(),
+                        "allow_write": agent.allow_write,
+                        "model": agent.model,
+                    });
+                    // A type a file declared says so; the keys are absent for
+                    // every other type, so a job with no agent file lists what
+                    // it always listed.
+                    if let Some(source) = self.agents.types.file_source(name) {
+                        shape["source"] = source.as_str().into();
+                        shape["description"] = self.agents.types.description(name).into();
+                    }
+                    (name.to_owned(), shape)
                 })
                 .collect(),
             limits_run_wall_clock_seconds: self.limits.run.wall_clock_seconds.value(),

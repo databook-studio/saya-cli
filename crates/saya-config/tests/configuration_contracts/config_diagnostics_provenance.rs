@@ -170,6 +170,7 @@ fn job_diagnostics_preserve_raw_effective_types_and_provenance_keys() {
         ("limits_job_max_cost_usd", "limits.job.max_cost_usd"),
         ("job_automatic_lsp_profile", "job.automatic_lsp_profile"),
         ("agents", "agents"),
+        ("agents_max_background", "agents.max_background"),
     ];
     let actual_keys: BTreeSet<_> = user_facing_keys()
         .iter()

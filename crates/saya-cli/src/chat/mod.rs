@@ -35,6 +35,7 @@ pub(crate) mod ops_status;
 mod ops_status_facts;
 mod ops_status_notes;
 pub(crate) mod ops_usage;
+pub(crate) mod ops_work;
 pub(crate) mod pick;
 mod port;
 mod queue;
@@ -56,7 +57,7 @@ pub(crate) use compact::{Compacted, Compaction};
 #[allow(unused_imports)]
 pub(crate) use compose::{RunComposition, SessionRun};
 #[allow(unused_imports)]
-pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Question};
+pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Checkout, Question};
 #[allow(unused_imports)]
 pub(crate) use front::ChatFront;
 #[allow(unused_imports)]
@@ -86,6 +87,8 @@ pub(crate) use ops_status::{Note, Section, StatusFacts, StatusNotes, StatusPanel
 pub(crate) use ops_usage::answer as usage_answer;
 #[allow(unused_imports)]
 pub(crate) use ops_usage::window_tokens;
+#[allow(unused_imports)]
+pub(crate) use ops_work::{RunWork, Work};
 #[allow(unused_imports)]
 pub(crate) use port::{PortError, Prepared, RunPort};
 #[allow(unused_imports)]
@@ -141,6 +144,10 @@ mod turn_metrics_tests;
 #[cfg(all(test, unix))]
 #[path = "compose_context_tests.rs"]
 mod compose_context_tests;
+
+#[cfg(all(test, unix))]
+#[path = "compose_skills_tests.rs"]
+mod compose_skills_tests;
 
 #[cfg(all(test, unix))]
 #[path = "compose_summary_tests.rs"]

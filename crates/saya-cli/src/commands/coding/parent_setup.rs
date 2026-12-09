@@ -50,9 +50,21 @@ impl NativeCodingJob {
             )))
         })?;
         let config = &self.application.runtime.resolved;
+        // A writing background helper's root runs as its helper type: the
+        // type's own model, and its instruction block after the prompt.
+        let helper_type = self
+            .application
+            .helper_type
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        let mut ai = config.ai.clone();
+        if let Some(model) = helper_type.as_ref().and_then(|hook| hook.model.clone()) {
+            ai.model = model;
+        }
         self.lifecycle().enter("provider");
-        let provider = provider::build(&config.ai, &self.application.runtime.secret_resolver())
-            .map_err(|_| {
+        let provider =
+            provider::build(&ai, &self.application.runtime.secret_resolver()).map_err(|_| {
                 CodingError::Failed(Box::new(CodingRunFailure::root(
                     saya_types::CodingFailureClass::ProviderError,
                 )))
@@ -169,7 +181,10 @@ impl NativeCodingJob {
             }),
             false => None,
         };
-        let system_prompt = Some(system_prompt);
+        let system_prompt = match helper_type.and_then(|hook| hook.instructions) {
+            Some(block) => Some(format!("{system_prompt}\n\n{block}")),
+            None => Some(system_prompt),
+        };
         // The workspace summary is gathered now, on its own thread: the run is
         // open and the surface is painting its first frame, so the scan costs
         // neither the frame nor the message its cost. Its Git facts come from
@@ -186,7 +201,7 @@ impl NativeCodingJob {
             system_prompt,
             sections: Mutex::new(None),
             root_facts,
-            model: config.ai.model.clone(),
+            model: ai.model.clone(),
             mailbox: Mutex::new(Some(mailbox)),
             // A run opens with no completed turn, ahead of the conversation it
             // was seeded with: an unseeded run's first turn carries no history,

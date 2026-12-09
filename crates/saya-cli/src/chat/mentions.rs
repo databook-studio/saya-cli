@@ -101,21 +101,15 @@ pub(crate) fn pattern_for(typed: &str) -> String {
     }
 }
 
-/// The version-control metadata directories the list never offers.
-const VCS_DIRECTORIES: [&str; 4] = [".git", ".hg", ".svn", ".jj"];
-
-/// Whether a component of `path` names version-control metadata (a directory,
-/// or the `.git` file a worktree or submodule keeps).
-fn in_vcs_metadata(path: &str) -> bool {
-    path.split('/').any(|part| VCS_DIRECTORIES.contains(&part))
-}
-
 /// `paths` without any the read tool would refuse or that sit in
 /// version-control metadata.
 pub(crate) fn keep_listable(paths: Vec<String>) -> Vec<String> {
     paths
         .into_iter()
-        .filter(|path| !saya_harness::workspace::private_path(path) && !in_vcs_metadata(path))
+        .filter(|path| {
+            !saya_harness::workspace::private_path(path)
+                && !saya_harness::workspace::vcs_metadata_path(path)
+        })
         .collect()
 }
 
@@ -138,7 +132,7 @@ pub(crate) fn walk(workspace: &Workspace, typed: &str, bounds: Bounds) -> Listin
         grep: Default::default(),
         // The root's metadata is pruned in the walk so it fills neither the
         // entry nor the held bound; deeper ones are dropped by `keep_listable`.
-        private_prefixes: VCS_DIRECTORIES.map(str::to_owned).to_vec(),
+        private_prefixes: Vec::new(),
     };
     let limits = SearchLimits {
         entries: bounds.entries,

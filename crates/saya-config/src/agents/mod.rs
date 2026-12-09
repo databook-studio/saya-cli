@@ -6,11 +6,16 @@
 //! not coding-only: the registry describes an agent shape, and the coding
 //! surface is simply the one that opens children.
 
+mod files;
 mod limits;
 mod merge;
 mod registry;
 mod resolve;
 
+pub use files::{
+    AgentFileSource, AgentMarkdown, MAX_AGENT_DESCRIPTION_CHARS, MAX_AGENT_FILE_BYTES,
+    MAX_AGENT_INSTRUCTION_BYTES, parse_agent_markdown,
+};
 pub use registry::{EXPLORE_AGENT, GENERAL_AGENT, HelperAgent, HelperAgents};
 pub use resolve::ResolvedAgents;
 

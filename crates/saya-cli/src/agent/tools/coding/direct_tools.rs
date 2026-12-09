@@ -53,6 +53,10 @@ pub(crate) struct DirectCodingTools {
     /// Absent means no server is configured, or the mode reaches none, and
     /// then no `mcp__` tool is advertised.
     pub(super) mcp: Option<Arc<McpTools>>,
+    /// The MCP family's search, present only when the family is past the
+    /// lane's `mcp_search_threshold` (see `attach_mcp_search`). Absent — every
+    /// small setup — the family is advertised whole, exactly as before.
+    pub(super) mcp_search: Option<crate::mcp::client::search::McpSearch>,
     /// The root's plan gate, for a job started plan-first. Absent — every job
     /// that never stated `--plan` — means the composition's whole surface is
     /// advertised from the first request, exactly as before this existed.
@@ -131,7 +135,7 @@ impl DirectCodingTools {
     ) -> Self {
         let evidence = crate::agent::tools::advertisement::Evidence::new(
             request,
-            web.as_ref().is_some_and(|web| web.search_configured()),
+            web.as_ref().is_some_and(|web| web.web_stated()),
         );
         let mut workspace = workspace;
         workspace.apply_evidence(evidence.clone());
@@ -187,7 +191,10 @@ impl DirectCodingTools {
         // (`evidence_append_tests`). Its description says to use it only when
         // the user asked for a helper, and it advertises exactly the helper
         // types this job's registry holds.
-        defs.push(super::task_tool::definition(agents));
+        defs.push(super::task_tool::definition_for(
+            agents,
+            coordinator.job.delivers_background(),
+        ));
         // The notebook edit — the one workspace tool added after this list's
         // order was fixed — goes last, after the shell, web, MCP and plan
         // lanes above: every tool that existed before it keeps the position it
@@ -205,6 +212,7 @@ impl DirectCodingTools {
             shell,
             web,
             mcp,
+            mcp_search: None,
             plan,
             rewind: None,
             defs,
@@ -281,6 +289,11 @@ impl DirectCodingTools {
             && let Some(web) = &self.web
         {
             return web.as_ref();
+        }
+        if self.is_mcp_search(name)
+            && let Some(search) = &self.mcp_search
+        {
+            return search;
         }
         if McpTools::owns(name)
             && let Some(mcp) = &self.mcp

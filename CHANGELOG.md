@@ -3,6 +3,122 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.6 — 2026-12-09
+
+Teach Saya your project's know-how with skills, connect MCP servers over HTTP
+with sign-in, let helpers work in the background while you keep going, and
+start every kind of detached work as a job.
+
+### Changed
+
+- **`saya run` now starts a job.** `saya run "<goal>" --allow <scopes>` is the
+  job `saya start` starts, with the scopes as its approval, so there is one
+  kind of background work: it shows in `saya job list`, `saya job show` and the
+  session panel, and no run directory is created. `none` is a read-only job,
+  `workspace-write` lets it write in the folder, `fetch:<scheme>+<host>` limits
+  its web fetch to that host, and `sql:<connection>` names a database profile.
+  `--budget wall-clock`, `turns` and `tokens.orchestrator` map onto the job's
+  limits (`--coding-max-elapsed-seconds`, `--coding-max-logical-model-requests`,
+  `--coding-max-job-tokens`); `tool-calls` is refused with the `[limits.job]`
+  key to set. The command prints one line on stderr saying it started a job.
+  **Migration:** `saya run list`, `show` and `log` still read runs made
+  earlier, with a one-line note; `saya run resume` and `saya run cancel` refuse
+  with a line saying to start the goal as a job (`saya run show <id>` prints
+  it). `[limits.run]` and `[jobs.fetch]` are still accepted and no longer read;
+  move ceilings to `[limits.job]`. Per-step endpoint binding (`--allow
+  endpoint:`) is refused.
+- **`saya start --fetch <scheme>+<host>`** (repeatable) limits a job's
+  `web_fetch` to the stated hosts. Stating a host approves it, so the job
+  fetches it with no prompt and no operator, and every other host is refused,
+  redirects included. A read-only job with a stated host can fetch it.
+
+### Added
+
+- **Background helpers.** In an interactive session the model can launch a
+  helper with `background: true` on `helpers`: the call returns at once and the
+  helper's result joins the conversation at the next safe point, as untrusted
+  input, once. `[agents] max_background` (default 3) bounds them; Esc leaves
+  them running, and quit, `/clear` and `/resume` stop them. A writing helper is
+  admitted when the session's folder is a Git working tree: it works in a
+  managed checkout of its own, your folder stays byte-identical, and nothing is
+  applied automatically. Its result names the changed files, its row reads
+  "done · changes ready (N files)", and `/job review` and `/job apply` bring the
+  changes in with the same fresh approval and the same check that your folder
+  has not changed under it as any job's apply. Ending the session keeps the
+  checkout and lists it once. A folder Git does not root refuses a writing
+  helper and says so. Other surfaces (`saya -p`, `--non-interactive`,
+  `--turn-file`, job runs) do not offer the argument and send the same requests
+  as before.
+- **Remote MCP servers, with sign-in.** `[mcp_servers.<name>]` accepts a `url`
+  (HTTPS, or `http` on the loopback interface) instead of a `command`, with
+  optional `headers` that are secret references and `auth = "oauth"`. Remote
+  tools join the same `mcp__<name>__<tool>` family and `mcp_search`. `saya mcp
+  login <name>` signs in through your browser (OAuth with PKCE; tokens live in
+  the OS key store) and `saya mcp logout <name>` forgets it. A call to an
+  unadvertised `mcp__` name now says to find it with `mcp_search` first. See
+  `docs/capabilities/mcp.md`.
+- **Running-work panel and `/work`, `/bg`, `/stop`.** `Ctrl+J` and `/job` now
+  open a "Running work" drawer that lists background helpers beside your jobs
+  (running, waiting for your approval, done, stopped, failed) with `↑`/`↓`,
+  `Enter` to read a finished helper's summary and `x` then `y` to stop one; the
+  status row shows `bg N` only while helpers work. `/work` opens the same drawer
+  (the line surface prints the rows), `/bg <task>` starts a read-only explore
+  helper through the same admission and cap as the model's call, and `/stop
+  <id|all>` stops them. The line surface now says when helper results are sent
+  to the model.
+- **Background helpers and approvals, rewinds and quitting.** A background
+  helper's approval card is titled with its id, never opens over a half-typed
+  line (it waits, rings once and shows "1 approval waiting (Ctrl+J)" until the
+  composer is empty or you press `a` on its row), and results read after a
+  rewind say the files were rewound. Esc says how many helpers still run, and
+  quitting joins them before the folder lease is released.
+- **Custom helper types from a file.** A Markdown file in `agents/<name>.md`
+  (config home) or `.saya/agents/<name>.md` (workspace) declares a helper type
+  with `description`, `role`, `allow_write` and `model` front matter and a body
+  of extra instructions for that type's helpers. Files follow the `[agents]`
+  rules: a project file can only add a read-only type or narrow one, and the
+  config wins a name clash. Bad files are skipped with a note.
+- **Skills.** A folder with a `SKILL.md` in your config home's `skills/` or the
+  workspace's `.saya/skills/` is offered to the model by name and description,
+  and its instructions load only when the model asks for them through one new
+  `skill` tool, in a session and in jobs (`saya -p`, `saya start`, `saya run`).
+  A run with no skills sends the same requests as before. Project skills are
+  untrusted text and grant nothing. `/skills` lists what loaded and what was
+  skipped. The transcript step for the tool reads `<name> skill loaded`. See
+  `docs/capabilities/skills.md`.
+- **`--worktree` starts a job in its own checkout.** It is a shorter spelling of
+  `--managed` (and `--checkout`) on `saya start`, `saya job start`, `saya
+  follow-up` and the session's `/start`. It cannot be combined with
+  `--in-place`.
+- The `/model` picker shows a model's context window from the provider's own
+  listing when the listing states one (for example OpenRouter's
+  `context_length`), instead of "window unknown". Built-in catalogue values
+  still take precedence, and unusual values in a listing are ignored.
+- **MCP tools can be found by search.** When the configured MCP servers offer
+  more tools than `[tools] mcp_search_threshold` (default 10), a job or session
+  advertises one short `mcp_search` tool instead of every `mcp__` definition.
+  The model searches the already-fetched tool list by words, and each match is
+  advertised in full from the next request on (up to 20 at a time). A call to a
+  tool that was not found yet is refused with a line pointing to `mcp_search`.
+  At or below the threshold nothing changes, and approvals are unchanged.
+
+### Fixed
+
+- **Approval cards name where a job or writing helper really works.** A card for
+  a job started with a checkout, or for a writing background helper, says "in
+  helper-1's checkout" (or the job's) with the checkout's path instead of the
+  folder you opened Saya in, and a background helper's card is titled with its
+  id. Such a card opens without taking the keyboard, so keys you type are never
+  read as an answer; press `Tab` to answer it.
+- `saya config doctor` now warns when `SAYA_API_KEY` is set alongside the key
+  variable your provider names (for example `OPENROUTER_API_KEY`). It says
+  `SAYA_API_KEY` is in use instead and that `unset SAYA_API_KEY` stops it. Only
+  variable names are shown, never values. Which key wins has not changed.
+- **Search skips version-control folders.** `glob` and `grep` no longer list or
+  read inside `.git`, `.hg`, `.svn` or `.jj`, wherever they sit in the project.
+- **A wrong `grep` type explains itself.** The refusal says `type` is a
+  language filter, lists the accepted values and points to `glob` for file names.
+
 ## 0.5.5 — 2026-12-08
 
 Point at files and tables with `@`, drop an image into a message, run a command

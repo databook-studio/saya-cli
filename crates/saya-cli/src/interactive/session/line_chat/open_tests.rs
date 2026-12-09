@@ -101,6 +101,7 @@ fn stale_session(label: &str) -> (PathBuf, LineSession) {
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        skills: Default::default(),
     };
     (root, parts)
 }
@@ -139,5 +140,30 @@ async fn a_profile_that_cannot_open_is_said_once_and_the_run_opens() {
         Some("demo"),
         "the surface is told which profile it is not talking to"
     );
+    drop(root);
+}
+
+#[tokio::test]
+async fn the_sessions_skills_ride_into_its_run() {
+    let (root, mut parts) = stale_session("skills-ride");
+    let config = root.join("skill-home");
+    let skill = config.join("skills/review");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: review\ndescription: Review a diff\n---\nBe thorough.\n",
+    )
+    .unwrap();
+    parts.skills = Arc::new(crate::plugins::skills::Skills::load(&config, None));
+    let run = session_run(
+        &parts,
+        Arc::new(Recording::default()) as Arc<dyn ChatFront>,
+        String::from("stale-profile-row"),
+        &crate::chat::WorkspaceShape::Writable,
+    )
+    .await
+    .expect("the run opens");
+    assert!(Arc::ptr_eq(&run.skills, &parts.skills));
+    assert!(run.skills.get("review").is_some());
     drop(root);
 }

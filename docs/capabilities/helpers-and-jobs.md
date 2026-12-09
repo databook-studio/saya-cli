@@ -9,12 +9,13 @@ state, ids, and paths are unchanged, so a job started by an earlier binary
 still lists, resumes, reviews, and applies.
 
 - `saya start [<id>] <task> [--write <path>]... [--database-profile <name>]...
-  [--plan] [--in-place | --managed] [--approve] [--repository <path>]
-  [--program-dir <path>]` starts a job. One positional is the task and the job
+  [--fetch <scheme>+<host>]... [--plan] [--in-place | --managed] [--approve]
+  [--repository <path>] [--program-dir <path>]` starts a job. One positional is the task and the job
   gets a fresh id; two positionals are an exact durable `<id> <task>`. `--write` is repeatable and states the
   repository-relative paths the job may edit (pass `.` to cover the whole
   repository); `--database-profile` selects existing bounded, non-whitespace
-  profile names for read-only queries; `--plan` starts plan-first, needs an
+  profile names for read-only queries; `--fetch` limits the job's `web_fetch`
+  to the stated hosts (see below); `--plan` starts plan-first, needs an
   interactive operator to answer, and needs at least one `--write` path to
   open. By default a Git repository is edited
   **in place**: tool edits land in the working tree and are captured as
@@ -90,7 +91,7 @@ generated unless `--id` states one (the session names the id it chose). With
 no `--write`, a session start may edit the whole workspace (`.`), exactly like
 `saya -p`; an explicit `--write` narrows it. A job shares the session's own
 folder by default: it runs there, alongside the session, and no checkout is
-made. `--checkout` (the older spelling is `--managed`) asks for a separate
+made. `--checkout` (also spelled `--worktree`, or the older `--managed`) asks for a separate
 checkout of the repository instead — it needs a Git working tree — and what the
 job changes there reaches this folder only when you apply it: `/job review
 <id>` prints the candidate, and `/job apply <id> <candidate>` writes it, the
@@ -160,6 +161,134 @@ retarget a built-in, nor raise either bound. The shape is never a
 grant: every child's authority is still narrowed from the job's own scope, so a
 configured `implementer` writes only where the job already could.
 
+### Background helpers
+
+In an interactive session, `helpers` accepts one more argument, `background`.
+`background: true` launches a helper and returns at once with `{"agent":
+"helper-1", "status": "started", "background": true}`; the model carries on and
+the helper's result arrives later. A launch while `[agents] max_background`
+(default 3, counted with `max_children`) helpers already run is refused.
+Nothing is created when a call is refused.
+
+A reading helper (`explore`, or any type that cannot write) works as it always
+does. A **writing** helper (`general`, or any type that may write) is admitted
+only when the session's folder is a Git working tree. It runs as a job of its
+own in a managed checkout of the repository, the same checkout `/start
+--checkout` makes, so its edits stay there and your folder `W` is byte-identical
+until you apply them. Nothing merges automatically. In a folder Git does not
+root, or where managed checkouts are unavailable, the call is refused with "a
+writing background helper needs a Git folder; run it in the foreground or use
+explore". The helper's own approvals follow the session's approval mode as it
+stands when the helper starts and are held for the composer like any background
+helper's. The checkout is cut from the repository's committed state, so
+uncommitted edits in your folder are not in it, and the helper runs under the
+job's own model and prompt: a type's `model` and instruction block apply to
+helpers inside the session only.
+
+When a writing helper ends, its result also says how many files changed in its
+checkout, names up to twenty of them, and states how to bring them in; the row
+reads *done · changes ready (N files)*. Review and apply use the job operations:
+`/job review <job> <candidate> --approve` shows the diff and the digest to
+apply, and `/job apply <job> <candidate> --source-sha256 <digest> --approve`
+lands it in your folder with fresh approval. A change that conflicts with what
+your folder holds now is refused, exactly as for any job's apply. `x` stops a
+running writer and discards nothing; ending the session (quit, `/clear`,
+`/resume`) keeps every checkout that holds changes and lists each once ("helper-3's
+changes are kept at <path> …"), so reviewable work is never deleted silently.
+`/undo` and `/rewind` in your folder stay available, because a writer never
+touches it.
+
+The argument is offered only where a result can come back: not in `saya -p`,
+`--non-interactive`, `--turn-file` or a job run, and not when no read-only type
+exists. Everywhere else the tool is exactly what it was.
+
+When a background helper ends, the transcript says so ("helper-2 finished
+(explore, 1m12s) — result queued") and its redacted, capped summary joins the
+conversation at the next safe point of the running turn — the same point a
+steer joins — as untrusted input headed `[background helper helper-2 · explore ·
+done · read at turn N]`. Up to eight results wait; a ninth replaces the oldest
+with a one-line note that names it. A result is reported delivered only once a
+request carrying it was accepted, and is never sent twice. If no turn is running
+nothing starts: the notice says the result will be sent with your next message.
+
+Esc ends the turn and leaves background helpers running. Quitting, `/clear`
+and `/resume` stop them, wait for them, and drop any undelivered result with
+one note; a stopped helper reports nothing and is not resumed.
+
+#### The running-work panel and the slash commands
+
+`Ctrl+J` (and `/job`, and `/work`) opens the **Running work** drawer in the
+full-screen terminal. It lists your jobs and the background helpers together,
+running first, then those waiting on you, then the finished ones, which stay
+for five minutes or until twenty newer ones push them out. A helper row names
+its id, its type, its state and its task:
+
+```
+helper-2 · explore · running 1m12s · "map the auth module"
+```
+
+The states are *running*, *waiting for your approval*, *done · result queued*
+(or *result sent* once the model has it), *stopped* and *failed: <class>*; each
+is written out, the mark in front only repeats it. `↑`/`↓` choose a row. On a
+finished helper `Enter` prints its stored summary in the transcript; on a
+running one it says the result is not in yet. `x` then `y` stops the helper (`n`
+or Esc withdraws the question). While a background helper works the status row
+shows `bg N`, and shows nothing when none does.
+
+Three commands work on both surfaces, through the same operation:
+
+- `/work` — the drawer in the full-screen terminal; the line surface prints
+  the same rows.
+- `/bg <task>` — starts a read-only `explore` helper in the background. It is
+  the model's `helpers` call with `background: true`, so it has the same
+  validation and the same cap, and it is refused where a result could not come
+  back (`saya -p`, `--non-interactive`, `--turn-file`). The result joins your
+  next message; a helper started this way never wakes the model on its own.
+- `/stop <id|all>` — stops one background helper by the id `/work` lists, or all
+  of them. A stopped helper queues no result and says "stopped by user" once.
+
+A background helper's call for approval never opens a card while you are typing
+or while another card is open. The card is titled with the helper
+(`helper-2: run a shell command`); it waits, the terminal rings once, and the
+status row says "1 approval waiting (Ctrl+J)". The card appears the next time the
+composer is empty and no card is open, or at once when you press `a` on the
+helper's row in the drawer. The `read-only` and `never` modes deny such calls
+exactly as they do for any helper.
+
+`/undo` and `/rewind` stay available while helpers run. A reading helper's result that
+is read after a rewind says "files were rewound since this ran", because what
+the helper saw is no longer on disk. When Esc stops a turn the transcript adds
+"turn stopped — N background helpers still running (Ctrl+J)" (the line surface
+says `/work`); quitting stops the helpers and waits for them before the folder is
+released.
+
+On the line surface the notices print as they happen, including "sent N
+background helper results to the model" when results reach the model.
+
+### Custom helper types from a file
+
+A team can share reviewers and explorers as Markdown files instead of config:
+`agents/<name>.md` in the config home (yours) or `.saya/agents/<name>.md` in the
+workspace (the repository's).
+
+```markdown
+---
+description: Reviews a diff for races
+role: analyst
+---
+Read the changed files and report data races and lock-order problems only.
+```
+
+The file name is the type name (the same rules as `[agents]`), `description` is
+a short label the model sees beside the type, and the body is extra instructions
+that type's helpers receive. A file is a shape, never a grant: it may add a
+read-only type or narrow one that exists, and a project file can never widen a
+type, choose a model, or redefine a type your config or your own files declare.
+If `[agents]` declares the same name, the config wins and Saya says so once. A
+malformed, oversized or symlinked file is skipped with a note and never stops the
+run, and with no `agents/` directory the request is unchanged. See
+[Helper agents](../reference/config-tools.md#helper-agents) for every key.
+
 Each assignment is capped at 32 KiB, so a coordinator references requirement
 files by path instead of restating or paraphrasing them. A longer assignment is
 refused before any child, checkout, history or budget record exists, with a
@@ -200,6 +329,48 @@ the approval is put to the session's own surface — the TUI's approval modal or
 the REPL's terminal prompt. The one difference is that the session's approval
 belongs to one plan: leaving `plan` closes the gate again, so re-entering it
 asks afresh.
+
+## Start a job from a goal: `saya run`
+
+`saya run "<goal>" --allow <scopes>` is `saya start` for a goal and a stated
+scope: the goal is the job's task, and the scopes are its approval, in a
+terminal and headless alike, because a command-line job has no operator to
+answer a plan. The job is an ordinary job: it appears in `saya job list`,
+`saya job show` and the session panel, and no run directory is created. The
+command prints one line on stderr, `saya run now starts a job; see saya job
+list`.
+
+| `--allow` scope | The job |
+| --- | --- |
+| `none` | is read-only: no write path (must stand alone) |
+| `workspace-write` | may write in the folder, as `--write .` |
+| `fetch:<scheme>+<host>` | fetches those hosts without a prompt, as `--fetch` |
+| `sql:<connection>` | may query that database profile, as `--database-profile` |
+
+A run states its scopes or does not start, refuses `bypass`, and refuses the
+scopes that name unconfined host execution (`command:`, `shell:`, `runner:`,
+`interpreter:`) or per-step endpoints (`endpoint:`). `--budget KEY=VALUE` maps
+onto the job's own limits: `wall-clock=<seconds>` is
+`--coding-max-elapsed-seconds`, `turns=<n>` is
+`--coding-max-logical-model-requests`, and `tokens.orchestrator=<n>` is
+`--coding-max-job-tokens`. `tool-calls` has no flag and is refused with the
+`[limits.job]` key to set; a zero is refused as a typo.
+
+Runs from before this change stay readable: `saya run list`, `show` and `log`
+read them, with a one-line note, and `resume` and `cancel` refuse in one line
+that says to start the goal as a job. `[limits.run]` is still accepted in
+config so existing files load, and nothing reads it.
+
+## Limit a job's web fetch
+
+`--fetch <scheme>+<host>` (repeatable) on `saya start`, or a `fetch:` scope on
+`saya run`, limits the job's `web_fetch` to those hosts. Stating a host is the
+approval for it: the job fetches it without asking, even with no operator
+present, and every other host is refused before anything connects, redirects
+included. The job's root, read-only or not, and its helpers share the one
+list. Stating none leaves `web_fetch` as the approval mode gives it. The list
+is part of the start proposal and is persisted, so a resume fetches exactly
+what was approved.
 
 ## Narrow the job's tools
 

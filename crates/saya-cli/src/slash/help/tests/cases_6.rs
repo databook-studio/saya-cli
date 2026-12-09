@@ -18,6 +18,8 @@
 /// verbs under a one-release top-level spelling (row 171), so their seven rows
 /// fold into the `/job` row; bare `/continue` is the paused turn's command and
 /// moves to the Session section, where the conversation's commands live.
+/// The running-work commands then join the Jobs section after `/job`: `/work`
+/// lists the jobs and background helpers, `/bg` starts one, `/stop` ends one.
 /// The `/sessions` row names `export [path]` (the saved-session transcript
 /// export, one operation with `saya sessions export`).
 /// Any other difference is a regression.
@@ -31,6 +33,9 @@ const LISTING: &str = r#"Slash commands:
 Jobs
   /start [--id <id>] <task> [--write path] [--database-profile name] [--tools name,...] [--plan] [--in-place] [--checkout] [--approve] — Start a job for long or background work; ordinary work is just a message
   /job <export|events|review|apply|resume|list|show|cancel|doctor|setup|reconcile|worktrees|rewind|approve|deny|message|pause|continue|cancel-child|follow-up> … — Operate a durable job's lifecycle (review, apply, resume, list, show, cancel, and the rest) and its child controls
+  /work — List the running work: jobs and background helpers (Ctrl+J opens the same list)
+  /bg <task> — Start a read-only explore helper in the background; its result joins your next message
+  /stop <id|all> — Stop one background helper by id, or all of them; Esc still stops only the turn
 
 Connections
   /connect <profile> — Replace the active database profile
@@ -74,6 +79,7 @@ Session
   /thinking [on|off] — Toggle display of the model's chain-of-thought
   /notes [set <text>|clear] — Your notes on this session's saved summary: show, set, clear; separate from /preferences and /remember
   /tasks [clear] — Show the session's task list, or clear it with /tasks clear
+  /skills — List the skills this session loaded: your own and the workspace's, and any it skipped
   /help [command] — Show help for slash commands
   /exit  (alias /quit) — Exit the REPL
 

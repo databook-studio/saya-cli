@@ -193,16 +193,19 @@ async fn work(
     // A job started from this panel asks its egressing calls in the chat's
     // approval prompt, waiting on the job's own token for the person sitting
     // at the TUI. Any other command runs no root, so it keeps no operator.
+    let job_slot = crate::commands::coding::JobSlot::default();
     let application = if shell_id.is_some() {
         application.with_operator(Arc::new(chat_operator::ChatOperator::new(
             tx.clone(),
             token.clone(),
+            job_slot.clone(),
         )))
     } else {
         application
     };
     if matches!(command, CodingCommand::FollowUp { .. }) {
         let (job, request) = resume_follow_up(&application, command, token, tx.clone()).await?;
+        job_slot.bind(&job);
         let run = async {
             job.run_follow_up(request)
                 .await
@@ -224,6 +227,7 @@ async fn work(
         task,
         write_paths,
         database_profiles,
+        fetch,
         tools,
         plan,
         approve,
@@ -244,6 +248,7 @@ async fn work(
         write_paths,
     )?
     .with_database_profiles(database_profiles)?
+    .with_fetch_scope(fetch)?
     .with_tools_allow(application.stated_tools(&tools)?)?
     .with_plan(plan)?;
     let (application, proposed, plan, fallback) =
@@ -266,6 +271,7 @@ async fn work(
     let job = application
         .create_for_start(request, plan, approval.as_ref(), token)
         .await?;
+    job_slot.bind(&job);
     let run = async {
         job.run(&NoopEventSink).await.map(|output| {
             // The model's final answer, not the readiness envelope the

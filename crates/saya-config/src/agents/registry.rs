@@ -6,10 +6,11 @@
 //! still narrows every child against the job's own scope, so a type that
 //! declares `implementer` writes only where the job already could.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{AgentFile, AgentRole, ConfigError, MAX_ENDPOINT_STRING_CHARS};
 
+use super::files::HelperFile;
 use super::limits::{MAX_HELPER_AGENT_NAME_CHARS, MAX_HELPER_AGENTS, RESERVED_AGENT_SETTINGS};
 
 /// The built-in read-only helper type.
@@ -33,7 +34,13 @@ pub struct HelperAgent {
 /// `subagent_type` a call sends and ordered by name, so the advertised schema
 /// and a refusal naming the known types cannot disagree.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HelperAgents(BTreeMap<String, HelperAgent>);
+pub struct HelperAgents {
+    pub(super) types: BTreeMap<String, HelperAgent>,
+    /// Names the trusted `[agents]` table declared: a file never replaces one.
+    pub(super) configured: BTreeSet<String>,
+    /// What a Markdown agent file added to a type: its text, never its shape.
+    pub(super) files: BTreeMap<String, HelperFile>,
+}
 
 impl Default for HelperAgents {
     fn default() -> Self {
@@ -45,7 +52,7 @@ impl HelperAgents {
     /// The two built-ins: `explore` reads only, `general` implements one piece.
     /// A job whose config declares no `[agents]` entry runs exactly these.
     pub fn builtin() -> Self {
-        Self(BTreeMap::from([
+        let types = BTreeMap::from([
             (
                 EXPLORE_AGENT.to_owned(),
                 HelperAgent {
@@ -62,21 +69,28 @@ impl HelperAgents {
                     model: None,
                 },
             ),
-        ]))
+        ]);
+        Self {
+            types,
+            configured: BTreeSet::new(),
+            files: BTreeMap::new(),
+        }
     }
 
     pub fn get(&self, name: &str) -> Option<&HelperAgent> {
-        self.0.get(name)
+        self.types.get(name)
     }
 
     /// Every type, in advertisement order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &HelperAgent)> {
-        self.0.iter().map(|(name, agent)| (name.as_str(), agent))
+        self.types
+            .iter()
+            .map(|(name, agent)| (name.as_str(), agent))
     }
 
     /// The known type names, in advertisement order: what a refusal names.
     pub fn known_names(&self) -> String {
-        self.0.keys().cloned().collect::<Vec<_>>().join(", ")
+        self.types.keys().cloned().collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -96,49 +110,57 @@ pub(crate) fn resolve(declared: &BTreeMap<String, AgentFile>) -> Result<HelperAg
     }
     for (name, entry) in declared {
         require_name(name)?;
-        let base = agents.0.get(name).cloned();
-        let role = entry
-            .role
-            .or(base.as_ref().map(|agent| agent.role))
-            .unwrap_or(AgentRole::Analyst);
-        let allow_write = entry.allow_write.unwrap_or(role == AgentRole::Implementer);
-        if allow_write && role == AgentRole::Analyst {
-            return Err(ConfigError::InvalidAgentType {
-                name: name.clone(),
-                reason:
-                    "an analyst helper reads only; state role = \"implementer\" to let it write"
-                        .to_owned(),
-            });
-        }
-        if let Some(base) = base.as_ref()
-            && (role == AgentRole::Implementer && base.role == AgentRole::Analyst
-                || allow_write && !base.allow_write)
-        {
-            return Err(ConfigError::InvalidAgentType {
-                name: name.clone(),
-                reason: "a declared entry may narrow a helper type, never widen it".to_owned(),
-            });
-        }
-        if let Some(model) = entry.model.as_deref() {
-            require_model(name, model)?;
-        }
-        agents.0.insert(
-            name.clone(),
-            HelperAgent {
-                role,
-                allow_write,
-                // The rule the other two fields follow: an entry states what it
-                // changes. A model is not a narrowing — it decides which model
-                // answers a helper, never what the helper may do — so an entry
-                // may state one freely.
-                model: entry
-                    .model
-                    .clone()
-                    .or_else(|| base.and_then(|agent| agent.model)),
-            },
-        );
+        let base = agents.types.get(name).cloned();
+        let shape = narrow(name, entry, base.as_ref())?;
+        agents.types.insert(name.clone(), shape);
+        agents.configured.insert(name.clone());
     }
     Ok(agents)
+}
+
+/// The one rule for a declared entry, whether it came from `[agents]` or from a
+/// Markdown file: it states what it changes about the type it names, a new type
+/// starts read-only, and an entry may narrow a type that exists, never widen it.
+pub(super) fn narrow(
+    name: &str,
+    entry: &AgentFile,
+    base: Option<&HelperAgent>,
+) -> Result<HelperAgent, ConfigError> {
+    let role = entry
+        .role
+        .or(base.map(|agent| agent.role))
+        .unwrap_or(AgentRole::Analyst);
+    let allow_write = entry.allow_write.unwrap_or(role == AgentRole::Implementer);
+    if allow_write && role == AgentRole::Analyst {
+        return Err(ConfigError::InvalidAgentType {
+            name: name.to_owned(),
+            reason: "an analyst helper reads only; state role = \"implementer\" to let it write"
+                .to_owned(),
+        });
+    }
+    if let Some(base) = base
+        && (role == AgentRole::Implementer && base.role == AgentRole::Analyst
+            || allow_write && !base.allow_write)
+    {
+        return Err(ConfigError::InvalidAgentType {
+            name: name.to_owned(),
+            reason: "a declared entry may narrow a helper type, never widen it".to_owned(),
+        });
+    }
+    if let Some(model) = entry.model.as_deref() {
+        require_model(name, model)?;
+    }
+    // An entry states what it changes. A model is not a narrowing — it decides
+    // which model answers a helper, never what the helper may do — so an entry
+    // may state one freely.
+    Ok(HelperAgent {
+        role,
+        allow_write,
+        model: entry
+            .model
+            .clone()
+            .or_else(|| base.and_then(|agent| agent.model.clone())),
+    })
 }
 
 /// A helper's model name is copied into a provider request, so it carries the
@@ -160,7 +182,7 @@ fn require_model(name: &str, model: &str) -> Result<(), ConfigError> {
 /// A helper type name is advertised in the tool schema and echoed in a refusal,
 /// so it is a bounded lowercase identifier — and never one of the two settings
 /// the same table holds.
-fn require_name(name: &str) -> Result<(), ConfigError> {
+pub(super) fn require_name(name: &str) -> Result<(), ConfigError> {
     if RESERVED_AGENT_SETTINGS.contains(&name) {
         return Err(ConfigError::InvalidAgentType {
             name: name.to_owned(),

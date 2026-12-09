@@ -1,6 +1,7 @@
 mod admission;
 mod attempt;
 mod attempt_metrics;
+mod background_results;
 mod clarification;
 mod clarification_args;
 mod clarification_feed;
@@ -47,6 +48,9 @@ use crate::{
     TokenUsage, ToolDefinition, ToolExecutor,
 };
 
+pub use background_results::{
+    BackgroundOutcome, BackgroundResult, BackgroundResults, MAX_BACKGROUND_RESULTS,
+};
 pub use coding_checkpoint::AuthorityRefusalContext;
 pub use control::{AgentRunControl, AnsweringLimits, AnsweringScope};
 pub use deferred_scope::{DeferredAnsweringScope, DeferredCounts};
@@ -127,6 +131,7 @@ pub async fn run_agent_with_sink(
         sink,
         cancellation,
         mailbox: None,
+        background: None,
         answering: None,
         deferred_budget: None,
         request_preflight: None,
@@ -155,6 +160,7 @@ pub fn run_agent_with_control<'a>(
         request,
         definitions,
         mailbox: control.mailbox,
+        background: control.background,
         limits: control.limits,
         approval: control.approval,
         sink: control.sink,

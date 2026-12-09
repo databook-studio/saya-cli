@@ -46,14 +46,27 @@ impl Fixture {
         vars: &[(&str, &str)],
         timeouts: (u64, u64),
     ) -> ResolvedMcpServers {
+        self.servers_searching(vars, timeouts, None)
+    }
+
+    /// The same table with `[tools] mcp_search_threshold` stated.
+    pub(crate) fn servers_searching(
+        &self,
+        vars: &[(&str, &str)],
+        timeouts: (u64, u64),
+        threshold: Option<usize>,
+    ) -> ResolvedMcpServers {
         let env = vars
             .iter()
             .map(|(name, _)| format!("{name} = {{ env = \"{name}\" }}"))
             .collect::<Vec<_>>()
             .join(", ");
         let toml = format!(
-            "[mcp_servers.fixture]\ncommand = '{}'\nstartup_timeout_ms = {}\n\
+            "{}[mcp_servers.fixture]\ncommand = '{}'\nstartup_timeout_ms = {}\n\
              call_timeout_ms = {}\nenv = {{ {env} }}\n",
+            threshold.map_or_else(String::new, |count| format!(
+                "[tools]\nmcp_search_threshold = {count}\n"
+            )),
             self.binary.display(),
             timeouts.0,
             timeouts.1,

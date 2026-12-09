@@ -168,6 +168,10 @@ pub enum SlashCommand {
     /// shows it through the shared renderer, `clear` empties it. The model
     /// owns the list's content; no per-task editing lives here.
     Tasks(Option<String>),
+    /// `/skills` — the skills this session loaded, and what the loader
+    /// skipped. Read-only: nothing to enable, and nothing it lists can grant
+    /// anything.
+    Skills,
     /// `/notes [set <text>|clear]` — the user's own notes on this session's
     /// continuation record: bare or `show` displays them, `set <text>`
     /// stores them (text verbatim: outer ends trimmed, interior spacing
@@ -195,6 +199,16 @@ pub enum SlashCommand {
     /// against the listing, so an id the run never checkpointed is refused by
     /// name.
     Rewind(RewindRequest),
+    /// `/work` — the running work: jobs and background helpers. The
+    /// full-screen terminal opens its drawer on them; the line surface prints
+    /// the same rows.
+    Work,
+    /// `/bg <task>` — start a read-only explore helper in the background,
+    /// through the same admission and cap as the model's `helpers` call. The
+    /// task is carried as typed.
+    Bg(String),
+    /// `/stop <id|all>` — stop background helpers at the user's word.
+    Stop(StopTarget),
     Exit,
 }
 

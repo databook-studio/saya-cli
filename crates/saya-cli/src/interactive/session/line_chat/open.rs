@@ -102,6 +102,9 @@ pub(crate) struct LineSession {
     /// session replays its kept tail exactly as the run before it did. Empty —
     /// a session that has said nothing yet — is a run with no history.
     pub(crate) seed: Vec<(String, String)>,
+    /// The skills the session loaded: what the run's skills plugin offers. A
+    /// one-shot ask states none — it says what it was asked and loads nothing.
+    pub(crate) skills: Arc<crate::plugins::skills::Skills>,
 }
 
 /// The same composition, driven by a surface that already runs on a runtime:
@@ -333,5 +336,6 @@ pub(super) async fn session_run(
         tasks: parts.tasks.clone(),
         facts: parts.facts.clone(),
         skipped_primary: skipped.map(|(name, _)| name),
+        skills: Arc::clone(&parts.skills),
     })
 }

@@ -20,10 +20,7 @@ use std::sync::{
 use std::task::{Context, Poll};
 use tokio::sync::{Mutex as AsyncMutex, oneshot};
 
-use crate::{
-    agent::tools::RunTools,
-    connection::{ConnectionEntry, ConnectionRegistry},
-};
+use crate::connection::{ConnectionEntry, ConnectionRegistry};
 
 /// The events one hook observed, shared with the test through a mutex.
 type Observed = Arc<Mutex<Vec<CaptureEvent>>>;

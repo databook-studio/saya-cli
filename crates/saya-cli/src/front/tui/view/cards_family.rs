@@ -15,7 +15,7 @@ use super::cards::Family;
 use super::cards_place::Place;
 use crate::agent::tools::coding::plan_gate;
 use crate::agent::tools::consent::Caller;
-use crate::chat::Question;
+use crate::chat::{Checkout, Question};
 
 /// What the panel asks, per family: the sentence an operator answers.
 const COMMAND: &str = "Allow this command?";
@@ -57,7 +57,7 @@ pub(crate) fn family(question: &Question) -> Family {
 
 /// The panel's title: what is being allowed, and — with more than one waiting —
 /// which of them this is.
-pub(crate) fn title(family: Family, waiting: usize) -> String {
+pub(crate) fn title(family: Family, waiting: usize, helper: Option<&str>) -> String {
     let asked = match family {
         Family::Command => COMMAND,
         Family::FileChange => FILE_CHANGE,
@@ -67,10 +67,14 @@ pub(crate) fn title(family: Family, waiting: usize) -> String {
         Family::Scope => SCOPE,
         Family::Other => OTHER,
     };
+    let asked = match helper {
+        Some(helper) => format!("{helper}: {asked}"),
+        None => asked.to_owned(),
+    };
     if waiting > 1 {
         format!("{asked} · 1 of {waiting}")
     } else {
-        asked.to_owned()
+        asked
     }
 }
 
@@ -86,15 +90,17 @@ pub(crate) fn place(
     family: Family,
     in_facts: Option<String>,
     folder: Option<&str>,
+    checkout: Option<&Checkout>,
 ) -> Option<Place> {
     match family {
         Family::Command => {
-            let place = command_place(in_facts.as_deref(), folder)?;
+            let place = command_place(in_facts.as_deref(), folder, checkout)?;
             Some(place.noting(NOT_SANDBOXED))
         }
-        Family::FileChange => Some(match folder {
-            Some(folder) => Place::in_folder(folder, Some(IN_WORKSPACE)),
-            None => Place::words(IN_WORKSPACE),
+        Family::FileChange => Some(match (checkout, folder) {
+            (Some(checkout), _) => Place::in_checkout(checkout, Some(IN_WORKSPACE)),
+            (None, Some(folder)) => Place::in_folder(folder, Some(IN_WORKSPACE)),
+            (None, None) => Place::words(IN_WORKSPACE),
         }),
         Family::Query => in_facts.map(Place::words),
         Family::Web => Some(Place::words("from this machine")),
@@ -107,13 +113,20 @@ pub(crate) fn place(
 /// own facts state, or — when it states the default one (`.`) or none — the
 /// launch's folder. The line names the folder, never the spelling the call used,
 /// and `.` names nothing at all.
-fn command_place(in_facts: Option<&str>, folder: Option<&str>) -> Option<Place> {
+fn command_place(
+    in_facts: Option<&str>,
+    folder: Option<&str>,
+    checkout: Option<&Checkout>,
+) -> Option<Place> {
     match in_facts {
         Some(statement) if !is_bare(statement) => Some(Place::in_folder(
             statement.strip_prefix("in ").unwrap_or(statement),
             None,
         )),
-        _ => folder.map(|folder| Place::in_folder(folder_name(folder), None)),
+        _ => match checkout {
+            Some(checkout) => Some(Place::in_checkout(checkout, None)),
+            None => folder.map(|folder| Place::in_folder(folder_name(folder), None)),
+        },
     }
 }
 

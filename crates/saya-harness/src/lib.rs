@@ -1,23 +1,22 @@
-//! The saya harness: the home of the run engine.
+//! The saya harness: the workspace, shell runner, coding runtime, fetch
+//! policy, and the durable pieces they share.
 //!
-//! A run is a persistent, resumable, budgeted, capability-scoped unit of
-//! delegated work. This crate owns its mechanics — where run directories
-//! live, how they are created, how a single writer claims one, and the
-//! append-only event journal a resume replays. The fetch module (`fetch`)
-//! is the fail-closed decision of where a run may reach: the policy itself
-//! performs no network I/O, and the `http_fetch` tool it gates touches the
-//! wire only through that policy.
+//! This crate owns the mechanics beneath the interactive session and jobs:
+//! where session and run directories live (`paths`), how a single writer
+//! claims one (`lock`), and the append-only event journal read back for old
+//! runs (`journal`). The fetch module (`fetch`) is the fail-closed decision
+//! of where a session may reach: the policy itself performs no network I/O,
+//! and the `http_fetch` tool it gates touches the wire only through that
+//! policy.
 
 pub mod coding;
 pub mod endpoints;
-pub mod engine;
 pub mod fetch;
 pub mod instructions;
 pub mod journal;
 pub mod lock;
 pub mod paths;
 pub mod proc;
-pub mod run_dir;
 pub mod runner;
 pub mod runtime;
 pub mod session_lifecycle;

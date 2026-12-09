@@ -15,6 +15,9 @@ pub const MAX_CHILD_REQUEST_BYTES: usize = 64 * 1024;
 pub const MAX_CHILD_REQUEST_ITEMS: usize = 32;
 pub const MAX_CHILD_PROFILE_NAMES: usize = 32;
 pub const MAX_CHILD_FOLLOW_UP_CONTEXT_BYTES: usize = 8 * 1024;
+/// The most bytes of helper-type instructions one child carries: the 8 KiB body
+/// an agent file may hold plus the framing line that says where it came from.
+pub const MAX_CHILD_HELPER_INSTRUCTION_BYTES: usize = 8 * 1024 + 512;
 /// Matches the resolved model-name ceiling without adding a config dependency.
 pub const MAX_CHILD_REQUEST_MODEL_CHARS: usize = 2_048;
 
@@ -174,6 +177,23 @@ impl ChildExecutionSpec {
         Ok(self)
     }
 
+    /// Adds the instructions a helper type's agent file gave, as a labelled
+    /// context block. The block is user context: it adds no authority, which
+    /// stays the owner-produced view the spec already carries.
+    pub fn with_helper_instructions(mut self, body: String) -> Result<Self, ChildSpecError> {
+        if body.len() > MAX_CHILD_HELPER_INSTRUCTION_BYTES {
+            return Err(ChildSpecError::HelperInstructionsTooLarge);
+        }
+        self.request.context_blocks.push(saya_agent::ContextBlock {
+            label: "helper-type-instructions".into(),
+            body,
+            truncated: false,
+        });
+        validate_caller_request(&self.request, self.agent_limits.context_byte_budget)?;
+        validate_assembled_context(&self.request, self.agent_limits.context_byte_budget)?;
+        Ok(self)
+    }
+
     pub(crate) fn into_run_parts(
         self,
     ) -> (
@@ -250,4 +270,6 @@ pub enum ChildSpecError {
     InvalidRequest,
     #[error("child follow-up context exceeds its byte bound")]
     FollowUpContextTooLarge,
+    #[error("helper type instructions exceed their byte bound")]
+    HelperInstructionsTooLarge,
 }

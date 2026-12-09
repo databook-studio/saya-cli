@@ -93,6 +93,13 @@ pub struct CodingJobRequest {
     /// the job started as.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) plan: bool,
+    /// The web destinations this job's `web_fetch` may reach, each as
+    /// `<scheme>+<host>`, lowercase. Empty — absent from the file — is the
+    /// default: the job's fetch is whatever its approval mode gives it. A
+    /// stated list is the approval itself: the job fetches those hosts
+    /// without a prompt, and every other host is refused, redirects included.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) fetch_scope: Vec<String>,
     /// Where this job was opened from. A job the terminal opened states
     /// nothing here, so a CLI job's `request.json` is byte-identical to one
     /// written before this key existed; a session states `session`.
@@ -110,6 +117,7 @@ impl CodingJobRequest {
             database_identities: Default::default(),
             tools_allow: None,
             plan: false,
+            fetch_scope: Vec::new(),
             origin: JobOrigin::Cli,
         };
         request.validate()?;
@@ -122,6 +130,27 @@ impl CodingJobRequest {
         self.plan = plan;
         self.validate()?;
         Ok(self)
+    }
+    /// States the web destinations this job's fetch is limited to, as
+    /// `<scheme>+<host>`. They are stored lowercase, deduplicated and sorted,
+    /// so what a job persists is what its approval names.
+    pub fn with_fetch_scope(mut self, destinations: Vec<String>) -> Result<Self, CodingError> {
+        let mut canonical = std::collections::BTreeSet::new();
+        for destination in destinations {
+            let lowered = destination.to_ascii_lowercase();
+            canonical.insert(lowered);
+        }
+        self.fetch_scope = canonical.into_iter().collect();
+        self.validate()?;
+        Ok(self)
+    }
+    /// The job's fetch destinations, as the fetch policy states them.
+    pub(crate) fn fetch_destinations(&self) -> Vec<saya_harness::fetch::FetchDestination> {
+        self.fetch_scope
+            .iter()
+            .filter_map(|word| word.split_once('+'))
+            .map(|(scheme, host)| saya_harness::fetch::FetchDestination::new(scheme, host))
+            .collect()
     }
     /// States where this job was opened from. It changes no authority and no
     /// approval: it is what a listing filters on and shows.
@@ -173,6 +202,15 @@ impl CodingJobRequest {
                 .task
                 .chars()
                 .any(|c| c.is_control() && !matches!(c, '\n' | '\t'))
+        {
+            return Err(CodingError::InvalidRequest);
+        }
+        if self.fetch_scope.len() > saya_types::MAX_FETCH_DESTINATIONS
+            || self.fetch_scope.iter().any(|word| {
+                word.split_once('+').is_none_or(|(scheme, host)| {
+                    saya_types::Destination::new(scheme, host).is_err()
+                })
+            })
         {
             return Err(CodingError::InvalidRequest);
         }

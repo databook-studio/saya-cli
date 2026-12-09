@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use saya_config::{ResolvedWebSearch, SecretResolver, WebSearchBackend};
 use saya_harness::fetch::{
-    FetchLimits, FetchPolicy, FetchTransport, HttpFetchTool, ReqwestTransport,
+    FetchDestination, FetchLimits, FetchPolicy, FetchTransport, HttpFetchTool, ReqwestTransport,
 };
 
 /// The production egress: the session's own policy shape over the real wire,
@@ -49,6 +49,9 @@ pub(crate) struct SearchBackend {
 pub(crate) struct WebEgress {
     transport: Arc<dyn FetchTransport>,
     search: Option<Arc<SearchBackend>>,
+    /// The destinations a page fetch is limited to, when the job stated any.
+    /// Empty is the session shape: any https host, each put to the operator.
+    fetch_scope: Arc<[FetchDestination]>,
 }
 
 impl WebEgress {
@@ -59,7 +62,22 @@ impl WebEgress {
         Self {
             transport,
             search: search.map(Arc::new),
+            fetch_scope: Arc::from([]),
         }
+    }
+
+    /// This egress with its page fetches limited to `destinations`. An empty
+    /// list leaves the egress as it was; the search lane is never narrowed,
+    /// because its one destination is the configured backend.
+    pub(crate) fn with_fetch_scope(mut self, destinations: Vec<FetchDestination>) -> Self {
+        self.fetch_scope = destinations.into();
+        self
+    }
+
+    /// Whether page fetches are limited to stated destinations. The statement
+    /// is the approval for those hosts, so no per-call ask follows it.
+    pub(crate) fn fetch_scoped(&self) -> bool {
+        !self.fetch_scope.is_empty()
     }
 
     /// The configured search backend, or `None` where the user configured
@@ -77,6 +95,20 @@ impl WebEgress {
     ) -> Option<SearchBackend> {
         let backend = resolved.backend.clone()?;
         Some(SearchBackend { backend, resolver })
+    }
+
+    /// The page reader's client: [`Self::client`] over the stated
+    /// destinations, which the policy enforces on the first hop and on every
+    /// redirect. Without a stated scope it is the session shape.
+    pub(crate) fn fetch_client(&self, limits: FetchLimits) -> Arc<HttpFetchTool> {
+        if self.fetch_scope.is_empty() {
+            return self.client(limits);
+        }
+        Arc::new(HttpFetchTool::new(
+            FetchPolicy::new(self.fetch_scope.iter().cloned()),
+            Arc::clone(&self.transport),
+            limits,
+        ))
     }
 
     /// A fetch client over this egress's wire, under `limits`. The session's

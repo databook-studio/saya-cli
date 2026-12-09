@@ -52,6 +52,7 @@ async fn run_agent_loop(
 ) -> Result<AgentOutput, AgentError> {
     let invocation::AgentRunInvocation {
         mailbox,
+        background,
         provider,
         tools,
         request,
@@ -115,6 +116,7 @@ async fn run_agent_loop(
     let progress = limits.progress.map(ProgressClassifier::new);
     let mut state = RunState {
         mailbox,
+        background,
         pending_steered: 0,
         progress,
         progress_report,
@@ -163,6 +165,9 @@ async fn run_agent_loop(
         last_successful_sql: None,
         designation: super::designation::State::new(),
     };
+    if let Some(background) = &state.background {
+        background.reclaim();
+    }
     loop {
         if let Some(mailbox) = state.mailbox.as_mut() {
             let delivered = mailbox
@@ -172,6 +177,11 @@ async fn run_agent_loop(
             // carries them: `receive` reports `Steered` once it is about to
             // send, so a run that stops first leaves the front holding them.
             state.pending_steered = state.pending_steered.saturating_add(delivered);
+        }
+        // Finished background helpers join at the same boundary. Like a steer,
+        // a result is reported only once a request carrying it is accepted.
+        if let Some(background) = &state.background {
+            background.deliver(&mut state.messages);
         }
         if let Err(error) = admission.check(&state.cancellation) {
             if let Some(dimension) = admission.stopped_dimension(&error, &state.cancellation) {
@@ -202,6 +212,7 @@ async fn run_agent_loop(
                 &mut state.protected_prefix_len,
                 &[],
                 &mut state.pending_steered,
+                state.background.as_ref(),
                 &state.checkpoint,
                 state.limits.context_byte_budget,
                 state.request_preflight,

@@ -345,7 +345,8 @@ live here.
 The `--plan` flag of `saya start` needs an interactive operator to answer and
 at least one `--write` path to open; its approval opens the write surface for
 the rest of the job. `--in-place` captures tool edits as before-images and
-creates no checkout. `saya job reconcile` lists or records what blocks an
+creates no checkout; `--worktree` (the same as `--managed`) runs the job in a
+managed checkout instead, and the two cannot be stated together. `saya job reconcile` lists or records what blocks an
 interrupted job from resuming; it never refunds a charge or re-runs anything,
 and it is only for a job that is not running anywhere — a live in-flight
 effect looks the same as a crashed one.

@@ -49,6 +49,28 @@ pub(super) fn segments(facts: &StatusFacts) -> Vec<Segment> {
             .shortening(format!("{mark} sharing")),
         );
     }
+    // An approval waiting on the operator is the one fact here worth acting on:
+    // it has no step, so no width takes it away.
+    if facts.approvals_waiting > 0 {
+        let noun = if facts.approvals_waiting == 1 {
+            "approval"
+        } else {
+            "approvals"
+        };
+        segments.push(Segment::new(
+            format!("{} {noun} waiting (Ctrl+J)", facts.approvals_waiting),
+            style(Token::Warn, facts.scheme),
+            None,
+        ));
+    }
+    // Helpers working in the background: one short count, only while some do.
+    if facts.background > 0 {
+        segments.push(Segment::new(
+            format!("bg {}", facts.background),
+            style(Token::Info, facts.scheme),
+            Some(Step::Background),
+        ));
+    }
     // The meter is one short segment — `41k tok · 42% ctx · ~$0.03` — and it is the first
     // thing the row gives up: the mode, the model and the database are what the
     // row exists for, and this is the newest, least urgent fact it can carry.

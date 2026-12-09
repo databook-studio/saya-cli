@@ -181,6 +181,7 @@ impl<'a> LiveAttemptRunner<'a> {
             facts: None,
             // The attempt says what it was asked and nothing else.
             seed: Vec::new(),
+            skills: Default::default(),
         }
     }
 

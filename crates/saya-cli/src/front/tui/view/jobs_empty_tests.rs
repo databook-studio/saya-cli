@@ -32,7 +32,7 @@ fn an_empty_drawer_is_one_row_and_not_a_panel() {
             "{width}x{height}: the empty drawer says one line: {rows:#?}"
         );
         assert!(
-            !rows.iter().any(|row| row.contains("Background jobs")),
+            !rows.iter().any(|row| row.contains("Running work")),
             "{width}x{height}: no panel is drawn for nothing: {rows:#?}"
         );
         assert!(

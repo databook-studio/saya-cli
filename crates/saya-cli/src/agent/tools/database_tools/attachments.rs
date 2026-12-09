@@ -26,10 +26,9 @@ impl DatabaseTools {
         self.state_db.as_ref()
     }
 
-    /// Attaches the run's contained workspace. `None` (every current caller,
-    /// until the run engine resolves and opens one) leaves `read`
-    /// denying with a typed error — the definition is advertised, the dispatch
-    /// refuses.
+    /// Attaches a contained workspace to the toolset. Test fixtures bind one
+    /// here; production composes its workspace through the coding surfaces.
+    #[cfg(test)]
     pub(crate) fn with_workspace(mut self, workspace: Option<Arc<Workspace>>) -> Self {
         self.read_witnesses.clear();
         self.workspace = workspace;

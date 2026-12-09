@@ -1,6 +1,8 @@
 use saya_config::AiProvider;
 
-use super::{DISPLAY_ENTRIES, Listing, MAX_ENTRIES, ModelSource, PickKind, models, providers};
+use super::{
+    DISPLAY_ENTRIES, ListedModel, Listing, MAX_ENTRIES, ModelSource, PickKind, models, providers,
+};
 use crate::slash::SlashCommand;
 
 fn source(protocol: AiProvider, preset: Option<&'static str>, current: &str) -> ModelSource {
@@ -65,7 +67,9 @@ fn an_unsupported_listing_is_not_a_failure() {
 
 #[test]
 fn the_list_is_capped_and_says_so() {
-    let many = (0..MAX_ENTRIES * 2).map(|n| format!("m{n}")).collect();
+    let many = (0..MAX_ENTRIES * 2)
+        .map(|n| format!("m{n}").into())
+        .collect();
     let src = source(AiProvider::OpenaiCompatible, None, "m0");
     let list = models(&src, Listing::Listed(many));
     assert_eq!(list.entries.len(), MAX_ENTRIES);
@@ -77,7 +81,7 @@ fn the_list_is_capped_and_says_so() {
 #[test]
 fn a_list_past_the_display_size_is_held_whole_and_says_how_many() {
     let many = (0..DISPLAY_ENTRIES + 300)
-        .map(|n| format!("m{n}"))
+        .map(|n| format!("m{n}").into())
         .collect();
     let src = source(AiProvider::OpenaiCompatible, None, "m0");
     let list = models(&src, Listing::Listed(many));
@@ -148,4 +152,20 @@ fn a_failed_listing_for_a_preset_offers_only_what_that_preset_serves() {
     assert_eq!(list.entries[0].detail, "window unknown · price unknown");
     assert!(list.entries[0].current);
     assert!(list.note.expect("the reason").contains("HTTP 401"));
+}
+
+#[test]
+fn a_listed_window_fills_a_provider_only_row_and_the_catalogue_still_wins() {
+    let src = source(AiProvider::Openai, None, "gpt-4o");
+    let sized = |id: &str, tokens| ListedModel {
+        id: id.to_owned(),
+        context_window_tokens: Some(tokens),
+    };
+    let list = models(
+        &src,
+        Listing::Listed(vec![sized("zz-custom", 200_000), sized("gpt-4o", 1_000)]),
+    );
+    let row = |name: &str| list.entries.iter().find(|e| e.value == name).unwrap();
+    assert_eq!(row("zz-custom").detail, "200K ctx · price unknown");
+    assert_eq!(row("gpt-4o").detail, "128K ctx · $2.50/$10.00 per 1M");
 }

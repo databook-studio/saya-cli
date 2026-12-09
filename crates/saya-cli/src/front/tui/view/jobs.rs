@@ -17,13 +17,20 @@
 use crate::front::tui::theme::{Charset, Glyph, glyph};
 
 /// The pane's title, on its top border.
-pub(crate) const TITLE: &str = "Background jobs";
+pub(crate) const TITLE: &str = "Running work";
 
 /// What the drawer says when the run has no jobs at all.
 pub(crate) const NO_JOBS: &str = "no jobs";
 
 /// The verb the confirm asks with: `cancel <id>? y/n`.
 pub(crate) const CONFIRM_ASK: &str = "cancel";
+
+/// The verb the confirm asks with on a background helper's row.
+pub(crate) const CONFIRM_STOP: &str = "stop";
+
+/// What `↵` adds under a helper that has not ended: its result is not in yet.
+pub(crate) const HELPER_RUNNING: &str =
+    "still running: its result joins your next message when it ends";
 
 /// What `a` says when a call is already open: `02` §5's card is answered one at
 /// a time, and a job's call queues behind it (T9/A5).
@@ -47,6 +54,19 @@ pub(crate) enum State {
     Paused,
     /// `✓ finished`.
     Finished,
+    /// `■ stopped`: a helper the operator stopped.
+    Stopped,
+    /// `✗ failed`: a helper that ended in failure.
+    Failed,
+}
+
+/// What a row is: a job the surface started, or a background helper.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Kind {
+    #[default]
+    Job,
+    /// A background helper: its row carries the registry's own words.
+    Helper,
 }
 
 impl State {
@@ -56,6 +76,8 @@ impl State {
             Self::Running => "running",
             Self::Paused => "paused",
             Self::Finished => "finished",
+            Self::Stopped => "stopped",
+            Self::Failed => "failed",
         }
     }
 
@@ -65,6 +87,8 @@ impl State {
             Self::Running => Glyph::Bullet,
             Self::Paused => Glyph::Paused,
             Self::Finished => Glyph::Check,
+            Self::Stopped => Glyph::Stop,
+            Self::Failed => Glyph::Cross,
         }
     }
 }
@@ -86,6 +110,10 @@ pub(crate) struct Job {
     /// The call the operator owes this job, by the question's own id. `a` opens
     /// the card for it; the drawer never answers it itself.
     pub(crate) call: Option<u64>,
+    /// Whether the row is a job or a background helper.
+    pub(crate) kind: Kind,
+    /// A finished helper's stored summary: what `↵` prints.
+    pub(crate) result: Option<String>,
 }
 
 impl Job {
@@ -93,10 +121,16 @@ impl Job {
     /// it — a running job's age and helpers, a paused job's reason, a finished
     /// job's last summary (`02` §8).
     pub(crate) fn facts(&self) -> String {
+        // A helper's facts are the registry's own words, said once for both
+        // surfaces: the row only carries them.
+        if self.kind == Kind::Helper {
+            return self.summary.clone();
+        }
         match self.state {
             // `02` §8 draws a paused row's reason where a running row carries its
             // age, because the reason is what an operator acts on.
             State::Paused => format!("paused: {}", self.summary),
+            State::Stopped | State::Failed => self.summary.clone(),
             State::Finished if self.summary.is_empty() => String::from("finished"),
             State::Finished => format!("finished · {}", self.summary),
             State::Running => {
@@ -183,7 +217,11 @@ impl Drawer {
             return None;
         }
         let row = self.selected_row()?;
-        Some(format!("{CONFIRM_ASK} {}? y/n", row.id))
+        let verb = match row.kind {
+            Kind::Job => CONFIRM_ASK,
+            Kind::Helper => CONFIRM_STOP,
+        };
+        Some(format!("{verb} {}? y/n", row.id))
     }
 
     /// Moves the selection one row down, and no further than the last row.
@@ -235,13 +273,28 @@ impl Drawer {
     /// drawer says which unit is missing rather than showing nothing.
     pub(crate) fn detail(&self) -> Option<Vec<String>> {
         let row = self.selected_row()?;
+        if row.kind == Kind::Helper {
+            // A helper's detail is what it reported, which the registry keeps:
+            // read for a finished one, and said to be pending for a live one.
+            let more = match (&row.result, row.state) {
+                (Some(result), _) => result.clone(),
+                (None, State::Running | State::Paused) => String::from(HELPER_RUNNING),
+                (None, _) => String::from("it ended without a result to read"),
+            };
+            return Some(vec![self.line(row), more]);
+        }
         Some(vec![self.line(row), String::from(DETAIL_UNIT)])
     }
 
     /// The row's own line: its mark, its id, and the facts beside them.
     pub(crate) fn line(&self, row: &Job) -> String {
+        let apart = if row.kind == Kind::Helper {
+            " \u{b7} "
+        } else {
+            "  "
+        };
         format!(
-            "{} {}  {}",
+            "{} {}{apart}{}",
             glyph(row.state.mark(), self.charset),
             row.id,
             row.facts()

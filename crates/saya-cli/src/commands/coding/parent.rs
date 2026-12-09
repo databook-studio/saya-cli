@@ -40,12 +40,10 @@ impl NativeCodingJob {
             .await
             .take()
             .ok_or(CodingError::Busy)?;
-        self.drive(Box::pin(self.open_root(
-            sink,
-            mailbox,
-            TurnInputs::default(),
-        )))
-        .await
+        // A job's root run offers the same skills a session does.
+        let inputs = TurnInputs::for_job(Vec::new(), &self.load_skills());
+        self.drive(Box::pin(self.open_root(sink, mailbox, inputs)))
+            .await
     }
 
     /// The run around one root turn, whoever drives that turn: the run's
@@ -119,6 +117,8 @@ impl NativeCodingJob {
     /// done, so a session's rollover settles its children exactly as `run()`
     /// does.
     pub(super) async fn settle_implicit_join(&self) {
+        // Background helpers end with the session, never by waiting for them.
+        self.stop_background().await;
         if self.active.lock().await.is_none() {
             return;
         }

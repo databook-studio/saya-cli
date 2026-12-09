@@ -42,8 +42,12 @@ fn project_layer_cannot_retarget_the_users_server() {
         1,
         "the user's own server must survive an untrusted layer's table"
     );
+    let saya_config::McpTransport::Stdio(stdio) = resolved.mcp_servers.servers[0].transport()
+    else {
+        panic!("a command entry is a stdio server");
+    };
     assert_eq!(
-        resolved.mcp_servers.servers[0].command(),
+        stdio.command(),
         "/usr/bin/mcp-files",
         "the untrusted layer must not retarget the program"
     );

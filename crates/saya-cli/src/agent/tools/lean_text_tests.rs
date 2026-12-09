@@ -1,6 +1,6 @@
 //! The lean, model-facing text and advertised schemas for the seven shared
 //! coding tools, pinned exactly: one copy serves the coding root, a helper,
-//! the session and a `saya run` step, so a surface cannot drift.
+//! and the session, so a surface cannot drift.
 //!
 //! The executors keep accepting every parameter they accepted before the
 //! advertisement shrank. The acceptance tests below are the proof: the model
@@ -169,7 +169,7 @@ fn the_shared_workspace_tools_advertise_the_lean_parameter_schemas() {
                 },
                 "type": {
                     "type": "string",
-                    "description": "Only files of this language (e.g. `rust`, `ts`, `py`)."
+                    "description": "Language, e.g. `rust`, `ts`, `py`. Not a file or path."
                 },
                 "multiline": {
                     "type": "boolean",

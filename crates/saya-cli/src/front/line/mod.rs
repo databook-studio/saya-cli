@@ -7,11 +7,15 @@
 
 mod ask;
 mod front;
+mod helpers_note;
+mod notice_gate;
 mod signals;
 mod turn;
 
 #[allow(unused_imports)]
 pub(crate) use front::{LineFront, wording};
+#[allow(unused_imports)]
+pub(crate) use notice_gate::LineGate;
 #[allow(unused_imports)]
 pub(crate) use turn::{SettledTurn, StreamSink, TurnRecord, TurnStream, TurnTotals};
 

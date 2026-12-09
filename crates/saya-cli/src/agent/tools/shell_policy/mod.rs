@@ -1,7 +1,7 @@
 //! The one `shell` tool: its advertised schema, its lane decision, and the
 //! composition that proves the sandbox it may run in. Every surface that
-//! advertises `shell` — the coding root and a `saya run`'s per-step
-//! toolsets — builds it here, so what a call costs the operator cannot differ
+//! advertises `shell` — the coding root, its helpers and the session —
+//! builds it here, so what a call costs the operator cannot differ
 //! between them.
 //!
 //! The lane decision is the whole of the policy, and it is resolved once
@@ -249,8 +249,9 @@ pub(crate) use model_output::spool_dir;
 #[allow(unused_imports)]
 pub(crate) use prompt::line;
 pub(crate) use sanitise::sanitise_prompt_text;
+#[cfg(test)]
+pub(crate) use schema::definition;
 pub(crate) use schema::{
-    BackgroundOwner, MAX_COMMAND_BYTES, MAX_TIMEOUT_MILLIS, Operation, background_definitions,
-    definition, is_shell_name, operation, reaches_background, starts_background,
+    BackgroundOwner, background_definitions, operation, reaches_background, starts_background,
 };
 pub(crate) use tool::ShellTool;

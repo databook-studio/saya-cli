@@ -4,23 +4,6 @@ fn text_event(event: &TerminalEvent) -> Rendered {
             stdout: String::new(),
             stderr: format!("{message}\n"),
         },
-        TerminalEvent::ResumeUncertain {
-            run_id,
-            step,
-            effects,
-            goal,
-        } => Rendered {
-            stdout: String::new(),
-            stderr: format!(
-                "run {run_id} paused: step {step} ({}) may have produced effects before completion was journaled: {}. Reconcile them before retrying with `saya run resume {run_id} --retry-incomplete`.\n",
-                sanitize_terminal(goal),
-                effects
-                    .iter()
-                    .map(|effect| resume_effect_label(*effect))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        },
         TerminalEvent::AssistantText { text } => render_delta::text(text),
         TerminalEvent::ToolRequested {
             name,

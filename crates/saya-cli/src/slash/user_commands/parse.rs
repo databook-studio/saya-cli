@@ -21,7 +21,7 @@ fn is_safe_name(name: &str) -> bool {
 /// the key/value lines (empty when there is no front matter) and the body;
 /// `Err` is the refusal reason for front matter that opens but never closes,
 /// or a line that is not `key: value`.
-fn split_front_matter(text: &str) -> Result<(Vec<(String, String)>, String), String> {
+pub(crate) fn split_front_matter(text: &str) -> Result<(Vec<(String, String)>, String), String> {
     let mut lines = text.split_inclusive('\n');
     let first = lines.next().unwrap_or_default();
     if first.trim_end() != "---" {

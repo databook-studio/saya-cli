@@ -30,6 +30,9 @@ fn line_for(name: &str) -> &'static str {
     match name {
         "start" => "/start do the thing",
         "job" => "/job list",
+        "work" => "/work",
+        "bg" => "/bg map the auth module",
+        "stop" => "/stop all",
         "continue" => "/continue",
         "connect" => "/connect local",
         "connections" => "/connections",
@@ -69,6 +72,7 @@ fn line_for(name: &str) -> &'static str {
         "usage" => "/usage",
         "thinking" => "/thinking",
         "tasks" => "/tasks",
+        "skills" => "/skills",
         "recovery" => "/recovery",
         "init" => "/init",
         "review" => "/review",

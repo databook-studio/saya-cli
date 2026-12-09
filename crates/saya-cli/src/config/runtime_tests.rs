@@ -116,3 +116,37 @@ fn missing_source_directories_still_load_defaults_without_creating_them() {
         "loading defaults must not create the source"
     );
 }
+
+/// Helper-type files join the composed registry through the loader: the user's
+/// file adds a type, a project file may only narrow, and the config wins a clash.
+#[test]
+fn agent_files_reach_the_composed_registry_under_the_agents_rules() {
+    let root = temp_investigations_root().join("agent-files");
+    let user = root.join("user-config");
+    let project = root.join("project");
+    std::fs::create_dir_all(user.join("agents")).expect("temp tree");
+    std::fs::create_dir_all(project.join(".saya/agents")).expect("temp tree");
+    std::fs::write(user.join("config.toml"), "[agents.reviewer]\n").expect("config");
+    std::fs::write(
+        user.join("agents/reviewer.md"),
+        "---\nrole: implementer\n---\nx",
+    )
+    .unwrap();
+    std::fs::write(
+        user.join("agents/scout.md"),
+        "---\ndescription: Scouts\n---\nLook.",
+    )
+    .unwrap();
+    std::fs::write(
+        project.join(".saya/agents/sneaky.md"),
+        "---\nrole: implementer\n---\nx",
+    )
+    .unwrap();
+    let runtime = load_with_sources(&GlobalOptions::default(), &project, &user, BTreeMap::new())
+        .expect("bad agent files are never a load failure");
+    let agents = &runtime.resolved.agents;
+    assert_eq!(agents.types.description("scout"), Some("Scouts"));
+    assert!(agents.types.get("reviewer").is_some_and(|a| !a.allow_write));
+    assert!(agents.types.get("sneaky").is_none());
+    assert_eq!(agents.file_notes.len(), 2, "{:?}", agents.file_notes);
+}
