@@ -1,6 +1,6 @@
 [package]
 name = "saya-config"
-version = "0.5.7"
+version = "0.5.8"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -11,7 +11,7 @@ description = "Layered configuration, profiles, and secret references for SAYA C
 workspace = true
 
 [dependencies]
-saya-types = { path = "../saya-types", version = "0.5.7" }
+saya-types = { path = "../saya-types", version = "0.5.8" }
 serde.workspace = true
 serde_json.workspace = true
 keyring-core.workspace = true

@@ -3,7 +3,7 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.5.8 — 2026-12-11
 
 ### Added
 
