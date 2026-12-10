@@ -129,7 +129,14 @@ fn a_missing_region_names_the_settings_that_would_supply_it() {
 #[test]
 fn missing_credentials_name_the_places_tried_and_the_export_workaround() {
     let ai = bedrock("http://127.0.0.1:1", "[ai.cloud]\nregion = 'us-east-1'\n");
-    let error = error_of(&ai, &[], &[("HOME", "/nonexistent-home")]);
+    let error = error_of(
+        &ai,
+        &[],
+        &[
+            ("HOME", "/nonexistent-home"),
+            ("AWS_EC2_METADATA_DISABLED", "true"),
+        ],
+    );
     assert!(
         error.contains("AWS_ACCESS_KEY_ID") && error.contains("aws configure export-credentials"),
         "{error}"
@@ -197,4 +204,19 @@ fn the_profile_in_ai_cloud_selects_the_shared_file_section() {
     )
     .expect("the work profile builds");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn without_keys_the_container_endpoint_builds_lazily_and_names_no_value() {
+    let ai = bedrock("http://127.0.0.1:1", "[ai.cloud]\nregion = 'us-east-1'\n");
+    let env = [
+        ("HOME", "/nonexistent-home"),
+        (
+            "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+            "http://127.0.0.1:1/creds",
+        ),
+        ("AWS_CONTAINER_AUTHORIZATION_TOKEN", "tok-secret-1"),
+    ];
+    // Nothing is contacted while building: port 1 would refuse.
+    assert!(super::build_with_env(&ai, &resolver(&[]), &lookup(&env)).is_ok());
 }
