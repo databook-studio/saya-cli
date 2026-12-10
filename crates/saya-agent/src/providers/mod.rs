@@ -139,7 +139,9 @@ mod wire;
 pub use anthropic::AnthropicProvider;
 pub use auth::{AccessToken, RequestAuth, Secret, TokenCache, TokenSource};
 pub use bedrock::BedrockProvider;
-pub use bedrock_auth::{BedrockAuth, bedrock_credential_source};
+pub use bedrock_auth::{
+    BedrockAuth, BedrockCredentialStatus, bedrock_credential_source, bedrock_credential_status,
+};
 pub use bedrock_url::bedrock_region;
 pub use entra::{DEFAULT_AUTHORITY, DEFAULT_SCOPE, EntraClientCredentials};
 pub use gcp_adc::{DEFAULT_GOOGLE_TOKEN_HOST, GoogleAuthorizedUser};
