@@ -51,9 +51,12 @@ A package's commands appear in `/help` and its skills in `/skills`, labelled `pa
 
 ```
 saya package list      installed packages, scope, commit, and whether each still matches
+saya package show NAME one package: url, pinned commit, digest, trust, and the commands and skills it provides
 saya package verify    re-check every package; exits 1 if any changed or is missing
 saya package remove NAME [--project]
 ```
+
+`show` is offline. It reads the lock and re-hashes the stored files as every load does; if that check fails it says so and lists nothing from the files, and exits 1. It prints the one-line descriptions a package declares and whether a README and a LICENSE are present, never any file's contents. A project package you have not trusted is shown from the lock only, with its files left unread. An unknown name lists the installed names.
 
 ```
 saya package update [NAME] [--project] [--yes]

@@ -13,6 +13,7 @@ pub(super) mod repo_fixture;
 #[cfg(unix)]
 mod sentinel_tests;
 mod session_tests;
+mod show_tests;
 mod source_tests;
 #[cfg(unix)]
 mod store_tests;

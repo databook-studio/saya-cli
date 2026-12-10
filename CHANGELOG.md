@@ -7,6 +7,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **`saya package show NAME`.** Prints an installed package's scope, url, pinned
+  commit, digest, trust state (project scope), the commands and skills it
+  provides with their one-line descriptions, and whether a README and a LICENSE
+  are present. It is offline: it reads the lock and re-hashes the stored files
+  as every load does, and a failed check says so and lists nothing from them.
+  File contents are never printed. An unknown name lists the installed names.
 - **AWS container and instance credentials for Bedrock.** After environment keys
   and the shared credentials file, Bedrock reads the container credentials
   endpoint (`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` or `_FULL_URI`, with an

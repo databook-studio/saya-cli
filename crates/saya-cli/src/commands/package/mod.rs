@@ -76,6 +76,27 @@ pub(crate) fn run_with(
             let (rows, problems) = ops::rows(&env.roots, env.workspace.as_deref());
             result(render::list_text(&rows, &problems), format)
         }
+        PackageCommand::Show { name } => {
+            match ops::show(
+                &env.roots,
+                env.workspace.as_deref(),
+                &name,
+                env!("CARGO_PKG_VERSION"),
+            ) {
+                Ok(details) => {
+                    let text = render::show_text(&details);
+                    if details
+                        .iter()
+                        .any(|d| matches!(d.content, ops::Content::Failed(_)))
+                    {
+                        failure_message(EXIT_PACKAGE_ERROR, text, format)
+                    } else {
+                        result(text, format)
+                    }
+                }
+                Err(error) => failure_message(EXIT_PACKAGE_ERROR, error.to_string(), format),
+            }
+        }
         PackageCommand::Verify => {
             let (rows, problems) = ops::rows(&env.roots, env.workspace.as_deref());
             let (text, ok) = render::verify_text(&rows, &problems);
@@ -152,6 +173,8 @@ fn add(
     }
 }
 
+#[cfg(test)]
+mod show_tests;
 #[cfg(all(test, unix))]
 mod tests;
 #[cfg(all(test, unix))]
