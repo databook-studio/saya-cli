@@ -75,16 +75,14 @@ fn config_error(result: Result<GoogleAuthorizedUser, ProviderError>) -> String {
 }
 
 #[test]
-fn an_authorized_user_file_parses_and_a_service_account_is_refused_clearly() {
+fn an_authorized_user_file_parses_and_a_service_account_is_not_one() {
     assert!(GoogleAuthorizedUser::from_json(adc("authorized_user").as_bytes(), None).is_ok());
     let text = config_error(GoogleAuthorizedUser::from_json(
         adc("service_account").as_bytes(),
         None,
     ));
     assert!(
-        text.contains("not supported in this release")
-            && text.contains("ready token")
-            && text.contains("gcloud auth application-default login"),
+        text.contains("service_account") && text.contains("GoogleCredentials"),
         "{text}"
     );
 }

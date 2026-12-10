@@ -91,6 +91,14 @@ mod gcp_adc;
 #[cfg(test)]
 #[path = "gcp_adc_tests.rs"]
 mod gcp_adc_tests;
+mod gcp_credentials;
+mod gcp_service_account;
+#[cfg(test)]
+#[path = "gcp_service_account_refusal_tests.rs"]
+mod gcp_service_account_refusal_tests;
+#[cfg(test)]
+#[path = "gcp_service_account_tests.rs"]
+mod gcp_service_account_tests;
 mod gemini;
 mod gemini_request;
 mod gemini_response;
@@ -135,6 +143,8 @@ pub use bedrock_auth::{BedrockAuth, bedrock_credential_source};
 pub use bedrock_url::bedrock_region;
 pub use entra::{DEFAULT_AUTHORITY, DEFAULT_SCOPE, EntraClientCredentials};
 pub use gcp_adc::{DEFAULT_GOOGLE_TOKEN_HOST, GoogleAuthorizedUser};
+pub use gcp_credentials::GoogleCredentials;
+pub use gcp_service_account::GoogleServiceAccount;
 pub use gemini::GeminiProvider;
 pub use ollama::OllamaProvider;
 pub use openai::OpenAiCompatibleProvider;

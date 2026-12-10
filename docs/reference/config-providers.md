@@ -367,14 +367,22 @@ The access token comes from the first of these that is set:
    `https://oauth2.googleapis.com/token`. The token is kept in memory until a
    minute before it expires, and a request the API rejects with HTTP 401
    refreshes it once and is sent once more; a second rejection is reported. The
-   file's own `token_uri` is not followed.
+   file's own `token_uri` is not followed for a refresh token.
 
-A service-account key file is not supported in this release: Saya says so and
-names the two ways forward, a ready token or
-`gcloud auth application-default login`. The token request has a 15-second
-deadline, refuses redirects (the refresh token is never replayed to another
-host), reads at most 64 KiB of reply, and accepts a token lifetime of at most
-24 hours. A refused refresh names the fix and never a value.
+   A service-account key file (`"type": "service_account"`, named by
+   `GOOGLE_APPLICATION_CREDENTIALS`) is also accepted. Saya signs an RS256
+   assertion with the key's PKCS#8 private key (scope
+   `https://www.googleapis.com/auth/cloud-platform`, valid for an hour) and
+   exchanges it at the key's `token_uri`, which must be `https` (or `http` to a
+   loopback address, for a local test server). The token is kept until five
+   minutes before it expires and renewed one request at a time. The key's
+   `quota_project_id` is sent as `x-goog-user-project`, as for the user file.
+
+The token request has a 15-second deadline, refuses redirects (a refresh token
+or signed assertion is never replayed to another host), reads at most 64 KiB of
+reply, and accepts a token lifetime of at most 24 hours. A refused exchange
+names the fix and never a value: no key, assertion or token is printed or put
+in an error.
 
 `saya config doctor` names the missing settings, shows where a ready token
 comes from by reference label, and names the credentials file path it would

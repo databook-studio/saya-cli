@@ -10,6 +10,8 @@ readme = "../../README.md"
 homepage = "https://github.com/databook-studio/saya-cli"
 keywords = ["database", "sql", "ai", "agent", "tui"]
 categories = ["command-line-utilities", "database"]
+# The test-only RSA key never ships in the package.
+exclude = ["tests/fixtures/test_only_*"]
 
 [[bin]]
 name = "saya"

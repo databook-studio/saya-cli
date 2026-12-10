@@ -7,14 +7,19 @@ license.workspace = true
 repository.workspace = true
 description = "Provider-neutral agent loop and model provider clients for SAYA CLI."
 
+# The test-only RSA key never ships in the package.
+exclude = ["tests/fixtures/test_only_*"]
+
 [lints]
 workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base64.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true
+ring.workspace = true
 serde.workspace = true
 saya-types = { path = "../saya-types", version = "0.5.7" }
 serde_json.workspace = true

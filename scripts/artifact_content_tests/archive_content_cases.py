@@ -83,6 +83,21 @@ class ArchiveContentCases:
             clean = root / "saya-agent-0.4.2.crate"
             tar_gz(clean, {"saya-agent-0.4.2/src/lib.rs": SENTINEL})
             self.assert_rejected("crate", clean)
+    def test_a_pem_private_key_block_is_rejected_from_a_crate(self) -> None:
+        body = b"MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7"
+        with tempfile.TemporaryDirectory() as tmp:
+            for header in (b"PRIVATE KEY", b"RSA PRIVATE KEY", b"EC PRIVATE KEY"):
+                key = b"-----BEGIN " + header + b"-----\n" + body + b"\n"
+                crate = Path(tmp) / "saya-agent-0.4.2.crate"
+                valid_crate(crate, {"tests/fixtures/key.txt": key})
+                result = self.check("crate", crate)
+                self.assert_rejected("crate", crate)
+                self.assertIn("private key", result.stderr)
+            prose = b"-----BEGIN PRIVATE KEY----- appears in a redaction test string"
+            crate.unlink()
+            valid_crate(crate, {"src/notes.rs": prose})
+            self.assertEqual(self.check("crate", crate).returncode, 0)
+
     def test_binary_marker_and_local_workspace_path_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "saya"

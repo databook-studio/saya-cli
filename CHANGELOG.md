@@ -7,6 +7,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Service-account keys for Vertex AI.** `GOOGLE_APPLICATION_CREDENTIALS` may now name a
+  `service_account` key file: Saya signs an RS256 assertion with its PKCS#8 key and
+  exchanges it at the key's `https` `token_uri`, caches the token until five minutes
+  before expiry, and sends the key's `quota_project_id`. The call is bounded (15 s, no
+  redirects, 64 KiB cap) and no key, assertion or token is printed.
 - **AWS container and instance credentials for Bedrock.** After environment keys
   and the shared credentials file, Bedrock reads the container credentials
   endpoint (`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` or `_FULL_URI`, with an
