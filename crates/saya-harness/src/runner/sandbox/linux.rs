@@ -115,16 +115,7 @@ impl Confinement {
     /// Builds the confinement the draft describes, refusing the shapes this
     /// design cannot honour (ABI too old, paths that cannot be marshalled).
     pub(super) fn new(sb: &RunSandbox, program_dirs: &[PathBuf]) -> Result<Self, SandboxError> {
-        // Landlock is allow-only: a PATH_BENEATH rule can only add access, so
-        // a denial inside an allowed root has no expression here. Refused
-        // (fail closed) rather than dropped — a silently wider sandbox than
-        // the caller asked for is exactly what this module forbids.
-        if !sb.write_denied().is_empty() {
-            return Err(SandboxError::WriteDenialNotExpressible {
-                platform: "linux",
-                reason: "Landlock is allow-only",
-            });
-        }
+        denials_expressible(sb)?;
         let abi = sys::landlock_abi().map_err(|source| SandboxError::Io {
             context: "landlock ABI version query".into(),
             source,
@@ -240,6 +231,17 @@ pub(super) fn pre_exec_closure(
     confinement: Arc<Confinement>,
 ) -> impl FnMut() -> io::Result<()> + Send + Sync + 'static {
     move || confinement.apply()
+}
+
+/// Refuses every write denial Landlock cannot express.
+fn denials_expressible(sb: &RunSandbox) -> Result<(), SandboxError> {
+    if !sb.write_denied().is_empty() {
+        return Err(SandboxError::WriteDenialNotExpressible {
+            platform: "linux",
+            reason: "Landlock is allow-only",
+        });
+    }
+    Ok(())
 }
 
 fn marshal(path: impl AsRef<Path>) -> Result<std::ffi::CString, SandboxError> {
