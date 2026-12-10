@@ -33,6 +33,21 @@ pub enum VertexPublisher {
     Anthropic,
 }
 
+/// The scheme and host a Vertex AI call goes to: a stated base replaces only
+/// the host, `global` has no location prefix, and any other location prefixes it.
+/// The one place the host is decided, so `saya config doctor` names the host the
+/// provider really uses.
+pub fn vertex_host(base: Option<&str>, location: &str) -> String {
+    match base.map(|base| base.trim().trim_end_matches('/')) {
+        Some(base) if !base.is_empty() => base.to_owned(),
+        _ if location == "global" => "https://aiplatform.googleapis.com".to_owned(),
+        _ => format!(
+            "https://{}-aiplatform.googleapis.com",
+            encode_component(location)
+        ),
+    }
+}
+
 impl UrlStyle {
     pub(super) fn endpoint(
         &self,
@@ -75,14 +90,7 @@ impl UrlStyle {
         else {
             return None;
         };
-        let host = match base.map(|base| base.trim().trim_end_matches('/')) {
-            Some(base) if !base.is_empty() => base.to_owned(),
-            _ if location == "global" => "https://aiplatform.googleapis.com".to_owned(),
-            _ => format!(
-                "https://{}-aiplatform.googleapis.com",
-                encode_component(location)
-            ),
-        };
+        let host = vertex_host(base, location);
         Some(format!(
             "{host}/v1/projects/{}/locations/{}/publishers/{}/models/{}:{verb}",
             encode_component(project),

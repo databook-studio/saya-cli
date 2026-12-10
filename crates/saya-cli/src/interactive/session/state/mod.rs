@@ -96,6 +96,12 @@ pub struct SessionState {
     /// as empty.
     #[serde(skip)]
     pub direct_commands: u32,
+    /// The cloud routes the configuration in force is complete for, so
+    /// `/provider azure|bedrock|vertex` switches to one and opens the setup
+    /// questions for the others. Runtime-only (`#[serde(skip)]`): seeded at
+    /// launch and by every reload, never persisted.
+    #[serde(skip)]
+    pub ready_routes: Vec<crate::agent::cloud_ready::ReadyRoute>,
     /// The `/compact` summary of the older turns, replayed ahead of the
     /// verbatim tail. Working memory only (`#[serde(skip)]`, the `usage`
     /// precedent): the transcript keeps what was said, compaction rewrites

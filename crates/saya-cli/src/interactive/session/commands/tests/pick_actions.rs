@@ -1,6 +1,9 @@
 // Bare `/model` and `/provider` list what can be chosen, and a typed preset
 // name sets the preset's protocol, endpoint and model.
 
+use crate::agent::cloud_ready::ReadyRoute;
+use crate::setup::cloud_route::CloudChoice;
+
 fn message(action: SessionAction) -> String {
     match action {
         SessionAction::Message(words) => words,
@@ -95,4 +98,58 @@ fn every_cloud_route_points_the_line_front_at_the_setup_that_asks_its_questions(
         assert_eq!(state.provider, "openai", "{name}: the session did not move");
         assert_eq!(state.provider_endpoint, None);
     }
+}
+
+fn ready(route: CloudChoice, provider: &str, preset: Option<&str>, endpoint: Option<&str>, model: &str) -> ReadyRoute {
+    ReadyRoute {
+        route,
+        provider: provider.into(),
+        preset: preset.map(str::to_owned),
+        endpoint: endpoint.map(str::to_owned),
+        model: model.into(),
+    }
+}
+
+#[test]
+fn a_ready_bedrock_route_is_switched_to_like_any_provider() {
+    let mut state = SessionState::new("test", None, "gpt-4o");
+    state.provider = "openai".into();
+    state.provider_endpoint = Some("https://api.example.test/v1".into());
+    state.ready_routes = vec![ready(CloudChoice::Bedrock, "bedrock", None, None, "amazon.nova-lite-v1:0")];
+    let said = message(state.apply(SlashCommand::Provider(Some("bedrock".into())), &[]));
+    assert!(said.contains("bedrock"), "{said}");
+    assert_eq!(state.provider, "bedrock");
+    assert_eq!(state.provider_preset, None);
+    assert_eq!(state.provider_endpoint, None);
+    assert!(state.provider_endpoint_bound);
+    assert_eq!(state.model, "amazon.nova-lite-v1:0");
+}
+
+#[test]
+fn a_ready_azure_route_restores_its_preset_endpoint_and_deployment() {
+    let mut state = SessionState::new("test", None, "gpt-4o");
+    state.provider = "groq".into();
+    state.ready_routes = vec![ready(
+        CloudChoice::Azure,
+        "openai_compatible",
+        Some("azure"),
+        Some("https://r.openai.azure.com"),
+        "my-deploy",
+    )];
+    let said = message(state.apply(SlashCommand::Provider(Some("azure".into())), &[]));
+    assert!(said.contains("azure"), "{said}");
+    assert_eq!(state.provider, "openai_compatible");
+    assert_eq!(state.provider_preset.as_deref(), Some("azure"));
+    assert_eq!(state.provider_endpoint.as_deref(), Some("https://r.openai.azure.com"));
+    assert_eq!(state.model, "my-deploy");
+}
+
+#[test]
+fn a_route_that_is_not_ready_still_points_at_the_setup() {
+    let mut state = SessionState::new("test", None, "gpt-4o");
+    state.ready_routes = vec![ready(CloudChoice::Vertex, "gemini", Some("vertex"), None, "gemini-2.5-flash")];
+    let SessionAction::Error(said) = state.apply(SlashCommand::Provider(Some("bedrock".into())), &[]) else {
+        panic!("bedrock is not ready");
+    };
+    assert!(said.contains("saya setup bedrock"), "{said}");
 }

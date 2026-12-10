@@ -237,7 +237,8 @@ impl<S: Screen, C: Clock, P: CmdPort> Runtime<S, C, P> {
             // the terminal is the loop's: the handoff happens here, between the
             // key that asked and the wizard that answers.
             if let super::msg::Cmd::Op(command) = &cmd
-                && let Some(route) = super::setup::requested(command)
+                && let Some(route) =
+                    super::setup::requested(command, &|route| self.port.route_ready(route))
             {
                 run_handoff::handoff(
                     &mut self.screen,

@@ -138,16 +138,35 @@ use crate::setup::cloud_route::CloudChoice;
 use crate::slash::SlashCommand;
 
 #[test]
-fn setup_and_a_cloud_route_pick_both_ask_for_the_guided_setup() {
-    assert_eq!(requested(&SlashCommand::Setup), Some(None));
+fn setup_and_an_incomplete_cloud_route_pick_both_ask_for_the_guided_setup() {
+    let none = |_: CloudChoice| false;
+    assert_eq!(requested(&SlashCommand::Setup, &none), Some(None));
     for route in CloudChoice::ALL {
         let picked = SlashCommand::Provider(Some(route.name().to_owned()));
-        assert_eq!(requested(&picked), Some(Some(route)), "{}", route.name());
+        assert_eq!(
+            requested(&picked, &none),
+            Some(Some(route)),
+            "{}",
+            route.name()
+        );
     }
 }
 
 #[test]
+fn a_route_that_is_already_complete_is_switched_to_not_asked_again() {
+    let only_bedrock = |route: CloudChoice| route == CloudChoice::Bedrock;
+    let bedrock = SlashCommand::Provider(Some("bedrock".to_owned()));
+    assert_eq!(requested(&bedrock, &only_bedrock), None);
+    let azure = SlashCommand::Provider(Some("azure".to_owned()));
+    assert_eq!(
+        requested(&azure, &only_bedrock),
+        Some(Some(CloudChoice::Azure))
+    );
+}
+
+#[test]
 fn every_other_command_is_left_to_the_port() {
+    let none = |_: CloudChoice| false;
     for command in [
         SlashCommand::Provider(None),
         SlashCommand::Provider(Some("groq".into())),
@@ -155,7 +174,7 @@ fn every_other_command_is_left_to_the_port() {
         SlashCommand::Model(Some("azure".into())),
         SlashCommand::Reload,
     ] {
-        assert_eq!(requested(&command), None, "{command:?}");
+        assert_eq!(requested(&command, &none), None, "{command:?}");
     }
 }
 

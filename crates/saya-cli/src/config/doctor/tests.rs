@@ -318,3 +318,21 @@ pub(super) fn test_report(ai_toml: &str) -> DoctorReport {
         secret_values: Default::default(),
     })
 }
+
+#[test]
+fn the_plain_doctor_names_the_vertex_host_not_the_gemini_api() {
+    let input = saya_config::ResolutionInput::new(saya_config::ConnectionsFile::default())
+        .with_user(
+            saya_config::ConfigFile::from_toml(
+                "[ai]\nprovider = \"vertex\"\n[ai.cloud]\nproject = \"p\"\nlocation = \"europe-west4\"\n",
+            )
+            .unwrap(),
+        );
+    let ai = saya_config::resolve(input).unwrap().ai;
+    let mut lines = vec!["configured endpoint: generativelanguage.googleapis.com:443".to_owned()];
+    fix_vertex_endpoint(&mut lines, &ai);
+    assert_eq!(
+        lines,
+        ["configured endpoint: europe-west4-aiplatform.googleapis.com:443"]
+    );
+}

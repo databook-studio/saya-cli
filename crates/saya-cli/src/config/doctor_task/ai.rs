@@ -268,6 +268,9 @@ fn endpoint_check(
             ),
         };
     }
+    if on_vertex(ai) {
+        return vertex_endpoint_check(ai);
+    }
     match super::super::doctor::provider_endpoint(ai.provider, ai.base_url.as_deref()) {
         Some((host, port)) => check(
             "endpoint",
@@ -285,6 +288,24 @@ fn endpoint_check(
             CheckStatus::Warn,
             "configured endpoint: none",
             format!("Set [ai] base_url in {}.", user_config_file()),
+        ),
+    }
+}
+
+/// The host the Vertex route really contacts, as the provider builds it:
+/// region-aware, with a stated `base_url` replacing only the host.
+fn vertex_endpoint_check(ai: &saya_config::ResolvedAi) -> super::TaskCheck {
+    match super::super::doctor::vertex_endpoint(ai) {
+        Some((host, port)) => check(
+            "endpoint",
+            CheckStatus::Ok,
+            format!("configured endpoint: {host}:{port}"),
+        ),
+        None => check_hint(
+            "endpoint",
+            CheckStatus::Warn,
+            "configured endpoint: none — no ai.cloud.location is set",
+            format!("Set [ai.cloud] location in {}.", user_config_file()),
         ),
     }
 }

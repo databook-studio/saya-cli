@@ -44,11 +44,17 @@ pub(crate) fn flow_for(options: &GlobalOptions, route: Option<CloudChoice>) -> F
 
 /// The guided setup a command asks for, and the cloud route it already chose:
 /// `/setup` chooses none; `/provider azure|bedrock|vertex` (typed or picked)
-/// chooses one, because those routes need fields a session switch cannot take.
-pub(crate) fn requested(command: &SlashCommand) -> Option<Option<CloudChoice>> {
+/// chooses one — unless the configuration is already complete for it, which
+/// switches like any other provider.
+pub(crate) fn requested(
+    command: &SlashCommand,
+    ready: &dyn Fn(CloudChoice) -> bool,
+) -> Option<Option<CloudChoice>> {
     match command {
         SlashCommand::Setup => Some(None),
-        SlashCommand::Provider(Some(name)) => CloudChoice::named(name).map(Some),
+        SlashCommand::Provider(Some(name)) => CloudChoice::named(name)
+            .filter(|route| !ready(*route))
+            .map(Some),
         _ => None,
     }
 }

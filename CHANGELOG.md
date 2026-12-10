@@ -23,12 +23,15 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Changed
 
-- `/provider azure|bedrock|vertex` no longer tries a session switch: the
-  terminal interface opens that route's questions, and the line front points at
-  `saya setup <route>`. Choosing `bedrock` through `config.toml` or `--provider`
-  is unchanged. `saya config doctor` now reports Vertex AI (Application Default
-  Credentials) and Azure with Entra ID by what is missing instead of by an
-  unset key variable.
+- `/provider azure|bedrock|vertex` switches to the route when your configuration
+  is already complete for it (the same check the missing-key line and doctor
+  use), as for any other provider; otherwise the terminal interface opens that
+  route's questions and the line front points at `saya setup <route>`.
+- `saya config doctor` reports Vertex AI (Application Default Credentials) and
+  Azure with Entra ID by what is missing instead of by an unset key variable,
+  and names the Vertex host the route really contacts (by location).
+- `/reload` reports a changed provider preset and `[ai.cloud]` table as applied
+  from the next turn, which is what happens.
 
 ## 0.5.7 — 2026-12-09
 

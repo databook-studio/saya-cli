@@ -71,7 +71,7 @@ pub use providers::{
     GoogleAuthorizedUser, MAX_QUIRK_NOTES, OllamaProvider, OpenAiCompatibleProvider,
     OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth, Secret, TokenCache,
     TokenSource, UrlStyle, VertexPublisher, bedrock_credential_source, bedrock_region,
-    provider_quirk_notes,
+    provider_quirk_notes, vertex_host,
 };
 
 pub use protocol::streaming::{PhysicalAttemptObservation, client_clock_stamp_ns};

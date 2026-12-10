@@ -73,3 +73,38 @@ fn azure_with_a_key_keeps_the_ordinary_key_check() {
     assert_eq!(credentials.status, CheckStatus::Fail);
     assert!(credentials.detail.contains("AZURE_OPENAI_API_KEY"), "{credentials:?}");
 }
+
+// --- ai: the endpoint line names the host the Vertex route really uses ---
+
+fn endpoint_detail(config: &str) -> (CheckStatus, String) {
+    let readiness = cloud_readiness(config, &[], &[]);
+    let endpoint = check_named(&readiness, "endpoint");
+    (endpoint.status, endpoint.detail.clone())
+}
+
+#[test]
+fn vertex_endpoint_follows_the_location() {
+    let (status, detail) = endpoint_detail(VERTEX);
+    assert_eq!(status, CheckStatus::Ok);
+    assert_eq!(detail, "configured endpoint: us-central1-aiplatform.googleapis.com:443");
+    let global = VERTEX.replace("us-central1", "global");
+    assert_eq!(
+        endpoint_detail(&global).1,
+        "configured endpoint: aiplatform.googleapis.com:443"
+    );
+}
+
+#[test]
+fn a_stated_base_url_replaces_the_vertex_host_and_a_missing_location_is_named() {
+    let stated = VERTEX.replace(
+        "[ai.cloud]",
+        "base_url = \"https://vertex.internal.example:8443\"\n[ai.cloud]",
+    );
+    assert_eq!(
+        endpoint_detail(&stated).1,
+        "configured endpoint: vertex.internal.example:8443"
+    );
+    let (status, detail) = endpoint_detail("[ai]\nprovider = \"vertex\"\n[ai.cloud]\nproject = \"p\"\n");
+    assert_eq!(status, CheckStatus::Warn);
+    assert!(detail.contains("ai.cloud.location"), "{detail}");
+}

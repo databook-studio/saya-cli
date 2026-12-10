@@ -13,7 +13,7 @@ mod key_shadow;
 use cloud::cloud_lines;
 #[cfg(test)]
 use details::parse_host_port;
-pub(crate) use details::{profile_secrets, provider_endpoint};
+pub(crate) use details::{profile_secrets, provider_endpoint, vertex_endpoint};
 use details::{provider_lines, secret_lines};
 use key_shadow::key_shadow_lines;
 #[cfg(test)]
@@ -101,6 +101,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.ai.reasoning_effort,
         runtime.resolved.ai.compaction,
     ));
+    fix_vertex_endpoint(&mut lines, &runtime.resolved.ai);
     if let Some(small) = runtime.resolved.ai.small_model.as_deref() {
         lines.push(format!(
             "ai small_model: {small} (side summaries and `small` helpers)"
@@ -243,4 +244,25 @@ fn path(value: &Option<std::path::PathBuf>) -> String {
         .as_deref()
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| "not found".into())
+}
+
+/// The Vertex route's endpoint line names the host the route contacts, not the
+/// Gemini API's (the protocol it shares).
+fn fix_vertex_endpoint(lines: &mut [String], ai: &saya_config::ResolvedAi) {
+    let on_vertex = ai
+        .preset
+        .and_then(saya_config::preset)
+        .is_some_and(|row| row.cloud == Some(saya_config::CloudRoute::Vertex));
+    if !on_vertex {
+        return;
+    }
+    if let Some(line) = lines
+        .iter_mut()
+        .find(|line| line.starts_with("configured endpoint:"))
+    {
+        *line = match vertex_endpoint(ai) {
+            Some((host, port)) => format!("configured endpoint: {host}:{port}"),
+            None => "configured endpoint: none (set ai.cloud.location)".to_owned(),
+        };
+    }
 }

@@ -56,6 +56,7 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
             },
         );
     let mut trusted_echo: Option<String> = None;
+    state.ready_routes = crate::agent::cloud_ready::ready_routes(&runtime);
     if fresh {
         state.provider = runtime.resolved.ai.provider.as_str().into();
         state.provider_preset = runtime.resolved.ai.preset.map(str::to_owned);

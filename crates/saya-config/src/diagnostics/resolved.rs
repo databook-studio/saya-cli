@@ -26,6 +26,10 @@ pub struct ResolvedDiagnostics {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
     pub model: String,
+    /// The `[ai.cloud]` table of a cloud route, when one is stated: scalars as
+    /// written, every credential as its redacted reference label, never a value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<BTreeMap<&'static str, String>>,
     pub base_url: Option<String>,
     pub api_key_reference: Option<String>,
     pub allow_data_sharing: bool,
@@ -143,6 +147,7 @@ impl ResolvedConfig {
             provider: self.ai.provider.as_str().into(),
             preset: self.ai.preset.map(Into::into),
             model: self.ai.model.clone(),
+            cloud: self.ai.cloud.as_ref().map(crate::cloud::diagnostics),
             base_url: self.ai.base_url.as_deref().map(redact_endpoint),
             api_key_reference: self.ai.api_key.as_ref().map(|value| value.redacted_label()),
             allow_data_sharing: self.ai.allow_data_sharing,

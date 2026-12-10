@@ -76,6 +76,12 @@ pub(crate) trait CmdPort: Send + Sync {
         modes: &mut (dyn TerminalModes + Send),
         route: Option<CloudChoice>,
     ) -> io::Result<()>;
+    /// Whether the configuration in force is already complete for this cloud
+    /// route, so `/provider <route>` switches to it instead of asking again.
+    fn route_ready(&self, route: CloudChoice) -> bool {
+        let _ = route;
+        false
+    }
     /// Gather the paths the composer's `@` list offers. A surface with no
     /// workspace — and every test's fake port — offers nothing, which is the
     /// right answer for both: there is no file a run without one may read.
