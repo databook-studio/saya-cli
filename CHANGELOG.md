@@ -3,6 +3,22 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **AWS container and instance credentials for Bedrock.** After environment keys
+  and the shared credentials file, Bedrock reads the container credentials
+  endpoint (`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` or `_FULL_URI`, with an
+  authorization token or token file) and then EC2 instance metadata, IMDSv2
+  only. Calls are bounded (short timeouts, no retry, 64 KiB cap), run only when
+  Bedrock is the chosen provider, and credentials are cached until five minutes
+  before they expire. `AWS_EC2_METADATA_DISABLED=true` skips instance metadata.
+  `saya config doctor` names the source and never a value.
+- **Azure OpenAI with `api = "responses"`.** The Azure route now serves the
+  Responses API with the same URL style and `api-key` or Entra credential as
+  chat completions, and `saya config doctor` names the API in use.
+
 ## 0.5.7 — 2026-12-09
 
 ### Added

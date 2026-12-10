@@ -81,9 +81,27 @@ api = "responses"
   raised: the request stays valid and costs only some quality and cache hits.
 - **Same limits.** Streamed bytes, event counts, the request deadline and the
   stall window apply as for every other provider.
+- **Azure OpenAI.** `provider = "azure"` with `api = "responses"` uses the same
+  Responses provider and the route's URL style and credential: the `api-key`
+  header or an Entra bearer token, to
+  `{base_url}/openai/v1/responses` (or the deployments form with an
+  `api_version`). `saya config doctor` shows `ai api:` for an Azure route
+  whichever API it uses.
 - **Other protocols.** `api` on `anthropic`, `gemini` or `ollama` is a
   configuration error. `saya config doctor` names the Responses API when it is
   in use.
+
+## AWS credentials for Bedrock
+
+After the environment keys and the shared credentials file, a Bedrock request
+can take credentials from the container endpoint
+(`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` or `_FULL_URI`, with
+`AWS_CONTAINER_AUTHORIZATION_TOKEN[_FILE]`) and then from EC2 instance metadata
+(IMDSv2 only, never IMDSv1; `AWS_EC2_METADATA_DISABLED=true` turns it off).
+These run only when Bedrock is the chosen provider, are bounded (about one
+second for instance metadata, no retry, 64 KiB response cap), and are cached
+until five minutes before expiry. Details are in
+[Amazon Bedrock](reference/config-providers.md#cloud-routes-amazon-bedrock).
 
 ## Explicitly unavailable
 

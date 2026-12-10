@@ -166,9 +166,15 @@ fn the_chain_names_its_source_and_never_a_value() {
 
 #[test]
 fn a_missing_chain_names_the_workaround_for_sso_and_assume_role() {
-    let error = BedrockAuth::from_environment(None, &env(&[("HOME", "/nonexistent-home")]))
-        .expect_err("nothing configured")
-        .to_string();
+    let error = BedrockAuth::from_environment(
+        None,
+        &env(&[
+            ("HOME", "/nonexistent-home"),
+            ("AWS_EC2_METADATA_DISABLED", "true"),
+        ]),
+    )
+    .expect_err("nothing configured")
+    .to_string();
     assert!(
         error.contains("aws configure export-credentials"),
         "{error}"
@@ -186,7 +192,13 @@ fn the_doctor_source_names_where_without_a_value() {
     )
     .unwrap();
     assert!(source.contains("AWS_ACCESS_KEY_ID") && !source.contains("SECRETENV"));
-    let failure =
-        bedrock_credential_source(None, &env(&[("HOME", "/nonexistent-home")])).unwrap_err();
+    let failure = bedrock_credential_source(
+        None,
+        &env(&[
+            ("HOME", "/nonexistent-home"),
+            ("AWS_EC2_METADATA_DISABLED", "true"),
+        ]),
+    )
+    .unwrap_err();
     assert!(failure.contains("no AWS credentials"), "{failure}");
 }

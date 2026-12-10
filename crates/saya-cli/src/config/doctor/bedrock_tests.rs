@@ -63,10 +63,16 @@ fn the_region_falls_back_to_the_environment_and_says_which_variable() {
     assert!(text.contains("region ap-south-1 (AWS_REGION)"), "{text}");
 }
 
+/// Nothing configured, and no instance metadata to find one in.
+const NONE: [(&str, &str); 2] = [
+    ("HOME", "/nonexistent-home"),
+    ("AWS_EC2_METADATA_DISABLED", "true"),
+];
+
 #[test]
 fn a_missing_region_and_missing_credentials_are_named_not_guessed() {
     let ai = ai("[ai]\nprovider = 'bedrock'\n");
-    let text = lines(&ai, &env(&[("HOME", "/nonexistent-home")])).join("\n");
+    let text = lines(&ai, &env(&NONE)).join("\n");
     assert!(
         text.contains("  ai cloud: no AWS region: set ai.cloud.region"),
         "{text}"
@@ -97,7 +103,7 @@ fn credentials_and_endpoint_are_available_to_the_ai_task() {
     let ai = ai("[ai]\nprovider = 'bedrock'\n[ai.cloud]\nregion = 'us-east-1'\n");
     let source = credentials(&ai, &env(&KEYS)).unwrap();
     assert!(source.contains("AWS_ACCESS_KEY_ID") && !source.contains("AKDOCTORSENTINEL"));
-    assert!(credentials(&ai, &env(&[("HOME", "/nonexistent-home")])).is_err());
+    assert!(credentials(&ai, &env(&NONE)).is_err());
     assert_eq!(
         endpoint(&ai, &env(&[])).as_deref(),
         Some("bedrock-runtime.us-east-1.amazonaws.com")
@@ -131,5 +137,32 @@ fn bedrock_without_a_base_url_points_at_the_regional_runtime_not_none() {
     assert!(
         !text.contains("unauthenticated"),
         "the credential chain, not an api_key, authenticates: {text}"
+    );
+}
+
+#[test]
+fn a_remote_source_is_named_without_being_contacted_or_valued() {
+    let ai = ai("[ai]\nprovider = 'bedrock'\n[ai.cloud]\nregion = 'us-east-1'\n");
+    let container = [
+        ("HOME", "/nonexistent-home"),
+        (
+            "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+            "http://127.0.0.1:1/secret-path",
+        ),
+        ("AWS_CONTAINER_AUTHORIZATION_TOKEN", "tok-secret-9"),
+    ];
+    let text = lines(&ai, &env(&container)).join("\n");
+    assert!(
+        text.contains("credentials: AWS credentials from container endpoint"),
+        "{text}"
+    );
+    assert!(
+        !text.contains("tok-secret-9") && !text.contains("secret-path"),
+        "{text}"
+    );
+    let text = lines(&ai, &env(&[("HOME", "/nonexistent-home")])).join("\n");
+    assert!(
+        text.contains("credentials: AWS credentials from instance metadata"),
+        "{text}"
     );
 }

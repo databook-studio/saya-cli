@@ -71,6 +71,27 @@ impl DoctorReport {
     }
 }
 
+/// The OpenAI protocol in use: named when it is the Responses API, and on an
+/// Azure OpenAI route always (either protocol is available there).
+fn api_lines(ai: &saya_config::ResolvedAi) -> Option<String> {
+    let azure = ai
+        .preset
+        .and_then(saya_config::preset)
+        .is_some_and(|row| row.cloud == Some(saya_config::CloudRoute::Azure));
+    match (ai.api, azure) {
+        (saya_config::OpenAiApi::Responses, true) => {
+            Some("ai api: responses (Azure OpenAI Responses API, stateless)".to_owned())
+        }
+        (saya_config::OpenAiApi::Responses, false) => {
+            Some("ai api: responses (OpenAI Responses API, stateless)".to_owned())
+        }
+        (saya_config::OpenAiApi::Chat, true) => {
+            Some("ai api: chat completions (Azure OpenAI)".to_owned())
+        }
+        (saya_config::OpenAiApi::Chat, false) => None,
+    }
+}
+
 pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
     let mut lines = vec![
         format!("config file: {}", path(&runtime.config_path)),
@@ -107,9 +128,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         ));
     }
     lines.extend(cloud_lines(&runtime.resolved.ai));
-    if runtime.resolved.ai.api == saya_config::OpenAiApi::Responses {
-        lines.push("ai api: responses (OpenAI Responses API, stateless)".to_owned());
-    }
+    lines.extend(api_lines(&runtime.resolved.ai));
     lines.extend(key_shadow_lines(
         &runtime.resolved.ai,
         &runtime.secret_values,

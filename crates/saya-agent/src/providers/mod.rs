@@ -12,15 +12,30 @@ mod auth;
 #[cfg(test)]
 #[path = "auth_tests.rs"]
 mod auth_tests;
+mod aws_container;
+#[cfg(test)]
+#[path = "aws_container_tests.rs"]
+mod aws_container_tests;
 mod aws_credentials;
 #[cfg(test)]
 #[path = "aws_credentials_tests.rs"]
 mod aws_credentials_tests;
 mod aws_date;
+mod aws_imds;
+#[cfg(test)]
+#[path = "aws_imds_tests.rs"]
+mod aws_imds_tests;
+mod aws_remote;
+#[cfg(test)]
+#[path = "aws_remote_tests.rs"]
+mod aws_remote_tests;
 mod aws_sigv4;
 #[cfg(test)]
 #[path = "aws_sigv4_tests.rs"]
 mod aws_sigv4_tests;
+#[cfg(test)]
+#[path = "azure_responses_tests.rs"]
+mod azure_responses_tests;
 #[cfg(test)]
 #[path = "azure_tests.rs"]
 mod azure_tests;
@@ -42,6 +57,9 @@ mod bedrock_eventstream;
 mod bedrock_eventstream_tests;
 #[cfg(test)]
 pub mod bedrock_frame_fixture;
+#[cfg(test)]
+#[path = "bedrock_remote_tests.rs"]
+mod bedrock_remote_tests;
 mod bedrock_request;
 #[cfg(test)]
 #[path = "bedrock_request_cache_tests.rs"]

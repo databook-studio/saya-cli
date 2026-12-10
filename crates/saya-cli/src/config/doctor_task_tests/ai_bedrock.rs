@@ -41,7 +41,13 @@ fn bedrock_credentials_name_the_chain_source_without_a_value() {
 
 #[test]
 fn bedrock_without_credentials_fails_with_a_hint_and_without_an_api_key_complaint() {
-    let readiness = bedrock_readiness(BEDROCK, &[("HOME", "/nonexistent-home")]);
+    let readiness = bedrock_readiness(
+        BEDROCK,
+        &[
+            ("HOME", "/nonexistent-home"),
+            ("AWS_EC2_METADATA_DISABLED", "true"),
+        ],
+    );
     let credentials = check_named(&readiness, "credentials");
     assert_eq!(credentials.status, CheckStatus::Fail);
     assert!(credentials.detail.contains("no AWS credentials found"), "{credentials:?}");
@@ -82,4 +88,19 @@ fn bedrock_with_an_api_key_reference_resolves_it_like_any_other_key() {
     let credentials = check_named(&readiness, "credentials");
     assert_eq!(credentials.status, CheckStatus::Ok);
     assert!(credentials.detail.contains("env:BK"), "{credentials:?}");
+}
+
+#[test]
+fn bedrock_on_a_container_names_the_endpoint_without_contacting_it() {
+    let readiness = bedrock_readiness(
+        BEDROCK,
+        &[
+            ("HOME", "/nonexistent-home"),
+            ("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/v2/credentials/abc"),
+        ],
+    );
+    let credentials = check_named(&readiness, "credentials");
+    assert_eq!(credentials.status, CheckStatus::Ok, "{credentials:?}");
+    assert!(credentials.detail.contains("container endpoint"), "{credentials:?}");
+    assert!(!credentials.detail.contains("v2/credentials"), "{credentials:?}");
 }

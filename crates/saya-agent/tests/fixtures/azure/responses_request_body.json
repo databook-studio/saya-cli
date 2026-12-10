@@ -1,0 +1,1 @@
+{"model":"dep.1","input":[{"content":[{"text":"hello","type":"input_text"}],"role":"user","type":"message"}],"stream":true,"store":false,"temperature":0.1}
