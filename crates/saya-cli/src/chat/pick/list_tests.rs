@@ -171,13 +171,72 @@ fn a_listed_window_fills_a_provider_only_row_and_the_catalogue_still_wins() {
 }
 
 #[test]
-fn a_cloud_preset_is_configured_not_picked() {
+fn the_cloud_routes_are_offered_after_every_hosted_preset() {
     let list = providers("openai", None);
-    assert!(!values(&list).contains(&"azure"));
+    let names = values(&list);
+    let last_preset = saya_config::PRESETS
+        .iter()
+        .filter(|row| row.cloud.is_none())
+        .filter_map(|row| names.iter().position(|name| *name == row.name))
+        .max()
+        .expect("presets are listed");
+    for route in ["azure", "bedrock", "vertex"] {
+        let at = names.iter().position(|name| *name == route).expect(route);
+        assert!(at > last_preset, "{route} follows the hosted presets");
+    }
     for row in saya_config::PRESETS
         .iter()
         .filter(|row| row.cloud.is_none())
     {
         assert!(values(&list).contains(&row.name), "{}", row.name);
     }
+}
+
+#[test]
+fn the_provider_list_offers_the_three_cloud_routes_with_what_each_needs() {
+    let list = providers("openai", None);
+    for (name, needs) in [
+        ("azure", "deployment"),
+        ("bedrock", "region"),
+        ("vertex", "project"),
+    ] {
+        let row = list
+            .entries
+            .iter()
+            .find(|entry| entry.value == name)
+            .unwrap_or_else(|| panic!("{name} is not offered"));
+        assert!(row.detail.contains(needs), "{name}: {}", row.detail);
+        assert!(
+            row.detail.contains(&format!("saya setup {name}")),
+            "{}",
+            row.detail
+        );
+    }
+    assert_eq!(
+        list.entries
+            .iter()
+            .filter(|entry| entry.value == "azure")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn a_session_on_bedrock_marks_the_bedrock_row_current() {
+    let list = providers("bedrock", None);
+    let current: Vec<&str> = list
+        .entries
+        .iter()
+        .filter(|entry| entry.current)
+        .map(|entry| entry.value.as_str())
+        .collect();
+    assert_eq!(current, ["bedrock"]);
+}
+
+#[test]
+fn choosing_a_cloud_row_is_the_typed_provider_command() {
+    assert_eq!(
+        PickKind::Provider.command("vertex"),
+        SlashCommand::Provider(Some("vertex".into()))
+    );
 }

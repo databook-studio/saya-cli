@@ -14,6 +14,7 @@ use super::run_clock::Clock;
 use super::run_cmd::CmdPort;
 use crate::agent::tools::consent::Answer;
 use crate::interactive::tui::{TerminalModes, TrustResolution};
+use crate::setup::cloud_route::CloudChoice;
 
 /// A clock a test turns by hand: the rate limit is the one thing that reads it,
 /// so a test that wants "no frame before 33 ms" never waits for one.
@@ -70,8 +71,9 @@ pub(crate) enum Call {
     /// The configuration re-read (`/reload`, and the apply a closed guided setup
     /// runs).
     Reload,
-    /// The terminal handed to the guided setup (`/setup`).
-    Setup,
+    /// The terminal handed to the guided setup (`/setup`, or a cloud route's
+    /// questions).
+    Setup(Option<CloudChoice>),
 }
 
 /// A port that records instead of performing, and panics on request.
@@ -169,8 +171,12 @@ impl CmdPort for FakePort {
         self.record(Call::Reload);
     }
 
-    fn guided_setup(&self, _modes: &mut (dyn TerminalModes + Send)) -> io::Result<()> {
-        self.record(Call::Setup);
+    fn guided_setup(
+        &self,
+        _modes: &mut (dyn TerminalModes + Send),
+        route: Option<CloudChoice>,
+    ) -> io::Result<()> {
+        self.record(Call::Setup(route));
         Ok(())
     }
 }

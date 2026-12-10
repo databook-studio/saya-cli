@@ -35,6 +35,31 @@ All notable changes to SAYA CLI are recorded here. This project follows
   instead of being sent to the model. The model's task list is sent as a plan,
   and the reported token counts as usage. A session that is not open now
   answers `-32002` (resource not found) rather than `-32602`.
+- **Cloud routes in the provider picker and in setup.** `azure`, `bedrock` and
+  `vertex` appear in the `/provider` list and in `saya setup`; `saya setup
+  azure|bedrock|vertex` goes straight to that route. Each asks the fields it
+  needs (Azure: endpoint or resource, deployment, API version, key or Entra ID;
+  Bedrock: region, AWS credential chain with an optional profile, or an API key;
+  Vertex: project, location, Application Default Credentials or a ready token)
+  and writes the `[ai]` and `[ai.cloud]` tables as `docs/providers.md` describes.
+  A credential is asked for as an environment-variable name (a key may go to the
+  OS keyring), never as a value, and a refusal does not repeat what was typed.
+  In the terminal interface, choosing a route hands the terminal to those
+  questions and applies the result. When a route's credentials are missing, the
+  line says what to set (for example `AWS_PROFILE`, or `gcloud auth
+  application-default login`), without printing any value.
+
+### Changed
+
+- `/provider azure|bedrock|vertex` switches to the route when your configuration
+  is already complete for it (the same check the missing-key line and doctor
+  use), as for any other provider; otherwise the terminal interface opens that
+  route's questions and the line front points at `saya setup <route>`.
+- `saya config doctor` reports Vertex AI (Application Default Credentials) and
+  Azure with Entra ID by what is missing instead of by an unset key variable,
+  and names the Vertex host the route really contacts (by location).
+- `/reload` reports a changed provider preset and `[ai.cloud]` table as applied
+  from the next turn, which is what happens.
 
 ## 0.5.7 — 2026-12-09
 

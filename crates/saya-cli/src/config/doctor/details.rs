@@ -92,6 +92,21 @@ pub(crate) fn provider_endpoint(
         .map(|(_, host, port)| ((*host).to_string(), *port))
 }
 
+/// Host/port a Vertex AI route contacts: the provider's own host rule, so the
+/// line names the region-aware host and not the Gemini API's. `None` without a
+/// location (and without a stated `base_url`), which the route needs.
+pub(crate) fn vertex_endpoint(ai: &saya_config::ResolvedAi) -> Option<(String, u16)> {
+    let location = ai
+        .cloud
+        .as_ref()
+        .and_then(|cloud| cloud.location.as_deref());
+    let base = ai.base_url.as_deref().filter(|url| !url.trim().is_empty());
+    if location.is_none() && base.is_none() {
+        return None;
+    }
+    parse_host_port(&saya_agent::vertex_host(base, location.unwrap_or_default()))
+}
+
 /// Host/port the AI provider would be contacted on, parsed from `base_url`
 /// with `url::Url`. Returns `None` when there is no usable endpoint: a string
 /// without a scheme is not an endpoint, a `mailto:`-style URL carries no host,

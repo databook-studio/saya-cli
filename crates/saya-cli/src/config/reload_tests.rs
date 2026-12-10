@@ -76,3 +76,5 @@ include!("reload_tests/session_and_profile_changes.rs");
 include!("reload_tests/endpoint_changes.rs");
 
 include!("reload_tests/rendering_and_launch.rs");
+
+include!("reload_tests/cloud_route.rs");

@@ -117,3 +117,29 @@ fn a_sharing_widen_reloads_but_never_moves_the_session_value() {
         "the session sharing value never widens"
     );
 }
+
+#[test]
+fn a_reload_seeds_the_routes_the_new_configuration_is_complete_for() {
+    use crate::setup::cloud_route::CloudChoice;
+    let user = temp_dir("routes");
+    write_config(&user, "[ai]\nmodel = \"m1\"\n");
+    let env = BTreeMap::from([(
+        "AZURE_OPENAI_API_KEY".to_owned(),
+        "k-never-shown".to_owned(),
+    )]);
+    let inputs = inputs_with(user.clone(), env);
+    let old = build_candidate(&inputs).unwrap();
+    write_config(
+        &user,
+        "[ai]\nprovider = \"azure\"\nmodel = \"d\"\nbase_url = \"https://r.openai.azure.com\"\n",
+    );
+    let mut state = SessionState::new("r3", None, "m1");
+    assert!(state.ready_routes.is_empty());
+    assert!(matches!(
+        reload_runtime(&inputs, &old, &mut state),
+        ReloadOutcome::Reloaded { .. }
+    ));
+    let routes: Vec<CloudChoice> = state.ready_routes.iter().map(|ready| ready.route).collect();
+    assert_eq!(routes, [CloudChoice::Azure]);
+    assert!(!format!("{:?}", state.ready_routes).contains("k-never-shown"));
+}

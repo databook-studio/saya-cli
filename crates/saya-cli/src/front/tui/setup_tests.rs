@@ -130,3 +130,60 @@ fn a_lost_terminal_propagates_without_words() {
     assert!(error.to_string().contains("reacquire failed"), "{error}");
     assert_eq!(count.get(), 0, "a lost terminal applies nothing");
 }
+
+// ---- the guided setup a command asks for ----
+
+use super::setup::{flow_for, requested};
+use crate::setup::cloud_route::CloudChoice;
+use crate::slash::SlashCommand;
+
+#[test]
+fn setup_and_an_incomplete_cloud_route_pick_both_ask_for_the_guided_setup() {
+    let none = |_: CloudChoice| false;
+    assert_eq!(requested(&SlashCommand::Setup, &none), Some(None));
+    for route in CloudChoice::ALL {
+        let picked = SlashCommand::Provider(Some(route.name().to_owned()));
+        assert_eq!(
+            requested(&picked, &none),
+            Some(Some(route)),
+            "{}",
+            route.name()
+        );
+    }
+}
+
+#[test]
+fn a_route_that_is_already_complete_is_switched_to_not_asked_again() {
+    let only_bedrock = |route: CloudChoice| route == CloudChoice::Bedrock;
+    let bedrock = SlashCommand::Provider(Some("bedrock".to_owned()));
+    assert_eq!(requested(&bedrock, &only_bedrock), None);
+    let azure = SlashCommand::Provider(Some("azure".to_owned()));
+    assert_eq!(
+        requested(&azure, &only_bedrock),
+        Some(Some(CloudChoice::Azure))
+    );
+}
+
+#[test]
+fn every_other_command_is_left_to_the_port() {
+    let none = |_: CloudChoice| false;
+    for command in [
+        SlashCommand::Provider(None),
+        SlashCommand::Provider(Some("groq".into())),
+        SlashCommand::Provider(Some("openai".into())),
+        SlashCommand::Model(Some("azure".into())),
+        SlashCommand::Reload,
+    ] {
+        assert_eq!(requested(&command, &none), None, "{command:?}");
+    }
+}
+
+#[test]
+fn the_wizard_is_built_with_the_route_the_command_chose() {
+    let options = crate::cli::GlobalOptions::default();
+    assert_eq!(
+        flow_for(&options, Some(CloudChoice::Vertex)).route,
+        Some(CloudChoice::Vertex)
+    );
+    assert_eq!(flow_for(&options, None).route, None);
+}

@@ -1,6 +1,7 @@
 // The module is wired in via `candidates`; `Decision.fanout` is the one field
 // no production caller reads yet, and it carries the allowance itself.
 pub(crate) mod candidates;
+pub(crate) mod cloud_ready;
 pub(crate) mod context;
 pub(crate) mod decide;
 pub(crate) mod extraction_trace;

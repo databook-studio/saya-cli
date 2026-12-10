@@ -47,6 +47,7 @@ fn options(dir: &Path) -> FlowOptions {
         keys: Arc::new(saya_config::MemoryKeyStore::new()),
         hidden_input: false,
         discover: None,
+        route: None,
     }
 }
 
@@ -148,3 +149,4 @@ include!("flow_tests/provider_suggestions.rs");
 include!("flow_tests/key_safety.rs");
 include!("flow_tests/keyring_choice.rs");
 include!("flow_tests/local_models.rs");
+include!("flow_tests/cloud_route.rs");

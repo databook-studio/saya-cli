@@ -31,6 +31,9 @@ pub(crate) struct FlowOptions {
     /// Looks for local model runtimes when the user asks. `None` never asks:
     /// tests that do not exercise it keep their scripts unchanged.
     pub(crate) discover: Option<Discover>,
+    /// A cloud route the caller already chose (`saya setup azure`, a `/provider`
+    /// pick): the flow skips the provider menu and asks that route's questions.
+    pub(crate) route: Option<super::cloud_route::CloudChoice>,
 }
 
 impl FlowOptions {
@@ -48,6 +51,7 @@ impl FlowOptions {
             keys: saya_config::os_key_store(),
             hidden_input: crate::secret_input::stdin_is_terminal(),
             discover: Some(std::sync::Arc::new(crate::local_models::discover_blocking)),
+            route: None,
         }
     }
 }

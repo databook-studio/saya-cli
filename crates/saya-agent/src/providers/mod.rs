@@ -151,7 +151,7 @@ pub use openai::OpenAiCompatibleProvider;
 pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
 pub use responses::OpenAiResponsesProvider;
 pub use settings::ProviderSettings;
-pub use url_style::{UrlStyle, VertexPublisher};
+pub use url_style::{UrlStyle, VertexPublisher, vertex_host};
 // The turn-level retry in `loop_runner::receive` shares the default backoff
 // schedule and the per-delay ceiling the HTTP establishment path uses, and the
 // loop's content-progress bound shares the streaming providers' stall window.

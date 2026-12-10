@@ -211,8 +211,11 @@ identity is not supported.
 `saya config doctor` shows where each credential comes from, by reference
 label (`env:NAME`, `keyring:NAME`; a file path is never printed), and which
 setting is missing. It reads no credential file and makes no network call.
-The `/provider` picker and `saya setup` do not offer `azure`, because the
-route needs these settings; choose it in `config.toml`.
+`saya setup azure` (or choosing `azure` in the `/provider` picker of the
+terminal interface) asks for the deployment, the endpoint or resource name, the
+API version, and key or Entra ID sign-in, then writes the `[ai]` and
+`[ai.cloud]` tables above. A credential is asked for as an environment-variable
+name (a key may instead go to the OS keyring), never as a value.
 
 ### Cloud routes: Amazon Bedrock
 
@@ -299,8 +302,12 @@ its own schedule.
 `saya config doctor` names the region and where it came from, the credential
 source (`env:NAME` for a reference, the variables or the profile and file for
 the chain), and what is missing. It never prints a key, a secret or a token.
-The `/provider` picker and `saya setup` do not offer `bedrock`; choose it in
-`config.toml`. `[ai.cloud]` is the user's file only, like `base_url`.
+`saya setup bedrock` (or choosing `bedrock` in the `/provider` picker) asks for
+the model id, the region, and the AWS credential chain (with an optional
+profile) or a Bedrock API key variable, then writes `[ai]` and `[ai.cloud]`.
+When a credential is missing, the line Saya shows names what to set (for
+example `AWS_PROFILE`, the key pair, or `AWS_BEARER_TOKEN_BEDROCK`), never a
+value. `[ai.cloud]` is the user's file only, like `base_url`.
 
 ### Cloud routes: Google Vertex AI
 
@@ -386,8 +393,10 @@ in an error.
 
 `saya config doctor` names the missing settings, shows where a ready token
 comes from by reference label, and names the credentials file path it would
-read; it opens no file and makes no network call. The `/provider` picker and
-`saya setup` do not offer `vertex`; choose it in `config.toml`.
+read; it opens no file and makes no network call. `saya setup vertex` (or
+choosing `vertex` in the `/provider` picker) asks for the model, project,
+location, and Application Default Credentials or the variable holding a ready
+token, then writes `[ai]` and `[ai.cloud]`.
 
 ### Choosing a provider from the environment
 

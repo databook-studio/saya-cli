@@ -66,6 +66,8 @@ pub(crate) mod run_cmd;
 mod run_cmd_mentions;
 pub(crate) mod run_cmd_ops;
 pub(crate) mod run_cmd_port;
+mod run_cmd_say;
+mod run_cmd_work;
 pub(crate) mod run_draw;
 pub(crate) mod run_draw_card;
 pub(crate) mod run_draw_layout;

@@ -131,3 +131,38 @@ mod resolution;
 mod route;
 
 pub(crate) use resolution::resolve;
+
+/// The stated fields of a resolved `[ai.cloud]` for diagnostics: scalars as
+/// written, each credential as its redacted label, never a value.
+pub(crate) fn diagnostics(
+    cloud: &ResolvedCloud,
+) -> std::collections::BTreeMap<&'static str, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for (key, value) in [
+        ("region", &cloud.region),
+        ("profile", &cloud.profile),
+        ("project", &cloud.project),
+        ("location", &cloud.location),
+        ("api_version", &cloud.api_version),
+        ("tenant_id", &cloud.tenant_id),
+        ("client_id", &cloud.client_id),
+        ("authority_host", &cloud.authority_host),
+        ("scope", &cloud.scope),
+    ] {
+        if let Some(value) = value {
+            out.insert(key, value.clone());
+        }
+    }
+    if let Some(auth) = cloud.auth {
+        out.insert("auth", auth.as_str().to_owned());
+    }
+    for (key, reference) in [
+        ("credentials", &cloud.credentials),
+        ("client_secret", &cloud.client_secret),
+    ] {
+        if let Some(reference) = reference {
+            out.insert(key, reference.redacted_label());
+        }
+    }
+    out
+}

@@ -6,6 +6,7 @@
 
 use saya_config::{AiProvider, ListPrice, ModelInfo, PRESETS, models_for};
 
+use crate::setup::cloud_route::CloudChoice;
 use crate::slash::SlashCommand;
 
 /// The most entries a list holds. A provider that lists more is cut at this
@@ -161,7 +162,8 @@ pub(crate) fn models(source: &ModelSource, listing: Listing) -> PickList {
 }
 
 /// The provider list: the two protocol names no preset covers, then every
-/// preset row (which carries the other three), the one the session is on marked.
+/// preset row (which carries the other three), then the three cloud routes, the
+/// one the session is on marked.
 pub(crate) fn providers(provider: &str, endpoint: Option<&str>) -> PickList {
     let current = current_provider(provider, endpoint);
     let mut entries: Vec<PickEntry> = PROTOCOLS
@@ -171,6 +173,11 @@ pub(crate) fn providers(provider: &str, endpoint: Option<&str>) -> PickList {
     for preset in PRESETS.iter().filter(|preset| preset.cloud.is_none()) {
         let detail = format!("{} · key {}", preset.display, preset.key_env);
         entries.push(row_with(preset.name, detail, current));
+    }
+    // A cloud route needs fields a session switch cannot take: choosing its
+    // row opens the questions that write them (`saya setup <route>`).
+    for route in CloudChoice::ALL {
+        entries.push(row_with(route.name(), route.detail().to_owned(), current));
     }
     PickList {
         kind: PickKind::Provider,

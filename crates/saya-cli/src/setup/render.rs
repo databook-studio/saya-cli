@@ -42,6 +42,10 @@ pub(crate) fn ai_section(provider: &ProviderDraft) -> Result<String, SetupError>
     if let Some(name) = &provider.api_key_keyring {
         section.push_str(&format!("api_key = {{ keyring = \"{name}\" }}\n"));
     }
+    if let Some(cloud) = &provider.cloud {
+        section.push('\n');
+        section.push_str(&super::render_cloud::cloud_section(cloud)?);
+    }
     Ok(section)
 }
 

@@ -122,8 +122,8 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     }
     // Setup runs the guided flow before any runtime load: it writes the
     // config it then loads, and refuses to prompt when there is no terminal.
-    if let Command::Setup = command {
-        return crate::setup::flow::run(&cli);
+    if let Command::Setup { route } = command {
+        return crate::setup::flow::run(&cli, route);
     }
     // The MCP server also dispatches before the interrupted-setup
     // warning: its stderr belongs to the client's log stream and its stdout
