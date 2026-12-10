@@ -27,8 +27,8 @@ pub(super) enum SpawnPlatform {
     /// The generated Seatbelt profile (macOS, measured; see `macos`).
     #[cfg(target_os = "macos")]
     Seatbelt { profile: String },
-    /// The Landlock + namespace confinement (Linux, UNVERIFIED on any Linux
-    /// host; only reachable where the probe proved it).
+    /// The Landlock + namespace confinement (Linux, measured on one host only;
+    /// only reachable where the probe proved it).
     #[cfg(target_os = "linux")]
     Landlock(Arc<linux::Confinement>),
     /// Never constructed: no platform outside macOS and Linux has a sandbox

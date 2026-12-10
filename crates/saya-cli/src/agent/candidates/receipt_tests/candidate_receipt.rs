@@ -12,7 +12,7 @@ async fn failed_candidate_receipt_survives_later_sqlite_answer_once() {
     let scope = QuestionScope::session(&runtime, cancellation.clone());
 
     let output = tokio::time::timeout(
-        Duration::from_secs(5),
+        RUN_GUARD,
         run_with_candidates(
             &runtime,
             "Count the orders.",

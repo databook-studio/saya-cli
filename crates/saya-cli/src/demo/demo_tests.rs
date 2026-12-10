@@ -64,6 +64,8 @@ include!("demo_tests/calendar.rs");
 
 include!("demo_tests/fixture_data.rs");
 
+include!("demo_tests/fixture_commits.rs");
+
 include!("demo_tests/connections.rs");
 
 include!("demo_tests/lifecycle.rs");

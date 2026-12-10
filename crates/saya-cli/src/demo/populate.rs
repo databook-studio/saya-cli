@@ -1,5 +1,5 @@
 use crate::demo::{data, fixture};
-use sqlx::SqlitePool;
+use sqlx::{Connection, SqliteConnection};
 
 pub(crate) const SCHEMA: [&str; 4] = [
     "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT, \
@@ -16,23 +16,24 @@ pub(crate) async fn create_fixture_db(path: &std::path::Path) -> Result<(), Stri
     let options = sqlx::sqlite::SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(true);
-    let pool = SqlitePool::connect_with(options)
+    // One connection, closed by awaiting it: the caller publishes this file by
+    // renaming it, and Windows refuses the replace while any handle is open.
+    let mut connection = SqliteConnection::connect_with(&options)
         .await
         .map_err(|error| format!("create demo database: {error}"))?;
-    let written = write_schema_and_rows(&pool).await;
-    pool.close().await;
-    // A leased connection goes back to the pool through a task sqlx spawns,
-    // and `close` does not wait for that task to run. Yield once so it does:
-    // the caller publishes this file by renaming it, and Windows refuses the
-    // replace while the staging database still has an open handle.
-    tokio::task::yield_now().await;
-    written
+    let written = write_schema_and_rows(&mut connection).await;
+    let closed = connection.close().await.map_err(write_error);
+    written.and(closed)
 }
 
-async fn write_schema_and_rows(pool: &SqlitePool) -> Result<(), String> {
+/// Writes the whole fixture in ONE transaction: a single durable commit, not
+/// one synced commit per row (about 1,200 of them), which took minutes on
+/// filesystems with slow flushes. A failure rolls everything back.
+pub(crate) async fn write_schema_and_rows(connection: &mut SqliteConnection) -> Result<(), String> {
+    let mut tx = connection.begin().await.map_err(write_error)?;
     for statement in SCHEMA {
         sqlx::query(statement)
-            .execute(pool)
+            .execute(&mut *tx)
             .await
             .map_err(write_error)?;
     }
@@ -48,7 +49,7 @@ async fn write_schema_and_rows(pool: &SqlitePool) -> Result<(), String> {
         .bind(&row.region)
         .bind(&row.signup_date)
         .bind(&row.status)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .map_err(write_error)?;
     }
@@ -62,7 +63,7 @@ async fn write_schema_and_rows(pool: &SqlitePool) -> Result<(), String> {
         .bind(&row.order_date)
         .bind(row.amount_cents)
         .bind(&row.status)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .map_err(write_error)?;
     }
@@ -71,16 +72,16 @@ async fn write_schema_and_rows(pool: &SqlitePool) -> Result<(), String> {
             .bind(row.customer_id)
             .bind(&row.channel)
             .bind(&row.value)
-            .execute(pool)
+            .execute(&mut *tx)
             .await
             .map_err(write_error)?;
     }
     sqlx::query("INSERT INTO saya_demo_meta (key, value) VALUES ('fixture_version', ?)")
         .bind(fixture::FIXTURE_VERSION)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .map_err(write_error)?;
-    Ok(())
+    tx.commit().await.map_err(write_error)
 }
 
 fn write_error(error: sqlx::Error) -> String {
