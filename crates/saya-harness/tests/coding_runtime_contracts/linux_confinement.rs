@@ -160,5 +160,10 @@ fn a_denial_inside_a_writable_root_is_refused_not_widened() {
         .with_write_denied(root.join(".git"))
         .unwrap();
     let dirs = [PathBuf::from("/bin")];
-    assert!(sandbox.prepare_with_program_dirs(&dirs).is_err());
+    // Refused by the probe (the confinement cannot be built) or by the builder;
+    // never a proven spawn that silently drops the denial.
+    match sandbox.prepare_with_program_dirs(&dirs) {
+        Err(_) | Ok(SandboxProvision::Refused(_)) => {}
+        Ok(SandboxProvision::Proven { .. }) => panic!("the inner denial must not be widened"),
+    }
 }
