@@ -3,10 +3,10 @@
 //! and moves straight into the request auth, never into settings or logs.
 
 use saya_agent::{
-    ChatProvider, EntraClientCredentials, OpenAiCompatibleProvider, ProviderError,
-    ProviderSettings, RequestAuth, Secret, UrlStyle,
+    ChatProvider, EntraClientCredentials, OpenAiCompatibleProvider, OpenAiResponsesProvider,
+    ProviderError, ProviderSettings, RequestAuth, Secret, UrlStyle,
 };
-use saya_config::{CloudAuth, CloudRoute, ResolvedAi, ResolvedCloud, SecretResolver};
+use saya_config::{CloudAuth, CloudRoute, OpenAiApi, ResolvedAi, ResolvedCloud, SecretResolver};
 use std::sync::Arc;
 
 /// The route the configured preset names, when it names one.
@@ -31,11 +31,6 @@ pub(super) fn build(
         .next()
     {
         return Err(ProviderError::configuration(problem));
-    }
-    if route == CloudRoute::Azure && config.api == saya_config::OpenAiApi::Responses {
-        return Err(ProviderError::configuration(
-            "api = \"responses\" is not available on a cloud route yet",
-        ));
     }
     match route {
         CloudRoute::Azure => azure(config, resolver, settings),
@@ -72,10 +67,11 @@ fn azure(
     let settings = settings.with_url_style(UrlStyle::Azure {
         api_version: cloud.api_version,
     });
-    Ok(Box::new(OpenAiCompatibleProvider::with_auth(
-        settings,
-        Some(auth),
-    )?))
+    // Same URL style and credential on both APIs; only the wire differs.
+    Ok(match config.api {
+        OpenAiApi::Chat => Box::new(OpenAiCompatibleProvider::with_auth(settings, Some(auth))?),
+        OpenAiApi::Responses => Box::new(OpenAiResponsesProvider::with_auth(settings, Some(auth))?),
+    })
 }
 
 /// Entra ID: a ready token when `credentials` names one, else the

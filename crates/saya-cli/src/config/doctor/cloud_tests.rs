@@ -111,3 +111,33 @@ fn a_bedrock_provider_gets_its_section_through_the_cloud_lines() {
         "{text}"
     );
 }
+
+#[test]
+fn doctor_names_the_api_an_azure_route_uses() {
+    let chat = super::super::tests::test_report("[ai]\nprovider = 'azure'\n").lines;
+    let line = chat
+        .iter()
+        .find(|line| line.contains("ai api"))
+        .expect("api line");
+    assert!(
+        line.contains("chat completions") && line.contains("Azure"),
+        "{line}"
+    );
+    let responses =
+        super::super::tests::test_report("[ai]\nprovider = 'azure'\napi = 'responses'\n").lines;
+    let line = responses
+        .iter()
+        .find(|line| line.contains("ai api"))
+        .expect("api line");
+    assert!(
+        line.contains("responses") && line.contains("Azure"),
+        "{line}"
+    );
+    assert_eq!(
+        responses
+            .iter()
+            .filter(|line| line.contains("ai api"))
+            .count(),
+        1
+    );
+}

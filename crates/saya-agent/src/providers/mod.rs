@@ -34,6 +34,9 @@ mod aws_sigv4;
 #[path = "aws_sigv4_tests.rs"]
 mod aws_sigv4_tests;
 #[cfg(test)]
+#[path = "azure_responses_tests.rs"]
+mod azure_responses_tests;
+#[cfg(test)]
 #[path = "azure_tests.rs"]
 mod azure_tests;
 mod bedrock;

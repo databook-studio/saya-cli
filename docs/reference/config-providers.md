@@ -147,6 +147,13 @@ without it, to the versionless `{base_url}/openai/v1/chat/completions`, where
 `Authorization` header. A rejected key (HTTP 401) is reported once and not
 resent.
 
+The Responses API is available here too: add `api = "responses"` under `[ai]`.
+The same URL style and the same credential (`api-key` or an Entra bearer token)
+apply, with `responses` in place of `chat/completions`: the versionless
+`{base_url}/openai/v1/responses`, or with `api_version`
+`{base_url}/openai/deployments/{model}/responses?api-version={api_version}`.
+`saya config doctor` names the API in use (`ai api: ...`).
+
 `[ai.cloud]` holds the settings a cloud route needs beyond a URL and a key. It
 is the user's file only: like `base_url` and `api_key`, a project
 `.saya/config.toml` cannot state or change it without `--trust-project-config`.
@@ -241,11 +248,31 @@ different data residency. A region is lowercase letters, digits and hyphens.
    (`~/.aws/credentials`, or `AWS_SHARED_CREDENTIALS_FILE`): `[ai.cloud] profile`,
    else `AWS_PROFILE`, else `default`. Only that profile's three key entries are
    read, the file is read at most 64 KiB, and it is read by Saya itself, never by
-   a tool the model can call.
+   a tool the model can call;
+4. the container credentials endpoint, when `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`
+   (read from `http://169.254.170.2`) or `AWS_CONTAINER_CREDENTIALS_FULL_URI` is
+   set. A full URI must be `https`, or `http` to loopback or a container host
+   (`169.254.170.2`, `169.254.170.23`, `fd00:ec2::23`); anything else is refused
+   by name. `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` (read again on every
+   fetch) or `AWS_CONTAINER_AUTHORIZATION_TOKEN` is sent as the `Authorization`
+   header;
+5. EC2 instance metadata, IMDSv2 only: a session token is requested first and
+   every read carries it. A refused token request is an error; Saya never
+   falls back to IMDSv1. `AWS_EC2_METADATA_DISABLED=true` skips this step and
+   `AWS_EC2_METADATA_SERVICE_ENDPOINT` replaces the address.
+
+Steps 4 and 5 run only when Bedrock is chosen and only when the first request
+needs a credential. Each call has short timeouts (instance metadata about one
+second), no retry, no redirect, no proxy and a 64 KiB response cap. The
+credentials are cached in memory until five minutes before their `Expiration`
+and fetched again after. `saya config doctor` names the source (`container
+endpoint` or `instance metadata`, "not contacted") and never a value. Without
+any of these, set `AWS_EC2_METADATA_DISABLED=true` to get the plain "no AWS
+credentials" error.
 
 With keys, each request is signed with AWS Signature Version 4 when it is sent,
 so a retry carries a fresh signature. Single sign-on, assume-role,
-`credential_process`, web identity and instance metadata are not read; export
+`credential_process` and web identity are not read; export
 short-lived keys instead, for example with
 `aws configure export-credentials --format env`. `[ai.cloud] auth` accepts `aws`
 (the default: a stated `api_key` reference first, then the chain) or `key` (the
