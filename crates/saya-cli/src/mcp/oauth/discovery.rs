@@ -30,7 +30,14 @@ pub(super) struct AuthServer {
     pub(super) authorization_endpoint: String,
     pub(super) token_endpoint: String,
     pub(super) registration_endpoint: Option<String>,
+    /// `token_endpoint_auth_methods_supported`, when the metadata states it.
+    pub(super) auth_methods: Option<Vec<String>>,
 }
+
+/// The most methods and the longest name kept from the metadata: a list the
+/// server controls is bounded before anything reads it.
+const MAX_AUTH_METHODS: usize = 16;
+const MAX_AUTH_METHOD_BYTES: usize = 64;
 
 pub(super) async fn discover(client: &Client, resource: &str) -> Result<AuthServer, AuthError> {
     let resource_url = parse(resource)?;
@@ -171,10 +178,23 @@ fn validate(document: &Value, issuer: &str) -> Result<AuthServer, AuthError> {
     if !lists("grant_types_supported", "authorization_code") {
         return Err(bad("does not support the authorization code grant"));
     }
+    let auth_methods = document
+        .get("token_endpoint_auth_methods_supported")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|method| method.len() <= MAX_AUTH_METHOD_BYTES)
+                .take(MAX_AUTH_METHODS)
+                .map(str::to_owned)
+                .collect()
+        });
     Ok(AuthServer {
         authorization_endpoint,
         token_endpoint,
         registration_endpoint,
+        auth_methods,
     })
 }
 

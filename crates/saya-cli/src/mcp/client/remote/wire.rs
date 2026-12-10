@@ -40,8 +40,11 @@ pub(super) struct Wire {
     provider: Option<Arc<TokenProvider>>,
     pub(super) session: Option<HeaderValue>,
     version: Option<HeaderValue>,
-    /// The `initialize` frame and its id, kept to start a session again.
-    pub(super) handshake: Option<(Vec<u8>, u64)>,
+    /// Whether an `initialize` has been sent: a lost session can be started
+    /// again only after one.
+    pub(super) initialized: bool,
+    /// The last id a fresh `initialize` took on a re-initialise.
+    pub(super) resume_id: u64,
 }
 
 impl Wire {
@@ -61,7 +64,8 @@ impl Wire {
             provider,
             session: None,
             version: None,
-            handshake: None,
+            initialized: false,
+            resume_id: super::resume::FIRST_RESUME_ID,
         })
     }
 
@@ -112,8 +116,8 @@ impl Wire {
             ),
             None => None,
         };
-        if let Some(id) = resume::initialize_id(frame) {
-            self.handshake = Some((frame.to_vec(), id));
+        if resume::initialize_id(frame).is_some() {
+            self.initialized = true;
         }
         let mut renewed = false;
         let mut resumed = false;

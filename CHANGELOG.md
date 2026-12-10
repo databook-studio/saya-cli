@@ -7,6 +7,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **`client_secret_post` for remote MCP sign-in.** A configured client secret is
+  sent the way the authorization server's `token_endpoint_auth_methods_supported`
+  allows: HTTP Basic when listed or when the metadata says nothing, the request
+  body when only `client_secret_post` is listed, nothing for a public client. A
+  server that lists neither stops sign-in before the browser opens. The code
+  exchange and every refresh use the same method; the secret stays a secret
+  reference and is never printed, logged or stored.
 - **`saya package show NAME`.** Prints an installed package's scope, url, pinned
   commit, digest, trust state (project scope), the commands and skills it
   provides with their one-line descriptions, and whether a README and a LICENSE
@@ -46,6 +53,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   the check only if it moved. A command that changed nothing, a read-only mode
   and a folder that is not a Git working tree never trigger it; the per-run
   limits are unchanged.
+
+### Fixed
+
+- **Remote MCP session re-initialise.** When a server forgets a session (`404`),
+  the new session now starts with a freshly built `initialize` request with a new
+  id instead of replaying the first one.
 
 ## 0.5.7 — 2026-12-09
 

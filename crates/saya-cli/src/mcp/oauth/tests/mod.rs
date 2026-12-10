@@ -1,5 +1,6 @@
 //! Sign-in, against a scripted loopback authorization server.
 
+mod auth_method;
 mod callback;
 mod discovery;
 mod fake_auth;

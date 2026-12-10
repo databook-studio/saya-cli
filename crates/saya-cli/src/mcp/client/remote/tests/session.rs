@@ -103,6 +103,31 @@ async fn a_forgotten_session_is_reinitialised_once_and_the_call_retried() {
 }
 
 #[tokio::test]
+async fn the_reinitialise_is_a_fresh_request_with_a_new_id_and_no_session() {
+    let state = Arc::new(State::default());
+    state.forget.store(1, Ordering::SeqCst);
+    let server = serve(&state);
+    let client = connect(&servers(&config(&server)), &resolver(&[])).expect("a client");
+    client
+        .execute("mcp__fake__echo", json!({ "text": "again" }))
+        .await
+        .expect("the retry succeeds");
+    let initializes: Vec<Recorded> = server
+        .requests()
+        .into_iter()
+        .filter(|r| r.json()["method"] == "initialize")
+        .collect();
+    assert_eq!(initializes.len(), 2);
+    let (first, second) = (initializes[0].json(), initializes[1].json());
+    assert!(first["id"].is_u64() && second["id"].is_u64());
+    assert_ne!(first["id"], second["id"], "a new request, a new id");
+    assert_eq!(initializes[1].header("mcp-session-id"), None);
+    for key in ["protocolVersion", "capabilities", "clientInfo"] {
+        assert_eq!(first["params"][key], second["params"][key], "{key}");
+    }
+}
+
+#[tokio::test]
 async fn a_second_404_is_an_error_and_never_a_loop() {
     let state = Arc::new(State::default());
     state.forget.store(5, Ordering::SeqCst);

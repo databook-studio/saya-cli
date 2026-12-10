@@ -18,6 +18,21 @@ use serde::{Deserialize, Serialize};
 
 use super::AuthError;
 
+/// How the client proves itself at the token endpoint (RFC 6749 2.3.1,
+/// RFC 7591). A record from before this was stored states none and keeps the
+/// RFC's default, HTTP Basic.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TokenAuth {
+    /// `client_secret_basic`: the secret in the `Authorization` header.
+    #[default]
+    Basic,
+    /// `client_secret_post`: the secret in the request body.
+    Post,
+    /// `none`: a public client sends no secret.
+    None,
+}
+
 /// What a login learned and a refresh needs again.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Registration {
@@ -25,6 +40,8 @@ pub(crate) struct Registration {
     pub(crate) resource: String,
     pub(crate) client_id: String,
     pub(crate) token_endpoint: String,
+    #[serde(default)]
+    pub(crate) token_auth: TokenAuth,
 }
 
 /// The tokens themselves. `Debug` is not derived: a token must not reach a log
