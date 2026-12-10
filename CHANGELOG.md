@@ -74,8 +74,6 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - `/reload` reports a changed provider preset and `[ai.cloud]` table as applied
   from the next turn, which is what happens.
 
-### Changed
-
 - **`[job.check]` after shell and helper changes.** The check, which ran only
   after the main agent's own edit tools, is also owed after a `shell` or
   `helpers` call that changed files in a Git working tree. Saya reads the
