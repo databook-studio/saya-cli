@@ -3,8 +3,10 @@
 //! (`docs/design/sandbox-profile-linux.md.draft`), over the raw syscall layer in
 //! `linux_sys` — no `landlock` dependency (see the dependency note below).
 //!
-//! **UNVERIFIED ON ANY LINUX HOST.** No Linux host has measured this code;
-//! every factual claim marked [UNVERIFIED] cites the kernel's own
+//! **Measured on ONE real Linux host only** (arm64, kernel 7.1, Landlock ABI 9,
+//! Debian userland in a container): the confinement, the `/dev/null` rule and
+//! the exec canary ran there. Other kernels and distributions are unmeasured.
+//! Every remaining claim marked [UNVERIFIED] cites the kernel's own
 //! documentation (landlock(7), user_namespaces(7),
 //! unshare(2)), never observation. This file is written so the startup
 //! probe — not these assumptions — decides whether it may be used: on a
