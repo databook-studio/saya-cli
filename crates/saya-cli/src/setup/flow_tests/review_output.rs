@@ -12,6 +12,7 @@ fn review_prints_notes_and_created_files() {
             base_url: None,
             api_key_env: Some("OPENAI_API_KEY".into()),
             api_key_keyring: None,
+            cloud: None,
         }),
         profile: None,
     };

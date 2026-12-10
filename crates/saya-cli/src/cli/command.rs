@@ -153,8 +153,14 @@ pub enum Command {
     /// Set up saya interactively: choose an AI provider and a database
     /// profile, review the exact file changes, probe the database (and, only
     /// with your consent, the provider), then write. Needs a terminal — for
-    /// scripts use `saya config init` or `saya demo`.
-    Setup,
+    /// scripts use `saya config init` or `saya demo`. Name a cloud route
+    /// (`azure`, `bedrock` or `vertex`) to go straight to its questions.
+    Setup {
+        /// The cloud route to configure: its questions replace the provider
+        /// menu.
+        #[arg(value_enum)]
+        route: Option<crate::setup::cloud_route::CloudChoice>,
+    },
     /// Serve the Model Context Protocol over stdio: a client
     /// (the MCP Inspector or any MCP host) speaks newline-delimited
     /// JSON-RPC on this process's stdin/stdout — protocol frames only, logs on

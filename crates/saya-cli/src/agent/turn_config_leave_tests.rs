@@ -158,3 +158,30 @@ fn leaving_a_cloud_preset_drops_its_cloud_table_with_the_preset() {
     assert_eq!(ai.preset, None);
     assert_eq!(ai.cloud, None);
 }
+
+/// A closed guided setup re-seeds the session's provider, endpoint and model
+/// from the cloud route it wrote; the route's preset and `[ai.cloud]` table
+/// stay with the swapped runtime, so the session does not run half a route.
+#[test]
+fn a_reseeded_session_keeps_the_cloud_route_the_setup_wrote() {
+    let azure = base(
+        "[ai]\nprovider = \"azure\"\nmodel = \"my-deploy\"\n\
+         base_url = \"https://r.openai.azure.com\"\n[ai.cloud]\napi_version = \"2024-10-21\"\n",
+    );
+    let reseeded = PromptOverrides {
+        provider: Some(AiProvider::OpenaiCompatible),
+        model: Some("my-deploy".into()),
+        endpoint: Some("https://r.openai.azure.com".into()),
+        endpoint_bound: true,
+        ..PromptOverrides::default()
+    };
+    let ai = effective_ai(&azure, &reseeded);
+    assert_eq!(ai.preset, Some("azure"));
+    assert_eq!(
+        ai.cloud
+            .as_ref()
+            .and_then(|cloud| cloud.api_version.as_deref()),
+        Some("2024-10-21")
+    );
+    assert_eq!(ai.api_key, env("AZURE_OPENAI_API_KEY"));
+}

@@ -1,0 +1,75 @@
+// --- ai: the cloud routes whose credentials are not a plain key. Vertex
+// authenticates with Application Default Credentials unless a token is stated,
+// and Entra ID with a token or a client secret; the line names what is missing,
+// never a value, and the environment is an injected lookup ---
+
+fn cloud_readiness(config: &str, secrets: &[(&str, &str)], env: &[(&str, &str)]) -> TaskReadiness {
+    let map: BTreeMap<String, String> = env
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    let lookup = move |name: &str| map.get(name).cloned();
+    let runtime = runtime_from(config, "", BTreeMap::new());
+    let resolver = saya_config::MapSecretResolver::new(
+        secrets.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())),
+    );
+    super::ai_readiness_env(&runtime, &resolver, &lookup)
+}
+
+const VERTEX: &str =
+    "[ai]\nprovider = \"vertex\"\n[ai.cloud]\nproject = \"p\"\nlocation = \"us-central1\"\n";
+
+#[test]
+fn vertex_without_a_token_or_an_adc_file_names_the_two_ways_forward() {
+    let readiness = cloud_readiness(VERTEX, &[], &[("HOME", "/nonexistent-home")]);
+    let credentials = check_named(&readiness, "credentials");
+    assert_eq!(credentials.status, CheckStatus::Fail, "{credentials:?}");
+    assert!(
+        credentials.detail.contains("gcloud auth application-default login"),
+        "{credentials:?}"
+    );
+    assert!(!credentials.detail.contains("does not resolve"), "{credentials:?}");
+}
+
+#[test]
+fn vertex_with_an_adc_file_is_ready_without_the_token_variable() {
+    let dir = std::env::temp_dir().join(format!("saya-doctor-adc-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("adc.json");
+    std::fs::write(&file, "{}").unwrap();
+    let path = file.to_string_lossy().into_owned();
+    let readiness = cloud_readiness(VERTEX, &[], &[("GOOGLE_APPLICATION_CREDENTIALS", &path)]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let credentials = check_named(&readiness, "credentials");
+    assert_eq!(credentials.status, CheckStatus::Ok, "{credentials:?}");
+}
+
+#[test]
+fn vertex_without_a_project_names_the_setting() {
+    let readiness = cloud_readiness("[ai]\nprovider = \"vertex\"\n", &[], &[]);
+    let credentials = check_named(&readiness, "credentials");
+    assert_eq!(credentials.status, CheckStatus::Fail);
+    assert!(credentials.detail.contains("ai.cloud.project"), "{credentials:?}");
+}
+
+#[test]
+fn azure_entra_with_an_unset_token_names_the_reference_not_the_value() {
+    let config = "[ai]\nprovider = \"azure\"\nbase_url = \"https://r.openai.azure.com\"\n\
+                  [ai.cloud]\nauth = \"entra\"\ncredentials = { env = \"AZ_TOKEN\" }\n";
+    let readiness = cloud_readiness(config, &[], &[]);
+    let credentials = check_named(&readiness, "credentials");
+    assert_eq!(credentials.status, CheckStatus::Fail);
+    assert!(credentials.detail.contains("AZ_TOKEN"), "{credentials:?}");
+    let ready = cloud_readiness(config, &[("AZ_TOKEN", "token-sentinel-99")], &[]);
+    assert_eq!(check_named(&ready, "credentials").status, CheckStatus::Ok);
+    assert!(!format!("{ready:?}").contains("token-sentinel-99"));
+}
+
+#[test]
+fn azure_with_a_key_keeps_the_ordinary_key_check() {
+    let config = "[ai]\nprovider = \"azure\"\nbase_url = \"https://r.openai.azure.com\"\n";
+    let readiness = cloud_readiness(config, &[], &[]);
+    let credentials = check_named(&readiness, "credentials");
+    assert_eq!(credentials.status, CheckStatus::Fail);
+    assert!(credentials.detail.contains("AZURE_OPENAI_API_KEY"), "{credentials:?}");
+}

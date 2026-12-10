@@ -58,3 +58,132 @@ fn a_plain_protocol_is_named_by_its_protocol() {
         "{words}"
     );
 }
+
+// ---- cloud routes: what is missing, never a value ----
+
+fn env_of<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+    move |name| {
+        pairs
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| (*value).to_owned())
+    }
+}
+
+fn route(config: &str) -> ResolvedAi {
+    base(config)
+}
+
+#[test]
+fn bedrock_without_credentials_names_the_chain_and_what_to_set() {
+    let ai = route("[ai]\nprovider = \"bedrock\"\n[ai.cloud]\nregion = \"us-east-1\"\n");
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&ai, &none, &env_of(&[("HOME", "/nonexistent-home")]))
+        .expect("no credentials");
+    assert!(words.contains("no AWS credentials found"), "{words}");
+    assert!(
+        words.contains("AWS_PROFILE") && words.contains("AWS_ACCESS_KEY_ID"),
+        "{words}"
+    );
+}
+
+#[test]
+fn bedrock_with_keys_in_the_environment_says_nothing() {
+    let ai = route("[ai]\nprovider = \"bedrock\"\n[ai.cloud]\nregion = \"us-east-1\"\n");
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let env = env_of(&[
+        ("AWS_ACCESS_KEY_ID", "AKSENTINEL"),
+        ("AWS_SECRET_ACCESS_KEY", "sentinel-secret"),
+    ]);
+    assert_eq!(super::unavailable_with(&ai, &none, &env), None);
+}
+
+#[test]
+fn bedrock_without_a_region_names_where_to_set_one() {
+    let ai = route("[ai]\nprovider = \"bedrock\"\n");
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let env = env_of(&[("AWS_ACCESS_KEY_ID", "AK"), ("AWS_SECRET_ACCESS_KEY", "S")]);
+    let words = super::unavailable_with(&ai, &none, &env).expect("no region");
+    assert!(
+        words.contains("region") && words.contains("AWS_REGION"),
+        "{words}"
+    );
+}
+
+#[test]
+fn bedrock_with_an_api_key_mode_names_the_unset_variable() {
+    let ai = route(
+        "[ai]\nprovider = \"bedrock\"\napi_key = { env = \"MY_BEDROCK_KEY\" }\n\
+         [ai.cloud]\nregion = \"us-east-1\"\nauth = \"key\"\n",
+    );
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&ai, &none, &env_of(&[])).expect("unset");
+    assert!(
+        words.contains("MY_BEDROCK_KEY") && words.contains("Bedrock"),
+        "{words}"
+    );
+}
+
+#[test]
+fn vertex_without_any_google_credential_names_the_two_ways_forward() {
+    let ai = route(
+        "[ai]\nprovider = \"vertex\"\n[ai.cloud]\nproject = \"p\"\nlocation = \"us-central1\"\n",
+    );
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&ai, &none, &env_of(&[("HOME", "/nonexistent-home")]))
+        .expect("no credentials");
+    assert!(
+        words.contains("gcloud auth application-default login"),
+        "{words}"
+    );
+    assert!(words.contains("GOOGLE_OAUTH_ACCESS_TOKEN"), "{words}");
+    assert!(!words.contains("no API key for vertex"), "{words}");
+}
+
+#[test]
+fn vertex_with_a_ready_token_says_nothing_and_without_a_project_names_it() {
+    let ready =
+        route("[ai]\nprovider = \"vertex\"\n[ai.cloud]\nproject = \"p\"\nlocation = \"global\"\n");
+    let set = MapSecretResolver::new([(
+        "GOOGLE_OAUTH_ACCESS_TOKEN".to_owned(),
+        "tok-sentinel".to_owned(),
+    )]);
+    assert_eq!(super::unavailable_with(&ready, &set, &env_of(&[])), None);
+    let bare = route("[ai]\nprovider = \"vertex\"\n");
+    let words = super::unavailable_with(&bare, &set, &env_of(&[])).expect("no project");
+    assert!(words.contains("ai.cloud.project"), "{words}");
+    assert!(!words.contains("tok-sentinel"), "{words}");
+}
+
+#[test]
+fn azure_entra_without_a_token_names_the_unset_reference() {
+    let ai = route(
+        "[ai]\nprovider = \"azure\"\nbase_url = \"https://r.openai.azure.com\"\n\
+         [ai.cloud]\nauth = \"entra\"\ncredentials = { env = \"AZ_TOKEN\" }\n",
+    );
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&ai, &none, &env_of(&[])).expect("unset");
+    assert!(
+        words.contains("AZ_TOKEN") && words.contains("Entra"),
+        "{words}"
+    );
+}
+
+#[test]
+fn azure_without_an_endpoint_names_the_setting() {
+    let ai = route("[ai]\nprovider = \"azure\"\n");
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&ai, &none, &env_of(&[])).expect("no endpoint");
+    assert!(words.contains("ai.base_url"), "{words}");
+}
+
+#[test]
+fn azure_with_a_key_that_is_unset_keeps_the_ordinary_key_words() {
+    let ai = route("[ai]\nprovider = \"azure\"\nbase_url = \"https://r.openai.azure.com\"\n");
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&ai, &none, &env_of(&[])).expect("no key");
+    assert!(
+        words.starts_with("no API key for azure: set AZURE_OPENAI_API_KEY"),
+        "{words}"
+    );
+}

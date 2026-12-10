@@ -133,6 +133,13 @@ fn validate_config_content(
         .map_err(|error| {
             SetupError::InvalidResult(format!("planned config.toml does not resolve: {error}"))
         })?;
+    if provider.is_some_and(|draft| draft.cloud.is_some())
+        && let Some(problem) = super::cloud_route::first_problem(&resolved.ai)
+    {
+        return Err(SetupError::InvalidResult(format!(
+            "planned config.toml is incomplete: {problem}"
+        )));
+    }
     if let Some(provider) = provider
         && resolved.ai.provider != provider.provider.protocol()
     {

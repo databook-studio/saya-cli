@@ -60,6 +60,7 @@ pub(crate) fn offer_local(
             base_url: Some(runtime.base_url.clone()),
             api_key_env: None,
             api_key_keyring: None,
+            cloud: None,
         },
         key: None,
     }))

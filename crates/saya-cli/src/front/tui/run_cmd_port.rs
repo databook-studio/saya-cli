@@ -31,6 +31,7 @@ use crate::interactive::SessionState;
 use crate::interactive::tui::{
     TerminalModes, TrustResolution, copy_to_native_clipboard, osc52_copy,
 };
+use crate::setup::cloud_route::CloudChoice;
 use crate::slash::SlashCommand;
 
 /// Everything the real port is built from: the session's API, the front's
@@ -366,9 +367,7 @@ impl CmdPort for SessionPort {
     }
 
     fn reload(&self) {
-        // The old surface's queued drain ran the same reload between turns; this
-        // surface performs it in place, and only a candidate that built swaps
-        // the configuration in force.
+        // Performed in place; only a candidate that built swaps the configuration.
         let asked = self.reload_asked();
         self.say(asked);
     }
@@ -379,16 +378,18 @@ impl CmdPort for SessionPort {
         self.resume(id);
     }
 
-    fn guided_setup(&self, modes: &mut (dyn TerminalModes + Send)) -> io::Result<()> {
-        // The old surface's busy gate: the wizard owns the screen, and a turn
-        // streaming behind it would be painted under the wizard. A run in
-        // flight is the operator's to cancel, and this says so.
-        // A turn in flight — or a command that moves the run — holds the line.
+    fn guided_setup(
+        &self,
+        modes: &mut (dyn TerminalModes + Send),
+        route: Option<CloudChoice>,
+    ) -> io::Result<()> {
+        // The busy gate: the wizard owns the screen, and a turn streaming behind
+        // it would be painted under the wizard; the operator cancels the run.
         if self.line.busy() {
             self.front.say(setup::WHILE_BUSY);
             return Ok(());
         }
-        let outcome = setup::run(modes, &self.options);
+        let outcome = setup::run(modes, &self.options, route);
         // A completed setup — exit 0, including the wizard's own cancel — is
         // applied by the same reload `/reload` runs, without a restart.
         let asked = setup::landed(outcome, || self.reload_asked())?;

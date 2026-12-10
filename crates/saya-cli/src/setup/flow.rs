@@ -20,7 +20,7 @@ use super::flow_probe::{ProbeOutcome, run_probes};
 use super::flow_recover::{RecoveryOutcome, check_interrupted};
 use super::prompt::{Cancel, Prompter};
 use super::prompt_database::collect_database;
-use super::prompt_provider::collect_provider_with;
+use super::prompt_provider::collect_provider_for;
 use super::review;
 use super::{SetupDraft, plan};
 
@@ -32,7 +32,10 @@ pub(crate) const NON_INTERACTIVE_GUIDANCE: &str = "saya setup is interactive. \
 const NO_CHANGES: &str = "No files were changed.";
 
 /// The binary entry point: refuses without a terminal, then runs the flow.
-pub(crate) fn run(cli: &Cli) -> Result<i32, Box<dyn std::error::Error>> {
+pub(crate) fn run(
+    cli: &Cli,
+    route: Option<super::cloud_route::CloudChoice>,
+) -> Result<i32, Box<dyn std::error::Error>> {
     if cli.options.non_interactive || !std::io::stdin().is_terminal() {
         return crate::commands::failure_message(
             2,
@@ -41,6 +44,7 @@ pub(crate) fn run(cli: &Cli) -> Result<i32, Box<dyn std::error::Error>> {
         );
     }
     let mut options = FlowOptions::real(cli.options.clone());
+    options.route = route;
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
     run_with(&mut options, &mut input, &mut output)
@@ -69,7 +73,7 @@ pub(crate) fn run_with(
         RecoveryOutcome::NoPending => {}
     }
 
-    let chosen = collect_provider_with(&mut prompter, options.discover.as_ref());
+    let chosen = collect_provider_for(&mut prompter, options.discover.as_ref(), options.route);
     let (provider, pending_key) = match chosen {
         Ok(Some(choice)) => (Some(choice.draft), choice.key),
         Ok(None) => (None, None),

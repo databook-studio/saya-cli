@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::draft::ProviderDraft;
 use super::prompt::Prompter;
 use super::prompt_local::{Discover, offer_local};
-use super::prompt_provider::{collect_provider, collect_provider_with};
+use super::prompt_provider::{collect_provider, collect_provider_for};
 use crate::local_models::{DATA_SHARING_NOTE, Found, LocalModel, Runtime, ToolSupport};
 
 fn found(runtime: Runtime, base_url: &str, models: &[(&str, ToolSupport)]) -> Found {
@@ -63,7 +63,7 @@ fn menu(script: &str, found: Vec<Found>) -> (Option<ProviderDraft>, String, usiz
     let mut input = Cursor::new(script.to_owned());
     let mut output = Vec::new();
     let mut prompter = Prompter::new(&mut input, &mut output);
-    let choice = collect_provider_with(&mut prompter, Some(&discover))
+    let choice = collect_provider_for(&mut prompter, Some(&discover), None)
         .ok()
         .flatten();
     let out = String::from_utf8(output).unwrap();

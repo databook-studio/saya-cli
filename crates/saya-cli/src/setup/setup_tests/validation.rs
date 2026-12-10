@@ -58,6 +58,7 @@ fn draft_validation_rejects_bad_names() {
             base_url: None,
             api_key_env: Some("oops".into()),
             api_key_keyring: None,
+            cloud: None,
         }),
         profile: None,
     };

@@ -80,3 +80,19 @@ fn a_cloud_preset_is_not_a_session_switch_and_points_at_the_config() {
     assert_eq!(state.provider_endpoint, None);
     assert_eq!(state.model, "gpt-4o");
 }
+
+#[test]
+fn every_cloud_route_points_the_line_front_at_the_setup_that_asks_its_questions() {
+    for name in ["azure", "bedrock", "vertex"] {
+        let mut state = SessionState::new("test", None, "gpt-4o");
+        state.provider = "openai".into();
+        let action = state.apply(SlashCommand::Provider(Some(name.into())), &[]);
+        let SessionAction::Error(said) = action else {
+            panic!("{name}: expected guidance, got {action:?}");
+        };
+        assert!(said.contains(&format!("saya setup {name}")), "{said}");
+        assert!(!said.to_lowercase().contains("hand-edit"), "{said}");
+        assert_eq!(state.provider, "openai", "{name}: the session did not move");
+        assert_eq!(state.provider_endpoint, None);
+    }
+}

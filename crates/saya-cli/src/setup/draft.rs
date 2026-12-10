@@ -32,6 +32,8 @@ pub struct ProviderDraft {
     pub api_key_env: Option<String>,
     /// An OS keyring entry name, never the key. Exclusive with `api_key_env`.
     pub api_key_keyring: Option<String>,
+    /// The `[ai.cloud]` table of a cloud route; `None` for every other provider.
+    pub cloud: Option<super::cloud_route::CloudDraft>,
 }
 
 /// One `[profiles.<name>]` block a draft wants.
@@ -50,6 +52,9 @@ impl SetupDraft {
             }
             if let Some(env) = &provider.api_key_env {
                 validate_env_name(env)?;
+            }
+            if let Some(cloud) = &provider.cloud {
+                cloud.validate()?;
             }
             if let Some(name) = &provider.api_key_keyring {
                 if provider.api_key_env.is_some() {

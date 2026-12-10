@@ -9,11 +9,21 @@ use saya_config::{AiProvider, ProviderName, accepted_names};
 use super::SessionAction;
 use crate::chat::pick::{ModelSource, providers, text};
 use crate::interactive::session::state::SessionState;
+use crate::setup::cloud_route::CloudChoice;
 
 /// `/provider` with a name: a wire-protocol name keeps its meaning; a preset
 /// name sets the preset's protocol, base URL and default model, and the key
 /// comes from the preset's own variable when the turn is composed.
 pub(super) fn set_provider(state: &mut SessionState, value: String) -> SessionAction {
+    if let Some(route) = CloudChoice::named(&value) {
+        return SessionAction::Error(format!(
+            "{} needs settings a session switch cannot take: run `{}` in your shell \
+             to answer its questions (it writes [ai] and [ai.cloud] to config.toml), \
+             then `/reload`. The full-screen terminal asks them in place.",
+            route.display(),
+            route.command()
+        ));
+    }
     let Some(name) = ProviderName::parse(&value) else {
         return SessionAction::Error(format!(
             "Unsupported provider: {value}. Use {}.",

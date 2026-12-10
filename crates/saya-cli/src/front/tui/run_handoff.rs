@@ -14,6 +14,7 @@ use std::sync::Arc;
 use super::run_cmd::CmdPort;
 use super::run_input::InputGate;
 use super::run_screen::Screen;
+use crate::setup::cloud_route::CloudChoice;
 
 /// Hands `screen`'s terminal to the guided wizard and takes it back, with
 /// `input` stopped for the whole handoff. A lost terminal is returned: the
@@ -24,6 +25,7 @@ pub(crate) fn handoff<P: CmdPort + ?Sized>(
     screen: &mut impl Screen,
     input: Option<&Arc<InputGate>>,
     port: &P,
+    route: Option<CloudChoice>,
 ) -> io::Result<()> {
     if let Some(input) = input {
         input.pause();
@@ -32,7 +34,8 @@ pub(crate) fn handoff<P: CmdPort + ?Sized>(
         // The scope joins the wizard before the surface draws again, so the
         // terminal has exactly one owner at a time.
         Some(modes) => {
-            match std::thread::scope(|scope| scope.spawn(|| port.guided_setup(modes)).join()) {
+            match std::thread::scope(|scope| scope.spawn(|| port.guided_setup(modes, route)).join())
+            {
                 Ok(outcome) => outcome,
                 Err(payload) => std::panic::resume_unwind(payload),
             }

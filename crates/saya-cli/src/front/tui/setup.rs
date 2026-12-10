@@ -14,7 +14,9 @@ use std::io;
 use super::ops::Asked;
 use crate::cli::GlobalOptions;
 use crate::interactive::tui::{SetupHandoff, TerminalModes, run_guided_setup};
+use crate::setup::cloud_route::CloudChoice;
 use crate::setup::flow_options::FlowOptions;
+use crate::slash::SlashCommand;
 
 /// What `/setup` says when the run is still working: the wizard takes the whole
 /// screen, and a streaming turn behind it would be drawn under the wizard.
@@ -26,9 +28,29 @@ pub(crate) const WHILE_BUSY: &str =
 pub(crate) fn run(
     modes: &mut dyn TerminalModes,
     options: &GlobalOptions,
+    route: Option<CloudChoice>,
 ) -> io::Result<SetupHandoff> {
-    let mut flow = FlowOptions::real(options.clone());
+    let mut flow = flow_for(options, route);
     run_guided_setup(modes, &mut flow)
+}
+
+/// The wizard's options: the launch's own, with the cloud route the command
+/// already chose (the wizard then skips its provider menu).
+pub(crate) fn flow_for(options: &GlobalOptions, route: Option<CloudChoice>) -> FlowOptions {
+    let mut flow = FlowOptions::real(options.clone());
+    flow.route = route;
+    flow
+}
+
+/// The guided setup a command asks for, and the cloud route it already chose:
+/// `/setup` chooses none; `/provider azure|bedrock|vertex` (typed or picked)
+/// chooses one, because those routes need fields a session switch cannot take.
+pub(crate) fn requested(command: &SlashCommand) -> Option<Option<CloudChoice>> {
+    match command {
+        SlashCommand::Setup => Some(None),
+        SlashCommand::Provider(Some(name)) => CloudChoice::named(name).map(Some),
+        _ => None,
+    }
 }
 
 /// What the wizard's close means, in the surface's words. `reload` is the one

@@ -15,6 +15,7 @@ use super::direct::Direct;
 use super::msg::Cmd;
 use crate::agent::tools::consent::Answer;
 use crate::interactive::tui::TerminalModes;
+use crate::setup::cloud_route::CloudChoice;
 use crate::slash::SlashCommand;
 
 /// What a command is performed on: the session that runs the turns, and the
@@ -66,10 +67,15 @@ pub(crate) trait CmdPort: Send + Sync {
     /// Re-read the configuration and swap the runtime this surface runs on:
     /// `/reload`, and the apply a closed guided setup runs ([`super::reload`]).
     fn reload(&self);
-    /// Hand the terminal to the guided setup and apply what it wrote: `/setup`.
+    /// Hand the terminal to the guided setup and apply what it wrote: `/setup`,
+    /// or the questions of the cloud route a `/provider` pick chose.
     /// The terminal is the loop's, so the loop passes its mode pair here; the
     /// port owns the launch's options, the session and the words.
-    fn guided_setup(&self, modes: &mut (dyn TerminalModes + Send)) -> io::Result<()>;
+    fn guided_setup(
+        &self,
+        modes: &mut (dyn TerminalModes + Send),
+        route: Option<CloudChoice>,
+    ) -> io::Result<()>;
     /// Gather the paths the composer's `@` list offers. A surface with no
     /// workspace — and every test's fake port — offers nothing, which is the
     /// right answer for both: there is no file a run without one may read.

@@ -30,7 +30,6 @@ use super::run_input::{self, InputGate};
 use super::run_panic::Restored;
 use super::run_screen::Screen;
 use super::update::update;
-use crate::slash::SlashCommand;
 
 /// The shortest gap between two frames: thirty a second, the ceiling the design
 /// gives the render loop.
@@ -237,8 +236,15 @@ impl<S: Screen, C: Clock, P: CmdPort> Runtime<S, C, P> {
             // `/setup` needs the terminal's mode pair as well as the port, and
             // the terminal is the loop's: the handoff happens here, between the
             // key that asked and the wizard that answers.
-            if matches!(cmd, super::msg::Cmd::Op(SlashCommand::Setup)) {
-                run_handoff::handoff(&mut self.screen, self.input.as_ref(), self.port.as_ref())?;
+            if let super::msg::Cmd::Op(command) = &cmd
+                && let Some(route) = super::setup::requested(command)
+            {
+                run_handoff::handoff(
+                    &mut self.screen,
+                    self.input.as_ref(),
+                    self.port.as_ref(),
+                    route,
+                )?;
                 continue;
             }
             // The bell is the terminal's, exactly as the handoff is: it rings on

@@ -8,9 +8,11 @@
 
 use saya_config::{AiProvider, PRESETS, ProviderName, default_model};
 
+use super::cloud_route::CloudChoice;
 use super::draft::ProviderDraft;
 use super::pending_key::PendingKey;
 use super::prompt::{Cancel, Prompter, env_field, text_field};
+use super::prompt_cloud::collect_cloud;
 use super::prompt_local::{Discover, offer_local};
 
 /// The menu entry that looks for local runtimes (after `skip`).
@@ -42,7 +44,7 @@ fn key_source_field(
     env_field(line, suggested, accept_suggested).map(KeySource::Env)
 }
 
-const KEYRING_TIP: &str = "Tip: answer `keyring` to type the key now and store it in the OS \
+pub(super) const KEYRING_TIP: &str = "Tip: answer `keyring` to type the key now and store it in the OS \
                            keyring instead of using an environment variable.";
 
 /// What a provider asks beyond its model: ollama is local (default base URL,
@@ -78,7 +80,7 @@ fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
             ProviderAsk::Cloud("GEMINI_API_KEY"),
         ),
     ];
-    // A cloud route needs `[ai.cloud]` settings the questions cannot ask for.
+    // The cloud routes have questions of their own ([`collect_cloud`]).
     choices.extend(
         PRESETS
             .iter()
@@ -96,25 +98,35 @@ fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
 pub(crate) fn collect_provider(
     prompter: &mut Prompter<'_>,
 ) -> Result<Option<ProviderChoice>, Cancel> {
-    collect_provider_with(prompter, None)
+    collect_provider_for(prompter, None, None)
 }
 
 /// The provider questions, with "use a local model" appended after `skip` when
-/// a discovery is given, so every existing choice keeps its number. Choosing it
-/// is the request to look; a search that offers nothing returns to the menu.
-pub(crate) fn collect_provider_with(
+/// a discovery is given, so every existing choice keeps its number; the cloud
+/// routes follow. Choosing the local entry is the request to look; a search that
+/// offers nothing returns to the menu. A caller that already chose a cloud route
+/// skips the menu: that route's questions are asked.
+pub(crate) fn collect_provider_for(
     prompter: &mut Prompter<'_>,
     local: Option<&Discover>,
+    route: Option<CloudChoice>,
 ) -> Result<Option<ProviderChoice>, Cancel> {
+    if let Some(route) = route {
+        return collect_cloud(prompter, route).map(Some);
+    }
     let choices = provider_choices();
     let mut names: Vec<&str> = choices.iter().map(|(p, _)| p.as_str()).collect();
     names.push("skip");
     if local.is_some() {
         names.push(LOCAL_CHOICE);
     }
+    // The cloud routes follow `skip` (and the local choice), so every earlier
+    // choice keeps its number.
+    let cloud_start = names.len();
+    names.extend(CloudChoice::ALL.map(CloudChoice::name));
     let choice = loop {
         let choice = prompter.menu("Choose an AI provider:", &names, Some(0))?;
-        if choice != choices.len() + 1 {
+        if local.is_none() || choice != choices.len() + 1 {
             break choice;
         }
         if let Some(found) = local.and_then(|discover| offer_local(discover, prompter).transpose())
@@ -124,6 +136,9 @@ pub(crate) fn collect_provider_with(
     };
     if choice == choices.len() {
         return Ok(None); // skip
+    }
+    if choice >= cloud_start {
+        return collect_cloud(prompter, CloudChoice::ALL[choice - cloud_start]).map(Some);
     }
     let (provider, ask) = choices[choice];
     let default_model = provider
@@ -181,6 +196,7 @@ pub(crate) fn collect_provider_with(
             base_url,
             api_key_env,
             api_key_keyring,
+            cloud: None,
         },
         key,
     }))
@@ -188,7 +204,7 @@ pub(crate) fn collect_provider_with(
 
 /// The entry name, then the key itself (hidden). Nothing is stored here; the
 /// flow stores the key after the write is confirmed.
-fn collect_keyring_key(
+pub(super) fn collect_keyring_key(
     prompter: &mut Prompter<'_>,
     default_name: &str,
 ) -> Result<PendingKey, Cancel> {
