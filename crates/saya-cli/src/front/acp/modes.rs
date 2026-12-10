@@ -21,6 +21,14 @@ pub(super) fn parse(id: &str) -> Option<PermissionMode> {
     }
 }
 
+/// Whether a mode is one of the three offered.
+pub(super) fn offered(mode: PermissionMode) -> bool {
+    matches!(
+        mode,
+        PermissionMode::Ask | PermissionMode::AcceptEdits | PermissionMode::ReadOnly
+    )
+}
+
 /// The offered id the run's posture reads as. A posture narrower than
 /// read-only reads as read-only: nothing wider is ever stated.
 pub(super) fn id_of(posture: ApprovalPolicy) -> &'static str {

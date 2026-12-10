@@ -27,6 +27,9 @@ use crate::slash::user_commands::{UserCommands, UserLine};
 pub(super) struct Prompt {
     pub(super) text: String,
     pub(super) images: Vec<ImageBlock>,
+    /// A slash line no command of the user's names: a built-in, run by the
+    /// built-in layer and never sent to the model. Attachments are dropped.
+    pub(super) slash: Option<String>,
 }
 
 /// Reads `params["prompt"]`; the refusal is a sentence for `-32602`.
@@ -79,6 +82,14 @@ pub(super) fn parse(
     let mut text = match commands.route(said.trim()) {
         UserLine::Prompt(expanded) => expanded,
         UserLine::Refused(reason) => return Err(reason),
+        UserLine::Builtin if said.trim_start().starts_with('/') => {
+            let slash = Some(said.trim().to_owned());
+            return Ok(Prompt {
+                text: String::new(),
+                images: Vec::new(),
+                slash,
+            });
+        }
         UserLine::Builtin => said,
     };
     for mention in mentions {
@@ -86,7 +97,11 @@ pub(super) fn parse(
         text.push_str(&mention);
     }
     text.push_str(&buffers);
-    Ok(Prompt { text, images })
+    Ok(Prompt {
+        text,
+        images,
+        slash: None,
+    })
 }
 
 /// The folder-relative path a file URI names, when it names a file inside `cwd`.
@@ -209,10 +224,12 @@ fn percent_decode(raw: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The `available_commands_update` for the user's own commands: names and
-/// descriptions only, local data that adds nothing to any request.
+/// The `available_commands_update`: the user's own commands, then the
+/// built-ins that run over the protocol (a command of the user's with the same
+/// name replaces the built-in). Names and descriptions only, local data that
+/// adds nothing to any request.
 pub(super) fn available_commands(commands: &UserCommands) -> Value {
-    let list: Vec<Value> = commands
+    let mut list: Vec<Value> = commands
         .ready()
         .map(|command| {
             serde_json::json!({
@@ -221,5 +238,10 @@ pub(super) fn available_commands(commands: &UserCommands) -> Value {
             })
         })
         .collect();
+    for name in super::builtin::RUNNING {
+        if !commands.ready().any(|command| command.name == name) {
+            list.push(super::builtin::announced(name));
+        }
+    }
     serde_json::json!({ "sessionUpdate": "available_commands_update", "availableCommands": list })
 }

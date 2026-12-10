@@ -98,14 +98,14 @@ async fn a_prompt_streams_the_answer_before_it_stops() {
 }
 
 #[tokio::test]
-async fn a_prompt_for_a_session_that_does_not_exist_is_invalid_params() {
+async fn a_prompt_for_a_session_that_does_not_exist_is_resource_not_found() {
     let rig = Rig::new("unknown", vec![]);
     let (_, answer) = run(rig.settings("coding"), async |client| {
         client.initialize().await;
         client.call("session/prompt", prompt("nope", "hi")).await
     })
     .await;
-    assert_eq!(answer["error"]["code"], -32602);
+    assert_eq!(answer["error"]["code"], -32002);
 }
 
 #[tokio::test]

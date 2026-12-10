@@ -1,0 +1,121 @@
+//! `session/list`: this folder's recorded sessions, newest first and bounded,
+//! with the fields the pinned schema defines.
+
+use saya_store::{FsSessionStore, RedactedSession, RedactedTurn, SessionStore};
+use serde_json::{Value, json};
+
+use super::fixture::Rig;
+use super::test_client::{Client, bare_settings, run};
+use crate::commands::coding::parent_turn_provider::Reply;
+
+fn prompt(session: &str, text: &str) -> Value {
+    json!({"sessionId": session, "prompt": [{"type": "text", "text": text}]})
+}
+
+async fn new_session(client: &mut Client, rig: &Rig) -> String {
+    client.initialize().await;
+    let opened = client
+        .call("session/new", json!({"cwd": rig.folder, "mcpServers": []}))
+        .await;
+    opened["result"]["sessionId"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn initialize_advertises_list_and_close_as_empty_capability_objects() {
+    let (_, answer) = run(bare_settings(), async |client| client.initialize().await).await;
+    let caps = &answer["result"]["agentCapabilities"]["sessionCapabilities"];
+    assert_eq!(caps["list"], json!({}), "{answer}");
+    assert_eq!(caps["close"], json!({}), "{answer}");
+}
+
+#[tokio::test]
+async fn a_folder_with_no_recorded_session_lists_none() {
+    let rig = Rig::new("list-none", vec![]);
+    let (_, answer) = run(rig.settings("coding"), async |client| {
+        client.initialize().await;
+        client
+            .call("session/list", json!({"cwd": rig.folder}))
+            .await
+    })
+    .await;
+    assert_eq!(answer["result"]["sessions"], json!([]), "{answer}");
+}
+
+#[tokio::test]
+async fn an_answered_session_is_listed_with_the_schema_fields() {
+    let rig = Rig::new("list-one", vec![Reply::Text("fine")]);
+    let (_, (id, answer)) = run(rig.settings("coding"), async |client| {
+        let id = new_session(client, &rig).await;
+        client
+            .call("session/prompt", prompt(&id, "tidy the parser"))
+            .await;
+        let answer = client
+            .call("session/list", json!({"cwd": rig.folder}))
+            .await;
+        (id, answer)
+    })
+    .await;
+    let sessions = answer["result"]["sessions"].as_array().expect("an array");
+    assert_eq!(sessions.len(), 1, "{answer}");
+    let row = &sessions[0];
+    assert_eq!(row["sessionId"], id);
+    assert_eq!(row["cwd"], rig.folder.display().to_string());
+    assert_eq!(row["title"], "tidy the parser");
+    let stamp = row["updatedAt"].as_str().expect("an ISO 8601 stamp");
+    assert!(stamp.ends_with('Z') && stamp.contains('T'), "{stamp}");
+    assert!(answer["result"].get("nextCursor").is_none(), "{answer}");
+}
+
+#[tokio::test]
+async fn another_folders_sessions_are_not_listed() {
+    let rig = Rig::new("list-other", vec![Reply::Text("fine")]);
+    let other = rig.root.join("elsewhere");
+    std::fs::create_dir(&other).unwrap();
+    let (_, answer) = run(rig.settings("coding"), async |client| {
+        let id = new_session(client, &rig).await;
+        client.call("session/prompt", prompt(&id, "hello")).await;
+        client.call("session/list", json!({"cwd": other})).await
+    })
+    .await;
+    assert_eq!(answer["result"]["sessions"], json!([]), "{answer}");
+}
+
+#[tokio::test]
+async fn a_cwd_that_is_not_absolute_is_invalid_params() {
+    let (_, answer) = run(bare_settings(), async |client| {
+        client.initialize().await;
+        client
+            .call("session/list", json!({"cwd": "relative/dir"}))
+            .await
+    })
+    .await;
+    assert_eq!(answer["error"]["code"], -32602, "{answer}");
+}
+
+#[tokio::test]
+async fn the_listing_is_the_newest_fifty() {
+    let rig = Rig::new("list-bound", vec![]);
+    let store = FsSessionStore::new(rig.root.join("sessions"));
+    for number in 0..53 {
+        let record = RedactedSession {
+            id: format!("seeded-{number:03}"),
+            workspace_root: Some(rig.folder.display().to_string()),
+            turns: vec![RedactedTurn {
+                user: format!("question {number}"),
+                assistant: "answer".to_owned(),
+                ..RedactedTurn::default()
+            }],
+            ..RedactedSession::default()
+        };
+        store.save(record).await.expect("the record saves");
+    }
+    let (_, answer) = run(rig.settings("coding"), async |client| {
+        client.initialize().await;
+        client
+            .call("session/list", json!({"cwd": rig.folder}))
+            .await
+    })
+    .await;
+    let sessions = answer["result"]["sessions"].as_array().expect("an array");
+    assert_eq!(sessions.len(), 50, "{answer}");
+}
