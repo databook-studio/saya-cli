@@ -137,7 +137,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
     if runtime.resolved.ai.preset.is_some() {
         lines.push(format!(
             "ai preset: {}",
-            runtime.resolved.ai.provider_label()
+            crate::agent::provider::vertex::provider_label(&runtime.resolved.ai)
         ));
     }
     lines.extend(super::limits_report::lines(runtime));

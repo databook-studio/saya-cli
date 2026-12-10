@@ -45,7 +45,11 @@ pub(super) fn readiness_env(
         check(
             "provider",
             CheckStatus::Ok,
-            format!("{}, model {}", ai.provider_label(), ai.model),
+            format!(
+                "{}, model {}",
+                crate::agent::provider::vertex::provider_label(ai),
+                ai.model
+            ),
         )
     };
     let mut checks = vec![

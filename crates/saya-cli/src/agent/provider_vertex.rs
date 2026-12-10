@@ -76,6 +76,27 @@ pub(super) fn build(
     }
 }
 
+/// The provider label users see: a Vertex preset names the wire its model
+/// actually goes out on (the same `is_claude` choice that picks the publisher),
+/// every other route keeps the config label.
+pub(crate) fn provider_label(ai: &ResolvedAi) -> String {
+    let on_vertex = ai
+        .preset
+        .and_then(saya_config::preset)
+        .is_some_and(|row| row.cloud == Some(saya_config::CloudRoute::Vertex));
+    match (on_vertex, ai.preset) {
+        (true, Some(name)) => {
+            let wire = if is_claude(&ai.model) {
+                "anthropic"
+            } else {
+                "gemini"
+            };
+            format!("{name} ({wire})")
+        }
+        _ => ai.provider_label(),
+    }
+}
+
 /// Whether a Vertex model id names a Claude model (`claude-sonnet-4@20250514`).
 pub(crate) fn is_claude(model: &str) -> bool {
     model

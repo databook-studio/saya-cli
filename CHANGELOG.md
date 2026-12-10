@@ -87,6 +87,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - **Remote MCP session re-initialise.** When a server forgets a session (`404`),
   the new session now starts with a freshly built `initialize` request with a new
   id instead of replaying the first one.
+- **Vertex provider label.** `saya config doctor` names the wire a Vertex model goes out
+  on: `vertex (anthropic)` for a Claude model, `vertex (gemini)` for Gemini.
 
 ## 0.5.7 — 2026-12-09
 

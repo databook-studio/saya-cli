@@ -108,3 +108,25 @@ fn a_stated_base_url_replaces_the_vertex_host_and_a_missing_location_is_named() 
     assert_eq!(status, CheckStatus::Warn);
     assert!(detail.contains("ai.cloud.location"), "{detail}");
 }
+
+fn provider_detail(config: &str) -> String {
+    let readiness = cloud_readiness(config, &[], &[("HOME", "/nonexistent-home")]);
+    check_named(&readiness, "provider").detail.clone()
+}
+
+#[test]
+fn a_claude_model_on_vertex_is_labelled_with_the_anthropic_wire() {
+    let config = "[ai]\nprovider = \"vertex\"\nmodel = \"claude-sonnet-4@20250514\"\n\
+                  [ai.cloud]\nproject = \"p\"\nlocation = \"europe-west4\"\n";
+    assert_eq!(
+        provider_detail(config),
+        "vertex (anthropic), model claude-sonnet-4@20250514"
+    );
+}
+
+#[test]
+fn a_gemini_model_on_vertex_keeps_the_gemini_label() {
+    let config = "[ai]\nprovider = \"vertex\"\nmodel = \"gemini-2.5-flash\"\n\
+                  [ai.cloud]\nproject = \"p\"\nlocation = \"europe-west4\"\n";
+    assert_eq!(provider_detail(config), "vertex (gemini), model gemini-2.5-flash");
+}
