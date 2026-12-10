@@ -83,8 +83,8 @@ pub(super) fn install(job: &Arc<NativeCodingJob>, checkout_root: &Path) {
         operator: job.operator(),
         job_id: job.job_id().clone(),
     };
-    job.install_check(CheckResults::new(
-        Arc::new(runner),
-        job.background_results(),
-    ));
+    job.install_check(
+        CheckResults::new(Arc::new(runner), job.background_results()),
+        checkout_root,
+    );
 }

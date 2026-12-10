@@ -163,7 +163,13 @@ max_output_bytes = 8192    # default 8192, 256 to 32768
 - **It runs once per safe point, not per edit.** A committed `write`, `edit`,
   `delete` or `notebook_edit` by the main agent marks the turn; the check runs
   when the loop next reads steering and background results, or before the turn
-  may end, so ten edits cost one check. Helper edits do not trigger it.
+  may end, so ten edits cost one check. A `shell` call, and a `helpers` call (a helper
+  writes the same folder), also owe the check when they changed files: Saya reads
+  the folder's Git status (paths, sizes and modification times; no tree walk, no
+  file contents) before and after the call and runs the check only if it moved. A
+  command that changed nothing does not trigger it, a folder that is not a Git
+  working tree is never read this way, and a read-only or `never` mode reads
+  nothing. The same limits apply (5 checks, 3 identical failures).
 - **What the model reads** is one message headed `[check · untrusted tool output]
   <program> exit=1 in 4.2s` followed by the output, redacted and cut to
   `max_output_bytes` keeping the **end**. A pass from a clean state says nothing;

@@ -17,6 +17,7 @@ mod root_db_lane;
 mod root_mcp;
 mod root_mcp_search;
 pub(crate) use root_mcp::build_for_helper;
+pub(crate) mod root_change;
 mod root_check;
 mod root_progress;
 mod root_rewind;

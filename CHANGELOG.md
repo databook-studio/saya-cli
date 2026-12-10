@@ -37,6 +37,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
   and the reported token counts as usage. A session that is not open now
   answers `-32002` (resource not found) rather than `-32602`.
 
+### Changed
+
+- **`[job.check]` after shell and helper changes.** The check, which ran only
+  after the main agent's own edit tools, is also owed after a `shell` or
+  `helpers` call that changed files in a Git working tree. Saya reads the
+  folder's Git status before and after the call (bounded, no tree walk) and runs
+  the check only if it moved. A command that changed nothing, a read-only mode
+  and a folder that is not a Git working tree never trigger it; the per-run
+  limits are unchanged.
+
 ## 0.5.7 — 2026-12-09
 
 ### Added

@@ -7,8 +7,15 @@ use saya_agent::CheckResults;
 impl NativeCodingJob {
     /// Installs the job's check. The first one stands: a later composition of
     /// the same job keeps the guard state the first built.
-    pub(crate) fn install_check(&self, check: CheckResults) {
+    pub(crate) fn install_check(&self, check: CheckResults, root: &std::path::Path) {
         let _ = self.check.set(check);
+        let _ = self.check_root.set(root.to_path_buf());
+    }
+
+    /// The folder the check runs in, when a check is configured.
+    pub(crate) fn check_root(&self) -> Option<&std::path::Path> {
+        self.check.get()?;
+        self.check_root.get().map(std::path::PathBuf::as_path)
     }
 
     /// The check a turn's loop polls, when `[job.check]` is configured.
