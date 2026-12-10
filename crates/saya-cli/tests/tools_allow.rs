@@ -15,16 +15,16 @@ use std::{
     io::{self, Read, Write},
     net::TcpListener,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// The mock's fallback answer: the run always terminates on plain text.
 const FALLBACK: &str = "the ask path answered";
-
-/// How long the mock waits for one more connection before returning.
-const QUIET_AFTER_LAST: Duration = Duration::from_secs(8);
 
 /// An isolated, pid-suffixed scratch root for one scenario.
 fn test_root(label: &str) -> PathBuf {
@@ -286,11 +286,13 @@ fn drain_request(stream: &mut std::net::TcpStream) -> String {
 }
 
 /// A mock OpenAI-compatible provider that always answers with plain text and
-/// captures every request. The thread returns after a quiet period with no
-/// new connection, so `join` never hangs.
+/// captures every request. The thread runs until `join` raises the stop
+/// flag after the child exited, never on a timer, so a slow child start cannot
+/// find the listener gone.
 struct MockProvider {
     address: String,
     bodies: Arc<Mutex<Vec<String>>>,
+    stop: Arc<AtomicBool>,
     handle: Option<thread::JoinHandle<()>>,
 }
 
@@ -299,20 +301,20 @@ fn spawn_mock() -> MockProvider {
     let address = format!("http://{}", listener.local_addr().unwrap());
     let bodies = Arc::new(Mutex::new(Vec::new()));
     let captured = Arc::clone(&bodies);
+    let stop = Arc::new(AtomicBool::new(false));
+    let stopped = Arc::clone(&stop);
     let handle = thread::spawn(move || {
         listener.set_nonblocking(true).unwrap();
-        let mut last_activity = Instant::now();
         loop {
             match listener.accept() {
                 Ok((mut stream, _)) => {
-                    last_activity = Instant::now();
                     stream.set_nonblocking(false).unwrap();
                     let request = drain_request(&mut stream);
                     captured.lock().unwrap().push(request);
                     write_response(&mut stream, &text_body(FALLBACK));
                 }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    if last_activity.elapsed() >= QUIET_AFTER_LAST {
+                    if stopped.load(Ordering::SeqCst) {
                         return;
                     }
                     thread::sleep(Duration::from_millis(5));
@@ -324,6 +326,7 @@ fn spawn_mock() -> MockProvider {
     MockProvider {
         address,
         bodies,
+        stop,
         handle: Some(handle),
     }
 }
@@ -348,7 +351,9 @@ impl MockProvider {
         self.bodies.lock().unwrap().clone()
     }
 
+    /// Stops the mock after the child exited and joins its thread.
     fn join(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
         if let Some(handle) = self.handle.take() {
             handle.join().unwrap();
         }
