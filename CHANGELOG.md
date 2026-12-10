@@ -3,6 +3,23 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **More of the editor protocol.** `saya acp` lists a folder's sessions
+  (`session/list`, newest 50, the records `saya --resume` sees) and closes one
+  cleanly (`session/close`: the turn in flight is cancelled, the lock released).
+  A session offers its mode and its model as options an editor can change
+  (`session/set_config_option`; the model only from the provider's catalogue,
+  the mode under the same rules as `session/set_mode`). The built-in slash
+  commands that need no terminal (`/help`, `/model`, `/compact`, `/clear`,
+  `/mode`, `/usage`, `/tasks`, `/skills`, `/connections`, `/init`, `/review`)
+  run in the editor and are listed to it; the others are refused in words
+  instead of being sent to the model. The model's task list is sent as a plan,
+  and the reported token counts as usage. A session that is not open now
+  answers `-32002` (resource not found) rather than `-32602`.
+
 ## 0.5.7 — 2026-12-09
 
 ### Added

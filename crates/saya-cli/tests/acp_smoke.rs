@@ -224,3 +224,48 @@ fn an_editor_can_open_prompt_approve_cancel_and_load_a_session() {
     second.finish();
     second_provider.join();
 }
+
+#[test]
+fn an_editor_can_list_close_and_reopen_a_session() {
+    let mut provider = server(vec![ScriptStep::Natural]);
+    let mut child = spawn_child_with_config_extra(&provider.address, CONFIG, "acp-list", &["acp"]);
+    let cwd = child.config_root().join("cwd");
+    {
+        let mut editor = Editor::new(&mut child);
+        let init = editor.call("initialize", json!({"protocolVersion": 1}));
+        let caps = &init["result"]["agentCapabilities"]["sessionCapabilities"];
+        assert_eq!(caps["list"], json!({}), "{init}");
+        assert_eq!(caps["close"], json!({}), "{init}");
+        let opened = editor.call("session/new", json!({"cwd": cwd, "mcpServers": []}));
+        let session = opened["result"]["sessionId"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{opened} / {}", stderr(editor.child)))
+            .to_owned();
+        let answer = editor.call("session/prompt", prompt(&session, "name this session"));
+        assert_eq!(answer["result"]["stopReason"], "end_turn", "{answer}");
+
+        let listed = editor.call("session/list", json!({"cwd": cwd}));
+        let rows = listed["result"]["sessions"].as_array().unwrap();
+        assert_eq!(rows.len(), 1, "{listed}");
+        assert_eq!(rows[0]["sessionId"], session, "{listed}");
+        assert_eq!(rows[0]["title"], "name this session", "{listed}");
+        assert!(rows[0]["updatedAt"].as_str().unwrap().ends_with('Z'));
+
+        let closed = editor.call("session/close", json!({"sessionId": session}));
+        assert_eq!(closed["result"], json!({}), "{closed}");
+        let after = editor.call("session/prompt", prompt(&session, "still there?"));
+        assert_eq!(after["error"]["code"], -32002, "{after}");
+
+        // The record outlives the close, and its lock was released with it.
+        let again = editor.call("session/list", json!({"cwd": cwd}));
+        assert_eq!(again["result"]["sessions"][0]["sessionId"], session);
+        let loaded = editor.call(
+            "session/load",
+            json!({"sessionId": session, "cwd": cwd, "mcpServers": []}),
+        );
+        assert!(loaded["result"]["modes"].is_object(), "{loaded}");
+    }
+    child.close_stdin();
+    child.finish();
+    provider.join();
+}

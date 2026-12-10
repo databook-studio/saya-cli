@@ -57,28 +57,74 @@ pub(crate) mod protocol {
     //!   `current_mode_update` update carries `currentModeId`. Modes offered:
     //!   `ask`, `accept-edits`, `read-only`; never `bypass`.
     //! - Errors: `-32700` parse, `-32600` invalid request, `-32601` method not
-    //!   found, `-32602` invalid params, `-32603` internal. `-32000` is the
+    //!   found, `-32602` invalid params, `-32603` internal, `-32002` resource not found (a session that is not
+    //!   open). `-32000` is the
     //!   schema's "authentication required", so a prompt refused because one is
     //!   already running answers the server-defined `-32001`.
     //!
-    //! Not implemented in v1 (each is optional on the client side or the
-    //! agent side): `fs/*` and `terminal/*` delegation (edits go through
-    //! Saya's guarded writes), `session/load`, `session/list`, `session/close`,
-    //! `session/set_config_option`, plans, usage updates.
+    //! Added in 0.5.8, all from the same pinned schema:
+    //!
+    //! - `session/list` (capability `sessionCapabilities.list: {}`): params
+    //!   `cwd` (absolute, optional; the process's own folder when absent) and
+    //!   `cursor` (never issued, so any cursor is `-32602`); result `sessions`
+    //!   `[{sessionId, cwd, title, updatedAt}]` (`updatedAt` ISO 8601 UTC,
+    //!   `title` the first question, one redacted line), newest first, at most
+    //!   50, no `nextCursor`. The records are the ones `saya --resume` lists,
+    //!   through the same listing operation (a session pending deletion is
+    //!   not offered); `session/load` claims one through the tombstone and
+    //!   lock gate.
+    //! - `session/close` (capability `sessionCapabilities.close: {}`): cancels
+    //!   any turn in flight, releases the run and the record's lock, drops the
+    //!   session. Later requests to the id answer `-32002` (the schema's
+    //!   "resource not found"), as does any request naming a session that is
+    //!   not open.
+    //! - `session/set_config_option` (params `sessionId`, `configId`, `value`;
+    //!   result `configOptions`) and `configOptions` in the `session/new` and
+    //!   `session/load` results, `select` options only: `mode` (category
+    //!   `mode`, the three modes of `session/set_mode` and its rules) and
+    //!   `model` (category `model`, the catalogue for the session's provider;
+    //!   a model outside it is `-32602`). Any other `configId`, and a boolean
+    //!   value, is `-32602` naming the option. A change is announced with
+    //!   `config_option_update` (and `current_mode_update` for the mode).
+    //! - `plan` updates (`entries [{content, priority, status}]`, priority
+    //!   always `medium`, status `pending`, `in_progress` or `completed`),
+    //!   sent each time the model writes its checklist.
+    //! - `usage_update` (`used`, `size`): the provider-reported input tokens of
+    //!   each answering request against the model's context window, sent only
+    //!   when the window is known. No `cost`.
+    //!
+    //! Built-in slash commands: a line that names none of the user's commands
+    //! is parsed by the one slash parser. `/help /model /compact /clear /mode
+    //! /usage /tasks /skills /connections` answer in an `agent_message_chunk`
+    //! and end the prompt `end_turn`; `/init` and `/review` state an ordinary
+    //! turn (`/review` held read-only). They are announced in
+    //! `available_commands_update`. Every other command, an unknown one, and
+    //! `/compact --new-session` are refused in words, never sent to the model.
+    //! A built-in is refused with `-32001` while a prompt runs.
+    //!
+    //! Not implemented: `fs/*` and `terminal/*` delegation (edits go through
+    //! Saya's guarded writes), `session/resume`, `session/delete`, additional
+    //! directories, a system prompt override, boolean config options, `cost`
+    //! in usage updates, `plan_update` and markdown plans.
 }
 
+mod builtin;
 mod content;
+mod ending;
 mod front;
 mod launch;
 mod modes;
 mod opening;
+mod options;
 mod peer;
 mod permission;
+mod plan;
 mod record;
 mod requests;
 mod schema;
 mod server;
 mod session;
+mod session_ops;
 mod tool_kind;
 mod tool_report;
 mod updates;
@@ -137,3 +183,23 @@ mod record_tests;
 #[cfg(test)]
 #[path = "server_tests.rs"]
 mod server_tests;
+
+#[cfg(test)]
+#[path = "builtin_tests.rs"]
+mod builtin_tests;
+
+#[cfg(test)]
+#[path = "config_option_tests.rs"]
+mod config_option_tests;
+
+#[cfg(test)]
+#[path = "plan_usage_tests.rs"]
+mod plan_usage_tests;
+
+#[cfg(test)]
+#[path = "session_close_tests.rs"]
+mod session_close_tests;
+
+#[cfg(test)]
+#[path = "session_list_tests.rs"]
+mod session_list_tests;

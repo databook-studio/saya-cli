@@ -18,6 +18,7 @@ use super::updates::{Chunks, Stop, one_line, stop_of};
 use crate::agent::tools::shell_policy::ModeCell;
 use crate::agent::turn_config::PromptOverrides;
 use crate::chat::{Admission, ChatFront, ChatOutcome, ChatSession, OpsContext};
+use crate::config::runtime::RuntimeConfig;
 use crate::front::{SettledTurn, TurnRecord, TurnTotals};
 use crate::interactive::session::line_chat::{Line, LineSession, open_surface};
 use crate::interactive::session::tasks::SessionTasks;
@@ -29,14 +30,18 @@ pub(super) struct Session {
     pub(super) id: String,
     /// The run's chat session and mode cell. A compaction rolls the run over,
     /// so both are re-read from the line after every turn.
-    chat: RefCell<Arc<ChatSession>>,
-    mode: RefCell<ModeCell>,
+    pub(super) chat: RefCell<Arc<ChatSession>>,
+    pub(super) mode: RefCell<ModeCell>,
     /// The mode the editor asked for, restated on a successor run.
-    want: Cell<&'static str>,
-    front: Arc<AcpFront>,
+    pub(super) want: Cell<&'static str>,
+    pub(super) front: Arc<AcpFront>,
     /// Holds the run, and with it the folder's lease, for the session's life.
-    line: RefCell<Line>,
-    record: RefCell<Record>,
+    pub(super) line: RefCell<Line>,
+    pub(super) record: RefCell<Record>,
+    /// The live task list the `checklist` tool writes: what a plan update reads.
+    pub(super) tasks: SessionTasks,
+    /// The configuration the session was opened on.
+    pub(super) runtime: Arc<RuntimeConfig>,
     pub(super) cwd: PathBuf,
     /// The user's own commands, which a slash line may name.
     pub(super) commands: UserCommands,
@@ -96,7 +101,7 @@ pub(super) async fn open(
     start: Start,
 ) -> Result<Session, String> {
     let mut parts = line_session(settings, &id, cwd)?;
-    let record = match start {
+    let mut record = match start {
         Start::Fresh => Record::fresh(&settings.session_dir, &id, &parts.runtime, cwd).await?,
         Start::Load => Record::existing(&settings.session_dir, &id, &parts.runtime).await?,
     };
@@ -108,11 +113,14 @@ pub(super) async fn open(
         .approval_mode
         .parse()
         .unwrap_or(ApprovalPolicy::Ask);
-    if let Some(tasks) = &parts.tasks {
-        tasks.replace(record.state.task_list.clone());
-    }
-    let thinking = parts.runtime.resolved.ai.show_thinking;
+    let tasks = parts.tasks.clone().unwrap_or_default();
+    tasks.replace(record.state.task_list.clone());
+    record.state.skills = Arc::clone(&parts.skills);
+    let runtime = Arc::clone(&parts.runtime);
+    let thinking = runtime.resolved.ai.show_thinking;
     let front = Arc::new(AcpFront::new(Chunks::new(out, &id), thinking, peer, &id));
+    front.watch(tasks.clone());
+    front.set_window(crate::chat::window_tokens(&runtime, &record.state.model));
     let opened = open_surface(
         parts,
         &record.opening(),
@@ -142,6 +150,8 @@ pub(super) async fn open(
         front,
         line: RefCell::new(line),
         record: RefCell::new(record),
+        tasks,
+        runtime,
         cwd: cwd.to_path_buf(),
         commands,
         busy: Cell::new(false),
@@ -152,7 +162,13 @@ impl Session {
     /// Runs one turn on `text`: the stop reason it answers with, or the
     /// redacted one-line failure. The turn then crosses the boundary every
     /// surface crosses (compaction, rollover) and an answered one is recorded.
-    pub(super) async fn prompt(&self, text: String) -> Result<&'static str, String> {
+    pub(super) async fn prompt(&self, text: String, review: bool) -> Result<&'static str, String> {
+        // `/review` runs read-only until the turn settles, on every way out.
+        let _posture = self
+            .line
+            .borrow()
+            .review_posture(review)
+            .map_err(str::to_owned)?;
         let chat = Arc::clone(&self.chat.borrow());
         let admission = chat.send(text.clone()).await;
         let outcome = self.front.take_outcome();
@@ -204,6 +220,7 @@ impl Session {
         self.refresh();
         if *outcome == ChatOutcome::Answered {
             let link = self.line.borrow().run_link();
+            self.record.borrow_mut().state.task_list = self.tasks.current();
             let saved = self.record.borrow_mut().settle(text, answer, link).await;
             if let Err(error) = saved {
                 eprintln!(
@@ -216,7 +233,7 @@ impl Session {
 
     /// Re-reads the run's handles: a compaction replaces the run, and the mode
     /// the editor asked for is stated on its successor.
-    fn refresh(&self) {
+    pub(super) fn refresh(&self) {
         let line = self.line.borrow();
         if let Some(chat) = line.chat() {
             *self.chat.borrow_mut() = chat;
@@ -268,9 +285,12 @@ impl Session {
         chat.cancel().await;
     }
 
-    /// Closes the run: the lease is released and the session ends.
+    /// Closes the run: the lease is released and the session ends. The
+    /// record's lock goes with it, so another process (or this one, loading
+    /// the id again) can claim the session while a task still holds the handle.
     pub(super) async fn close(&self) {
         let chat = Arc::clone(&self.chat.borrow());
         let _ = chat.quit().await;
+        self.record.borrow_mut().release();
     }
 }

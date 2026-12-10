@@ -1,0 +1,164 @@
+//! Session configuration options: the mode and the model, as the schema's
+//! `select` options, and the one operation that changes the model.
+//!
+//! Only what maps onto an existing Saya setting safely is offered. The mode
+//! has the three values `session/set_mode` offers and its rules (never
+//! `bypass`, never wider than the session allows). The model is chosen from
+//! the catalogue for the session's provider, the list the other fronts print
+//! for a bare `/model`; a name outside it is refused, so an editor cannot
+//! point a session at a model the configuration does not offer.
+
+use std::rc::Rc;
+
+use serde_json::{Value, json};
+
+use super::modes;
+use super::server::Server;
+use super::session::Session;
+use super::wire::{self, BUSY, INVALID_PARAMS};
+use crate::chat::pick::{Listing, models};
+use crate::interactive::session::commands::{SessionAction, pick_apply};
+use crate::slash::SlashCommand;
+
+/// The most models one option lists. A name beyond it that is in the
+/// catalogue is still accepted: the list is what an editor shows.
+const OFFERED_MODELS: usize = 100;
+
+/// The catalogue's model names for the session's provider, in its order.
+fn catalogue(session: &Session) -> Vec<String> {
+    let record = session.record.borrow();
+    let list = models(
+        &pick_apply::model_source(&record.state),
+        Listing::Unsupported,
+    );
+    list.entries.into_iter().map(|entry| entry.value).collect()
+}
+
+/// Every option the session offers, with the value in force.
+pub(super) fn config_options(session: &Session) -> Value {
+    let current = session.record.borrow().state.model.clone();
+    let mut names = catalogue(session);
+    names.truncate(OFFERED_MODELS);
+    if !names.contains(&current) {
+        names.insert(0, current.clone());
+    }
+    let model: Vec<Value> = names
+        .iter()
+        .map(|name| json!({"value": name, "name": name}))
+        .collect();
+    let mode: Vec<Value> = modes::state(session.mode_id())["availableModes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| json!({"value": row["id"], "name": row["name"]}))
+        .collect();
+    json!([
+        {"id": "mode", "name": "Mode", "category": "mode", "type": "select",
+         "currentValue": session.mode_id(), "options": mode},
+        {"id": "model", "name": "Model", "category": "model", "type": "select",
+         "currentValue": current, "options": model},
+    ])
+}
+
+impl Session {
+    /// States a model on the session: the catalogue's names only, through the
+    /// session-command layer's own `/model`, and the run is restated on it
+    /// exactly as the line front restates its run. The words said, or why not.
+    pub(super) async fn set_model(&self, value: &str) -> Result<String, String> {
+        if !catalogue(self).iter().any(|name| name == value) {
+            return Err(format!(
+                "model `{value}` is not in this provider's catalogue; /model lists it."
+            ));
+        }
+        let before = self.record.borrow().state.prompt_overrides();
+        let words = match self
+            .record
+            .borrow_mut()
+            .state
+            .apply(SlashCommand::Model(Some(value.to_owned())), &[])
+        {
+            SessionAction::Message(words) => words,
+            SessionAction::Error(words) => return Err(words),
+            other => return Err(format!("the model could not be stated ({other:?})")),
+        };
+        let after = self.record.borrow().state.prompt_overrides();
+        if after != before {
+            self.restate(after).await?;
+        }
+        self.front
+            .set_window(crate::chat::window_tokens(&self.runtime, value));
+        Ok(words)
+    }
+}
+
+impl Server {
+    /// `session/set_config_option`: the mode or the model, and nothing else.
+    pub(super) fn set_config_option(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+        let invalid = |message: String| Some(wire::error(id, INVALID_PARAMS, &message));
+        let session = match self.session_of(id, params) {
+            Ok(session) => session,
+            Err(frame) => return Some(frame),
+        };
+        let Some(option) = params.get("configId").and_then(Value::as_str) else {
+            return invalid("configId is required".to_owned());
+        };
+        if !matches!(option, "mode" | "model") {
+            let shown: String = option.chars().take(64).collect();
+            return invalid(format!("config option `{shown}` is not supported"));
+        }
+        let value = match (
+            params.get("type").and_then(Value::as_str),
+            params.get("value"),
+        ) {
+            (None | Some("select"), Some(Value::String(value))) => value.clone(),
+            _ => return invalid(format!("config option `{option}` takes a value id")),
+        };
+        if option == "mode" {
+            let current = match session.set_mode(&value) {
+                Ok(current) => current,
+                Err(message) => return invalid(message),
+            };
+            let (server, id) = (Rc::clone(self), id.clone());
+            self.tasks.borrow_mut().spawn_local(async move {
+                let options = config_options(&session);
+                server.out.send(wire::response(&id, json!({"configOptions": options}))).await;
+                let mode = json!({"sessionUpdate": "current_mode_update", "currentModeId": current});
+                session.chunks().send(mode).await;
+                let update = json!({"sessionUpdate": "config_option_update", "configOptions": config_options(&session)});
+                session.chunks().send(update).await;
+            });
+            return None;
+        }
+        // The model restates the run, which a turn in flight is using.
+        if session.busy.replace(true) {
+            return Some(wire::error(
+                id,
+                BUSY,
+                "a prompt is already running on this session",
+            ));
+        }
+        let (server, id) = (Rc::clone(self), id.clone());
+        self.tasks.borrow_mut().spawn_local(async move {
+            let stated = session.set_model(&value).await;
+            session.busy.set(false);
+            let frame = match stated {
+                Ok(_) => {
+                    let options = config_options(&session);
+                    let update =
+                        json!({"sessionUpdate": "config_option_update", "configOptions": options});
+                    server
+                        .out
+                        .send(wire::response(&id, json!({"configOptions": options})))
+                        .await;
+                    session.chunks().send(update).await;
+                    return;
+                }
+                Err(message) => {
+                    wire::error(&id, INVALID_PARAMS, &super::updates::one_line(&message))
+                }
+            };
+            server.out.send(frame).await;
+        });
+        None
+    }
+}

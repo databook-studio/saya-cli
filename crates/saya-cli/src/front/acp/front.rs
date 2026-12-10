@@ -1,17 +1,20 @@
 //! The session's front over the protocol: engine events become `session/update`
 //! frames, and a settled turn is held for the prompt that asked for it.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
-use saya_agent::{AgentEvent, AgentEventSink};
+use saya_agent::{AgentEvent, AgentEventSink, UsageCall};
 
 use super::peer::Peer;
 use super::permission;
+use super::plan;
 use super::tool_report::Calls;
 use super::updates::{Chunks, Kind};
 use crate::agent::tools::consent::Answer;
 use crate::chat::{ChatEvent, ChatFront, ChatOutcome, Question};
+use crate::interactive::session::tasks::SessionTasks;
 
 /// The one line sent when a stream was cut and the answer starts over: the
 /// protocol has no way to retract text already sent.
@@ -25,6 +28,11 @@ pub(super) struct Sink {
     calls: Mutex<Calls>,
     /// The words of the turn's answer so far: what its record keeps.
     answer: Mutex<String>,
+    /// The session's task list: read when the model writes it, for a plan update.
+    tasks: Mutex<Option<SessionTasks>>,
+    /// The model's context window in tokens; zero when it is not known, and
+    /// then no usage update is sent.
+    window: AtomicU64,
 }
 
 impl Sink {
@@ -56,6 +64,30 @@ impl AgentEventSink for Sink {
                 self.chunks.push(Kind::Thought, RETRYING).await;
             }
             AgentEvent::TurnStarted => self.calls().new_turn(),
+            AgentEvent::Usage {
+                call: UsageCall::Answer,
+                usage,
+            } => {
+                let size = self.window.load(Ordering::Relaxed);
+                if size > 0 {
+                    self.chunks
+                        .send(plan::usage(usage.input_tokens, size))
+                        .await;
+                }
+            }
+            AgentEvent::ToolCompleted {
+                name, caller: None, ..
+            } if name == "checklist" => {
+                let list = self
+                    .tasks
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .as_ref()
+                    .map(SessionTasks::current);
+                if let Some(list) = list {
+                    self.chunks.send(plan::plan(&list)).await;
+                }
+            }
             // A helper's own calls are the helper's: only the root's are reported.
             AgentEvent::ToolRequested {
                 name,
@@ -114,6 +146,8 @@ impl AcpFront {
                 thinking,
                 calls: Mutex::default(),
                 answer: Mutex::default(),
+                tasks: Mutex::new(None),
+                window: AtomicU64::new(0),
             }),
             ended: Mutex::new(None),
         }
@@ -121,6 +155,22 @@ impl AcpFront {
 
     pub(super) fn chunks(&self) -> &Chunks {
         &self.sink.chunks
+    }
+
+    /// Reads this task list when the model writes it, to send the plan.
+    pub(super) fn watch(&self, tasks: SessionTasks) {
+        *self
+            .sink
+            .tasks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(tasks);
+    }
+
+    /// States the model's context window, or that it is not known.
+    pub(super) fn set_window(&self, tokens: Option<u64>) {
+        self.sink
+            .window
+            .store(tokens.unwrap_or(0), Ordering::Relaxed);
     }
 
     /// The editor cancelled: any question waiting on it is answered no.

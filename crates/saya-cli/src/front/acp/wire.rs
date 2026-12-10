@@ -17,6 +17,9 @@ pub(crate) const INVALID_REQUEST: i64 = -32600;
 pub(crate) const METHOD_NOT_FOUND: i64 = -32601;
 pub(crate) const INVALID_PARAMS: i64 = -32602;
 pub(crate) const INTERNAL_ERROR: i64 = -32603;
+/// The schema's "resource not found": a session that is not open (never was,
+/// or was closed).
+pub(crate) const RESOURCE_NOT_FOUND: i64 = -32002;
 /// A prompt is already running on the session. The schema reserves `-32000`
 /// for authentication, so this server-defined code is the next one down.
 pub(crate) const BUSY: i64 = -32001;
