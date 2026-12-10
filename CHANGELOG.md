@@ -3,6 +3,17 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- **`read-only` has a sandboxed shell on Linux.** The checkout is now granted
+  read and execute only inside the sandbox, so a job or session in `read-only`
+  mode can run `ls`, `cat`, `git status` and the host's toolchain, and every
+  write under the checkout is refused. The startup check proves the checkout
+  refuses a write and still reads. A denial of only part of a writable checkout
+  is still refused, never widened.
+
 ## 0.5.8 — 2026-12-11
 
 ### Added

@@ -107,6 +107,8 @@ mod policy_tests;
 #[path = "read_only_repository_tests.rs"]
 mod read_only_repository_tests;
 
+#[cfg(all(test, target_os = "linux"))]
+mod read_only_linux_tests;
 #[cfg(test)]
 #[path = "read_only_tests.rs"]
 mod read_only_tests;

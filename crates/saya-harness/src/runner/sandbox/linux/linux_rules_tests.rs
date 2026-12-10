@@ -134,3 +134,23 @@ fn a_denial_strictly_inside_a_writable_root_is_still_refused() {
     ));
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// A denied root nested inside another, still-writable root would be reopened
+/// by the outer rule (rules union), so the policy is refused.
+#[test]
+fn a_denied_root_nested_in_a_writable_root_is_refused() {
+    let (outer, _) = sandbox_with_denial(Path::to_path_buf);
+    let root = outer.fs_roots()[0].clone();
+    let sb = RunSandbox::new(
+        [root.clone(), root.join("sub")],
+        Vec::<(String, u16)>::new(),
+    )
+    .expect("roots construct")
+    .with_write_denied(root.join("sub"))
+    .expect("the denial is inside a root");
+    assert!(matches!(
+        denials_expressible(&sb),
+        Err(SandboxError::WriteDenialNotExpressible { .. })
+    ));
+    let _ = std::fs::remove_dir_all(root);
+}
