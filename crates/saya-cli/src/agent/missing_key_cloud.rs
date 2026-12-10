@@ -3,7 +3,7 @@
 //! build reads it (the same chain, the same files), so the line a person reads
 //! before a switch is the line the build would fail with.
 
-use saya_agent::{bedrock_credential_source, bedrock_region};
+use saya_agent::{BedrockCredentialStatus, bedrock_credential_status, bedrock_region};
 use saya_config::{
     AiProvider, CloudAuth, CloudRoute, ConfigError, ResolvedAi, SecretRef, SecretResolver,
 };
@@ -70,14 +70,20 @@ fn bedrock(ai: &ResolvedAi, resolver: &dyn SecretResolver, env: Env<'_>) -> Opti
             if key.is_some_and(|reference| resolver.resolve(reference).is_ok()) {
                 return None;
             }
-            let error = bedrock_credential_source(cloud.profile.as_deref(), env).err()?;
-            Some(if error.starts_with("no AWS credentials found") {
-                "no AWS credentials found for bedrock: set AWS_PROFILE (or [ai.cloud] profile), \
-                 AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, or AWS_BEARER_TOKEN_BEDROCK \
-                 (or run `saya setup bedrock`)"
-                    .to_owned()
-            } else {
-                format!("bedrock: {error}")
+            let error = match bedrock_credential_status(cloud.profile.as_deref(), env) {
+                BedrockCredentialStatus::Found(_) => return None,
+                BedrockCredentialStatus::InstanceMetadata => None,
+                BedrockCredentialStatus::Missing(error) => Some(error),
+            };
+            Some(match error {
+                Some(error) if !error.starts_with("no AWS credentials found") => {
+                    format!("bedrock: {error}")
+                }
+                _ => "no AWS credentials found for bedrock: set AWS_PROFILE (or [ai.cloud] profile), \
+                      AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, AWS_BEARER_TOKEN_BEDROCK, or a \
+                      container credentials endpoint (or run `saya setup bedrock`). Instance \
+                      metadata is tried when a request is sent, unless AWS_EC2_METADATA_DISABLED=true"
+                    .to_owned(),
             })
         }
         other => Some(format!(

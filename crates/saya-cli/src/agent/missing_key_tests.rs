@@ -187,3 +187,17 @@ fn azure_with_a_key_that_is_unset_keeps_the_ordinary_key_words() {
         "{words}"
     );
 }
+
+#[test]
+fn bedrock_with_only_instance_metadata_still_says_what_to_set_and_that_it_is_tried() {
+    let ai = route("[ai]\nprovider = \"bedrock\"\n[ai.cloud]\nregion = \"us-east-1\"\n");
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&ai, &none, &env_of(&[("HOME", "/nonexistent-home")]))
+        .expect("nothing there to count on");
+    assert!(
+        words.contains("AWS_PROFILE") && words.contains("Instance metadata"),
+        "{words}"
+    );
+    let container = env_of(&[("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/creds")]);
+    assert_eq!(super::unavailable_with(&ai, &none, &container), None);
+}

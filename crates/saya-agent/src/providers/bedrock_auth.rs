@@ -217,20 +217,52 @@ fn remote(
     RemoteCredentials::from_env(env)
 }
 
+/// What the credential chain finds without contacting anything. The one
+/// decision readiness, the missing-key line and doctor all read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BedrockCredentialStatus {
+    /// Something is there: environment keys, the shared file or a named
+    /// profile, or a container endpoint whose variable is set. The text says
+    /// where, never a value.
+    Found(String),
+    /// Nothing else is there, and the instance metadata service will be tried
+    /// when a request is sent. It cannot be known without contacting it, so it
+    /// is never "ready" on its own.
+    InstanceMetadata,
+    /// Nothing is there, and why.
+    Missing(String),
+}
+
+pub fn bedrock_credential_status(
+    profile: Option<&str>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> BedrockCredentialStatus {
+    use BedrockCredentialStatus as Status;
+    match resolve_aws_credentials(profile, env) {
+        Ok(resolved) => Status::Found(resolved.source.to_string()),
+        Err(error @ AwsCredentialError::NotFound { .. }) => match remote(env) {
+            Ok(Some(source)) if source.source_name() == "instance metadata" => {
+                Status::InstanceMetadata
+            }
+            Ok(Some(source)) => Status::Found(format!("{} (not contacted)", source.source_name())),
+            Ok(None) => Status::Missing(error.to_string()),
+            Err(config) => Status::Missing(config.to_string()),
+        },
+        Err(error) => Status::Missing(error.to_string()),
+    }
+}
+
 /// Where the chain would find credentials, for `saya config doctor`: a source
 /// description, or the reason none was found. Never a value, and no endpoint
-/// is contacted: a remote source is named as such.
+/// is contacted: a remote source is named as such, and instance metadata is
+/// said to be tried at request time.
 pub fn bedrock_credential_source(
     profile: Option<&str>,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<String, String> {
-    match resolve_aws_credentials(profile, env) {
-        Ok(resolved) => Ok(resolved.source.to_string()),
-        Err(error @ AwsCredentialError::NotFound { .. }) => match remote(env) {
-            Ok(Some(source)) => Ok(format!("{} (not contacted)", source.source_name())),
-            Ok(None) => Err(error.to_string()),
-            Err(config) => Err(config.to_string()),
-        },
-        Err(error) => Err(error.to_string()),
+    match bedrock_credential_status(profile, env) {
+        BedrockCredentialStatus::Found(source) => Ok(source),
+        BedrockCredentialStatus::InstanceMetadata => Ok("instance metadata (not contacted)".into()),
+        BedrockCredentialStatus::Missing(reason) => Err(reason),
     }
 }

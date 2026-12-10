@@ -115,3 +115,17 @@ fn readiness_never_carries_a_value() {
     );
     let _ = BTreeMap::<u8, u8>::new();
 }
+
+#[test]
+fn instance_metadata_alone_is_not_ready_but_a_container_endpoint_variable_is() {
+    let config = "[ai]\nprovider = \"bedrock\"\n[ai.cloud]\nregion = \"us-east-1\"\n";
+    assert!(
+        ready(config, &[], NOTHING).is_empty(),
+        "IMDS cannot be known without contacting it"
+    );
+    const CONTAINER: &[(&str, &str)] = &[("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/creds")];
+    assert_eq!(
+        routes(&ready(config, &[], CONTAINER)),
+        [CloudChoice::Bedrock]
+    );
+}
