@@ -16,7 +16,8 @@ use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 
 /// A key generated once for these tests; it protects nothing.
-pub(super) const TEST_KEY_PEM: &str = include_str!("fixtures/test_only_rsa_2048_pkcs8_pem.txt");
+pub(super) const TEST_KEY_PEM: &str =
+    include_str!("../../tests/fixtures/test_only_rsa_2048_pkcs8_pem.txt");
 pub(super) const EMAIL: &str = "agent@proj.iam.test";
 const GRANT: &str = "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer";
 

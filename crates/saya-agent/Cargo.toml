@@ -7,6 +7,9 @@ license.workspace = true
 repository.workspace = true
 description = "Provider-neutral agent loop and model provider clients for SAYA CLI."
 
+# The test-only RSA key never ships in the package.
+exclude = ["tests/fixtures/test_only_*"]
+
 [lints]
 workspace = true
 

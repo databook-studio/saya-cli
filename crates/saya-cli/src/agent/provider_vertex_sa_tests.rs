@@ -7,7 +7,7 @@ use super::{
 };
 
 /// A key generated once for these tests; it protects nothing.
-const TEST_KEY_PEM: &str = include_str!("fixtures/test_only_rsa_2048_pkcs8_pem.txt");
+const TEST_KEY_PEM: &str = include_str!("../../tests/fixtures/test_only_rsa_2048_pkcs8_pem.txt");
 
 fn service_account(token_uri: &str, key: &str) -> String {
     serde_json::json!({

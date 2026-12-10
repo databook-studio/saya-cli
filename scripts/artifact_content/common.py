@@ -44,6 +44,13 @@ LOCAL_PATH = re.compile(
 )
 
 
+# A real PEM private-key block: the header line followed by base64 on the next
+# line. Prose that merely names the header (a redaction test) does not match.
+PRIVATE_KEY_BLOCK = re.compile(
+    rb"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\r?\n[A-Za-z0-9+/=]{40}"
+)
+
+
 class Rejected(ValueError):
     pass
 
@@ -89,6 +96,8 @@ def content_check(name: str, data: bytes, binary: bool = False, overlap: bytes =
     scan = overlap + data
     if SENTINEL in scan:
         raise Rejected(f"forbidden sentinel in {name}")
+    if not binary and PRIVATE_KEY_BLOCK.search(scan):
+        raise Rejected(f"private key block in {name}")
     if binary and LOCAL_PATH.search(scan):
         raise Rejected(f"local home/workspace path in binary {name}")
     return scan[-SCAN_OVERLAP_BYTES:]
