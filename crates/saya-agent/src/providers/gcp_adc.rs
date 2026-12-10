@@ -2,8 +2,8 @@
 //! file `gcloud auth application-default login` writes, exchanged for an
 //! access token with the OAuth2 refresh-token grant.
 //!
-//! A service-account key needs a signed assertion and is refused with a clear
-//! message in this release. The token host is fixed to Google's unless the
+//! A service-account key is `gcp_service_account`'s; `GoogleCredentials` picks
+//! between the two. The token host is fixed to Google's unless the
 //! operator states one (a loopback fake in a test): the file's own `token_uri`
 //! is never followed, because the request carries the refresh token. The
 //! client refuses redirects, bounds the file and the response, and sets a
@@ -54,32 +54,38 @@ struct AdcFile {
     quota_project_id: Option<String>,
 }
 
+/// Reads a credentials file, at most [`MAX_ADC_FILE_BYTES`].
+pub(crate) fn read_bounded(path: &Path) -> Result<Vec<u8>, ProviderError> {
+    let unreadable = || {
+        ProviderError::Configuration(format!(
+            "cannot read the Application Default Credentials file {}",
+            path.display()
+        ))
+    };
+    let file = std::fs::File::open(path).map_err(|_| unreadable())?;
+    let mut bytes = Vec::new();
+    file.take(MAX_ADC_FILE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| unreadable())?;
+    if bytes.len() > MAX_ADC_FILE_BYTES {
+        return Err(ProviderError::Configuration(format!(
+            "the Application Default Credentials file {} is larger than {} KiB",
+            path.display(),
+            MAX_ADC_FILE_BYTES / 1024
+        )));
+    }
+    Ok(bytes)
+}
+
 impl GoogleAuthorizedUser {
     /// Reads `path` (at most [`MAX_ADC_FILE_BYTES`]) and parses it.
     /// `token_host` defaults to Google's.
     pub fn from_file(path: &Path, token_host: Option<&str>) -> Result<Self, ProviderError> {
-        let unreadable = || {
-            ProviderError::Configuration(format!(
-                "cannot read the Application Default Credentials file {}",
-                path.display()
-            ))
-        };
-        let file = std::fs::File::open(path).map_err(|_| unreadable())?;
-        let mut bytes = Vec::new();
-        file.take(MAX_ADC_FILE_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| unreadable())?;
-        if bytes.len() > MAX_ADC_FILE_BYTES {
-            return Err(ProviderError::Configuration(format!(
-                "the Application Default Credentials file {} is larger than {} KiB",
-                path.display(),
-                MAX_ADC_FILE_BYTES / 1024
-            )));
-        }
+        let bytes = read_bounded(path)?;
         Self::from_json(&bytes, token_host)
     }
 
-    /// Parses the credentials JSON. Only `authorized_user` is supported.
+    /// Parses the credentials JSON. A `service_account` key is refused here; see `GoogleCredentials`.
     pub fn from_json(bytes: &[u8], token_host: Option<&str>) -> Result<Self, ProviderError> {
         Self::with_timeout(bytes, token_host, TOKEN_REQUEST_TIMEOUT)
     }
@@ -95,14 +101,14 @@ impl GoogleAuthorizedUser {
         match file.kind.as_deref() {
             Some("authorized_user") => {}
             Some("service_account") => {
-                return Err(ProviderError::Configuration(format!(
-                    "a service-account key file is not supported in this release; use a ready \
-                     token (ai.cloud.credentials) or {SIGN_IN_HINT}"
-                )));
+                return Err(invalid(
+                    "the file is a service_account key, not an authorized_user file; load it \
+                     with GoogleCredentials",
+                ));
             }
             _ => {
                 return Err(invalid(
-                    "the Application Default Credentials file is not an authorized_user file",
+                    "the Application Default Credentials file is not an authorized_user or service_account file",
                 ));
             }
         }

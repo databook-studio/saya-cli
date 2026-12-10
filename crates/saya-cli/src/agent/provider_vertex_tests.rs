@@ -11,17 +11,17 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
-const REPLY: &str = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]}}]}";
-const TOKEN: &str =
+pub(super) const REPLY: &str = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]}}]}";
+pub(super) const TOKEN: &str =
     "{\"token_type\":\"Bearer\",\"expires_in\":3599,\"access_token\":\"minted-token-1\"}";
 const PATH: &str = "post /v1/projects/my-proj/locations/us-central1/publishers/google/models/gemini-2.5-flash:generatecontent ";
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Scratch {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let dir = std::env::temp_dir().join(format!(
             "saya-vertex-{}-{}",
             std::process::id(),
@@ -31,7 +31,7 @@ impl Scratch {
         Self(dir)
     }
 
-    fn write(&self, name: &str, text: &str) -> PathBuf {
+    pub(super) fn write(&self, name: &str, text: &str) -> PathBuf {
         let path = self.0.join(name);
         std::fs::write(&path, text).unwrap();
         path
@@ -44,7 +44,7 @@ impl Drop for Scratch {
     }
 }
 
-fn vertex(api_root: &str, extra_cloud: &str) -> ResolvedAi {
+pub(super) fn vertex(api_root: &str, extra_cloud: &str) -> ResolvedAi {
     let mut ai = resolved_ai(&format!(
         "[ai]\nprovider = 'vertex'\nbase_url = '{api_root}'\n\
          [ai.cloud]\nproject = 'my-proj'\nlocation = 'us-central1'\n{extra_cloud}"
@@ -53,7 +53,7 @@ fn vertex(api_root: &str, extra_cloud: &str) -> ResolvedAi {
     ai
 }
 
-fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
+pub(super) fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
     let map: BTreeMap<String, String> = pairs
         .iter()
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
@@ -61,7 +61,11 @@ fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
     move |name| map.get(name).cloned()
 }
 
-async fn send(ai: &ResolvedAi, secrets: &[(&str, &str)], env: &dyn Fn(&str) -> Option<String>) {
+pub(super) async fn send(
+    ai: &ResolvedAi,
+    secrets: &[(&str, &str)],
+    env: &dyn Fn(&str) -> Option<String>,
+) {
     let provider = super::build_with_env(ai, &resolver(secrets), env).expect("the provider builds");
     let _ = provider
         .complete(ChatRequest::new(
@@ -71,7 +75,7 @@ async fn send(ai: &ResolvedAi, secrets: &[(&str, &str)], env: &dyn Fn(&str) -> O
         .await;
 }
 
-fn error_of(
+pub(super) fn error_of(
     ai: &ResolvedAi,
     secrets: &[(&str, &str)],
     env: &dyn Fn(&str) -> Option<String>,
@@ -174,21 +178,9 @@ async fn the_credentials_file_quota_project_is_sent_and_a_ready_token_sends_none
 }
 
 #[test]
-fn a_service_account_file_is_refused_clearly_and_a_missing_file_names_its_path() {
+fn a_missing_credentials_file_names_its_path_and_the_fix() {
     let scratch = Scratch::new();
-    let file = scratch.write("sa.json", &authorized_user("service_account"));
     let ai = vertex("http://127.0.0.1:9", "");
-    let error = error_of(
-        &ai,
-        &[],
-        &env_of(&[("GOOGLE_APPLICATION_CREDENTIALS", file.to_str().unwrap())]),
-    );
-    assert!(error.contains("not supported in this release"), "{error}");
-    assert!(
-        !error.contains("rtoken") && !error.contains("csecret"),
-        "{error}"
-    );
-
     let missing = scratch.0.join("missing.json");
     let error = error_of(
         &ai,

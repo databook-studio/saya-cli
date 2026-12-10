@@ -2855,11 +2855,13 @@ name = "saya-agent"
 version = "0.5.7"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "bytes",
  "crc32fast",
  "futures-util",
  "hmac",
  "reqwest",
+ "ring",
  "saya-types",
  "serde",
  "serde_json",

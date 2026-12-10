@@ -68,10 +68,10 @@ pub use protocol::tool_transcript::{
 pub use providers::{
     AccessToken, AnthropicProvider, BedrockAuth, BedrockProvider, DEFAULT_AUTHORITY,
     DEFAULT_GOOGLE_TOKEN_HOST, DEFAULT_SCOPE, EntraClientCredentials, GeminiProvider,
-    GoogleAuthorizedUser, MAX_QUIRK_NOTES, OllamaProvider, OpenAiCompatibleProvider,
-    OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth, Secret, TokenCache,
-    TokenSource, UrlStyle, VertexPublisher, bedrock_credential_source, bedrock_region,
-    provider_quirk_notes,
+    GoogleAuthorizedUser, GoogleCredentials, GoogleServiceAccount, MAX_QUIRK_NOTES, OllamaProvider,
+    OpenAiCompatibleProvider, OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth,
+    Secret, TokenCache, TokenSource, UrlStyle, VertexPublisher, bedrock_credential_source,
+    bedrock_region, provider_quirk_notes,
 };
 
 pub use protocol::streaming::{PhysicalAttemptObservation, client_clock_stamp_ns};
