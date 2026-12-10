@@ -31,6 +31,8 @@ pub(crate) struct FakeAuth {
     pub(crate) token_endpoint: Option<String>,
     pub(crate) authorization_endpoint: Option<String>,
     pub(crate) s256: bool,
+    /// `token_endpoint_auth_methods_supported`, when the metadata states it.
+    pub(crate) auth_methods: Option<Vec<&'static str>>,
     pub(crate) registration: bool,
     pub(crate) first_grant: Grant,
     pub(crate) refresh_grant: Grant,
@@ -51,6 +53,7 @@ impl FakeAuth {
             token_endpoint: None,
             authorization_endpoint: None,
             s256: true,
+            auth_methods: None,
             registration: true,
             first_grant: ("at-1".into(), Some("rt-1".into()), 3600),
             refresh_grant: ("at-2".into(), Some("rt-2".into()), 3600),
@@ -102,6 +105,9 @@ impl FakeAuth {
                 });
                 if self.registration {
                     document["registration_endpoint"] = json!(format!("{origin}/register"));
+                }
+                if let Some(methods) = &self.auth_methods {
+                    document["token_endpoint_auth_methods_supported"] = json!(methods);
                 }
                 document["code_challenge_methods_supported"] = json!(if self.s256 {
                     vec!["S256"]

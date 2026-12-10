@@ -14,9 +14,9 @@ use crate::mcp::client::remote::tests::fake::FakeServer;
 use crate::mcp::client::remote::tests::harness::{connect, reports, servers};
 use crate::mcp::oauth::login;
 
-const SECRET: &str = "s3cret-value-0123";
+pub(super) const SECRET: &str = "s3cret-value-0123";
 
-fn static_servers(server: &FakeServer, secret: bool) -> ResolvedMcpServers {
+pub(super) fn static_servers(server: &FakeServer, secret: bool) -> ResolvedMcpServers {
     let secret = if secret {
         "oauth_client_secret = { env = \"FAKE_CLIENT_SECRET\" }\n"
     } else {
@@ -29,16 +29,16 @@ fn static_servers(server: &FakeServer, secret: bool) -> ResolvedMcpServers {
     ))
 }
 
-fn resolver(keys: &Arc<MemoryKeyStore>) -> MapSecretResolver {
+pub(super) fn resolver(keys: &Arc<MemoryKeyStore>) -> MapSecretResolver {
     MapSecretResolver::new([("FAKE_CLIENT_SECRET".to_owned(), SECRET.to_owned())])
         .with_key_store(Arc::clone(keys) as Arc<dyn KeyStore>)
 }
 
-fn basic(id: &str, secret: &str) -> String {
+pub(super) fn basic(id: &str, secret: &str) -> String {
     format!("Basic {}", STANDARD.encode(format!("{id}:{secret}")))
 }
 
-async fn sign_in(
+pub(super) async fn sign_in(
     servers: &ResolvedMcpServers,
     resolver: &MapSecretResolver,
     browser: &ScriptedBrowser,

@@ -12,6 +12,7 @@ fn registration() -> Registration {
         resource: "https://mcp.example.test/mcp".into(),
         client_id: "c".into(),
         token_endpoint: "https://auth.example.test/token".into(),
+        token_auth: Default::default(),
     }
 }
 

@@ -2,7 +2,7 @@
 //! colour, so the CLI prints it as is and the TUI card wraps it.
 
 use super::lock::Entry;
-use super::ops::{AddPlan, Change, Row, Status, UpdatePlan};
+use super::ops::{AddPlan, Change, Content, Details, Row, Status, UpdatePlan};
 use super::registry::Scope;
 use super::tree::Item;
 
@@ -18,7 +18,8 @@ fn items(out: &mut String, title: &str, prefix: &str, list: &[Item]) {
     for item in list {
         out.push_str(&format!(
             "\n    {prefix}{} - {}",
-            item.name, item.description
+            item.name,
+            plain(&item.description)
         ));
     }
 }
@@ -177,4 +178,74 @@ pub(crate) fn update_text(plan: &UpdatePlan) -> String {
     items(&mut out, "commands now", "/", &plan.new.package.commands);
     items(&mut out, "skills now", "", &plan.new.package.skills);
     out
+}
+
+/// A description is one declared line; anything that could steer the terminal
+/// is dropped.
+fn plain(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).collect()
+}
+
+fn listed(out: &mut String, title: &str, prefix: &str, list: &[Item]) {
+    if list.is_empty() {
+        out.push_str(&format!("\n  {title}: none"));
+        return;
+    }
+    items(out, title, prefix, list);
+}
+
+fn yes_no(flag: bool) -> &'static str {
+    if flag { "yes" } else { "no" }
+}
+
+fn show_one(details: &Details) -> String {
+    let entry = &details.entry;
+    let mut out = format!(
+        "Package {}\n  scope: {}\n  url: {}\n  commit: {}\n  digest: {}",
+        entry.name,
+        scope_label(details.scope),
+        entry.url,
+        entry.commit,
+        entry.digest
+    );
+    if let Some(trusted) = details.trusted {
+        out.push_str(&format!(
+            "\n  trust: {}",
+            if trusted { "trusted" } else { "not trusted" }
+        ));
+    }
+    match &details.content {
+        Content::Verified {
+            version,
+            commands,
+            skills,
+            readme,
+            license,
+        } => {
+            out.push_str(&format!("\n  version: {}", plain(version)));
+            listed(&mut out, "commands", "/", commands);
+            listed(&mut out, "skills", "", skills);
+            out.push_str(&format!(
+                "\n  README: {}\n  LICENSE: {}",
+                yes_no(*readme),
+                yes_no(*license)
+            ));
+        }
+        Content::Failed(why) => out.push_str(&format!(
+            "\n  verification failed: {why}\n  nothing is listed from its files"
+        )),
+        Content::Withheld => out.push_str(
+            "\n  not trusted in this project: its files are not read or listed until you trust it",
+        ),
+    }
+    out
+}
+
+/// `saya package show`: one block per scope that holds the package.
+pub(crate) fn show_text(details: &[Details]) -> String {
+    details
+        .iter()
+        .map(show_one)
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }

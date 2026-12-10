@@ -14,7 +14,7 @@ use super::callback::Listener;
 use super::discovery::{self, AuthServer};
 use super::open::Opener;
 use super::pkce::{METHOD, Pkce};
-use super::store::{Registration, TokenStore};
+use super::store::{Registration, TokenAuth, TokenStore};
 use super::{AuthError, http, random, register, token};
 
 /// What a login is handed: where tokens go, how a browser is opened, and how
@@ -39,6 +39,7 @@ pub(crate) async fn run_login(
     let loopback = Url::parse(resource).is_ok_and(|url| http::is_loopback(&url));
     let client = http::client(loopback)?;
     let auth: AuthServer = discovery::discover(&client, resource).await?;
+    let token_auth = choose_token_auth(auth.auth_methods.as_deref(), client_secret.is_some())?;
 
     let listener = Listener::bind().await.map_err(AuthError::Network)?;
     let redirect_uri = listener.redirect_uri();
@@ -77,6 +78,7 @@ pub(crate) async fn run_login(
         resource: resource.to_owned(),
         client_id,
         token_endpoint: auth.token_endpoint,
+        token_auth,
     };
     let tokens = token::exchange_code(
         &client,
@@ -90,6 +92,33 @@ pub(crate) async fn run_login(
     TokenStore::new(context.resolver.key_store(), name).save(&registration, &tokens)?;
     let _ = writeln!(out, "Signed in to {name}.");
     Ok(())
+}
+
+/// How the client authenticates at the token endpoint, from the methods the
+/// server's metadata lists (RFC 8414). No secret means a public client and
+/// nothing is sent. With one, HTTP Basic wins when it is listed or when the
+/// metadata says nothing (the RFC default); the request body is used when only
+/// that is listed; anything else cannot be done with a client secret, so
+/// sign-in stops before the browser opens.
+fn choose_token_auth(methods: Option<&[String]>, has_secret: bool) -> Result<TokenAuth, AuthError> {
+    if !has_secret {
+        return Ok(TokenAuth::None);
+    }
+    let Some(methods) = methods else {
+        return Ok(TokenAuth::Basic);
+    };
+    let lists = |wanted: &str| methods.iter().any(|method| method == wanted);
+    if lists("client_secret_basic") {
+        Ok(TokenAuth::Basic)
+    } else if lists("client_secret_post") {
+        Ok(TokenAuth::Post)
+    } else {
+        Err(AuthError::Protocol(
+            "the authorization server accepts neither client_secret_basic nor \
+             client_secret_post, the only ways Saya can send a client secret"
+                .to_owned(),
+        ))
+    }
 }
 
 /// The configured client secret's value, resolved now and held in memory only.

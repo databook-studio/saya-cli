@@ -132,9 +132,18 @@ No registration request is made then. The secret is resolved when you sign in
 and when a token is refreshed, sent only to the token endpoint, and never
 stored, printed or logged.
 
+With a secret, Saya picks how to send it from the authorization server's
+`token_endpoint_auth_methods_supported`: `client_secret_basic` (the
+`Authorization` header) when it is listed or the metadata says nothing, and
+`client_secret_post` (the request body) when only that is listed. If it lists
+neither, sign-in stops before the browser opens. A public client sends no secret
+at all. The same method is used for the code exchange and for every refresh; the
+choice is remembered with the sign-in, never the secret.
+
 If a server forgets a session (it answers `404` to a request carrying its
-`Mcp-Session-Id`), Saya starts a new one and retries that request once; a second
-`404` is reported as an error.
+`Mcp-Session-Id`), Saya starts a new one with a fresh `initialize` request (a new
+request id, no session id) and retries that request once; a second `404` is
+reported as an error.
 
 ## Tools from MCP servers
 

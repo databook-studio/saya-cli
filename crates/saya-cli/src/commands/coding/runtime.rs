@@ -79,6 +79,8 @@ pub struct NativeCodingJob {
     pub(super) executes_in: std::sync::OnceLock<String>,
     /// The configured `[job.check]`, installed once by the root's composition.
     pub(super) check: std::sync::OnceLock<saya_agent::CheckResults>,
+    /// The folder the check runs in; set only with `check`.
+    pub(super) check_root: std::sync::OnceLock<std::path::PathBuf>,
     pub(super) operation: tokio::sync::Mutex<()>,
     pub(super) active: tokio::sync::Mutex<Option<super::controls::LiveSession>>,
     pub(super) progress:
