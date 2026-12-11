@@ -93,6 +93,19 @@ pub(crate) mod protocol {
     //!   each answering request against the model's context window, sent only
     //!   when the window is known. No `cost`.
     //!
+    //! Saya extensions (underscore-prefixed names and `_meta`, per the
+    //! protocol's extensibility rules; see `docs/capabilities/editors.md`):
+    //!
+    //! - `agentCapabilities._meta.saya`: `contextAttach {maxItems,
+    //!   maxItemBytes, maxTotalBytes}` and `insertText {targets, maxBytes}`.
+    //! - `session/prompt` `_meta.saya.context`: `[{kind, label, text,
+    //!   language?, source?}]`, bounded, rendered as untrusted blocks, never
+    //!   recorded (`context.rs`).
+    //! - `clientCapabilities._meta.saya.insertText: true` lets the agent send
+    //!   `_saya/insertText {sessionId, text, language?, target?}` and read
+    //!   `{applied}`; the model's tool `insert_into_editor` exists only then
+    //!   (`editor.rs`).
+    //!
     //! Built-in slash commands: a line that names none of the user's commands
     //! is parsed by the one slash parser. `/help /model /compact /clear /mode
     //! /usage /tasks /skills /connections` answer in an `agent_message_chunk`
@@ -110,6 +123,8 @@ pub(crate) mod protocol {
 
 mod builtin;
 mod content;
+mod context;
+mod editor;
 mod ending;
 mod front;
 mod launch;
@@ -124,6 +139,7 @@ mod requests;
 mod schema;
 mod server;
 mod session;
+mod session_open;
 mod session_ops;
 mod tool_kind;
 mod tool_report;
@@ -203,3 +219,15 @@ mod session_close_tests;
 #[cfg(test)]
 #[path = "session_list_tests.rs"]
 mod session_list_tests;
+
+#[cfg(test)]
+#[path = "context_tests.rs"]
+mod context_tests;
+
+#[cfg(test)]
+#[path = "insert_tests.rs"]
+mod insert_tests;
+
+#[cfg(test)]
+#[path = "transcript_tests.rs"]
+mod transcript_tests;

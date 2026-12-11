@@ -51,6 +51,9 @@ pub(super) struct PluginSetup {
     pub(super) learning: Option<Arc<dyn saya_agent::ChatProvider>>,
     /// The session's skills. A session with none registers no skills plugin.
     pub(super) skills: Arc<crate::plugins::skills::Skills>,
+    /// The editor the session's front can ask to insert text, when its host
+    /// has one: a session with none registers no editor plugin.
+    pub(super) editor: Option<Arc<dyn super::EditorHost>>,
 }
 
 /// The registry a session's run activates its plugins out of, and the context
@@ -69,6 +72,7 @@ pub(super) async fn run_plugins(
         learning,
         budget,
         skills,
+        editor,
     } = setup;
     let runtime = job.runtime_config();
     // The section is composed from the connection set the run resolved, once,
@@ -156,6 +160,9 @@ pub(super) async fn run_plugins(
     // last name of the list — and a session with no skill registers nothing, so
     // its requests carry no byte of it (`plugins::skills`).
     plugins.extend(crate::plugins::skills::plugin(&skills));
+    // The editor plugin is last: its one tool is appended after every other,
+    // and a front with no editor registers nothing.
+    plugins.extend(crate::plugins::editor::plugin(editor));
     // The chat's plugins declare their own names only, and the core root's names
     // are composed after this point by the run itself; the database plugin
     // filters the core's workspace names out of its own definitions, so no core

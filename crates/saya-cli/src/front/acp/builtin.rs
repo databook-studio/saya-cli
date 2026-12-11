@@ -176,9 +176,10 @@ impl Server {
                     match session.compose(Prompt {
                         text: prompt,
                         images: Vec::new(),
+                        context: String::new(),
                         slash: None,
                     }) {
-                        Ok(text) => server.turn(&id, session, text, review),
+                        Ok(composed) => server.turn(&id, session, composed, review),
                         Err(message) => {
                             session.busy.set(false);
                             let frame = wire::error(&id, INVALID_PARAMS, &one_line(&message));

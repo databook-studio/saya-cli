@@ -7,13 +7,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use saya_agent::{AgentEvent, AgentEventSink, UsageCall};
 
+use super::editor::AcpEditor;
 use super::peer::Peer;
 use super::permission;
 use super::plan;
 use super::tool_report::Calls;
 use super::updates::{Chunks, Kind};
 use crate::agent::tools::consent::Answer;
-use crate::chat::{ChatEvent, ChatFront, ChatOutcome, Question};
+use crate::chat::{ChatEvent, ChatFront, ChatOutcome, EditorHost, Question};
 use crate::interactive::session::tasks::SessionTasks;
 
 /// The one line sent when a stream was cut and the answer starts over: the
@@ -133,11 +134,22 @@ pub(super) struct AcpFront {
     session: String,
     /// Fired when the editor cancels: a question waiting on it is a no.
     cancel: tokio::sync::watch::Sender<u64>,
+    /// The client's editor, when it advertised it can insert text.
+    editor: Option<Arc<dyn EditorHost>>,
 }
 
 impl AcpFront {
-    pub(super) fn new(chunks: Chunks, thinking: bool, peer: Arc<Peer>, session: &str) -> Self {
+    pub(super) fn new(
+        chunks: Chunks,
+        thinking: bool,
+        peer: Arc<Peer>,
+        session: &str,
+        inserts: bool,
+    ) -> Self {
+        let editor = inserts
+            .then(|| Arc::new(AcpEditor::new(Arc::clone(&peer), session)) as Arc<dyn EditorHost>);
         Self {
+            editor,
             peer,
             session: session.to_owned(),
             cancel: tokio::sync::watch::channel(0).0,
@@ -234,6 +246,10 @@ impl ChatFront for AcpFront {
 
     fn can_obtain_approval(&self) -> bool {
         true
+    }
+
+    fn editor(&self) -> Option<Arc<dyn EditorHost>> {
+        self.editor.clone()
     }
 
     fn emit(&self, event: ChatEvent) {

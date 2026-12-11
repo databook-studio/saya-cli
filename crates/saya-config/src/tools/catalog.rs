@@ -31,6 +31,7 @@ pub const GOVERNED_TOOLS: &[&str] = &[
     "helpers",
     "http_download",
     "http_fetch",
+    "insert_into_editor",
     "list",
     "notebook_edit",
     "read",

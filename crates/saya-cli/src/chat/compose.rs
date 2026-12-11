@@ -151,6 +151,7 @@ impl RunComposition {
         // asks: a front with nobody to ask cannot reach a write-shaped call, so
         // the run advertises none of them (see `saya_agent::mode_advertises`).
         let can_obtain_approval = front.can_obtain_approval();
+        let editor = front.editor();
         let delivers_background = front.delivers_background();
         let notices = Arc::clone(&front);
         let operator = Arc::new(SessionOperator::new(front));
@@ -204,6 +205,7 @@ impl RunComposition {
                 learning,
                 budget,
                 skills,
+                editor,
             },
         )
         .await?;
@@ -243,6 +245,7 @@ impl RunComposition {
                 learning: run.learning,
                 budget: run.budget,
                 skills: run.skills,
+                editor: run.front.editor(),
             },
         )
         .await

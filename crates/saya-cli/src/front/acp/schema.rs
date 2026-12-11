@@ -34,6 +34,7 @@ pub(crate) fn initialize_result() -> Value {
             },
             "mcpCapabilities": { "http": false, "sse": false },
             "sessionCapabilities": { "list": {}, "close": {} },
+            "_meta": { "saya": saya_capabilities() },
         },
         "authMethods": [],
         "agentInfo": {
@@ -42,6 +43,30 @@ pub(crate) fn initialize_result() -> Value {
             "version": env!("CARGO_PKG_VERSION"),
         },
     })
+}
+
+/// The Saya extensions the agent offers, in `agentCapabilities._meta.saya`: a
+/// host that does not know them ignores the key. `contextAttach` is used by
+/// sending `_meta.saya.context` on a prompt; `insertText` is only used when
+/// the client states `clientCapabilities._meta.saya.insertText: true`.
+fn saya_capabilities() -> Value {
+    json!({
+        "contextAttach": {
+            "maxItems": super::context::MAX_ITEMS,
+            "maxItemBytes": super::context::MAX_ITEM_BYTES,
+            "maxTotalBytes": super::context::MAX_TOTAL_BYTES,
+        },
+        "insertText": {
+            "targets": crate::plugins::editor::TARGETS,
+            "maxBytes": crate::plugins::editor::MAX_TEXT_BYTES,
+        },
+    })
+}
+
+/// Whether the client advertised it can insert text into its editor: a literal
+/// `true` at `clientCapabilities._meta.saya.insertText`, nothing looser.
+pub(crate) fn client_inserts_text(params: &Value) -> bool {
+    params.pointer("/clientCapabilities/_meta/saya/insertText") == Some(&Value::Bool(true))
 }
 
 /// The folder a `session/new` asks for: absolute, and a folder that exists.

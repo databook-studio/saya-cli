@@ -1,0 +1,129 @@
+//! Recorded transcripts of the Saya extensions: the exact frames a host sends
+//! and the agent answers, kept under `tests/fixtures/acp/` for a host's own CI
+//! to replay. These tests run the scripted scenario again and require the same
+//! frames, so the fixture cannot drift from the engine. Set `SAYA_RECORD_ACP=1`
+//! to rewrite a fixture after a reviewed protocol change.
+
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+
+use super::fixture::Rig;
+use super::test_client::{Client, run};
+use crate::commands::coding::parent_turn_provider::Reply;
+
+fn fixture_path(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/acp")
+        .join(format!("{name}.json"))
+}
+
+/// The client's log with this run's own values replaced by placeholders, and the
+/// updates whose figures depend on the provider's accounting left out.
+fn normalised(client: &Client, session: &str, folder: &std::path::Path) -> Value {
+    let text = Value::Array(client.log.clone())
+        .to_string()
+        .replace(session, "<session>")
+        .replace(&folder.display().to_string(), "<folder>")
+        .replace(env!("CARGO_PKG_VERSION"), "<version>");
+    let frames: Vec<Value> = serde_json::from_str(&text).unwrap();
+    Value::Array(
+        frames
+            .into_iter()
+            .filter(|entry| entry["frame"]["params"]["update"]["sessionUpdate"] != "usage_update")
+            .map(elide)
+            .collect(),
+    )
+}
+
+/// The parts of a frame that follow the model catalogue and the user's own
+/// commands, which a transcript of the extensions does not pin.
+fn elide(mut entry: Value) -> Value {
+    if let Some(options) = entry["frame"]
+        .get_mut("result")
+        .and_then(|result| result.get_mut("configOptions"))
+    {
+        *options = json!("<elided>");
+    }
+    if let Some(update) = entry["frame"].pointer_mut("/params/update")
+        && update["sessionUpdate"] == "available_commands_update"
+    {
+        update["availableCommands"] = json!("<elided>");
+    }
+    entry
+}
+
+fn check(name: &str, transcript: &Value) {
+    let path = fixture_path(name);
+    let text = format!("{}\n", serde_json::to_string_pretty(transcript).unwrap());
+    if std::env::var_os("SAYA_RECORD_ACP").is_some() {
+        std::fs::write(&path, &text).unwrap();
+    }
+    let recorded = std::fs::read_to_string(&path).unwrap_or_else(|_| {
+        panic!(
+            "missing {}; record it with SAYA_RECORD_ACP=1",
+            path.display()
+        )
+    });
+    assert_eq!(
+        serde_json::from_str::<Value>(&recorded).unwrap(),
+        *transcript,
+        "{} differs from the engine; review and re-record with SAYA_RECORD_ACP=1",
+        path.display()
+    );
+}
+
+async fn open(client: &mut Client, rig: &Rig, capabilities: Value) -> String {
+    client.initialize_with(capabilities).await;
+    let opened = client
+        .call("session/new", json!({"cwd": rig.folder, "mcpServers": []}))
+        .await;
+    opened["result"]["sessionId"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+async fn context_attach_transcript_is_stable() {
+    let rig = Rig::new("tr-context", vec![Reply::Text("It sums orders.")]);
+    let (_, (session, transcript)) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig, json!({})).await;
+        let params = json!({
+            "sessionId": id,
+            "prompt": [{"type": "text", "text": "what does this do?"}],
+            "_meta": {"saya": {"context": [{
+                "kind": "cell",
+                "label": "Cell 3",
+                "language": "sql",
+                "source": "notebook.ipynb#cell-3",
+                "text": "SELECT sum(total) FROM orders",
+            }]}},
+        });
+        client.call("session/prompt", params).await;
+        (id.clone(), normalised(client, &id, &rig.folder))
+    })
+    .await;
+    assert!(!session.is_empty());
+    check("e2_context_attach", &transcript);
+}
+
+#[tokio::test]
+async fn insert_text_transcript_is_stable() {
+    let rig = Rig::new(
+        "tr-insert",
+        vec![
+            Reply::Call {
+                name: "insert_into_editor",
+                arguments: json!({"text": "SELECT 1", "language": "sql", "target": "newCell"}),
+            },
+            Reply::Text("Inserted."),
+        ],
+    );
+    let (_, transcript) = run(rig.settings("coding"), async |client| {
+        let capabilities = json!({"_meta": {"saya": {"insertText": true}}});
+        let id = open(client, &rig, capabilities).await;
+        let params = json!({"sessionId": id, "prompt": [{"type": "text", "text": "add a query"}]});
+        client.call("session/prompt", params).await;
+        normalised(client, &id, &rig.folder)
+    })
+    .await;
+    check("e4_insert_text", &transcript);
+}
