@@ -96,7 +96,7 @@ impl Client {
     }
 
     /// Answers a request the server made of this client, per the policy.
-    async fn answer_server_request(&mut self, frame: &Value) {
+    pub(super) async fn answer_server_request(&mut self, frame: &Value) {
         let id = frame["id"].clone();
         if frame["method"] == "_saya/insertText" {
             self.inserted.push(frame.clone());

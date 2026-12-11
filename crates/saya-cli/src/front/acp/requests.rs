@@ -50,7 +50,7 @@ impl Server {
         let answered = match method {
             "initialize" => match schema::offered_version(&params) {
                 Ok(_) => {
-                    self.inserts.set(schema::client_inserts_text(&params));
+                    self.offers.set(schema::Offers::of(&params));
                     Ok(wire::response(id, schema::initialize_result()))
                 }
                 Err(message) => Err((INVALID_PARAMS, message.to_owned())),

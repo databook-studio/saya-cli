@@ -154,6 +154,9 @@ impl DatabaseTools {
             // this executor, so this is the boundary that records `Denied`.
             // A denied call leaves no positive evidence: no objects, no rows.
             self.record_denied(name);
+            if name == super::SQL_EVENT_TOOL {
+                self.sql_gate_refused(&arguments).await;
+            }
             return Err(ToolError::DataSharingDisabled);
         }
         if name == "bounded_sql_query_all" {

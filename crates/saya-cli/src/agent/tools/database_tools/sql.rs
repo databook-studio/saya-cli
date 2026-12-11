@@ -14,6 +14,8 @@ mod data_tools;
 mod definitions_answer;
 #[path = "definitions/queries.rs"]
 mod definitions_queries;
+#[path = "sql_events.rs"]
+mod events;
 #[path = "fan_out.rs"]
 mod fan_out;
 #[path = "join_check.rs"]
@@ -47,6 +49,9 @@ pub(crate) use observations::{
 // `OverrideLog` types the `override_log` field; re-exported so the runtime can
 // drain it to emit one `KnowledgeOverridden` event.
 pub(crate) use override_log::OverrideLog;
+
+// The host's structured SQL events: the hook it installs and what it receives.
+pub(crate) use events::{SQL_EVENT_TOOL, SqlEvent, SqlEventHook, SqlStatus};
 
 pub(in crate::agent::tools) use parts::SqlParts;
 pub(super) use tools::{argument_shape, execute, execute_contract_tool, is_contract_tool};

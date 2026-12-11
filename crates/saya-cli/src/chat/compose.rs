@@ -155,6 +155,7 @@ impl RunComposition {
         // the run advertises none of them (see `saya_agent::mode_advertises`).
         let can_obtain_approval = front.can_obtain_approval();
         let editor = front.editor();
+        let sql_events = front.sql_events();
         let delivers_background = front.delivers_background();
         let notices = Arc::clone(&front);
         let operator = Arc::new(SessionOperator::new(front));
@@ -211,6 +212,7 @@ impl RunComposition {
                 budget,
                 skills,
                 editor,
+                sql_events,
             },
         )
         .await?;
@@ -252,6 +254,7 @@ impl RunComposition {
                 budget: run.budget,
                 skills: run.skills,
                 editor: run.front.editor(),
+                sql_events: run.front.sql_events(),
             },
         )
         .await

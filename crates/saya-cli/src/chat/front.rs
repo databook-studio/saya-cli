@@ -50,6 +50,18 @@ pub(crate) trait ChatFront: Send + Sync {
         None
     }
 
+    /// The host's hook for structured SQL events, when it asked for them. Closed
+    /// by default: a front that did not ask installs nothing, so no event is
+    /// built and no byte of one is sent.
+    fn sql_events(&self) -> Option<super::db::SqlEvents> {
+        None
+    }
+
+    /// The connections the run could not open, by name with the connector's
+    /// reason, told once as the run is composed. Most surfaces say the primary
+    /// one in their own voice; a host that supplied the connections reads them.
+    fn databases_skipped(&self, _failures: &[(String, String)]) {}
+
     /// Hands the surface the run's running work once the run is composed, so
     /// its panel can list helpers and stop them. A surface with no panel keeps
     /// the default: nothing to hold.

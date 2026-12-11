@@ -21,9 +21,9 @@ const MAX_RAW: usize = 2 * 1024;
 /// Text beyond this is not even scanned for secrets: it is cut first.
 const SCAN_LIMIT: usize = 16 * 1024;
 
-struct Open {
-    id: String,
-    tool: String,
+pub(super) struct Open {
+    pub(super) id: String,
+    pub(super) tool: String,
     /// The editor allowed it: it is running, not waiting.
     granted: bool,
 }
@@ -32,7 +32,7 @@ struct Open {
 #[derive(Default)]
 pub(super) struct Calls {
     next: u64,
-    open: Vec<Open>,
+    pub(super) open: Vec<Open>,
     diffs: usize,
 }
 

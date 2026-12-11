@@ -9,6 +9,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::content;
+use super::db::{self, HostConnections};
 use super::modes;
 use super::options;
 use super::requests::MAX_SESSIONS;
@@ -25,8 +26,12 @@ impl Server {
             Ok(cwd) => cwd,
             Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
         };
+        let host = match db::parse(params) {
+            Ok(host) => host,
+            Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
+        };
         let name = crate::commands::coding::generate_job_id().to_string();
-        self.admit(id, cwd, name, Start::Fresh)
+        self.admit(id, cwd, name, Start::Fresh, host)
     }
 
     pub(super) fn load_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
@@ -44,7 +49,11 @@ impl Server {
                 "that session is already open",
             ));
         }
-        self.admit(id, cwd, name.to_owned(), Start::Load)
+        let host = match db::parse(params) {
+            Ok(host) => host,
+            Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
+        };
+        self.admit(id, cwd, name.to_owned(), Start::Load, host)
     }
 
     fn admit(
@@ -53,18 +62,24 @@ impl Server {
         cwd: PathBuf,
         name: String,
         start: Start,
+        host: Option<HostConnections>,
     ) -> Option<String> {
         if self.sessions.borrow().len() + self.opening.get() >= MAX_SESSIONS {
             return Some(wire::error(id, INVALID_REQUEST, "too many open sessions"));
         }
         self.opening.set(self.opening.get() + 1);
-        let inserts = self.inserts.get();
+        let offers = self.offers.get();
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             let peer = Arc::clone(&server.peer);
             let out = server.out.clone();
-            let opened =
-                session::open(&server.settings, out, peer, name, &cwd, start, inserts).await;
+            let opened = session::open(
+                &server.settings,
+                (out, peer),
+                (name, &cwd, start),
+                (offers, host),
+            )
+            .await;
             server.opening.set(server.opening.get() - 1);
             match opened {
                 Ok(session) => server.opened(&id, session, start).await,
@@ -93,7 +108,7 @@ impl Server {
                 }
             }
         }
-        let result = match start {
+        let mut result = match start {
             Start::Fresh => {
                 json!({
                     "sessionId": session.id,
@@ -106,6 +121,9 @@ impl Server {
                 "configOptions": options::config_options(&session),
             }),
         };
+        if let Some(connections) = &session.connections {
+            result["_meta"] = json!({"saya": {"connections": connections}});
+        }
         let commands = content::available_commands(&session.commands);
         self.sessions
             .borrow_mut()

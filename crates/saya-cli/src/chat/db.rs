@@ -4,6 +4,10 @@ use super::ops::Op;
 use super::ops_context::{ContextChange, ReadOp, SessionOp};
 use crate::slash::db::DbSlash;
 
+/// What a front hands the run to be told how each SQL query goes: the host's
+/// hook for structured SQL events.
+pub(crate) type SqlEvents = crate::agent::tools::SqlEventHook;
+
 /// The context changes a database makes: the primary profile, a secondary one,
 /// and removing one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

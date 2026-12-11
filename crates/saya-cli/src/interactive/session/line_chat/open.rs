@@ -302,6 +302,7 @@ pub(super) async fn session_run(
     // surface must state: the run is a session with no database, and the
     // operator reads why, once, in the session's own voice — the transcript's
     // line on this surface, the loop's on the other.
+    front.databases_skipped(&inputs.failures);
     let configured = inputs.registry.primary_name().to_owned();
     let skipped = inputs
         .failures

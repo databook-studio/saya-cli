@@ -11,6 +11,7 @@ use super::editor::AcpEditor;
 use super::peer::Peer;
 use super::permission;
 use super::plan;
+use super::schema::Offers;
 use super::tool_report::Calls;
 use super::updates::{Chunks, Kind};
 use crate::agent::tools::consent::Answer;
@@ -37,8 +38,12 @@ pub(super) struct Sink {
 }
 
 impl Sink {
-    fn calls(&self) -> std::sync::MutexGuard<'_, Calls> {
+    pub(super) fn calls(&self) -> std::sync::MutexGuard<'_, Calls> {
         self.calls.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn chunks(&self) -> &Chunks {
+        &self.chunks
     }
 }
 
@@ -136,6 +141,10 @@ pub(super) struct AcpFront {
     cancel: tokio::sync::watch::Sender<u64>,
     /// The client's editor, when it advertised it can insert text.
     editor: Option<Arc<dyn EditorHost>>,
+    /// The host's hook for structured SQL events, when it asked for them.
+    sql: Option<crate::chat::db::SqlEvents>,
+    /// The connections the run could not open, as it told them.
+    skipped: Mutex<Vec<(String, String)>>,
 }
 
 impl AcpFront {
@@ -144,23 +153,31 @@ impl AcpFront {
         thinking: bool,
         peer: Arc<Peer>,
         session: &str,
-        inserts: bool,
+        offers: Offers,
     ) -> Self {
-        let editor = inserts
+        let editor = offers
+            .inserts
             .then(|| Arc::new(AcpEditor::new(Arc::clone(&peer), session)) as Arc<dyn EditorHost>);
+        let sink = Arc::new(Sink {
+            chunks,
+            thinking,
+            calls: Mutex::default(),
+            answer: Mutex::default(),
+            tasks: Mutex::new(None),
+            window: AtomicU64::new(0),
+        });
+        let sql = offers
+            .sql_events
+            .then(|| super::db::sql_events(&sink))
+            .flatten();
         Self {
             editor,
+            sql,
+            skipped: Mutex::default(),
             peer,
             session: session.to_owned(),
             cancel: tokio::sync::watch::channel(0).0,
-            sink: Arc::new(Sink {
-                chunks,
-                thinking,
-                calls: Mutex::default(),
-                answer: Mutex::default(),
-                tasks: Mutex::new(None),
-                window: AtomicU64::new(0),
-            }),
+            sink,
             ended: Mutex::new(None),
         }
     }
@@ -199,6 +216,11 @@ impl AcpFront {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner),
         )
+    }
+
+    /// The connections the run could not open, taken once.
+    pub(super) fn take_skipped(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut *self.skipped.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// How the turn that just ended settled, taken once.
@@ -250,6 +272,14 @@ impl ChatFront for AcpFront {
 
     fn editor(&self) -> Option<Arc<dyn EditorHost>> {
         self.editor.clone()
+    }
+
+    fn sql_events(&self) -> Option<crate::chat::db::SqlEvents> {
+        self.sql.clone()
+    }
+
+    fn databases_skipped(&self, failures: &[(String, String)]) {
+        *self.skipped.lock().unwrap_or_else(PoisonError::into_inner) = failures.to_vec();
     }
 
     fn emit(&self, event: ChatEvent) {
