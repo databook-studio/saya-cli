@@ -11,6 +11,14 @@ workspace uses Cargo resolver 3. A separate serialized Ubuntu job installs
 Rust 1.89.0 exactly and runs `cargo check --workspace --locked`. This catches
 dependency or source MSRV drift without duplicating the stable test matrix.
 
+A separate Ubuntu job, `no-databases build`, covers `saya-cli` built without its
+default `databases` feature: the everyday-agent build. It checks the dependency
+graph (`scripts/check_no_database_deps.py`: no connector crate and no database
+driver; SQLite stays only for the local session store), runs Clippy on that
+feature set, and runs the whole `saya-cli` suite. Test binaries that build their
+fixture with a database carry `required-features = ["databases"]` and run in the
+default jobs.
+
 Builds are serialized: `CARGO_BUILD_JOBS: "1"` in the verify, MSRV, and release
 build jobs, because parallel codegen has exhausted a runner's memory before.
 Incremental compilation and test-profile debug info are disabled to keep the

@@ -17,7 +17,9 @@ saya-types = { path = "../saya-types", version = "0.5.8" }
 futures-util.workspace = true
 serde_json.workspace = true
 sqlparser.workspace = true
-sqlx.workspace = true
+# The workspace keeps only SQLite (the local state store); the warehouse
+# drivers are this crate's alone, so a build without it links none of them.
+sqlx = { workspace = true, features = ["postgres", "mysql", "bigdecimal"] }
 tokio = { workspace = true, features = ["sync", "time"] }
 chrono.workspace = true
 uuid.workspace = true
