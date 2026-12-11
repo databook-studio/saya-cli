@@ -216,13 +216,13 @@ fn secret(
 /// Makes the host's connections the session's: its profiles replace the
 /// user's, its inline secrets join the session's in-memory secret map, and the
 /// first connection is the one the run opens on.
-pub(in crate::front::acp) fn apply(parts: &mut LineSession, host: Option<HostConnections>) {
+pub(in crate::front::acp) fn apply(parts: &mut LineSession, host: Option<&HostConnections>) {
     let Some(host) = host else { return };
     let runtime = Arc::make_mut(&mut parts.runtime);
     runtime.resolved.profile_name = None;
     runtime.resolved.profile = None;
     runtime.connections.profiles.clear();
-    runtime.secret_values.extend(host.secrets);
+    runtime.secret_values.extend(host.secrets.clone());
     parts.overrides.profile = host.profiles.first().map(|(name, _)| name.clone());
     parts.overrides.included_profiles = host
         .profiles
@@ -230,5 +230,39 @@ pub(in crate::front::acp) fn apply(parts: &mut LineSession, host: Option<HostCon
         .skip(1)
         .map(|(name, _)| name.clone())
         .collect();
-    runtime.connections.profiles.extend(host.profiles);
+    runtime.connections.profiles.extend(host.profiles.clone());
+}
+
+/// How each of the host's connections opened, in the order it sent them, for
+/// `_meta.saya.connections` of the open's answer; `None` when it sent none.
+/// A reason is one redacted line, and a value the host passed inline is
+/// scrubbed from it whatever the connector said.
+pub(in crate::front::acp) fn status(
+    host: Option<&HostConnections>,
+    skipped: &[(String, String)],
+) -> Option<Value> {
+    let host = host?;
+    let failed = |name: &str| skipped.iter().find(|(n, _)| n == name);
+    // When the primary does not open the engine tries no other connection.
+    let primary_failed = host
+        .profiles
+        .first()
+        .is_some_and(|(name, _)| failed(name).is_some());
+    let one = |(name, _): &(String, DatabaseProfile)| match failed(name) {
+        Some((_, reason)) => json!({"name": name, "status": "failed", "error": line(host, reason)}),
+        None if primary_failed => json!({"name": name, "status": "failed",
+            "error": "not opened: the primary connection failed"}),
+        None => json!({"name": name, "status": "ready"}),
+    };
+    Some(Value::Array(host.profiles.iter().map(one).collect()))
+}
+
+/// A connector's reason as one redacted line with any inline secret the host
+/// passed taken out of it.
+fn line(host: &HostConnections, reason: &str) -> String {
+    let mut said = reason.to_owned();
+    for secret in host.secrets.values() {
+        said = said.replace(secret.as_str(), "[redacted]");
+    }
+    super::super::updates::one_line(&said)
 }

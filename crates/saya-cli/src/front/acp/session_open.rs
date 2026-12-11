@@ -75,7 +75,7 @@ pub(super) async fn open(
     (offers, host): (Offers, Option<HostConnections>),
 ) -> Result<Session, String> {
     let mut parts = line_session(settings, &id, cwd)?;
-    db::apply(&mut parts, host);
+    db::apply(&mut parts, host.as_ref());
     let mut record = match start {
         Start::Fresh => Record::fresh(&settings.session_dir, &id, &parts.runtime, cwd).await?,
         Start::Load => Record::existing(&settings.session_dir, &id, &parts.runtime).await?,
@@ -123,6 +123,7 @@ pub(super) async fn open(
         .mode_cell()
         .ok_or_else(|| "the session's run has no mode".to_owned())?;
     let want = modes::id_of(mode.get());
+    let connections = db::status(host.as_ref(), &front.take_skipped());
     Ok(Session {
         id,
         chat: RefCell::new(chat),
@@ -134,6 +135,7 @@ pub(super) async fn open(
         tasks,
         runtime,
         cwd: cwd.to_path_buf(),
+        connections,
         commands,
         busy: Cell::new(false),
     })

@@ -37,6 +37,8 @@ pub(super) struct Session {
     /// The configuration the session was opened on.
     pub(super) runtime: Arc<RuntimeConfig>,
     pub(super) cwd: PathBuf,
+    /// How each connection the host provided opened, for the open's answer.
+    pub(super) connections: Option<serde_json::Value>,
     /// The user's own commands, which a slash line may name.
     pub(super) commands: UserCommands,
     /// A prompt is running: the next one is refused rather than queued.

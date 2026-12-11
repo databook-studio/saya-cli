@@ -186,8 +186,13 @@ session in `_meta.saya.connections` of `session/new` and `session/load`:
 - **Refusals.** An unknown `kind` or field, a wrong type, a missing required field, a duplicate
   name or more than 16 connections answers `-32602` with a message that names the field
   (`_meta.saya.connections[0].port: ...`) and never the value. DuckDB is not offered.
-- A connection that cannot connect is skipped, as one in `connections.toml` is, and noted on
-  stderr; the session still opens.
+- **How each opened.** The `session/new` and `session/load` result carries
+  `_meta.saya.connections: [{ "name", "status": "ready" | "failed", "error"? }]`, one entry per
+  connection in the order the host sent them. A connection that cannot connect is skipped (the
+  session still opens) and reported `failed` with `error` as one redacted line; an inline secret
+  the host passed is scrubbed from it and never appears. When the first (primary) connection fails
+  the engine opens none of the others, and they are reported `failed` as not opened. A session
+  without `_meta.saya.connections` gets an unchanged result.
 
 ### Structured SQL events
 

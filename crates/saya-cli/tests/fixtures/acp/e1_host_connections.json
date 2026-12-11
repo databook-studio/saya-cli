@@ -115,6 +115,21 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "connections": [
+              {
+                "name": "studio",
+                "status": "ready"
+              },
+              {
+                "error": "invalid connection configuration: secret reference env:STUDIO_WAREHOUSE_PASSWORD could not be resolved",
+                "name": "warehouse",
+                "status": "failed"
+              }
+            ]
+          }
+        },
         "configOptions": "<elided>",
         "modes": {
           "availableModes": [

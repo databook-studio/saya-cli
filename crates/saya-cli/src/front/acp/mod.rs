@@ -115,7 +115,9 @@ pub(crate) mod protocol {
     //!   kind, ...profile fields}]`, at most 16; the host's set replaces the
     //!   user's profiles for that session; a secret is `{env|file|keyring}` or
     //!   an inline string held in memory only; refusals are `-32602` naming
-    //!   the field (`db/connections.rs`).
+    //!   the field (`db/connections.rs`). The result of those two requests then
+    //!   carries `_meta.saya.connections: [{name, status: ready|failed,
+    //!   error?}]` in the host's order.
     //! - `clientCapabilities._meta.saya.sqlEvents: true` adds
     //!   `_meta.saya.sql` `{queryId, connection, sql, status, columns, rows,
     //!   rowCount, truncated, elapsedMs, error?}` to the `tool_call_update` of

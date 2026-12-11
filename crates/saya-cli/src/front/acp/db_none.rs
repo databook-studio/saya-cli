@@ -27,10 +27,18 @@ pub(super) fn parse(_params: &Value) -> Result<Option<HostConnections>, String> 
     Ok(None)
 }
 
-pub(super) fn apply(_parts: &mut LineSession, host: Option<HostConnections>) {
+pub(super) fn apply(_parts: &mut LineSession, host: Option<&HostConnections>) {
     if let Some(never) = host {
-        match never {}
+        match *never {}
     }
+}
+
+/// No connection was provided, so none is reported.
+pub(super) fn status(
+    _host: Option<&HostConnections>,
+    _skipped: &[(String, String)],
+) -> Option<Value> {
+    None
 }
 
 /// No SQL event reaches a host in this build.

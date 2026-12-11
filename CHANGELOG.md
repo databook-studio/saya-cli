@@ -32,7 +32,9 @@ All notable changes to SAYA CLI are recorded here. This project follows
   model. The host's connections are the session's whole set (the user's saved profiles are not
   reachable from it), every query still passes the read-only safety layer, and a host cannot ask
   for a write mode. An unknown kind or field, a wrong type or a count over the limit is refused
-  with `-32602` naming the field, never its value. Advertised in
+  with `-32602` naming the field, never its value. The `session/new` and `session/load` result
+  reports each connection as `ready` or `failed` (with a redacted one-line reason) in
+  `_meta.saya.connections`. Advertised in
   `agentCapabilities._meta.saya.hostConnections`. Only in the default build.
 - **Structured SQL events (`saya acp`).** A client that states
   `clientCapabilities._meta.saya.sqlEvents: true` receives `_meta.saya.sql` on the

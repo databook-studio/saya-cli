@@ -10,7 +10,7 @@ mod sql_events;
 mod sql_wire;
 
 pub(super) use capabilities::{capabilities, client_sql_events};
-pub(super) use connections::{HostConnections, apply, parse};
+pub(super) use connections::{HostConnections, apply, parse, status};
 pub(super) use sql_events::sql_events;
 
 #[cfg(test)]
@@ -43,3 +43,7 @@ mod host_connections_scope_tests;
 #[cfg(test)]
 #[path = "sql_bounds_tests.rs"]
 mod sql_bounds_tests;
+
+#[cfg(test)]
+#[path = "host_connections_status_tests.rs"]
+mod host_connections_status_tests;

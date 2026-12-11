@@ -143,6 +143,8 @@ pub(super) struct AcpFront {
     editor: Option<Arc<dyn EditorHost>>,
     /// The host's hook for structured SQL events, when it asked for them.
     sql: Option<crate::chat::db::SqlEvents>,
+    /// The connections the run could not open, as it told them.
+    skipped: Mutex<Vec<(String, String)>>,
 }
 
 impl AcpFront {
@@ -171,6 +173,7 @@ impl AcpFront {
         Self {
             editor,
             sql,
+            skipped: Mutex::default(),
             peer,
             session: session.to_owned(),
             cancel: tokio::sync::watch::channel(0).0,
@@ -213,6 +216,11 @@ impl AcpFront {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner),
         )
+    }
+
+    /// The connections the run could not open, taken once.
+    pub(super) fn take_skipped(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut *self.skipped.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// How the turn that just ended settled, taken once.
@@ -268,6 +276,10 @@ impl ChatFront for AcpFront {
 
     fn sql_events(&self) -> Option<crate::chat::db::SqlEvents> {
         self.sql.clone()
+    }
+
+    fn databases_skipped(&self, failures: &[(String, String)]) {
+        *self.skipped.lock().unwrap_or_else(PoisonError::into_inner) = failures.to_vec();
     }
 
     fn emit(&self, event: ChatEvent) {

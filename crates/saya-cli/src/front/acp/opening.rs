@@ -108,7 +108,7 @@ impl Server {
                 }
             }
         }
-        let result = match start {
+        let mut result = match start {
             Start::Fresh => {
                 json!({
                     "sessionId": session.id,
@@ -121,6 +121,9 @@ impl Server {
                 "configOptions": options::config_options(&session),
             }),
         };
+        if let Some(connections) = &session.connections {
+            result["_meta"] = json!({"saya": {"connections": connections}});
+        }
         let commands = content::available_commands(&session.commands);
         self.sessions
             .borrow_mut()

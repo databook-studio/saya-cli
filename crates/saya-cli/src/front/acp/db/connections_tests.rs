@@ -208,7 +208,7 @@ fn applied_connections_replace_the_users_and_resolve_their_secret() {
         {"name": "my", "kind": "mysql", "host": "h", "database": "d", "user": "u", "password": SENTINEL},
         sqlite("lite"),
     ]);
-    super::connections::apply(&mut parts, parse(&params(wire)).unwrap());
+    super::connections::apply(&mut parts, parse(&params(wire)).unwrap().as_ref());
     let runtime = &parts.runtime;
     let held: Vec<&str> = runtime
         .connections
