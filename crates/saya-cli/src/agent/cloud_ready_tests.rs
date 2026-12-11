@@ -129,3 +129,25 @@ fn instance_metadata_alone_is_not_ready_but_a_container_endpoint_variable_is() {
         [CloudChoice::Bedrock]
     );
 }
+
+#[test]
+fn azure_key_auth_needs_a_key_reference_that_resolves() {
+    let config = "[ai]\nprovider = \"azure\"\nmodel = \"d\"\n\
+                  base_url = \"https://r.openai.azure.com\"\n";
+    let with_key = ai(config);
+    let without = ResolvedAi {
+        api_key: None,
+        ..ai(config)
+    };
+    let found = MapSecretResolver::new([("AZURE_OPENAI_API_KEY".to_owned(), "k".to_owned())]);
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let nothing = |_: &str| None;
+    let routes_of =
+        |ai: &ResolvedAi, resolver: &MapSecretResolver| ready_routes_with(ai, resolver, &nothing);
+    assert_eq!(routes_of(&with_key, &found).len(), 1, "a key that resolves");
+    assert!(
+        routes_of(&with_key, &none).is_empty(),
+        "a key that is unset"
+    );
+    assert!(routes_of(&without, &found).is_empty(), "no key reference");
+}
