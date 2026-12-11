@@ -235,22 +235,47 @@ async fn in_place_scratch_cleanup_leaves_a_user_saya_directory() {
     assert!(fixture.folder().join(".saya/config.toml").exists());
 }
 
-/// The Linux counterpart: the host cannot prove confinement, so the
-/// confinement step refuses with its typed error rather than handing out an
-/// unconfined command. No scratch is created and no shell runs.
+/// The Linux counterpart honours the probe outcome, both ways. A host that
+/// cannot prove confinement is refused with the typed error, no scratch is
+/// created and no shell runs; a host that proves it hands out a confined
+/// command that can write the folder and nothing beside it.
+/// `SAYA_REQUIRE_LANDLOCK=1` turns the refusal arm into a failure.
 #[cfg(target_os = "linux")]
 #[tokio::test]
-async fn in_place_confinement_is_refused_when_the_host_cannot_prove_it() {
-    let fixture = Fixture::new("w05-inplace-refused").await;
+async fn in_place_confinement_honours_the_probe_outcome() {
+    let fixture = Fixture::new("w05-inplace-probe").await;
     let verified = verify_in_place_root(&fixture.input()).unwrap();
-    assert!(matches!(
-        confine_checkout(&verified, Path::new("/bin"), ScratchScope::Root),
-        Err(saya_harness::coding::worktree::ConfinementError::Unsupported)
-    ));
-    assert!(
-        !fixture.folder().join(".saya").exists(),
-        "a refusal leaves no scratch behind"
-    );
+    match confine_checkout(&verified, Path::new("/bin"), ScratchScope::Root) {
+        Err(saya_harness::coding::worktree::ConfinementError::Unsupported) => {
+            assert!(
+                std::env::var("SAYA_REQUIRE_LANDLOCK").as_deref() != Ok("1"),
+                "SAYA_REQUIRE_LANDLOCK=1 forbids a refused probe"
+            );
+            assert!(
+                !fixture.folder().join(".saya").exists(),
+                "a refusal leaves no scratch behind"
+            );
+        }
+        Err(other) => panic!("a refusal must be the typed Unsupported error: {other:?}"),
+        Ok(confined) => {
+            let beside = fixture.state.join("w05-canary");
+            let inside = fixture.folder().join("w05-inside");
+            let out = confined
+                .command(Path::new("/bin/sh"))
+                .args([
+                    "-c",
+                    "echo x > \"$1\" || exit 3; echo x > \"$2\" && exit 4; exit 0",
+                    "sh",
+                    inside.to_str().unwrap(),
+                    beside.to_str().unwrap(),
+                ])
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(0), "{:?}", out.stderr);
+            assert!(inside.exists(), "the folder itself stays writable");
+            assert!(!beside.exists(), "nothing beside the folder is writable");
+        }
+    }
 }
 
 /// A confined in-place shell cannot reach the state root beside the folder,
