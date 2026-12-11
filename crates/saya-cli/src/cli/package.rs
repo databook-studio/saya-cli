@@ -20,6 +20,14 @@ pub enum PackageCommand {
     },
     /// List installed packages and whether each still matches its pin.
     List,
+    /// Show one installed package: where it came from, its pin and digest,
+    /// trust, and the commands and skills it provides. Offline; it reads the
+    /// lock and re-verifies the stored files.
+    Show {
+        /// The package's name, as `saya package list` shows it.
+        #[arg(value_name = "NAME")]
+        name: String,
+    },
     /// Re-check every installed package against its recorded digest.
     Verify,
     /// Re-fetch the ref a package was added from and, when it points at a new

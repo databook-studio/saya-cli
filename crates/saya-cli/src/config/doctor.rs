@@ -13,7 +13,7 @@ mod key_shadow;
 use cloud::cloud_lines;
 #[cfg(test)]
 use details::parse_host_port;
-pub(crate) use details::{profile_secrets, provider_endpoint};
+pub(crate) use details::{profile_secrets, provider_endpoint, vertex_endpoint};
 use details::{provider_lines, secret_lines};
 use key_shadow::key_shadow_lines;
 #[cfg(test)]
@@ -71,6 +71,27 @@ impl DoctorReport {
     }
 }
 
+/// The OpenAI protocol in use: named when it is the Responses API, and on an
+/// Azure OpenAI route always (either protocol is available there).
+fn api_lines(ai: &saya_config::ResolvedAi) -> Option<String> {
+    let azure = ai
+        .preset
+        .and_then(saya_config::preset)
+        .is_some_and(|row| row.cloud == Some(saya_config::CloudRoute::Azure));
+    match (ai.api, azure) {
+        (saya_config::OpenAiApi::Responses, true) => {
+            Some("ai api: responses (Azure OpenAI Responses API, stateless)".to_owned())
+        }
+        (saya_config::OpenAiApi::Responses, false) => {
+            Some("ai api: responses (OpenAI Responses API, stateless)".to_owned())
+        }
+        (saya_config::OpenAiApi::Chat, true) => {
+            Some("ai api: chat completions (Azure OpenAI)".to_owned())
+        }
+        (saya_config::OpenAiApi::Chat, false) => None,
+    }
+}
+
 pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
     let mut lines = vec![
         format!("config file: {}", path(&runtime.config_path)),
@@ -101,15 +122,14 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         runtime.resolved.ai.reasoning_effort,
         runtime.resolved.ai.compaction,
     ));
+    fix_vertex_endpoint(&mut lines, &runtime.resolved.ai);
     if let Some(small) = runtime.resolved.ai.small_model.as_deref() {
         lines.push(format!(
             "ai small_model: {small} (side summaries and `small` helpers)"
         ));
     }
     lines.extend(cloud_lines(&runtime.resolved.ai));
-    if runtime.resolved.ai.api == saya_config::OpenAiApi::Responses {
-        lines.push("ai api: responses (OpenAI Responses API, stateless)".to_owned());
-    }
+    lines.extend(api_lines(&runtime.resolved.ai));
     lines.extend(key_shadow_lines(
         &runtime.resolved.ai,
         &runtime.secret_values,
@@ -117,7 +137,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
     if runtime.resolved.ai.preset.is_some() {
         lines.push(format!(
             "ai preset: {}",
-            runtime.resolved.ai.provider_label()
+            crate::agent::provider::vertex::provider_label(&runtime.resolved.ai)
         ));
     }
     lines.extend(super::limits_report::lines(runtime));
@@ -243,4 +263,25 @@ fn path(value: &Option<std::path::PathBuf>) -> String {
         .as_deref()
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| "not found".into())
+}
+
+/// The Vertex route's endpoint line names the host the route contacts, not the
+/// Gemini API's (the protocol it shares).
+fn fix_vertex_endpoint(lines: &mut [String], ai: &saya_config::ResolvedAi) {
+    let on_vertex = ai
+        .preset
+        .and_then(saya_config::preset)
+        .is_some_and(|row| row.cloud == Some(saya_config::CloudRoute::Vertex));
+    if !on_vertex {
+        return;
+    }
+    if let Some(line) = lines
+        .iter_mut()
+        .find(|line| line.starts_with("configured endpoint:"))
+    {
+        *line = match vertex_endpoint(ai) {
+            Some((host, port)) => format!("configured endpoint: {host}:{port}"),
+            None => "configured endpoint: none (set ai.cloud.location)".to_owned(),
+        };
+    }
 }

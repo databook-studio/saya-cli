@@ -28,11 +28,12 @@ fn drain_request(stream: &mut std::net::TcpStream) -> String {
 
 /// A scripted OpenAI-compatible provider: one SSE body per connection in
 /// script order (then the text fallback), capturing every request body. The
-/// thread returns after a quiet period with no new connection, so `join`
-/// never hangs on a run a budget ceiling stopped early.
+/// thread runs until `join` raises the stop flag (after the child exited), so
+/// no timing assumption about child startup or round latency exists.
 struct MockProvider {
     address: String,
     bodies: Arc<Mutex<Vec<String>>>,
+    stop: Arc<AtomicBool>,
     handle: Option<thread::JoinHandle<()>>,
 }
 
@@ -41,14 +42,14 @@ fn spawn_mock(responses: Vec<String>) -> MockProvider {
     let address = format!("http://{}", listener.local_addr().unwrap());
     let bodies = Arc::new(Mutex::new(Vec::new()));
     let captured = Arc::clone(&bodies);
+    let stop = Arc::new(AtomicBool::new(false));
+    let stopped = Arc::clone(&stop);
     let handle = thread::spawn(move || {
         listener.set_nonblocking(true).unwrap();
         let mut script = responses.into_iter();
-        let mut last_activity = Instant::now();
         loop {
             match listener.accept() {
                 Ok((mut stream, _)) => {
-                    last_activity = Instant::now();
                     stream.set_nonblocking(false).unwrap();
                     let request = drain_request(&mut stream);
                     captured.lock().unwrap().push(request);
@@ -56,7 +57,7 @@ fn spawn_mock(responses: Vec<String>) -> MockProvider {
                     write_response(&mut stream, &body);
                 }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    if last_activity.elapsed() >= QUIET_AFTER_LAST {
+                    if stopped.load(Ordering::SeqCst) {
                         return;
                     }
                     thread::sleep(Duration::from_millis(5));
@@ -68,6 +69,7 @@ fn spawn_mock(responses: Vec<String>) -> MockProvider {
     MockProvider {
         address,
         bodies,
+        stop,
         handle: Some(handle),
     }
 }
@@ -94,8 +96,11 @@ impl MockProvider {
         self.bodies.lock().unwrap().clone()
     }
 
-    /// Joins the mock thread; always returns (bounded quiet period).
+    /// Stops the mock once the child has exited and joins its thread. The
+    /// child is synchronous with the mock, so every request was already
+    /// captured when this is called.
     fn join(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
         if let Some(handle) = self.handle.take() {
             handle.join().unwrap();
         }

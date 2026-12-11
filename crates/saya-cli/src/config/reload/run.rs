@@ -37,6 +37,7 @@ pub(crate) fn reload_runtime(
         Ok(new) => {
             let plan = plan_reload(old, &new, state);
             apply_plan(&plan, state);
+            state.ready_routes = crate::agent::cloud_ready::ready_routes(&new);
             ReloadOutcome::Reloaded {
                 new: Box::new(new),
                 text: plan.render(),

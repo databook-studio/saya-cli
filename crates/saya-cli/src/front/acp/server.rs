@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use saya_store::SqliteStateStore;
 use serde_json::Value;
@@ -40,7 +42,16 @@ pub(crate) struct Settings {
     pub(crate) session_dir: PathBuf,
     /// The user's config home: commands and skills are read from here.
     pub(crate) config_home: PathBuf,
+    /// How long `session/close` waits for a cancelled turn to stop.
+    pub(crate) close_wait: Duration,
+    /// A gate the close wait also needs open before it counts the turn as
+    /// stopped: `None` in the process, held by tests that need a turn which
+    /// provably has not settled.
+    pub(crate) close_gate: Option<Arc<AtomicBool>>,
 }
+
+/// How long `session/close` waits for a cancelled turn to stop.
+pub(crate) const CLOSE_WAIT: Duration = Duration::from_secs(30);
 
 /// The frames the server writes.
 #[derive(Clone)]

@@ -6,7 +6,8 @@
 
 use super::{
     auth::Secret,
-    aws_credentials::{AwsCredential, resolve_aws_credentials},
+    aws_credentials::{AwsCredential, AwsCredentialError, resolve_aws_credentials},
+    aws_remote::RemoteCredentials,
     aws_sigv4::{SigV4Keys, SigV4Request, sign},
 };
 use crate::ProviderError;
@@ -14,7 +15,7 @@ use reqwest::{
     RequestBuilder,
     header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, HeaderValue},
 };
-use std::fmt;
+use std::{fmt, sync::Arc};
 
 const SERVICE: &str = "bedrock";
 const CONTENT_TYPE_JSON: &str = "application/json";
@@ -27,6 +28,9 @@ enum Credential {
         secret_key: Secret,
         session_token: Option<Secret>,
     },
+    /// Keys fetched on demand from a container endpoint or instance metadata
+    /// and cached by the source; [`BedrockAuth::ready`] turns it into `Keys`.
+    Remote(Arc<RemoteCredentials>),
 }
 
 /// The credential a Bedrock request is sent with.
@@ -38,6 +42,7 @@ impl fmt::Debug for BedrockAuth {
         match self.0 {
             Credential::Bearer(_) => f.write_str("BedrockAuth::Bearer(<redacted>)"),
             Credential::Keys { .. } => f.write_str("BedrockAuth::Keys(<redacted>)"),
+            Credential::Remote(_) => f.write_str("BedrockAuth::Remote(<redacted>)"),
         }
     }
 }
@@ -81,14 +86,24 @@ impl BedrockAuth {
 
     /// The first credential the chain finds, with where it came from. Order:
     /// `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID` and
-    /// `AWS_SECRET_ACCESS_KEY`, then static keys of a profile in the shared
-    /// credentials file. SSO, assume-role and instance metadata are not read.
+    /// `AWS_SECRET_ACCESS_KEY`, static keys of a profile in the shared
+    /// credentials file, then the container endpoint, then instance metadata
+    /// (IMDSv2; skipped when `AWS_EC2_METADATA_DISABLED=true`). The last two
+    /// are not contacted here: the first request fetches and caches them.
+    /// SSO and assume-role are not read.
     pub fn from_environment(
         profile: Option<&str>,
         env: &dyn Fn(&str) -> Option<String>,
     ) -> Result<(Self, String), ProviderError> {
-        let resolved = resolve_aws_credentials(profile, env)
-            .map_err(|error| ProviderError::configuration(error.to_string()))?;
+        let resolved = match resolve_aws_credentials(profile, env) {
+            Ok(resolved) => resolved,
+            Err(AwsCredentialError::NotFound { .. }) if remote(env)?.is_some() => {
+                let remote = remote(env)?.expect("checked above");
+                let source = remote.source_name().to_owned();
+                return Ok((Self(Credential::Remote(Arc::new(remote))), source));
+            }
+            Err(error) => return Err(ProviderError::configuration(error.to_string())),
+        };
         let auth = match &resolved.credential {
             AwsCredential::BearerToken(token) => Self::bearer(token.expose()),
             AwsCredential::Keys {
@@ -106,6 +121,20 @@ impl BedrockAuth {
         Ok((auth, resolved.source.to_string()))
     }
 
+    /// The credential to sign one request with: itself, or for a remote
+    /// source the cached or freshly fetched keys.
+    pub(super) async fn ready(&self) -> Result<Self, ProviderError> {
+        let Credential::Remote(source) = &self.0 else {
+            return Ok(self.clone());
+        };
+        let keys = source.keys().await?;
+        Self::keys(
+            keys.access_key,
+            keys.secret_key.expose(),
+            keys.session_token.map(|token| token.expose().to_owned()),
+        )
+    }
+
     /// Adds the body, content type and credential headers for one attempt.
     /// `url` is the exact URL sent, so the signed path is the wire path.
     pub(super) fn apply(
@@ -118,6 +147,8 @@ impl BedrockAuth {
     ) -> RequestBuilder {
         let builder = builder.header(CONTENT_TYPE, CONTENT_TYPE_JSON);
         match &self.0 {
+            // Resolved to `Keys` by `ready` before a request is built.
+            Credential::Remote(_) => builder,
             Credential::Bearer(token) => builder.header(
                 AUTHORIZATION,
                 sensitive(&format!("Bearer {}", token.expose())),
@@ -179,13 +210,59 @@ fn sensitive(value: &str) -> HeaderValue {
     header
 }
 
+/// The remote source the environment selects, if any.
+fn remote(
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Result<Option<RemoteCredentials>, ProviderError> {
+    RemoteCredentials::from_env(env)
+}
+
+/// What the credential chain finds without contacting anything. The one
+/// decision readiness, the missing-key line and doctor all read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BedrockCredentialStatus {
+    /// Something is there: environment keys, the shared file or a named
+    /// profile, or a container endpoint whose variable is set. The text says
+    /// where, never a value.
+    Found(String),
+    /// Nothing else is there, and the instance metadata service will be tried
+    /// when a request is sent. It cannot be known without contacting it, so it
+    /// is never "ready" on its own.
+    InstanceMetadata,
+    /// Nothing is there, and why.
+    Missing(String),
+}
+
+pub fn bedrock_credential_status(
+    profile: Option<&str>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> BedrockCredentialStatus {
+    use BedrockCredentialStatus as Status;
+    match resolve_aws_credentials(profile, env) {
+        Ok(resolved) => Status::Found(resolved.source.to_string()),
+        Err(error @ AwsCredentialError::NotFound { .. }) => match remote(env) {
+            Ok(Some(source)) if source.source_name() == "instance metadata" => {
+                Status::InstanceMetadata
+            }
+            Ok(Some(source)) => Status::Found(format!("{} (not contacted)", source.source_name())),
+            Ok(None) => Status::Missing(error.to_string()),
+            Err(config) => Status::Missing(config.to_string()),
+        },
+        Err(error) => Status::Missing(error.to_string()),
+    }
+}
+
 /// Where the chain would find credentials, for `saya config doctor`: a source
-/// description, or the reason none was found. Never a value.
+/// description, or the reason none was found. Never a value, and no endpoint
+/// is contacted: a remote source is named as such, and instance metadata is
+/// said to be tried at request time.
 pub fn bedrock_credential_source(
     profile: Option<&str>,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<String, String> {
-    resolve_aws_credentials(profile, env)
-        .map(|resolved| resolved.source.to_string())
-        .map_err(|error| error.to_string())
+    match bedrock_credential_status(profile, env) {
+        BedrockCredentialStatus::Found(source) => Ok(source),
+        BedrockCredentialStatus::InstanceMetadata => Ok("instance metadata (not contacted)".into()),
+        BedrockCredentialStatus::Missing(reason) => Err(reason),
+    }
 }

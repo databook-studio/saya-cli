@@ -1,19 +1,16 @@
 //! Google Vertex AI. The credential is, in order: a ready access token (a
 //! reference in `[ai.cloud] credentials`, else the conventional token
-//! variable), then the Application Default Credentials file, whose refresh
-//! token the request auth exchanges, caches and renews. The file is read here,
-//! at build, and so only when Vertex is the chosen provider; a service-account
-//! key is refused by the agent crate with a message naming the alternatives.
+//! variable), then the Application Default Credentials file (an
+//! `authorized_user` refresh token or a `service_account` key), which the
+//! request auth exchanges, caches and renews. The file is read here, at build,
+//! and so only when Vertex is the chosen provider.
 
 use saya_agent::{
-    AnthropicProvider, ChatProvider, GeminiProvider, GoogleAuthorizedUser, ProviderError,
+    AnthropicProvider, ChatProvider, GeminiProvider, GoogleCredentials, ProviderError,
     ProviderSettings, RequestAuth, UrlStyle, VertexPublisher,
 };
 use saya_config::{ResolvedAi, SecretResolver};
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::path::{Path, PathBuf};
 
 const ADC_FILE_NAME: &str = "application_default_credentials.json";
 
@@ -79,6 +76,27 @@ pub(super) fn build(
     }
 }
 
+/// The provider label users see: a Vertex preset names the wire its model
+/// actually goes out on (the same `is_claude` choice that picks the publisher),
+/// every other route keeps the config label.
+pub(crate) fn provider_label(ai: &ResolvedAi) -> String {
+    let on_vertex = ai
+        .preset
+        .and_then(saya_config::preset)
+        .is_some_and(|row| row.cloud == Some(saya_config::CloudRoute::Vertex));
+    match (on_vertex, ai.preset) {
+        (true, Some(name)) => {
+            let wire = if is_claude(&ai.model) {
+                "anthropic"
+            } else {
+                "gemini"
+            };
+            format!("{name} ({wire})")
+        }
+        _ => ai.provider_label(),
+    }
+}
+
 /// Whether a Vertex model id names a Claude model (`claude-sonnet-4@20250514`).
 pub(crate) fn is_claude(model: &str) -> bool {
     model
@@ -111,19 +129,20 @@ fn auth(
     let Some(path) = adc_path(env, home.as_deref()) else {
         return Err(no_credentials());
     };
-    let source = GoogleAuthorizedUser::from_file(&path, cloud.authority_host.as_deref()).map_err(
-        |error| match error {
-            ProviderError::Configuration(text) if !text.contains("gcloud") => {
-                ProviderError::Configuration(format!(
-                    "{text}; run `gcloud auth application-default login` or set \
+    let source =
+        GoogleCredentials::from_file(&path, cloud.authority_host.as_deref()).map_err(|error| {
+            match error {
+                ProviderError::Configuration(text) if !text.contains("gcloud") => {
+                    ProviderError::Configuration(format!(
+                        "{text}; run `gcloud auth application-default login` or set \
                      ai.cloud.credentials"
-                ))
+                    ))
+                }
+                other => other,
             }
-            other => other,
-        },
-    )?;
+        })?;
     let quota = source.quota_project().map(str::to_owned);
-    Ok((RequestAuth::token(Arc::new(source)), quota))
+    Ok((RequestAuth::token(source.token_source()), quota))
 }
 
 fn no_credentials() -> ProviderError {

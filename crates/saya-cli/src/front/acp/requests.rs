@@ -11,7 +11,9 @@ use super::schema;
 use super::server::Server;
 use super::session::Session;
 use super::updates::one_line;
-use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND};
+use super::wire::{
+    self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, RESOURCE_NOT_FOUND,
+};
 
 /// Open sessions per process.
 pub(super) const MAX_SESSIONS: usize = 4;
@@ -54,18 +56,29 @@ impl Server {
             "session/load" => return self.load_session(id, &params),
             "session/prompt" => return self.prompt(id, &params),
             "session/set_mode" => return self.set_mode(id, &params),
+            "session/list" => return self.list_sessions(id, &params),
+            "session/close" => return self.close_session(id, &params),
+            "session/set_config_option" => return self.set_config_option(id, &params),
             _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
         };
         Some(answered.unwrap_or_else(|(code, message)| wire::error(id, code, &message)))
     }
 
+    /// The open session a request names, or the frame that answers it: the
+    /// schema's "resource not found" for an id that is not open.
+    pub(super) fn session_of(&self, id: &Value, params: &Value) -> Result<Rc<Session>, String> {
+        let Some(name) = params.get("sessionId").and_then(Value::as_str) else {
+            return Err(wire::error(id, INVALID_PARAMS, "sessionId is required"));
+        };
+        let found = self.sessions.borrow().get(name).cloned();
+        found.ok_or_else(|| wire::error(id, RESOURCE_NOT_FOUND, "session not found"))
+    }
+
     fn set_mode(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
         let invalid = |message: &str| Some(wire::error(id, INVALID_PARAMS, message));
-        let Some(name) = params.get("sessionId").and_then(Value::as_str) else {
-            return invalid("sessionId is required");
-        };
-        let Some(session) = self.sessions.borrow().get(name).cloned() else {
-            return invalid("unknown session");
+        let session = match self.session_of(id, params) {
+            Ok(session) => session,
+            Err(frame) => return Some(frame),
         };
         let Some(mode) = params.get("modeId").and_then(Value::as_str) else {
             return invalid("modeId is required");
@@ -85,11 +98,9 @@ impl Server {
 
     fn prompt(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
         let invalid = |message: &str| Some(wire::error(id, INVALID_PARAMS, message));
-        let Some(name) = params.get("sessionId").and_then(Value::as_str) else {
-            return invalid("sessionId is required");
-        };
-        let Some(session) = self.sessions.borrow().get(name).cloned() else {
-            return invalid("unknown session");
+        let session = match self.session_of(id, params) {
+            Ok(session) => session,
+            Err(frame) => return Some(frame),
         };
         let prompt = match content::parse(params, &session.cwd, &session.commands, MAX_PROMPT_BYTES)
         {
@@ -103,16 +114,32 @@ impl Server {
                 "a prompt is already running on this session",
             ));
         }
-        let text = match session.compose(prompt) {
-            Ok(text) => text,
+        if let Some(line) = prompt.slash {
+            self.builtin(id, session, line);
+            return None;
+        }
+        match session.compose(prompt) {
+            Ok(text) => self.turn(id, session, text, false),
             Err(message) => {
                 session.busy.set(false);
                 return invalid(&one_line(&message));
             }
-        };
+        }
+        None
+    }
+
+    /// Runs one turn on `session`, which the caller holds busy, and answers
+    /// the request when it settles.
+    pub(super) fn turn(
+        self: &Rc<Self>,
+        id: &Value,
+        session: Rc<Session>,
+        text: String,
+        review: bool,
+    ) {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
-            let result = session.prompt(text).await;
+            let result = session.prompt(text, review).await;
             session.busy.set(false);
             let frame = match result {
                 Ok(reason) => wire::response(&id, json!({ "stopReason": reason })),
@@ -120,7 +147,6 @@ impl Server {
             };
             server.out.send(frame).await;
         });
-        None
     }
 
     /// End of input: stop what runs, let it answer, close every run.
@@ -134,7 +160,8 @@ impl Server {
         let mut tasks = std::mem::take(&mut *self.tasks.borrow_mut());
         while tasks.join_next().await.is_some() {}
         for session in sessions {
-            session.close().await;
+            // At the end of input the process is leaving: a refusal changes nothing.
+            let _ = session.close().await;
         }
     }
 }

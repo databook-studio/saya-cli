@@ -14,7 +14,7 @@ use url::form_urlencoded::Serializer;
 
 use super::AuthError;
 use super::http::{self, MAX_BODY_BYTES};
-use super::store::{Registration, TokenSet};
+use super::store::{Registration, TokenAuth, TokenSet};
 
 /// A token's byte ceiling: far above any real one, far below a memory problem.
 const MAX_TOKEN_BYTES: usize = 16 * 1024;
@@ -92,12 +92,21 @@ async fn post(
     previous_refresh: Option<&str>,
     server: &str,
 ) -> Result<TokenSet, AuthError> {
+    // `client_secret_post`: the secret rides in the body, which is never logged.
+    let body = match (target.client_secret, target.registration.token_auth) {
+        (Some(secret), TokenAuth::Post) => Serializer::new(body)
+            .append_pair("client_secret", secret)
+            .finish(),
+        _ => body,
+    };
     let mut request = client
         .post(&target.registration.token_endpoint)
         .header("content-type", "application/x-www-form-urlencoded")
         .header("accept", "application/json")
         .body(body);
-    if let Some(secret) = target.client_secret {
+    if let Some(secret) = target.client_secret
+        && target.registration.token_auth != TokenAuth::Post
+    {
         // RFC 6749 2.3.1: HTTP Basic with both parts form-encoded. reqwest
         // marks the header sensitive, so no debug output shows it.
         request = request.basic_auth(

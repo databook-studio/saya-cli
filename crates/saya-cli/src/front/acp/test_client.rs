@@ -150,6 +150,8 @@ pub(super) fn bare_settings() -> Settings {
         state_root: None,
         session_dir: std::env::temp_dir().join("saya-acp-bare-sessions"),
         config_home: std::env::temp_dir().join("saya-acp-bare-config"),
+        close_wait: super::server::CLOSE_WAIT,
+        close_gate: None,
     }
 }
 

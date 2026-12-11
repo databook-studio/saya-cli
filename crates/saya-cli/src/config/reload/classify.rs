@@ -37,6 +37,11 @@ pub(crate) const CLASS_TABLE: &[(&str, Class)] = &[
     // so the next request observes the opt-out.
     ("app_attribution", Class::Live),
     ("base_url", Class::Reseedable(ReseedTarget::Endpoint)),
+    // A cloud route is its preset and its `[ai.cloud]` table: the provider is
+    // built from the swapped runtime before the next turn, which reads both —
+    // the same footing as `api_key_reference` — so they are live.
+    ("preset", Class::Live),
+    ("cloud", Class::Live),
     ("candidates", Class::Live),
     // The `[agents]` settings and the `[limits.job]` ceilings are read when
     // a coding job is created or resumed — never by the running REPL — and

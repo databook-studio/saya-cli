@@ -35,6 +35,7 @@ fn provider_draft() -> ProviderDraft {
         base_url: Some("https://api.example.com/v1".into()),
         api_key_env: Some("OPENAI_API_KEY".into()),
         api_key_keyring: None,
+        cloud: None,
     }
 }
 

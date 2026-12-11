@@ -128,6 +128,7 @@ fn flow_options(dir: &Path, probes: FlowProbes) -> FlowOptions {
         keys: Arc::new(saya_config::MemoryKeyStore::new()),
         hidden_input: false,
         discover: None,
+        route: None,
     }
 }
 

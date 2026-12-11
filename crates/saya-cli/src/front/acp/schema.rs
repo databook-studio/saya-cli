@@ -33,6 +33,7 @@ pub(crate) fn initialize_result() -> Value {
                 "embeddedContext": true,
             },
             "mcpCapabilities": { "http": false, "sse": false },
+            "sessionCapabilities": { "list": {}, "close": {} },
         },
         "authMethods": [],
         "agentInfo": {

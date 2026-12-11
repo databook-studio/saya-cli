@@ -258,11 +258,63 @@ fn an_entra_route_missing_its_credentials_names_the_settings() {
     assert!(error.contains("client_secret"), "{error}");
 }
 
-#[test]
-fn the_responses_api_is_refused_on_a_cloud_route_rather_than_ignored() {
-    let ai = resolved_ai(
-        "[ai]\nprovider = 'azure'\nbase_url = 'https://r.openai.azure.com'\napi = 'responses'\n",
+const RESPONSES_REPLY: &str = "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"status\":\"completed\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n";
+
+#[tokio::test]
+async fn an_azure_responses_route_posts_to_the_v1_responses_path_with_the_api_key_header() {
+    let (root, server) = serve(vec![(200, RESPONSES_REPLY)]);
+    let ai = resolved_ai(&format!(
+        "[ai]\nprovider = 'azure'\nmodel = 'dep.1'\nbase_url = '{root}'\napi = 'responses'\n"
+    ));
+    send(&ai, &[("AZURE_OPENAI_API_KEY", "azure-sentinel")]).await;
+    let seen = server.join().unwrap();
+    assert!(
+        seen[0].starts_with("post /openai/v1/responses "),
+        "{}",
+        seen[0]
     );
-    let error = error_of(&ai, &[("AZURE_OPENAI_API_KEY", "k")]);
-    assert!(error.contains("not available on a cloud route"), "{error}");
+    assert!(seen[0].contains("api-key: azure-sentinel"), "{}", seen[0]);
+    assert!(!seen[0].contains("authorization:"), "{}", seen[0]);
+    assert!(seen[0].contains("\"store\":false"), "{}", seen[0]);
+    assert!(seen[0].contains("\"model\":\"dep.1\""), "{}", seen[0]);
+}
+
+#[tokio::test]
+async fn an_azure_responses_route_with_an_api_version_addresses_the_deployment() {
+    let (root, server) = serve(vec![(200, RESPONSES_REPLY)]);
+    let ai = resolved_ai(&format!(
+        "[ai]\nprovider = 'azure'\nmodel = 'dep.1'\nbase_url = '{root}'\napi = 'responses'\n\
+         [ai.cloud]\napi_version = '2025-04-01-preview'\n"
+    ));
+    send(&ai, &[("AZURE_OPENAI_API_KEY", "azure-sentinel")]).await;
+    let seen = server.join().unwrap();
+    assert!(
+        seen[0].starts_with(
+            "post /openai/deployments/dep.1/responses?api-version=2025-04-01-preview "
+        ),
+        "{}",
+        seen[0]
+    );
+}
+
+#[tokio::test]
+async fn an_azure_responses_route_sends_a_ready_entra_token_as_a_bearer() {
+    let (root, server) = serve(vec![(200, RESPONSES_REPLY)]);
+    let ai = resolved_ai(&format!(
+        "[ai]\nprovider = 'azure'\nmodel = 'dep'\nbase_url = '{root}'\napi = 'responses'\n\
+         [ai.cloud]\nauth = 'entra'\ncredentials = {{ env = 'AZ_TOKEN' }}\n"
+    ));
+    send(&ai, &[("AZ_TOKEN", "entra-sentinel")]).await;
+    let seen = server.join().unwrap();
+    assert!(
+        seen[0].starts_with("post /openai/v1/responses "),
+        "{}",
+        seen[0]
+    );
+    assert!(
+        seen[0].contains("authorization: bearer entra-sentinel"),
+        "{}",
+        seen[0]
+    );
+    assert!(!seen[0].contains("api-key:"), "{}", seen[0]);
 }

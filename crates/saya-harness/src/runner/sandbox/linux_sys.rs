@@ -2,12 +2,14 @@
 //! and struct shapes, the version query, the ruleset calls, the namespace
 //! and no-new-privs steps, and the proc-file writes — all `libc`-marshalled.
 //!
-//! **UNVERIFIED ON ANY LINUX HOST.** The syscall *numbers* come from
+//! **Measured on one Linux host only** (arm64, kernel 7.1, Landlock ABI 9);
+//! other kernels and distributions are unmeasured. The syscall *numbers* come from
 //! `libc` 0.2.189; the constants and struct shapes below are transcribed
 //! from the kernel's `include/uapi/linux/landlock.h` and `prctl.h`
 //! [UNVERIFIED — libc 0.2.189 does not export them on every gnu arch, so
-//! this design carries its own]. Nothing here is a measured fact; the
-//! enforcement canary in the probe is what decides.
+//! this design carries its own]. The
+//! transcriptions are not independently verified; the enforcement canary in
+//! the probe is what decides.
 
 // Landlock create_ruleset flags and rule types [UNVERIFIED transcription].
 pub(super) const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1;

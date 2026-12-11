@@ -18,7 +18,7 @@ Run the guided setup. It needs a terminal.
 saya setup
 ```
 
-`saya setup` asks which AI provider to use. The menu starts with `ollama`, `openai`, `openai_compatible`, `anthropic` and `gemini`, then lists every hosted provider Saya has a preset for (for example `openrouter`, `deepseek` or `groq`), then `skip` and `use a local model`. The [provider list](providers.md) shows each preset's key variable and default model.
+`saya setup` asks which AI provider to use. The menu starts with `ollama`, `openai`, `openai_compatible`, `anthropic` and `gemini`, then lists every hosted provider Saya has a preset for (for example `openrouter`, `deepseek` or `groq`), then `skip` and `use a local model`, then the cloud routes `azure`, `bedrock` and `vertex` (each asks its own fields and writes `[ai.cloud]`). The [provider list](providers.md) shows each preset's key variable and default model.
 
 For a hosted provider it asks for an environment-variable name for the API key, or the word `keyring` to type the key once and store it in the OS keyring. It never asks you to type a key into a config file, and it shows the exact file changes before it writes anything.
 

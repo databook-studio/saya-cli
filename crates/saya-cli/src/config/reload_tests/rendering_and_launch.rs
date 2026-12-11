@@ -88,8 +88,18 @@ fn a_mixed_plan_renders_the_three_sections_in_key_order() {
 
 #[test]
 fn the_class_table_covers_every_diagnostics_field() {
-    let value = serde_json::to_value(resolved_from("", None, "").redacted_diagnostics()).unwrap();
-    let keys: BTreeSet<String> = value.as_object().unwrap().keys().cloned().collect();
+    // Optional fields (the preset, the `[ai.cloud]` table) only appear when a
+    // config states them, so the keys are those of a plain and a cloud config.
+    let cloud = "[ai]\nprovider = \"azure\"\nbase_url = \"https://r.openai.azure.com\"\n[ai.cloud]\nauth = \"key\"\n";
+    let keys: BTreeSet<String> = ["", cloud]
+        .iter()
+        .flat_map(|config| {
+            let value =
+                serde_json::to_value(resolved_from(config, None, "").redacted_diagnostics())
+                    .unwrap();
+            value.as_object().unwrap().keys().cloned().collect::<Vec<_>>()
+        })
+        .collect();
     let table: BTreeSet<&str> = CLASS_TABLE.iter().map(|(name, _)| *name).collect();
     for key in DEFAULTS_TO_PENDING {
         assert!(

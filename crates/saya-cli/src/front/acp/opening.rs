@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::content;
 use super::modes;
+use super::options;
 use super::requests::MAX_SESSIONS;
 use super::schema;
 use super::server::Server;
@@ -91,9 +92,16 @@ impl Server {
         }
         let result = match start {
             Start::Fresh => {
-                json!({"sessionId": session.id, "modes": modes::state(session.mode_id())})
+                json!({
+                    "sessionId": session.id,
+                    "modes": modes::state(session.mode_id()),
+                    "configOptions": options::config_options(&session),
+                })
             }
-            Start::Load => json!({"modes": modes::state(session.mode_id())}),
+            Start::Load => json!({
+                "modes": modes::state(session.mode_id()),
+                "configOptions": options::config_options(&session),
+            }),
         };
         let commands = content::available_commands(&session.commands);
         self.sessions

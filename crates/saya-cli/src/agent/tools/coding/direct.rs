@@ -267,10 +267,12 @@ impl ToolExecutor for RootTools {
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);
+                let seen = super::root_change::before(&direct.coordinator.job, name).await;
                 let outcome = direct
                     .executor_for(name)
                     .execute_with_context(name, arguments, context)
                     .await;
+                super::root_change::after(&direct.coordinator.job, seen).await;
                 direct.note_background_start(started, &outcome);
                 super::root_progress::note(&direct.coordinator.job, name, outcome.is_ok());
                 outcome
@@ -288,7 +290,9 @@ impl ToolExecutor for RootTools {
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);
+                let seen = super::root_change::before(&direct.coordinator.job, name).await;
                 let outcome = direct.executor_for(name).execute(name, arguments).await;
+                super::root_change::after(&direct.coordinator.job, seen).await;
                 direct.note_background_start(started, &outcome);
                 super::root_progress::note(&direct.coordinator.job, name, outcome.is_ok());
                 outcome

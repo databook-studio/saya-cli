@@ -14,6 +14,7 @@ pub(crate) mod lock;
 pub(crate) mod manifest;
 pub(crate) mod names;
 pub(crate) mod ops;
+pub(crate) mod ops_show;
 pub(crate) mod ops_update;
 pub(crate) mod provided;
 pub(crate) mod refusal;

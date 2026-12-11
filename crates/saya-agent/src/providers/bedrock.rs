@@ -150,11 +150,13 @@ impl BedrockProvider {
                     .with_thinking(None, Some(true)),
             )?;
         }
+        // A remote credential is fetched (or served from cache) before the
+        // retried closure, which then only signs.
+        let auth = self.auth.ready().await?;
         let build = || {
             let date = super::aws_date::amz_date_from_unix((self.clock)());
             let builder = self.client.post(parsed.clone()).body(bytes.clone());
-            self.auth
-                .apply(builder, &parsed, &self.region, &bytes, &date)
+            auth.apply(builder, &parsed, &self.region, &bytes, &date)
         };
         let retry = RetryPolicy::new(&self.settings.retry_delays);
         let establishment_timeout = self.settings.timeout.min(self.settings.request_timeout);

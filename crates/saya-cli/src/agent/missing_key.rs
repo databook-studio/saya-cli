@@ -5,11 +5,29 @@
 //! is rebuilt, so a missing key is one line a person acts on instead of the
 //! provider layer's generic "API key unavailable".
 
+#[path = "missing_key_cloud.rs"]
+mod cloud;
+
 use saya_config::{ConfigError, ResolvedAi, SecretRef, SecretResolver};
 
 /// Why `ai`'s API key cannot be resolved, as one line; `None` when the key
 /// resolves or the provider states none (a local model needs no key).
 pub(crate) fn unavailable(ai: &ResolvedAi, resolver: &dyn SecretResolver) -> Option<String> {
+    unavailable_with(ai, resolver, &|name| std::env::var(name).ok())
+}
+
+/// [`unavailable`] with the environment as a lookup, which the cloud routes'
+/// credential chains read.
+pub(crate) fn unavailable_with(
+    ai: &ResolvedAi,
+    resolver: &dyn SecretResolver,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    // A cloud route has its own credentials (a chain, a token, an Entra
+    // sign-in); one that is not a plain key answers here, in its own words.
+    if let Some(answer) = cloud::unavailable(ai, resolver, env) {
+        return answer;
+    }
     let reference = ai.api_key.as_ref()?;
     let error = resolver.resolve(reference).err()?;
     let name = ai.preset.unwrap_or(ai.provider.as_str());

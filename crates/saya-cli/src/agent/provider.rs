@@ -204,5 +204,8 @@ mod cloud_tests;
 #[path = "provider_preset_tests.rs"]
 mod preset_tests;
 #[cfg(test)]
+#[path = "provider_vertex_sa_tests.rs"]
+mod vertex_sa_tests;
+#[cfg(test)]
 #[path = "provider_vertex_tests.rs"]
 mod vertex_tests;

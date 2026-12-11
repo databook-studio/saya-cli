@@ -6,10 +6,11 @@
 
 use super::{
     attribution,
+    auth::{ReadyAuth, RequestAuth},
     http::{RetryPolicy, send_stream, send_stream_controlled},
     responses_request::ResponsesRequest,
     responses_stream,
-    settings::{ProviderSettings, endpoint},
+    settings::ProviderSettings,
 };
 use crate::{
     CancellationToken, ChatProvider, ChatRequest, ChatResponse, ControlledProviderError,
@@ -25,12 +26,23 @@ const PROTOCOL: &str = "openai_responses";
 pub struct OpenAiResponsesProvider {
     client: reqwest::Client,
     settings: ProviderSettings,
-    api_key: Option<String>,
+    auth: Option<RequestAuth>,
 }
 
 impl OpenAiResponsesProvider {
     pub fn new(settings: ProviderSettings, api_key: Option<&str>) -> Result<Self, ProviderError> {
+        Self::with_auth(settings, api_key.map(RequestAuth::bearer))
+    }
+
+    /// A provider that authenticates with `auth`: a vendor header such as
+    /// Azure's `api-key`, or a bearer token source, where [`Self::new`] sends
+    /// a static bearer key. The URL shape comes from `settings.url_style`.
+    pub fn with_auth(
+        settings: ProviderSettings,
+        auth: Option<RequestAuth>,
+    ) -> Result<Self, ProviderError> {
         settings.validate_retries()?;
+        settings.url_style.validate(settings.base_url.as_deref())?;
         // Redirects are refused: `base_url` is user-configurable, and a
         // replayed POST would carry the prompt and database-derived context to
         // another host.
@@ -42,7 +54,7 @@ impl OpenAiResponsesProvider {
         Ok(Self {
             client,
             settings,
-            api_key: api_key.map(str::to_owned),
+            auth,
         })
     }
 }
@@ -114,9 +126,10 @@ impl OpenAiResponsesProvider {
             max_output_tokens,
             &self.settings.quirks(PROTOCOL),
         );
-        let url = endpoint(
+        let url = self.settings.url_style.endpoint(
             self.settings.base_url.as_deref(),
             "https://api.openai.com/v1",
+            &request_model,
             "responses",
         );
         if let Some(control) = attempts.as_deref_mut() {
@@ -137,32 +150,30 @@ impl OpenAiResponsesProvider {
                     .and_then(|key| u64::from_str_radix(key, 16).ok()),
             )?;
         }
-        let client = &self.client;
-        let key = self.api_key.as_deref();
-        let build = || {
-            let request =
-                attribution::apply(client.post(&url).json(&body), &self.settings, "openai");
-            match key {
-                Some(value) => request.bearer_auth(value),
-                None => request,
-            }
+        let ready = match &self.auth {
+            Some(auth) => Some(auth.ready().await?),
+            None => None,
         };
-        let retry = RetryPolicy::new(&self.settings.retry_delays);
-        let establishment_timeout = self.settings.timeout.min(self.settings.request_timeout);
-        let response = match attempts {
-            Some(control) => {
-                send_stream_controlled(
-                    build,
-                    retry,
-                    &cancellation,
-                    &url,
-                    establishment_timeout,
-                    control,
-                )
-                .await?
-            }
-            None => send_stream(build, retry, &cancellation, &url, establishment_timeout).await?,
-        };
+        let mut response = self
+            .send_once(
+                &url,
+                &body,
+                ready.as_ref(),
+                &cancellation,
+                attempts.as_deref_mut(),
+            )
+            .await;
+        // A token the provider no longer accepts is refreshed and the request
+        // sent once more; any other credential, or a second rejection, is the
+        // answer.
+        if let (Some(auth), Some(used), Err(error)) = (&self.auth, ready.as_ref(), &response)
+            && let Some(fresh) = auth.refreshed_after(used, error).await?
+        {
+            response = self
+                .send_once(&url, &body, Some(&fresh), &cancellation, attempts)
+                .await;
+        }
+        let response = response?;
         Ok(responses_stream::parse(
             response,
             cancellation,
@@ -170,5 +181,37 @@ impl OpenAiResponsesProvider {
             self.settings.request_timeout,
             self.settings.stall_timeout,
         ))
+    }
+}
+
+impl OpenAiResponsesProvider {
+    /// One establishment of the request, with the retry schedule and
+    /// deadlines of [`ProviderSettings`], authenticated with `ready`.
+    async fn send_once(
+        &self,
+        url: &str,
+        body: &ResponsesRequest,
+        ready: Option<&ReadyAuth>,
+        cancellation: &CancellationToken,
+        attempts: Option<&mut PhysicalAttemptControl<'_>>,
+    ) -> Result<reqwest::Response, ControlledProviderError> {
+        let build = || {
+            let request =
+                attribution::apply(self.client.post(url).json(body), &self.settings, "openai");
+            match ready {
+                Some(ready) => ready.apply(request),
+                None => request,
+            }
+        };
+        let retry = RetryPolicy::new(&self.settings.retry_delays);
+        let timeout = self.settings.timeout.min(self.settings.request_timeout);
+        match attempts {
+            Some(control) => {
+                send_stream_controlled(build, retry, cancellation, url, timeout, control).await
+            }
+            None => send_stream(build, retry, cancellation, url, timeout)
+                .await
+                .map_err(ControlledProviderError::from),
+        }
     }
 }

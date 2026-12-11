@@ -50,7 +50,14 @@ pub(crate) fn run_probes(
             failures += usize::from(!result.ok);
         }
     }
-    if let (Some(provider_draft), Some(key)) = (&draft.provider, pending_key) {
+    if draft.provider.as_ref().is_some_and(|d| d.cloud.is_some()) {
+        // A cloud route's credentials are a chain, a token exchange or a
+        // reference the probe's settings cannot carry: nothing is sent.
+        prompter.say(
+            "Provider probe skipped for a cloud route. Check it after you write the files \
+             with `saya config doctor --task ai`.",
+        )?;
+    } else if let (Some(provider_draft), Some(key)) = (&draft.provider, pending_key) {
         // The key is stored only after the write is confirmed, so the provider
         // cannot be reached with it yet; nothing is sent.
         let _ = provider_draft;

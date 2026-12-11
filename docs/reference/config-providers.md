@@ -147,6 +147,13 @@ without it, to the versionless `{base_url}/openai/v1/chat/completions`, where
 `Authorization` header. A rejected key (HTTP 401) is reported once and not
 resent.
 
+The Responses API is available here too: add `api = "responses"` under `[ai]`.
+The same URL style and the same credential (`api-key` or an Entra bearer token)
+apply, with `responses` in place of `chat/completions`: the versionless
+`{base_url}/openai/v1/responses`, or with `api_version`
+`{base_url}/openai/deployments/{model}/responses?api-version={api_version}`.
+`saya config doctor` names the API in use (`ai api: ...`).
+
 `[ai.cloud]` holds the settings a cloud route needs beyond a URL and a key. It
 is the user's file only: like `base_url` and `api_key`, a project
 `.saya/config.toml` cannot state or change it without `--trust-project-config`.
@@ -204,8 +211,11 @@ identity is not supported.
 `saya config doctor` shows where each credential comes from, by reference
 label (`env:NAME`, `keyring:NAME`; a file path is never printed), and which
 setting is missing. It reads no credential file and makes no network call.
-The `/provider` picker and `saya setup` do not offer `azure`, because the
-route needs these settings; choose it in `config.toml`.
+`saya setup azure` (or choosing `azure` in the `/provider` picker of the
+terminal interface) asks for the deployment, the endpoint or resource name, the
+API version, and key or Entra ID sign-in, then writes the `[ai]` and
+`[ai.cloud]` tables above. A credential is asked for as an environment-variable
+name (a key may instead go to the OS keyring), never as a value.
 
 ### Cloud routes: Amazon Bedrock
 
@@ -241,11 +251,31 @@ different data residency. A region is lowercase letters, digits and hyphens.
    (`~/.aws/credentials`, or `AWS_SHARED_CREDENTIALS_FILE`): `[ai.cloud] profile`,
    else `AWS_PROFILE`, else `default`. Only that profile's three key entries are
    read, the file is read at most 64 KiB, and it is read by Saya itself, never by
-   a tool the model can call.
+   a tool the model can call;
+4. the container credentials endpoint, when `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`
+   (read from `http://169.254.170.2`) or `AWS_CONTAINER_CREDENTIALS_FULL_URI` is
+   set. A full URI must be `https`, or `http` to loopback or a container host
+   (`169.254.170.2`, `169.254.170.23`, `fd00:ec2::23`); anything else is refused
+   by name. `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` (read again on every
+   fetch) or `AWS_CONTAINER_AUTHORIZATION_TOKEN` is sent as the `Authorization`
+   header;
+5. EC2 instance metadata, IMDSv2 only: a session token is requested first and
+   every read carries it. A refused token request is an error; Saya never
+   falls back to IMDSv1. `AWS_EC2_METADATA_DISABLED=true` skips this step and
+   `AWS_EC2_METADATA_SERVICE_ENDPOINT` replaces the address.
+
+Steps 4 and 5 run only when Bedrock is chosen and only when the first request
+needs a credential. Each call has short timeouts (instance metadata about one
+second), no retry, no redirect, no proxy and a 64 KiB response cap. The
+credentials are cached in memory until five minutes before their `Expiration`
+and fetched again after. `saya config doctor` names the source (`container
+endpoint` or `instance metadata`, "not contacted") and never a value. Without
+any of these, set `AWS_EC2_METADATA_DISABLED=true` to get the plain "no AWS
+credentials" error.
 
 With keys, each request is signed with AWS Signature Version 4 when it is sent,
 so a retry carries a fresh signature. Single sign-on, assume-role,
-`credential_process`, web identity and instance metadata are not read; export
+`credential_process` and web identity are not read; export
 short-lived keys instead, for example with
 `aws configure export-credentials --format env`. `[ai.cloud] auth` accepts `aws`
 (the default: a stated `api_key` reference first, then the chain) or `key` (the
@@ -272,8 +302,12 @@ its own schedule.
 `saya config doctor` names the region and where it came from, the credential
 source (`env:NAME` for a reference, the variables or the profile and file for
 the chain), and what is missing. It never prints a key, a secret or a token.
-The `/provider` picker and `saya setup` do not offer `bedrock`; choose it in
-`config.toml`. `[ai.cloud]` is the user's file only, like `base_url`.
+`saya setup bedrock` (or choosing `bedrock` in the `/provider` picker) asks for
+the model id, the region, and the AWS credential chain (with an optional
+profile) or a Bedrock API key variable, then writes `[ai]` and `[ai.cloud]`.
+When a credential is missing, the line Saya shows names what to set (for
+example `AWS_PROFILE`, the key pair, or `AWS_BEARER_TOKEN_BEDROCK`), never a
+value. `[ai.cloud]` is the user's file only, like `base_url`.
 
 ### Cloud routes: Google Vertex AI
 
@@ -340,19 +374,29 @@ The access token comes from the first of these that is set:
    `https://oauth2.googleapis.com/token`. The token is kept in memory until a
    minute before it expires, and a request the API rejects with HTTP 401
    refreshes it once and is sent once more; a second rejection is reported. The
-   file's own `token_uri` is not followed.
+   file's own `token_uri` is not followed for a refresh token.
 
-A service-account key file is not supported in this release: Saya says so and
-names the two ways forward, a ready token or
-`gcloud auth application-default login`. The token request has a 15-second
-deadline, refuses redirects (the refresh token is never replayed to another
-host), reads at most 64 KiB of reply, and accepts a token lifetime of at most
-24 hours. A refused refresh names the fix and never a value.
+   A service-account key file (`"type": "service_account"`, named by
+   `GOOGLE_APPLICATION_CREDENTIALS`) is also accepted. Saya signs an RS256
+   assertion with the key's PKCS#8 private key (scope
+   `https://www.googleapis.com/auth/cloud-platform`, valid for an hour) and
+   exchanges it at the key's `token_uri`, which must be `https` (or `http` to a
+   loopback address, for a local test server). The token is kept until five
+   minutes before it expires and renewed one request at a time. The key's
+   `quota_project_id` is sent as `x-goog-user-project`, as for the user file.
+
+The token request has a 15-second deadline, refuses redirects (a refresh token
+or signed assertion is never replayed to another host), reads at most 64 KiB of
+reply, and accepts a token lifetime of at most 24 hours. A refused exchange
+names the fix and never a value: no key, assertion or token is printed or put
+in an error.
 
 `saya config doctor` names the missing settings, shows where a ready token
 comes from by reference label, and names the credentials file path it would
-read; it opens no file and makes no network call. The `/provider` picker and
-`saya setup` do not offer `vertex`; choose it in `config.toml`.
+read; it opens no file and makes no network call. `saya setup vertex` (or
+choosing `vertex` in the `/provider` picker) asks for the model, project,
+location, and Application Default Credentials or the variable holding a ready
+token, then writes `[ai]` and `[ai.cloud]`.
 
 ### Choosing a provider from the environment
 

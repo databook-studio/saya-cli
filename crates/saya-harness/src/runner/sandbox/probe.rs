@@ -14,7 +14,7 @@
 //! captured output capped in bytes.
 //!
 //! Platform batteries: `probe_macos` (Seatbelt), `probe_linux` (Landlock +
-//! namespaces, UNVERIFIED on any Linux host), and the explicit windows /
+//! namespaces, measured on one Linux host only), and the explicit windows /
 //! other-platform recorded results here. Shared plumbing lives in
 //! `probe_support`.
 

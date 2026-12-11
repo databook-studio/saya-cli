@@ -166,9 +166,15 @@ fn the_chain_names_its_source_and_never_a_value() {
 
 #[test]
 fn a_missing_chain_names_the_workaround_for_sso_and_assume_role() {
-    let error = BedrockAuth::from_environment(None, &env(&[("HOME", "/nonexistent-home")]))
-        .expect_err("nothing configured")
-        .to_string();
+    let error = BedrockAuth::from_environment(
+        None,
+        &env(&[
+            ("HOME", "/nonexistent-home"),
+            ("AWS_EC2_METADATA_DISABLED", "true"),
+        ]),
+    )
+    .expect_err("nothing configured")
+    .to_string();
     assert!(
         error.contains("aws configure export-credentials"),
         "{error}"
@@ -186,7 +192,71 @@ fn the_doctor_source_names_where_without_a_value() {
     )
     .unwrap();
     assert!(source.contains("AWS_ACCESS_KEY_ID") && !source.contains("SECRETENV"));
-    let failure =
-        bedrock_credential_source(None, &env(&[("HOME", "/nonexistent-home")])).unwrap_err();
+    let failure = bedrock_credential_source(
+        None,
+        &env(&[
+            ("HOME", "/nonexistent-home"),
+            ("AWS_EC2_METADATA_DISABLED", "true"),
+        ]),
+    )
+    .unwrap_err();
     assert!(failure.contains("no AWS credentials"), "{failure}");
+}
+
+// ---- the one decision: is a credential there to be had, without contacting
+// anything? Readiness, the missing-key line and doctor all read it ----
+
+mod status {
+    use super::super::bedrock_auth::{
+        BedrockCredentialStatus as Status, bedrock_credential_status,
+    };
+    use super::env;
+
+    const HOME: (&str, &str) = ("HOME", "/nonexistent-home");
+
+    #[test]
+    fn keys_in_the_environment_are_found() {
+        let pairs = [
+            ("AWS_ACCESS_KEY_ID", "AK"),
+            ("AWS_SECRET_ACCESS_KEY", "S"),
+            HOME,
+        ];
+        assert!(matches!(
+            bedrock_credential_status(None, &env(&pairs)),
+            Status::Found(_)
+        ));
+    }
+
+    #[test]
+    fn the_container_endpoint_is_found_only_when_its_variable_is_set() {
+        let set = [("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/creds"), HOME];
+        let Status::Found(source) = bedrock_credential_status(None, &env(&set)) else {
+            panic!("a container endpoint is named");
+        };
+        assert!(source.contains("container endpoint"), "{source}");
+        let full = [
+            (
+                "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+                "http://127.0.0.1/creds",
+            ),
+            HOME,
+        ];
+        assert!(matches!(
+            bedrock_credential_status(None, &env(&full)),
+            Status::Found(_)
+        ));
+    }
+
+    #[test]
+    fn instance_metadata_is_never_found_on_its_own() {
+        assert!(matches!(
+            bedrock_credential_status(None, &env(&[HOME])),
+            Status::InstanceMetadata
+        ));
+        let off = [("AWS_EC2_METADATA_DISABLED", "true"), HOME];
+        assert!(matches!(
+            bedrock_credential_status(None, &env(&off)),
+            Status::Missing(_)
+        ));
+    }
 }

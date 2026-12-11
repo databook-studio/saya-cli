@@ -24,6 +24,17 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+/// Hang guards, not behaviour bounds. The mock provider answers instantly and
+/// the run settles in well under a second on a quiet machine; these only turn
+/// a deadlock into a failure. A loaded Windows runner stretched a 5 s outer
+/// guard past its limit, so each guard is now at least 10x any observed run.
+const SOURCE_ACCEPT_GUARD: Duration = Duration::from_secs(30);
+const SOURCE_READ_GUARD: Duration = Duration::from_secs(30);
+const RUN_GUARD: Duration = Duration::from_secs(60);
+/// The session elapsed budget the runtime enforces; generous so a slow
+/// runner never cancels the scripted run through the budget path.
+const SESSION_ELAPSED_SECONDS: u64 = 300;
+
 #[derive(Clone)]
 struct RecordingSink(Arc<Mutex<Vec<AgentEvent>>>);
 
@@ -44,7 +55,7 @@ fn candidate_source(
     let address = listener.local_addr().expect("candidate source address");
     let source = thread::spawn(move || {
         for response in [BAD_TOOL_RESPONSE, TOOL_RESPONSE, ANSWER_RESPONSE] {
-            let deadline = std::time::Instant::now() + Duration::from_secs(3);
+            let deadline = std::time::Instant::now() + SOURCE_ACCEPT_GUARD;
             let (mut stream, _) = loop {
                 match listener.accept() {
                     Ok(accepted) => break accepted,
@@ -75,7 +86,7 @@ fn candidate_source(
 
 fn read_request(stream: &mut TcpStream) -> Result<String, String> {
     stream
-        .set_read_timeout(Some(Duration::from_secs(2)))
+        .set_read_timeout(Some(SOURCE_READ_GUARD))
         .map_err(|error| error.to_string())?;
     let mut bytes = Vec::new();
     let mut buffer = [0_u8; 4096];
@@ -164,13 +175,13 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                 session: ResolvedAnsweringLimits {
                     requests: finite(8),
                     tool_calls: finite(8),
-                    elapsed_seconds: finite(10),
+                    elapsed_seconds: finite(SESSION_ELAPSED_SECONDS),
                     known_tokens: finite(1000),
                 },
                 ask: ResolvedAnsweringLimits {
                     requests: finite(8),
                     tool_calls: finite(8),
-                    elapsed_seconds: finite(10),
+                    elapsed_seconds: finite(SESSION_ELAPSED_SECONDS),
                     known_tokens: finite(1000),
                 },
                 ..Default::default()

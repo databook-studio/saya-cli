@@ -23,7 +23,12 @@ pub(super) struct Record {
     pub(super) state: SessionState,
     /// What a compaction states, applied to the state after each turn.
     pub(super) facts: Arc<SessionFacts>,
-    _lock: SessionLock,
+    /// The single-writer lock; `None` once the session was closed.
+    lock: Option<SessionLock>,
+    /// A record of this session is on disk: a change to the session's state
+    /// outside a turn (`/clear`, `/model`) is written only then, so a session
+    /// that never answered leaves nothing behind.
+    saved: bool,
 }
 
 fn claim(root: &Path, id: &str) -> Result<(FsSessionStore, SessionLock), String> {
@@ -65,7 +70,7 @@ impl Record {
         state.approval_mode = "ask".to_owned();
         state.bind_runtime_endpoint(ai.base_url.as_deref());
         state.workspace_root = Some(folder.display().to_string());
-        Ok(Self::of(store, state, lock))
+        Ok(Self::of(store, state, lock, false))
     }
 
     /// Claims the saved session `id`, or says why it cannot be continued.
@@ -92,17 +97,23 @@ impl Record {
         if state.approval_mode == "bypass" {
             state.approval_mode = "ask".to_owned();
         }
-        Ok(Self::of(store, state, lock))
+        Ok(Self::of(store, state, lock, true))
     }
 
-    fn of(store: FsSessionStore, state: SessionState, lock: SessionLock) -> Self {
+    fn of(store: FsSessionStore, state: SessionState, lock: SessionLock, saved: bool) -> Self {
         let facts = SessionFacts::of(&state, None);
         Self {
             store,
             state,
             facts,
-            _lock: lock,
+            lock: Some(lock),
+            saved,
         }
+    }
+
+    /// Gives the single-writer lock up.
+    pub(super) fn release(&mut self) {
+        self.lock = None;
     }
 
     /// The record the run is opened for: the session's own, with its
@@ -143,6 +154,21 @@ impl Record {
     ) -> Result<(), String> {
         self.state.record_turn(prompt, answer, false, Vec::new());
         self.facts.apply(&mut self.state, &|_| None);
+        let mut record = self.state.redacted();
+        record.run = link;
+        self.store.save(record).await.map_err(|e| e.to_string())?;
+        self.saved = true;
+        Ok(())
+    }
+
+    /// Writes the state a command changed outside a turn, when a record of the
+    /// session exists to be kept current. The compaction it may have stated is
+    /// applied first.
+    pub(super) async fn persist(&mut self, link: Option<RunLink>) -> Result<(), String> {
+        self.facts.apply(&mut self.state, &|_| None);
+        if !self.saved {
+            return Ok(());
+        }
         let mut record = self.state.redacted();
         record.run = link;
         self.store.save(record).await.map_err(|e| e.to_string())

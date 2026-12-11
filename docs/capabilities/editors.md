@@ -21,6 +21,21 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   recorded like terminal sessions, so `session/load` takes one back, replaying its turns, and
   `saya --resume <id>` can open it too. A loaded session continues in a new run seeded with the
   recorded conversation. Up to four sessions are open per process.
+- **Listing and closing.** `session/list` returns the sessions recorded for a folder (the one the
+  editor names, otherwise the folder `saya acp` was started in), newest first, at most 50, each
+  with its id, folder, a title (its first question) and the time of its last activity. They are the
+  records `saya --resume` lists; one pending deletion is not offered, and loading one claims it
+  through the same lock every surface uses. `session/close` cancels any turn in flight, releases
+  the session's lock and drops its state; the id then answers as not found, and a closed session
+  can be loaded again.
+- **Model and mode as options.** A session offers two options, `mode` and `model`, which an editor
+  can show as pickers and change with `session/set_config_option`. The mode has the three modes
+  below and the same rules. The model is chosen from the catalogue for the session's provider (the
+  list a bare `/model` prints); a name outside it is refused, and the next request uses the new
+  model. Any other option is refused by name.
+- **Plan and usage.** When the model writes its task list, the editor receives it as a plan. After
+  each answering request the editor receives the tokens it reported against the model's context
+  window, when that window is known.
 - **Prompts.** Text, links to files in the folder, the editor's own unsaved buffers (embedded text
   resources) and images. A linked file is read like an `@path` mention: bounded, and a private
   path (an `.env`, a key) is refused. An embedded buffer is carried as text under the same bounds.
@@ -53,6 +68,26 @@ another program. Saya's own `[mcp_servers]` configuration applies as usual.
 
 ## Limits
 
-Lines up to 1 MiB, prompts up to 256 KiB, 256 queued outgoing messages. The built-in slash commands
-(`/clear`, `/compact` and the rest) are not run over the protocol; only your own command files
-expand.
+Lines up to 1 MiB, prompts up to 256 KiB, 256 queued outgoing messages, 50 listed sessions.
+
+## Slash commands
+
+A line that starts with `/` and names one of your [own commands](../reference/slash-commands.md)
+expands to that command's prompt. Otherwise it is a built-in, and the ones that need no terminal
+run in the editor, answering as a message and ending the prompt without a request to the model:
+
+| Command | What it does |
+| --- | --- |
+| `/help` | The command list, and which run here |
+| `/model [name]` | List the catalogue, or switch to a model in it |
+| `/compact` | Summarise older turns now (`--new-session` is refused: the session id stays) |
+| `/clear` | Forget the conversation |
+| `/mode [mode]` | Show the mode, or switch among `ask`, `accept-edits`, `read-only` |
+| `/usage` | The session's token and cost figures |
+| `/tasks`, `/skills`, `/connections` | The task list, the loaded skills, the configured connections |
+| `/init`, `/review` | Run as an ordinary turn (`/review` read-only) |
+
+They are listed to the editor with your own commands. Every other built-in, a command that does
+not exist, and any built-in while a prompt is running is refused with a message that says so; none
+is sent to the model as text. Switching the model or the mode here is the same operation as the
+option, so the same rules apply.

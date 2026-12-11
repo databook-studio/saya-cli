@@ -10,18 +10,21 @@
 //!
 //! The mock harness is a trimmed copy of `tests/correctness/common.rs`
 //! (tests in different binaries cannot share modules), with one adaptation:
-//! the thread serves the script, then an unbounded text fallback, until a
-//! quiet period with no new connection passes — so a run stopped early by a
-//! ceiling still exits and `join` cannot hang.
+//! the thread serves the script, then an unbounded text fallback, until the
+//! test stops it after the child exited — never on a timer, so a slow runner
+//! (a child that needs many seconds to start) cannot starve the script.
 
 use std::{
     fs,
     io::{self, Read},
     net::TcpListener,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// The ceiling variables the runtime composes onto `AgentLimits` (the names
@@ -44,12 +47,6 @@ const FALLBACK_TEXT: &str = "fallback answer from the script-exhausted mock";
 /// terminate on the SAME words — what differs is the requests' tools
 /// signature, never the prose.
 const CEILING_TEXT: &str = "the orders count is 560";
-
-/// How long the mock waits for one more connection before returning: long
-/// enough that a healthy run's next round arrives, short enough that a
-/// budget-stopped run's `join` returns instead of hanging. Reset on every
-/// accepted connection.
-const QUIET_AFTER_LAST: Duration = Duration::from_secs(8);
 
 /// An isolated, pid-suffixed scratch root for one scenario.
 fn test_root(label: &str) -> PathBuf {

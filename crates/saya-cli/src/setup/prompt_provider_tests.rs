@@ -81,20 +81,26 @@ fn the_menu_lists_every_preset_after_the_five_protocols() {
     }
 }
 
-/// A cloud route needs `[ai.cloud]` settings the questions cannot ask for, so
-/// it is configured in the file and the menu does not offer it.
+/// The cloud routes are offered after `skip`, so every earlier choice keeps
+/// its number; their own questions are `prompt_cloud_tests`.
 #[test]
-fn the_menu_does_not_offer_a_cloud_route() {
+fn the_menu_offers_the_cloud_routes_after_skip() {
     let mut input = Cursor::new("\n");
     let mut output = Vec::new();
     let mut prompter = Prompter::new(&mut input, &mut output);
     let _ = collect_provider(&mut prompter);
     let out = String::from_utf8(output).unwrap();
-    assert!(!out.contains("azure"), "{out}");
+    let skip = out.find("skip").expect("skip is offered");
+    for route in ["azure", "bedrock", "vertex"] {
+        let at = out
+            .find(&format!(") {route}"))
+            .unwrap_or_else(|| panic!("{route}: {out}"));
+        assert!(at > skip, "{route} follows skip:\n{out}");
+    }
 }
 
 #[test]
-fn skip_is_the_last_menu_entry() {
+fn skip_keeps_its_number_ahead_of_the_cloud_routes() {
     let mut input = Cursor::new("17\n");
     let mut output = Vec::new();
     let mut prompter = Prompter::new(&mut input, &mut output);

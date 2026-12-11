@@ -2,7 +2,7 @@
 
 Saya talks to a model through one of six wire protocols — `ollama`, `openai_compatible`, `openai`, `anthropic`, `gemini` and `bedrock` ([Amazon Bedrock](reference/config-providers.md#cloud-routes-amazon-bedrock)) — or through a **hosted provider name** that fills in the protocol, base URL, key variable and default model for you (for example `openrouter`, `deepseek`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `cerebras`, `zai`, `moonshot` and `huggingface`), or through a cloud route: `azure` ([Azure OpenAI](reference/config-providers.md#cloud-routes-azure-openai)) or `vertex` ([Google Vertex AI](reference/config-providers.md#cloud-routes-google-vertex-ai)). The full table of presets is in [providers and endpoints](reference/config-providers.md#the-ai-table-choosing-a-provider).
 
-Pick one with `saya setup`, with `provider = "<name>"` under `[ai]`, with `--provider`, or with `SAYA_PROVIDER`; `/provider` and `/model` change them inside a session. With no provider stated and exactly one known API key in the environment, Saya uses that key's provider.
+Pick one with `saya setup` (`saya setup azure`, `bedrock` or `vertex` goes straight to that cloud route's questions), with `provider = "<name>"` under `[ai]`, with `--provider`, or with `SAYA_PROVIDER`; `/provider` and `/model` change them inside a session. With no provider stated and exactly one known API key in the environment, Saya uses that key's provider.
 
 - **Local models.** `saya setup` can look for Ollama, LM Studio, llama.cpp and vLLM on your machine, only when you ask. See [Local models](reference/config-providers.md#local-models).
 - **API keys.** Keep a key in an environment variable, a file reference or the OS keyring, never as a literal value in TOML. See [Keys in the OS keyring](reference/config-providers.md#keys-in-the-os-keyring).
@@ -81,9 +81,27 @@ api = "responses"
   raised: the request stays valid and costs only some quality and cache hits.
 - **Same limits.** Streamed bytes, event counts, the request deadline and the
   stall window apply as for every other provider.
+- **Azure OpenAI.** `provider = "azure"` with `api = "responses"` uses the same
+  Responses provider and the route's URL style and credential: the `api-key`
+  header or an Entra bearer token, to
+  `{base_url}/openai/v1/responses` (or the deployments form with an
+  `api_version`). `saya config doctor` shows `ai api:` for an Azure route
+  whichever API it uses.
 - **Other protocols.** `api` on `anthropic`, `gemini` or `ollama` is a
   configuration error. `saya config doctor` names the Responses API when it is
   in use.
+
+## AWS credentials for Bedrock
+
+After the environment keys and the shared credentials file, a Bedrock request
+can take credentials from the container endpoint
+(`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` or `_FULL_URI`, with
+`AWS_CONTAINER_AUTHORIZATION_TOKEN[_FILE]`) and then from EC2 instance metadata
+(IMDSv2 only, never IMDSv1; `AWS_EC2_METADATA_DISABLED=true` turns it off).
+These run only when Bedrock is the chosen provider, are bounded (about one
+second for instance metadata, no retry, 64 KiB response cap), and are cached
+until five minutes before expiry. Details are in
+[Amazon Bedrock](reference/config-providers.md#cloud-routes-amazon-bedrock).
 
 ## Explicitly unavailable
 

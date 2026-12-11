@@ -9,9 +9,11 @@
   and two profile drafts:
   [`sandbox-profile-macos.sb.draft`](sandbox-profile-macos.sb.draft),
   [`sandbox-profile-linux.md.draft`](sandbox-profile-linux.md.draft).
-- **What was measured:** macOS only. **Linux is UNMEASURED** — this host is
-  macOS, and nothing in this document claims a Linux behaviour that was
-  observed. Windows is UNMEASURED and, by design, has nothing to measure (U9).
+- **What was measured:** this spike measured macOS only; nothing below claims
+  a Linux behaviour that this spike observed. **Update:** the Linux
+  confinement has since been measured on one real Linux host (the 2026-11-17
+  run: arm64 kernel 7.1, Landlock ABI 9, Debian userland in a container).
+  Other Linux kernels and distributions remain unmeasured. Windows is UNMEASURED and, by design, has nothing to measure (U9).
 - **No production module, no `landlock` dependency, no `#[allow(...)]`** — this
   slice adds one test file and three documents.
 
@@ -317,7 +319,9 @@ connect to other port:   exit 1, "Operation not permitted"
 
 ## 6. Unmeasured — stated plainly
 
-- **Linux: UNMEASURED.** This spike ran on macOS. The Landlock ABI, the LSM
+- **Linux: unmeasured by this spike** (it ran on macOS). *Update: since measured
+  on one host only — kernel 7.1, Landlock ABI 9, the 2026-11-17 container run;
+  other kernels and distributions are unmeasured.* The Landlock ABI, the LSM
   list, and unprivileged user/network namespace creation are *code paths the
   probe will measure on a Linux host*, not measured facts. The Linux draft
   marks every non-macOS claim `[UNVERIFIED]` and cites only the kernel's own
@@ -362,9 +366,10 @@ is the host form: Seatbelt accepts only `localhost` and `*` — `net_allow`
 entries must be loopback or port-exact wildcards; selective egress to a named
 remote host is **not expressible** in this profile language on macOS 26.6.2.
 
-On Linux, nothing is measured; the probe records Landlock ABI and namespace
-availability only and its `landlock_enforcement` check is failed by design, so
-**Linux fails closed today** until the implementation slice adds the
+On Linux, this spike measured nothing (the Linux probe has since run on one
+host, see the update above); at the time of the spike the probe recorded
+Landlock ABI and namespace availability only and its `landlock_enforcement` check is failed by design, so
+**Linux failed closed then**, until the implementation slice adds the
 `landlock`-based canary probe on a real Linux host and the ADR is amended with
 what it measures (the ADR-0003 pattern: pin first, decide after).
 
@@ -397,7 +402,7 @@ Entry conditions for the M5-3 implementation slice, restated:
    (which CI will not see first) as a potential silent loss of the runner
    until the probe is re-run there.
 
-2. **The Linux egress choice does not compose, and it is unmeasured.** The
+2. **The Linux egress choice does not compose, and it was unmeasured by this spike.** The
    plan's Linux shape is Landlock for filesystem plus an unprivileged
    user+network namespace for egress. As documented (unverified): a fresh
    netns has **no** network at all, so a non-empty `net_allow` cannot be

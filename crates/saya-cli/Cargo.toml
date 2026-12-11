@@ -1,15 +1,16 @@
 [package]
 name = "saya-cli"
-version = "0.5.7"
+version = "0.5.8"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Your everyday AI agent in the terminal, with your databases built in."
 readme = "../../README.md"
-homepage = "https://github.com/databook-studio/saya-cli"
 keywords = ["database", "sql", "ai", "agent", "tui"]
 categories = ["command-line-utilities", "database"]
+# The test-only RSA key never ships in the package.
+exclude = ["tests/fixtures/test_only_*"]
 
 [[bin]]
 name = "saya"
@@ -33,12 +34,12 @@ async-trait.workspace = true
 clap.workspace = true
 clap_complete = "4.6.12"
 futures-util.workspace = true
-saya-agent = { path = "../saya-agent", version = "0.5.7" }
-saya-config = { path = "../saya-config", version = "0.5.7" }
-saya-connectors = { path = "../saya-connectors", version = "0.5.7" }
-saya-harness = { path = "../saya-harness", version = "0.5.7" }
-saya-store = { path = "../saya-store", version = "0.5.7" }
-saya-types = { path = "../saya-types", version = "0.5.7" }
+saya-agent = { path = "../saya-agent", version = "0.5.8" }
+saya-config = { path = "../saya-config", version = "0.5.8" }
+saya-connectors = { path = "../saya-connectors", version = "0.5.8" }
+saya-harness = { path = "../saya-harness", version = "0.5.8" }
+saya-store = { path = "../saya-store", version = "0.5.8" }
+saya-types = { path = "../saya-types", version = "0.5.8" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true

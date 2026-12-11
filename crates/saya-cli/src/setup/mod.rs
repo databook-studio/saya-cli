@@ -6,11 +6,13 @@
 //! and drive it through [`plan`] and [`commit`].
 
 mod atomic;
+pub(crate) mod cloud_route;
 mod commit;
 mod draft;
 mod plan;
 mod recover;
 mod render;
+mod render_cloud;
 mod restore;
 
 // The adapters: the interactive flow and its steps, the prompts and the
@@ -26,6 +28,7 @@ pub(crate) mod probe;
 mod probe_database;
 mod probe_provider;
 mod prompt;
+mod prompt_cloud;
 mod prompt_database;
 mod prompt_local;
 mod prompt_provider;
@@ -44,6 +47,18 @@ mod flow_tests;
 #[cfg(test)]
 #[path = "prompt_local_tests.rs"]
 mod prompt_local_tests;
+
+#[cfg(test)]
+#[path = "route_args_tests.rs"]
+mod route_args_tests;
+
+#[cfg(test)]
+#[path = "cloud_plan_tests.rs"]
+mod cloud_plan_tests;
+
+#[cfg(test)]
+#[path = "prompt_cloud_tests.rs"]
+mod prompt_cloud_tests;
 
 #[cfg(test)]
 #[path = "prompt_provider_tests.rs"]

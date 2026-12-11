@@ -45,7 +45,11 @@ pub(super) fn readiness_env(
         check(
             "provider",
             CheckStatus::Ok,
-            format!("{}, model {}", ai.provider_label(), ai.model),
+            format!(
+                "{}, model {}",
+                crate::agent::provider::vertex::provider_label(ai),
+                ai.model
+            ),
         )
     };
     let mut checks = vec![
@@ -96,6 +100,9 @@ fn credentials_check(
     env: &dyn Fn(&str) -> Option<String>,
 ) -> super::TaskCheck {
     let ai = &runtime.resolved.ai;
+    if let Some(check) = cloud_credentials(ai, resolver, env) {
+        return check;
+    }
     // Bedrock authenticates through the AWS chain unless a key is stated.
     if ai.provider == AiProvider::Bedrock && ai.api_key.is_none() {
         return match super::super::doctor::bedrock::credentials(ai, env) {
@@ -154,6 +161,41 @@ fn credentials_check(
         (CheckStatus::Ok, _) | (_, None) => check("credentials", status, detail),
         (status, Some(hint)) => check_hint("credentials", status, detail, hint),
     }
+}
+
+/// Vertex AI (Application Default Credentials unless a token is stated) and
+/// Azure with Entra ID (a token or a client secret) are not a plain key: the
+/// line is the one a switch to the route would give, which names what is
+/// missing and never a value. Azure with a key keeps the ordinary check.
+fn cloud_credentials(
+    ai: &saya_config::ResolvedAi,
+    resolver: &dyn SecretResolver,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<super::TaskCheck> {
+    let route = ai.preset.and_then(saya_config::preset)?.cloud?;
+    let entra =
+        ai.cloud.as_ref().and_then(|cloud| cloud.auth) == Some(saya_config::CloudAuth::Entra);
+    if route == saya_config::CloudRoute::Azure && !entra {
+        return None;
+    }
+    Some(
+        match crate::agent::missing_key::unavailable_with(ai, resolver, env) {
+            None => check(
+                "credentials",
+                CheckStatus::Ok,
+                format!("{} credentials are available", route.display()),
+            ),
+            Some(words) => check_hint(
+                "credentials",
+                CheckStatus::Fail,
+                words,
+                format!(
+                    "Set what the line names, or run `saya setup {}` again.",
+                    ai.preset.unwrap_or_default()
+                ),
+            ),
+        },
+    )
 }
 
 /// A keyring reference is found, missing, or its store is unavailable — the
@@ -230,6 +272,9 @@ fn endpoint_check(
             ),
         };
     }
+    if on_vertex(ai) {
+        return vertex_endpoint_check(ai);
+    }
     match super::super::doctor::provider_endpoint(ai.provider, ai.base_url.as_deref()) {
         Some((host, port)) => check(
             "endpoint",
@@ -247,6 +292,24 @@ fn endpoint_check(
             CheckStatus::Warn,
             "configured endpoint: none",
             format!("Set [ai] base_url in {}.", user_config_file()),
+        ),
+    }
+}
+
+/// The host the Vertex route really contacts, as the provider builds it:
+/// region-aware, with a stated `base_url` replacing only the host.
+fn vertex_endpoint_check(ai: &saya_config::ResolvedAi) -> super::TaskCheck {
+    match super::super::doctor::vertex_endpoint(ai) {
+        Some((host, port)) => check(
+            "endpoint",
+            CheckStatus::Ok,
+            format!("configured endpoint: {host}:{port}"),
+        ),
+        None => check_hint(
+            "endpoint",
+            CheckStatus::Warn,
+            "configured endpoint: none — no ai.cloud.location is set",
+            format!("Set [ai.cloud] location in {}.", user_config_file()),
         ),
     }
 }

@@ -118,6 +118,8 @@ impl Rig {
             state_root: Some(self.root.join(coding)),
             session_dir: self.root.join("sessions"),
             config_home: self.config_home.clone(),
+            close_wait: super::server::CLOSE_WAIT,
+            close_gate: None,
         }
     }
 }

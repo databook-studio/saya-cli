@@ -28,6 +28,8 @@ pub(crate) enum OpError {
     LockFull(usize),
     #[error("no package named {0} is installed here")]
     NotInstalled(String),
+    #[error("no package named {name} is installed; installed: {installed}")]
+    Unknown { name: String, installed: String },
     #[error(
         "the project's .saya folder or its packages.toml is a symbolic link, so it is not used"
     )]
@@ -272,4 +274,5 @@ pub(crate) fn rows(roots: &Roots, workspace: Option<&Path>) -> (Vec<Row>, Vec<St
     (rows, problems)
 }
 
+pub(crate) use super::ops_show::{Content, Details, show};
 pub(crate) use super::ops_update::{Change, Outcome, UpdatePlan, apply_update, plan_update};
