@@ -50,7 +50,7 @@ pub(crate) fn initialize_result() -> Value {
 /// sending `_meta.saya.context` on a prompt; `insertText` is only used when
 /// the client states `clientCapabilities._meta.saya.insertText: true`.
 fn saya_capabilities() -> Value {
-    json!({
+    let mut saya = json!({
         "contextAttach": {
             "maxItems": super::context::MAX_ITEMS,
             "maxItemBytes": super::context::MAX_ITEM_BYTES,
@@ -60,13 +60,32 @@ fn saya_capabilities() -> Value {
             "targets": crate::plugins::editor::TARGETS,
             "maxBytes": crate::plugins::editor::MAX_TEXT_BYTES,
         },
-    })
+    });
+    if let Some(map) = saya.as_object_mut() {
+        super::db::capabilities(map);
+    }
+    saya
 }
 
-/// Whether the client advertised it can insert text into its editor: a literal
-/// `true` at `clientCapabilities._meta.saya.insertText`, nothing looser.
-pub(crate) fn client_inserts_text(params: &Value) -> bool {
-    params.pointer("/clientCapabilities/_meta/saya/insertText") == Some(&Value::Bool(true))
+/// The extensions the client opted in to at `initialize`: each a literal
+/// `true` at `clientCapabilities._meta.saya.<name>`, nothing looser.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Offers {
+    /// The client can put text in its editor (`insertText`).
+    pub(super) inserts: bool,
+    /// The client takes structured SQL events (`sqlEvents`); never set in a
+    /// build without database support.
+    pub(super) sql_events: bool,
+}
+
+impl Offers {
+    pub(super) fn of(params: &Value) -> Self {
+        Self {
+            inserts: params.pointer("/clientCapabilities/_meta/saya/insertText")
+                == Some(&Value::Bool(true)),
+            sql_events: super::db::client_sql_events(params),
+        }
+    }
 }
 
 /// The folder a `session/new` asks for: absolute, and a folder that exists.

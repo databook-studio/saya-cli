@@ -20,7 +20,7 @@ fn fixture_path(name: &str) -> PathBuf {
 
 /// The client's log with this run's own values replaced by placeholders, and the
 /// updates whose figures depend on the provider's accounting left out.
-fn normalised(client: &Client, session: &str, folder: &std::path::Path) -> Value {
+pub(super) fn normalised(client: &Client, session: &str, folder: &std::path::Path) -> Value {
     let text = Value::Array(client.log.clone())
         .to_string()
         .replace(session, "<session>")
@@ -53,7 +53,23 @@ fn elide(mut entry: Value) -> Value {
     entry
 }
 
-fn check(name: &str, transcript: &Value) {
+/// The transcript without the database extensions' capabilities: these two
+/// transcripts pin the extensions every build has, so the same fixture serves a
+/// build without the `databases` feature (the database transcripts are
+/// recorded by the tests in `db/`, which only that build has).
+fn without_database_capabilities(mut transcript: Value) -> Value {
+    for entry in transcript.as_array_mut().into_iter().flatten() {
+        if let Some(saya) = entry["frame"].pointer_mut("/result/agentCapabilities/_meta/saya")
+            && let Some(saya) = saya.as_object_mut()
+        {
+            saya.remove("hostConnections");
+            saya.remove("sqlEvents");
+        }
+    }
+    transcript
+}
+
+pub(super) fn check(name: &str, transcript: &Value) {
     let path = fixture_path(name);
     let text = format!("{}\n", serde_json::to_string_pretty(transcript).unwrap());
     if std::env::var_os("SAYA_RECORD_ACP").is_some() {
@@ -102,7 +118,10 @@ async fn context_attach_transcript_is_stable() {
     })
     .await;
     assert!(!session.is_empty());
-    check("e2_context_attach", &transcript);
+    check(
+        "e2_context_attach",
+        &without_database_capabilities(transcript),
+    );
 }
 
 #[tokio::test]
@@ -125,5 +144,5 @@ async fn insert_text_transcript_is_stable() {
         normalised(client, &id, &rig.folder)
     })
     .await;
-    check("e4_insert_text", &transcript);
+    check("e4_insert_text", &without_database_capabilities(transcript));
 }

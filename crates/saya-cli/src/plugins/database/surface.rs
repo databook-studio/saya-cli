@@ -9,7 +9,7 @@ use saya_harness::coding::policy::ChildAuthorityView;
 
 use super::prompt::ChatPrompt;
 use super::{DatabaseBudget, DatabasePlugin, Family};
-use crate::agent::tools::{CaptureHook, DatabaseTools};
+use crate::agent::tools::{CaptureHook, DatabaseTools, SqlEventHook};
 use crate::commands::coding::database::CodingDatabaseTools;
 
 /// The gates the chat surface passes to `DatabaseTools::definitions`. The
@@ -73,6 +73,7 @@ impl DatabasePlugin {
             family: Arc::new(Family::always()),
             executor: OnceLock::new(),
             capture,
+            sql_events: None,
             recall: None,
             learning: None,
             last_receipt: Mutex::new(None),
@@ -94,11 +95,19 @@ impl DatabasePlugin {
             family: Arc::new(Family::always()),
             executor: OnceLock::new(),
             capture: None,
+            sql_events: None,
             recall: None,
             learning: None,
             last_receipt: Mutex::new(None),
             last_sql: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// The host's hook for structured SQL events, installed on the chat
+    /// surface's tools when its executor is composed.
+    pub(crate) fn with_sql_events(mut self, hook: SqlEventHook) -> Self {
+        self.sql_events = Some(hook);
+        self
     }
 
     /// Test-only seam: attaches a capture hook to a surface that publishes

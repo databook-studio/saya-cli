@@ -56,6 +56,9 @@ pub(super) struct PluginSetup {
     /// The editor the session's front can ask to insert text, when its host
     /// has one: a session with none registers no editor plugin.
     pub(super) editor: Option<Arc<dyn super::EditorHost>>,
+    /// The host's hook for structured SQL events, when its front asked for
+    /// them: a session with none builds no event.
+    pub(super) sql_events: Option<super::db::SqlEvents>,
 }
 
 #[cfg(not(feature = "databases"))]

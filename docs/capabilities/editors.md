@@ -104,8 +104,14 @@ they were.
 
 ```json
 { "contextAttach": { "maxItems": 8, "maxItemBytes": 16384, "maxTotalBytes": 65536 },
-  "insertText": { "targets": ["cursor", "newCell"], "maxBytes": 65536 } }
+  "insertText": { "targets": ["cursor", "newCell"], "maxBytes": 65536 },
+  "hostConnections": { "maxConnections": 16,
+    "kinds": ["postgresql", "mysql", "sqlite", "snowflake", "clickhouse", "bigquery"] },
+  "sqlEvents": { "maxRows": 50, "maxBytes": 262144 } }
 ```
+
+`hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
+and a build made with `--no-default-features` neither advertises nor reads them.
 
 ### Attach context to a prompt
 
@@ -145,5 +151,86 @@ say, no answer within 60 seconds, or a cancelled turn is reported to the model a
 The tool call the host shows settles with the real outcome: completed ("inserted into the editor") when applied, failed ("the editor declined to insert the text") when declined, failed with the reason on an error. Text is at most 64 KiB. Inserting runs nothing and writes no file, so it asks no approval and never
 reaches the read-only SQL layer; `[tools] allow` can still leave the tool out.
 
-Recorded transcripts of both, which a host can replay against `saya acp`, are in
-`crates/saya-cli/tests/fixtures/acp/`.
+### Host-provided connections
+
+A host that manages its own connections (a data IDE with a connection manager) passes them for a
+session in `_meta.saya.connections` of `session/new` and `session/load`:
+
+```json
+{ "cwd": "/work", "mcpServers": [],
+  "_meta": { "saya": { "connections": [
+    { "name": "studio", "kind": "sqlite", "path": "/work/data.sqlite3" },
+    { "name": "warehouse", "kind": "postgresql", "host": "db.internal", "port": 5432,
+      "database": "sales", "user": "analyst", "sslmode": "require",
+      "password": { "keyring": "studio/warehouse" } } ] } } }
+```
+
+- Each item is `{name, kind, ...}` with the fields a `connections.toml` profile of that kind has:
+  `postgresql` (`postgres` also reads), `mysql`, `sqlite`, `snowflake`, `clickhouse`, `bigquery`.
+  `name` is 1 to 64 letters, digits, `_`, `-` or `.`, and unique. A `sqlite` `path` is absolute.
+- **The host's set is the session's set.** The first connection is the one the session opens on and
+  the rest are included; the user's own `connections.toml` profiles (and `default_profile`) are not
+  reachable from that session, so a host-driven model never sees connections the host did not
+  hand it. An empty list is a session with no database. Without the key nothing changes.
+- **Secrets.** A secret field (`password`, `ssl_ca`, `private_key`, `passphrase`,
+  `service_account_key`) is either a reference in the engine's own syntax, `{ "env": "NAME" }`,
+  `{ "file": "/path" }` or `{ "keyring": "name" }`, resolved by Saya on the same machine, or an
+  inline string up to 64 KiB. An inline value is kept in memory for that session only. It is never
+  logged, echoed back, saved with the session, written to the audit trail or history, put in a
+  request, or shown to the model, and the model's database section names a connection and its
+  engine only. `session/load` takes the connections again from the host: a record never holds
+  them.
+- **Read-only, always.** Every query on a host connection passes the same read-only SQL safety layer
+  as any other. A host cannot ask for a write mode: a `sqlite` `read_only: false` is refused, and so
+  is Snowflake `auth_type: externalbrowser` (it needs a person at a browser).
+- **Refusals.** An unknown `kind` or field, a wrong type, a missing required field, a duplicate
+  name or more than 16 connections answers `-32602` with a message that names the field
+  (`_meta.saya.connections[0].port: ...`) and never the value. DuckDB is not offered.
+- A connection that cannot connect is skipped, as one in `connections.toml` is, and noted on
+  stderr; the session still opens.
+
+### Structured SQL events
+
+A client that wants typed query results (a results grid) says so in `initialize`:
+`clientCapabilities._meta.saya.sqlEvents: true` (only a literal `true`). Then each
+`bounded_sql_query` the model runs puts `_meta.saya.sql` on its tool call:
+
+```json
+{ "sessionUpdate": "tool_call_update", "toolCallId": "call-1",
+  "_meta": { "saya": { "sql": {
+    "queryId": "q1", "connection": "studio", "sql": "SELECT id, name FROM users",
+    "status": "ok",
+    "columns": [{ "name": "id", "type": "integer" }, { "name": "name", "type": "string" }],
+    "rows": [[1, "ada"], [2, "grace"]], "rowCount": 2, "truncated": false, "elapsedMs": 4 } } } }
+```
+
+- Two events per query on the same `queryId`: `running` (carried by an `in_progress` update; empty
+  `columns` and `rows`), then one of `ok`, `error`, `refused` (the read-only safety layer, or the
+  data-sharing gate, said no) or `cancelled`. `error` carries a one-line redacted reason on the
+  last three. Every field is always present.
+- `sql` is the statement, redacted of secret-shaped text and cut at 16 KiB. `connection` is the
+  connection that ran it.
+- `rows` are JSON as the connector decoded them: numbers, strings, `null`, booleans. Decimals,
+  dates, timestamps and bytes arrive as strings. An integer beyond +-2^53 (which a JavaScript host
+  cannot hold exactly) is sent as a string for every value of that column, and the column's `type`
+  is `bigint`. A column's `type` is the kind of its values: `integer`, `bigint`, `number`,
+  `boolean`, `string`, `json`, `mixed` (kinds disagree) or `unknown` (all null). Declared SQL types
+  are not carried by the engine's results yet.
+- **Bounds.** At most `maxRows` (50, the cap the model's own copy is cut at) rows and `maxBytes`
+  (256 KiB) of serialized rows. `rowCount` is the rows sent, and `truncated` is `true` whenever
+  rows were cut, here or by the connector. A cut is never silent. For a larger result, run the
+  query in the host's own editor.
+- **What the model sees is unchanged.** Its result is shaped and redacted exactly as before, and
+  the call is approved exactly as before. The host's event is the user's own query result shown in
+  the user's own application, so its rows arrive even when the model's copy was cut or had
+  secret-shaped values replaced; the rows are sent as the database returned them, while the
+  statement and any error text stay redacted. The data-sharing gate is not bypassed: with data
+  sharing off the model is offered no query tool, and a call that reaches the gate is refused
+  before any database is touched, so the host gets a `refused` event with no rows.
+- Covered: `bounded_sql_query`. The fan-out tool and the shape probes send no event, and a call
+  the user declines in `session/request_permission` or that a permission rule denies is settled
+  by that answer or the failed update, with no SQL event. Without the flag no frame changes.
+
+Recorded transcripts of these, which a host can replay against `saya acp`, are in
+`crates/saya-cli/tests/fixtures/acp/` (`e2_context_attach`, `e4_insert_text`,
+`e1_host_connections`, `e3_sql_events`).

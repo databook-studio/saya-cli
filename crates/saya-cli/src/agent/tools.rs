@@ -75,7 +75,8 @@ pub(crate) use database_tools::DatabaseTools;
 #[allow(unused_imports)]
 pub(crate) use database_tools::sql::{
     AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason, DrainedObservations,
-    ObservationLog, ObservationOutcome, OverrideLog, ToolObservation,
+    ObservationLog, ObservationOutcome, OverrideLog, SQL_EVENT_TOOL, SqlEvent, SqlEventHook,
+    SqlStatus, ToolObservation,
 };
 pub(crate) use narrow::{admits, narrow};
 #[allow(unused_imports)]

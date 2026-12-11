@@ -41,6 +41,7 @@ impl DatabaseTools {
                 // Best-effort: a missing receipt/log or a fail-closed detector
                 // records nothing; the turn is never failed by detection.
                 self.detect_and_record_overrides(sql, entry.dialect);
+                let run = self.sql_started(&arguments, sql).await;
                 let executed = crate::agent::db::state_tools::query_typed(
                     &operation,
                     sql,
@@ -51,6 +52,8 @@ impl DatabaseTools {
                     None,
                 )
                 .await;
+                self.sql_settled(&run, &executed, context.cancellation.is_cancelled())
+                    .await;
                 reject_cancelled(&context)?;
                 if let Some(log) = &self.sql.observations {
                     log.record_query(

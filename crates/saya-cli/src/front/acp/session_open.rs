@@ -7,10 +7,12 @@ use std::sync::Arc;
 
 use saya_agent::ApprovalPolicy;
 
+use super::db::{self, HostConnections};
 use super::front::AcpFront;
 use super::modes;
 use super::peer::Peer;
 use super::record::Record;
+use super::schema::Offers;
 use super::server::{Out, Settings};
 use super::session::Session;
 use super::updates::Chunks;
@@ -64,17 +66,16 @@ pub(super) fn line_session(
 
 /// Composes and opens a session over `cwd`, which the caller checked exists.
 /// The session's record is claimed first, as every surface claims one.
-/// `inserts` is whether the client advertised it can insert text in its editor.
+/// `offers` is what the client advertised it can take; `host` is the
+/// connections it provided for this session, when it provided any.
 pub(super) async fn open(
     settings: &Settings,
-    out: Out,
-    peer: Arc<Peer>,
-    id: String,
-    cwd: &Path,
-    start: Start,
-    inserts: bool,
+    (out, peer): (Out, Arc<Peer>),
+    (id, cwd, start): (String, &Path, Start),
+    (offers, host): (Offers, Option<HostConnections>),
 ) -> Result<Session, String> {
     let mut parts = line_session(settings, &id, cwd)?;
+    db::apply(&mut parts, host);
     let mut record = match start {
         Start::Fresh => Record::fresh(&settings.session_dir, &id, &parts.runtime, cwd).await?,
         Start::Load => Record::existing(&settings.session_dir, &id, &parts.runtime).await?,
@@ -97,7 +98,7 @@ pub(super) async fn open(
         thinking,
         peer,
         &id,
-        inserts,
+        offers,
     ));
     front.watch(tasks.clone());
     front.set_window(crate::chat::window_tokens(&runtime, &record.state.model));

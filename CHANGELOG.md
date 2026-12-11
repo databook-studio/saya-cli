@@ -23,6 +23,27 @@ All notable changes to SAYA CLI are recorded here. This project follows
   reported to the model plainly. It runs nothing and never touches the SQL path. Without
   the flag the tool list and every request are unchanged, and `[tools] allow` can narrow
   the tool.
+- **Host-provided connections (`saya acp`).** A host that manages its own connections passes
+  them in `_meta.saya.connections` of `session/new` and `session/load`: up to 16 of
+  `{name, kind, ...}` with the fields a `connections.toml` profile has, kinds `postgresql`,
+  `mysql`, `sqlite`, `snowflake`, `clickhouse` and `bigquery`. A secret is a reference
+  (`{env}`, `{file}` or `{keyring}`, resolved on the same machine) or an inline value; an inline
+  value is held in memory for that session only, never logged, echoed, saved or shown to the
+  model. The host's connections are the session's whole set (the user's saved profiles are not
+  reachable from it), every query still passes the read-only safety layer, and a host cannot ask
+  for a write mode. An unknown kind or field, a wrong type or a count over the limit is refused
+  with `-32602` naming the field, never its value. Advertised in
+  `agentCapabilities._meta.saya.hostConnections`. Only in the default build.
+- **Structured SQL events (`saya acp`).** A client that states
+  `clientCapabilities._meta.saya.sqlEvents: true` receives `_meta.saya.sql` on the
+  `tool_call_update` of each `bounded_sql_query`: `{queryId, connection, sql, status, columns,
+  rows, rowCount, truncated, elapsedMs, error?}`, first `running`, then `ok`, `error`,
+  `refused` or `cancelled`. Rows are bounded (50 rows, 256 KiB) and `truncated` says when they
+  were cut; integers a JavaScript host cannot hold are sent as text with the column type
+  `bigint`. The host's rows are the user's own query result: they arrive even when the model's
+  copy was cut or redacted, while SQL text and errors are redacted and the model's view and the
+  data-sharing gate are unchanged. Without the flag no frame changes. Advertised in
+  `agentCapabilities._meta.saya.sqlEvents`. Only in the default build.
 - **A `databases` cargo feature, on by default.** `saya-cli` can now be built without database
   support: `cargo build -p saya-cli --no-default-features` links no connector and no database
   driver, offers no database tools, commands, slash commands, setup steps or doctor sections, and

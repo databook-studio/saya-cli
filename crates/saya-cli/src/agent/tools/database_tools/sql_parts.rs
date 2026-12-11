@@ -54,6 +54,11 @@ pub(in crate::agent::tools) struct SqlParts {
     /// plugin holds its chat toolset behind an `Arc` and installs the run's
     /// hook on exactly those tools.
     pub(in crate::agent::tools) capture_hook: Mutex<Option<CaptureHook>>,
+    /// A host's hook for structured SQL events (`saya acp`'s `sqlEvents`):
+    /// told when a `bounded_sql_query` starts and how it ends. Empty — every
+    /// surface but a host that opted in — builds no event and sends nothing.
+    /// A cell for the same reason as the capture hook.
+    pub(in crate::agent::tools) sql_events: Mutex<Option<super::SqlEventHook>>,
 }
 
 impl SqlParts {
@@ -92,6 +97,7 @@ impl SqlParts {
             recall_receipt: Mutex::new(None),
             override_log: None,
             capture_hook: Mutex::new(None),
+            sql_events: Mutex::new(None),
         }
     }
 }

@@ -132,12 +132,7 @@ impl DatabaseTools {
         let Some(hook) = hook else {
             return;
         };
-        let connection = arguments
-            .get("connection")
-            .and_then(serde_json::Value::as_str)
-            .filter(|name| !name.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| self.sql.registry.primary_name().to_owned());
+        let connection = self.connection_name(arguments);
         hook(capture_event(
             sql,
             &connection,

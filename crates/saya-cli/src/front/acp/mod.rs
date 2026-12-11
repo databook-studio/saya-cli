@@ -106,6 +106,22 @@ pub(crate) mod protocol {
     //!   `{applied}`; the model's tool `insert_into_editor` exists only then
     //!   (`editor.rs`).
     //!
+    //! Database extensions (the default build only; one module, `db/`, or
+    //! `db_none.rs` without the `databases` feature):
+    //!
+    //! - `agentCapabilities._meta.saya`: `hostConnections {maxConnections,
+    //!   kinds}` and `sqlEvents {maxRows, maxBytes}`.
+    //! - `session/new` and `session/load` `_meta.saya.connections`: `[{name,
+    //!   kind, ...profile fields}]`, at most 16; the host's set replaces the
+    //!   user's profiles for that session; a secret is `{env|file|keyring}` or
+    //!   an inline string held in memory only; refusals are `-32602` naming
+    //!   the field (`db/connections.rs`).
+    //! - `clientCapabilities._meta.saya.sqlEvents: true` adds
+    //!   `_meta.saya.sql` `{queryId, connection, sql, status, columns, rows,
+    //!   rowCount, truncated, elapsedMs, error?}` to the `tool_call_update` of
+    //!   each `bounded_sql_query`: `running`, then `ok`, `error`, `refused` or
+    //!   `cancelled` (`db/sql_events.rs`, `db/sql_wire.rs`).
+    //!
     //! Built-in slash commands: a line that names none of the user's commands
     //! is parsed by the one slash parser. `/help /model /compact /clear /mode
     //! /usage /tasks /skills /connections` answer in an `agent_message_chunk`
@@ -124,6 +140,9 @@ pub(crate) mod protocol {
 mod builtin;
 mod content;
 mod context;
+#[cfg_attr(feature = "databases", path = "db/mod.rs")]
+#[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
+mod db;
 mod editor;
 mod ending;
 mod front;

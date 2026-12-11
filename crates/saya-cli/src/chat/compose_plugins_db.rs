@@ -50,6 +50,7 @@ pub(in crate::chat) async fn run_plugins(
         budget,
         skills,
         editor,
+        sql_events,
     } = setup;
     let runtime = job.runtime_config();
     // The section is composed from the connection set the run resolved, once,
@@ -103,6 +104,9 @@ pub(in crate::chat) async fn run_plugins(
         capture,
     )
     .with_family(family);
+    if let Some(sql_events) = sql_events {
+        plugin = plugin.with_sql_events(sql_events);
+    }
     // A turn recalls the session's stored knowledge before it is sent, through
     // the one function the chat's turn calls — the same store the session opened,
     // the same bounds its `[memory]` resolved and the same conversation byte
