@@ -142,7 +142,7 @@ A call becomes a request to the client:
 The client answers `{ "applied": true }` or `{ "applied": false }`. The host decides: a `false`
 tells the model the editor declined and nothing changed. An error answer, an answer that does not
 say, no answer within 60 seconds, or a cancelled turn is reported to the model as a failed call.
-Text is at most 64 KiB. Inserting runs nothing and writes no file, so it asks no approval and never
+The tool call the host shows settles with the real outcome: completed ("inserted into the editor") when applied, failed ("the editor declined to insert the text") when declined, failed with the reason on an error. Text is at most 64 KiB. Inserting runs nothing and writes no file, so it asks no approval and never
 reaches the read-only SQL layer; `[tools] allow` can still leave the tool out.
 
 Recorded transcripts of both, which a host can replay against `saya acp`, are in

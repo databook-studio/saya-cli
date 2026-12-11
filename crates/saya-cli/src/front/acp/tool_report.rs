@@ -76,6 +76,10 @@ impl Calls {
         summary: &str,
         output: Option<&str>,
     ) -> Option<Value> {
+        if tool == crate::plugins::editor::NAME {
+            let (status, text) = editor_outcome(summary, output);
+            return self.settle(tool, status, &text);
+        }
         let status = if is_failure_summary(summary) {
             "failed"
         } else {
@@ -154,6 +158,25 @@ impl Calls {
             "oldText": old,
             "newText": saya_types::redact(&after),
         }))
+    }
+}
+
+/// What the host's UI is told about an `insert_into_editor` call: the editor's
+/// real answer (the tool's own notes), not the tool's generic completion line.
+fn editor_outcome(summary: &str, output: Option<&str>) -> (&'static str, String) {
+    let said = output.filter(|text| !text.is_empty()).unwrap_or(summary);
+    if is_failure_summary(summary) {
+        return ("failed", said.to_owned());
+    }
+    if said.contains(crate::plugins::editor::APPLIED_NOTE) {
+        ("completed", "inserted into the editor".to_owned())
+    } else if said.contains(crate::plugins::editor::DECLINED_NOTE) {
+        (
+            "failed",
+            "the editor declined to insert the text".to_owned(),
+        )
+    } else {
+        ("failed", said.to_owned())
     }
 }
 

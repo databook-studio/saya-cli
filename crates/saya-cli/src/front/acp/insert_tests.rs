@@ -98,6 +98,61 @@ async fn with_the_flag_the_tool_is_appended_last_and_nothing_else_changes() {
     assert!(description.len() <= 240, "short: {description}");
 }
 
+/// The status and text of the host-facing report that settles the insert call.
+async fn reported(reply: Insert) -> (String, String) {
+    let rig = Rig::new(
+        &fresh("ins-report"),
+        vec![
+            Reply::Call {
+                name: TOOL,
+                arguments: json!({"text": "SELECT 5"}),
+            },
+            Reply::Text("done"),
+        ],
+    );
+    let (_, notes) = run(rig.settings("coding"), async |client| {
+        client.inserts.push_back(reply);
+        let id = open(client, &rig, Some(flag())).await;
+        client.call("session/prompt", say(&id, "put it in")).await;
+        client.notes.clone()
+    })
+    .await;
+    let update = notes
+        .iter()
+        .map(|note| &note["params"]["update"])
+        .find(|update| {
+            update["sessionUpdate"] == "tool_call_update" && update["status"] != "in_progress"
+        })
+        .unwrap_or_else(|| panic!("no settling update: {notes:?}"));
+    (
+        update["status"].as_str().unwrap().to_owned(),
+        update["content"][0]["content"]["text"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+    )
+}
+
+#[tokio::test]
+async fn the_host_is_shown_the_real_outcome_of_the_insertion() {
+    let (status, text) = reported(Insert::Applied(true)).await;
+    assert_eq!(
+        (status.as_str(), text.as_str()),
+        ("completed", "inserted into the editor")
+    );
+    let (status, text) = reported(Insert::Applied(false)).await;
+    assert_eq!(status, "failed");
+    assert!(text.contains("the editor declined"), "{text}");
+    for reply in [Insert::Error, Insert::Malformed] {
+        let (status, text) = reported(reply.clone()).await;
+        assert_eq!(status, "failed", "{reply:?}");
+        assert!(
+            text.contains("could not insert the text"),
+            "{reply:?}: {text}"
+        );
+    }
+}
+
 async fn called(replies: Vec<Insert>, arguments: Value) -> (Vec<Value>, Vec<String>, Vec<Value>) {
     let rig = Rig::new(
         &fresh("ins-call"),

@@ -62,7 +62,7 @@ async fn an_applied_insertion_is_reported_and_carries_the_arguments() {
     )
     .await
     .unwrap();
-    assert_eq!(result["applied"], true);
+    assert!(result.as_str().unwrap().contains("inserted the text"));
     assert_eq!(
         host.seen.lock().unwrap()[0],
         Insertion {
@@ -77,8 +77,7 @@ async fn an_applied_insertion_is_reported_and_carries_the_arguments() {
 async fn a_declined_insertion_says_nothing_changed() {
     let host = Host::new(Answer::Applied(false));
     let result = call(&host, json!({"text": "select 1"})).await.unwrap();
-    assert_eq!(result["applied"], false);
-    assert!(result["note"].as_str().unwrap().contains("declined"));
+    assert!(result.as_str().unwrap().contains("declined"));
     assert_eq!(host.seen.lock().unwrap()[0].target, Target::Cursor);
 }
 

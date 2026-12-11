@@ -18,7 +18,7 @@ use saya_agent::{RunContext, RunPlugin, RunSurface, ToolDefinition, ToolExecutor
 use crate::chat::EditorHost;
 use crate::chat::editor::Target;
 
-pub(crate) use tool::MAX_TEXT_BYTES;
+pub(crate) use tool::{APPLIED_NOTE, DECLINED_NOTE, MAX_TEXT_BYTES, NAME};
 
 /// The targets the tool offers, in wire spelling.
 pub(crate) const TARGETS: [&str; 2] = Target::NAMES;

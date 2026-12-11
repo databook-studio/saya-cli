@@ -15,7 +15,12 @@ use crate::chat::EditorHost;
 use crate::chat::editor::{Insertion, Target};
 
 /// The tool's name.
-pub(super) const NAME: &str = "insert_into_editor";
+pub(crate) const NAME: &str = "insert_into_editor";
+
+/// What the tool tells the model (and, through the report, the host's UI) when
+/// the editor applied the text, and when it declined.
+pub(crate) const APPLIED_NOTE: &str = "the editor inserted the text";
+pub(crate) const DECLINED_NOTE: &str = "the editor declined to insert the text";
 
 /// The most text one insertion carries, in bytes.
 pub(crate) const MAX_TEXT_BYTES: usize = 64 * 1024;
@@ -95,11 +100,11 @@ impl InsertTool {
                 self.wait.as_secs()
             ))),
             Ok(Err(reason)) => Err(failed(&reason)),
-            Ok(Ok(true)) => Ok(json!({"applied": true, "note": "the editor inserted the text"})),
-            Ok(Ok(false)) => Ok(json!({
-                "applied": false,
-                "note": "the editor declined to insert the text; nothing was changed",
-            })),
+            // Plain text, so the host's UI is shown the same words the model reads.
+            Ok(Ok(true)) => Ok(Value::String(APPLIED_NOTE.to_owned())),
+            Ok(Ok(false)) => Ok(Value::String(format!(
+                "{DECLINED_NOTE}; nothing was changed"
+            ))),
         }
     }
 }
