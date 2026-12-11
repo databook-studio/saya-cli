@@ -87,6 +87,7 @@ fn configured_secret_references_are_removed_and_their_values_scrubbed() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// A database profile's password reference is a secret name too, whether it
 /// sits in the connections file or the selected profile.
 #[test]

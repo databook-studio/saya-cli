@@ -11,8 +11,8 @@ use std::sync::Arc;
 
 use saya_agent::{AgentEventSink, ChatProvider, TokenUsage, TurnOutcome};
 
-use crate::agent::learning::LearningBreaker;
-use crate::agent::learning::after_turn::{LearnAfterTurnInputs, learn_after_turn};
+use crate::agent::db::learning::LearningBreaker;
+use crate::agent::db::learning::after_turn::{LearnAfterTurnInputs, learn_after_turn};
 use crate::agent::tools::{DatabaseTools, ObservationLog, OverrideLog};
 use crate::contracts::RecallReceipt;
 

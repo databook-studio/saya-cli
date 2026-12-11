@@ -4,6 +4,7 @@
 mod change;
 mod entry;
 mod entry_blocks;
+#[cfg(feature = "databases")]
 mod entry_result;
 mod reduce;
 mod steps;
@@ -24,6 +25,7 @@ pub(crate) use entry_blocks::{
     Clarification, Command, CommandState, DiffKind, DiffLine, Edit, Error, Helper, HelperState,
     Stop,
 };
+#[cfg(feature = "databases")]
 #[allow(unused_imports)]
 pub(crate) use entry_result::ResultPreview;
 #[allow(unused_imports)]

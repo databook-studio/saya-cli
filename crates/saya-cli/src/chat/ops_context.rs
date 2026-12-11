@@ -17,12 +17,12 @@ use saya_agent::PermissionMode;
 
 use crate::agent::tools::shell_policy::ModeCell;
 use crate::chat::ops_status::Section;
-use crate::cli::{InvestigationCommand, PreferencesCommand};
+use crate::cli::PreferencesCommand;
 use crate::commands::recovery::RecoveryCommand;
 use crate::interactive::session::commands::approval_name;
 use crate::interactive::session::lifecycle::notes::NotesCommand;
 use crate::interactive::session::permissions::mode;
-use crate::slash::{ExportRequest, ModeRequest, PermissionsRequest, RewindRequest};
+use crate::slash::{ModeRequest, PermissionsRequest, RewindRequest};
 
 /// The session's handles, as one operation sees them.
 pub(crate) struct OpsContext {
@@ -95,12 +95,8 @@ pub(crate) struct RolloverRequest {
 /// the same reason — the seed of the epoch that follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ContextChange {
-    /// `/connect <profile>` — the primary database.
-    Connect,
-    /// `/include <profile>` — a secondary database.
-    Include,
-    /// `/exclude <profile>` — remove one.
-    Exclude,
+    /// `/connect`, `/include`, `/exclude` — the databases (`chat::db`).
+    Db(super::db::DbChange),
     /// `/provider <name>` — the model provider.
     Provider,
     /// `/model <name>` — the model.
@@ -130,8 +126,8 @@ pub(crate) enum SessionOp {
     Allow(Vec<String>),
     /// `/thinking`: whether the transcript shows reasoning.
     Thinking(Option<bool>),
-    /// `/columns`: the wide-table column filter.
-    Columns(Option<String>),
+    /// `/columns` — the wide-table column filter (`chat::db`).
+    Db(crate::slash::db::DbSlash),
     /// `/reload`: re-read the configuration between turns.
     Reload,
     /// `/setup`: hand the terminal to the guided setup.
@@ -178,26 +174,15 @@ pub(crate) enum SessionOp {
 /// command names, for the surface to run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ReadOp {
-    /// `/connections` — the profiles this configuration knows.
-    Connections,
+    /// A database read: `/connections`, `/schema`, `/sql`, `/export`, `/chart`,
+    /// `/explain`, `/contracts`, `/investigation` (`chat::db`).
+    Db(crate::slash::db::DbSlash),
     /// `/provider` bare — the provider in force.
     Provider,
     /// `/model` bare — the model in force.
     Model,
     /// `/privacy` bare — the data-sharing gate.
     Privacy,
-    /// `/schema [refresh]` — the schema view, or a refresh of it.
-    Schema { refresh: bool },
-    /// `/sql <query>` — one bounded read-only statement.
-    Sql(String),
-    /// `/export …` — write the last result (or, for a `.md` destination,
-    /// today's Markdown report). `/report` states the same read through its
-    /// one-release alias.
-    Export(ExportRequest),
-    /// `/chart [type] [path]` — a chart of the last result.
-    Chart(String),
-    /// `/explain [sql]` — the statement's plan.
-    Explain(String),
     /// `/status` — the one panel: five sections, built from the facts this
     /// session already holds and never from a probe.
     Status,
@@ -221,11 +206,6 @@ pub(crate) enum ReadOp {
     SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the worktree's project preferences.
     Preferences(PreferencesCommand),
-    /// `/contracts <verb>` — the knowledge store: the one operation the
-    /// deprecated spellings alias, plus the note they state.
-    Contracts(crate::slash::ContractsRequest),
-    /// `/investigation …` — saved investigations.
-    Investigation(InvestigationCommand),
     /// `/runs [id]` — the run engine's own store.
     Runs(Option<String>),
     /// `/permissions` — one read-only view of what this session may do: the

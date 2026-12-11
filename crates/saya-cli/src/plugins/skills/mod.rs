@@ -39,7 +39,7 @@ use super::packages::provided::PackageSet;
 pub(crate) use listing::list_text;
 pub(crate) use parse::is_safe_name;
 pub(crate) use plugin::{job_plugins, plugin};
-#[cfg(test)]
+#[cfg(all(test, feature = "databases"))]
 pub(crate) use tool::definition as tool_definition;
 
 /// Reads one `SKILL.md`: its name and description, or the reason it is refused.

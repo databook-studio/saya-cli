@@ -27,11 +27,21 @@ use crate::connection::ConnectionRegistry;
 use crate::load_with_sources;
 use crate::plugins::database::DatabaseBudget;
 
+#[cfg(feature = "databases")]
 #[path = "compose_fixture_database.rs"]
 mod database;
 
 #[allow(unused_imports)]
-pub(crate) use database::{limit, sqlite_connection};
+#[cfg(feature = "databases")]
+pub(crate) use database::sqlite_connection;
+
+/// One resolved ceiling as the finite limit the configuration carries: no
+/// fixture states zero, and zero is not a limit the parser accepts.
+pub(crate) fn limit(value: u64) -> saya_config::BudgetLimit {
+    saya_config::BudgetLimit::Finite(
+        std::num::NonZeroU64::new(value).expect("a stated fixture ceiling is nonzero"),
+    )
+}
 
 /// The in-place folder, the application over it, the databases the session
 /// resolved — primary first — and the budget its turns spend.
@@ -72,6 +82,7 @@ impl Fixture {
                 allow_query_data: true,
                 memory: MemoryMode::Off,
                 memory_reachable: false,
+                #[cfg(feature = "databases")]
                 capture: None,
                 learning: None,
                 tasks: None,
@@ -284,9 +295,15 @@ async fn build(
     )
     .await
     .expect("the fixture application opens");
+    #[cfg(feature = "databases")]
     let connections = if database {
         sqlite_connection(&root).await
     } else {
+        ConnectionRegistry::new("")
+    };
+    #[cfg(not(feature = "databases"))]
+    let connections = {
+        let _ = database;
         ConnectionRegistry::new("")
     };
     // The budget the run's turns spend, read off the configuration this

@@ -4,6 +4,7 @@ fn profiles() -> Vec<String> {
     vec!["dev".to_string(), "prod".to_string()]
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn descriptions_cover_exactly_the_catalogue() {
     // the popup reads its rows from the catalogue — one table, no local
@@ -56,6 +57,7 @@ fn test_hidden_commands_are_never_offered() {
     }
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_slash_only() {
     let (start, end, candidates) = slash_candidates("/", &profiles()).unwrap();
@@ -81,6 +83,7 @@ fn test_slash_only() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_command_prefix() {
     let (start, end, candidates) = slash_candidates("/co", &profiles()).unwrap();
@@ -106,6 +109,7 @@ fn test_command_prefix() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_command_prefix_case_insensitive() {
     let (start, end, candidates) = slash_candidates("/CO", &profiles()).unwrap();

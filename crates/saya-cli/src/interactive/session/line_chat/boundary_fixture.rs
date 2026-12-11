@@ -38,6 +38,7 @@ pub(super) fn next_run(name: &str) -> SessionRun {
         allow_query_data: true,
         memory: MemoryMode::Off,
         memory_reachable: false,
+        #[cfg(feature = "databases")]
         capture: None,
         learning: None,
         tasks: None,

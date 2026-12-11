@@ -2,21 +2,35 @@
 //! that stops to ask must surface on both surfaces — the headless exit code
 //! (6, the paused class) and the TUI transcript's Question block.
 
-use super::ask_exit_code;
 use super::settle_ask;
-use crate::agent::tools::DatabaseTools;
 use crate::agent::turn_config::AgentRuntimeError;
 use crate::commands::{capture_output_start, capture_output_take};
-use crate::render::{RenderFormat, clarification_text, render_event};
-use crate::stream_render::terminal_event;
-use async_trait::async_trait;
+use crate::render::RenderFormat;
 use saya_agent::{
-    AgentEvent, AgentOutput, AgentRequest, AllowReadOnlyApproval, BudgetDimension,
-    CancellationReason, CancellationToken, ChatMessage, ChatProvider, ChatRequest, ChatResponse,
-    ProviderError, ProviderStream, TokenUsage, ToolCall, run_agent_with_sink,
+    AgentEvent, AgentOutput, BudgetDimension, CancellationReason, CancellationToken, TokenUsage,
 };
+
+// The clarification surface drives a scripted provider through a database
+// toolset, so its imports and helpers exist only with the feature.
+#[cfg(feature = "databases")]
+use super::ask_exit_code;
+#[cfg(feature = "databases")]
+use crate::agent::tools::DatabaseTools;
+#[cfg(feature = "databases")]
+use crate::render::{clarification_text, render_event};
+#[cfg(feature = "databases")]
+use crate::stream_render::terminal_event;
+#[cfg(feature = "databases")]
+use async_trait::async_trait;
+#[cfg(feature = "databases")]
+use saya_agent::{
+    AgentRequest, AllowReadOnlyApproval, ChatMessage, ChatProvider, ChatRequest, ChatResponse,
+    ProviderError, ProviderStream, ToolCall, run_agent_with_sink,
+};
+#[cfg(feature = "databases")]
 use std::sync::Mutex;
 
+#[cfg(feature = "databases")]
 /// The scripted provider: one turn — the model asks which metric "active
 /// users" means instead of assuming one. A second provider call would pop
 /// from an empty vec and panic, so "the turn ended" is proven by the run
@@ -25,6 +39,7 @@ struct ScriptedProvider {
     turns: Mutex<Vec<ChatMessage>>,
 }
 
+#[cfg(feature = "databases")]
 #[async_trait]
 impl ChatProvider for ScriptedProvider {
     fn name(&self) -> &str {
@@ -62,6 +77,7 @@ const OPTIONS: [&str; 2] = [
     "purchases in the last 90 days",
 ];
 
+#[cfg(feature = "databases")]
 fn clarification_turn() -> ChatMessage {
     ChatMessage {
         role: "assistant".into(),
@@ -81,6 +97,7 @@ fn clarification_turn() -> ChatMessage {
     }
 }
 
+#[cfg(feature = "databases")]
 fn agent_request() -> AgentRequest {
     AgentRequest {
         prompt: "how many active users do we have".into(),
@@ -92,6 +109,7 @@ fn agent_request() -> AgentRequest {
     }
 }
 
+#[cfg(feature = "databases")]
 include!("query_tests/clarification_surface.rs");
 
 // ===========================================================================

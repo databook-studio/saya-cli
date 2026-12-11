@@ -29,6 +29,7 @@ pub(super) fn row(entry: &Entry, facts: &TranscriptFacts, content: usize) -> Opt
                 false => steps,
             }
         }
+        #[cfg(feature = "databases")]
         // The one block whose provenance is a result's: the connection that ran
         // it and the rows it handed the front, or the refusal that kept them.
         Entry::ResultPreview(preview) => match preview.refusal {

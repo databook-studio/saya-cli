@@ -86,6 +86,7 @@ fn the_first_package_wins_a_name_between_packages() {
     assert!(commands.notices().iter().any(|n| n.contains("two@2222222") && n.contains("one@1111111")));
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn a_package_may_replace_a_shipped_default_but_never_a_real_built_in() {
     let package = PackageDir::new("pkg-builtin");

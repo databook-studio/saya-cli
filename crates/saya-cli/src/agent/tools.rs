@@ -1,7 +1,9 @@
 //! Agent-facing database tool definitions, execution, and display helpers.
 
-#[cfg(test)]
-use crate::connection::{ConnectionEntry, ConnectionRegistry};
+#[cfg(all(test, feature = "databases"))]
+use crate::connection::ConnectionEntry;
+#[cfg(all(test, feature = "databases"))]
+use crate::connection::ConnectionRegistry;
 
 /// The evidence rule that decides which optional tools a coding-shaped surface
 /// advertises: `list`, `delete`, the web tools, and `helpers`.
@@ -10,6 +12,7 @@ pub(crate) mod child;
 /// The one clarification ask: its definition and its fixed result, shared by
 /// every surface that advertises it.
 pub(crate) mod clarification;
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/clarification_tool_tests.rs"]
 mod clarification_tool_tests;
@@ -23,6 +26,7 @@ mod executor;
 /// The one rule for a model write that lands in a repository's git directory:
 /// the shapes that name it, and the question such a write is put under.
 pub(crate) mod git_write;
+#[cfg(feature = "databases")]
 mod knowledge;
 /// The one lean, model-facing text and advertised schema for the shared
 /// coding tools.
@@ -61,24 +65,24 @@ mod write_ask_mode_tests;
 mod write_ask_tests;
 
 pub(crate) use database_tools::DatabaseTools;
-pub(crate) use narrow::{admits, narrow};
-pub(crate) use write_ask::WriteAsk;
 // Re-exported through `tools` (not the private `database_tools` module) so the
 // agent runtime's learning wiring and tests can reach the observation types.
 // `ToolObservation` is consumed only by tests; the others by `agent::learning`.
-// `OverrideLog` is drained by the runtime to emit `KnowledgeOverridden`.
+// `OverrideLog` is drained by the runtime to emit `KnowledgeOverridden`. The
+// capture hook types: the TUI builds the hook from its stream channel; the
+// runtime attaches it to the tools; the messages and their drain consume them.
+#[cfg(feature = "databases")]
 #[allow(unused_imports)]
-pub(crate) use database_tools::{
-    DrainedObservations, ObservationLog, ObservationOutcome, OverrideLog, ToolObservation,
+pub(crate) use database_tools::sql::{
+    AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason, DrainedObservations,
+    ObservationLog, ObservationOutcome, OverrideLog, ToolObservation,
 };
-// The capture hook types: the TUI builds the hook from its stream
-// channel; the runtime attaches it to the tools; the messages and their drain
-// consume what it produces.
-pub(crate) use database_tools::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason};
+pub(crate) use narrow::{admits, narrow};
 #[allow(unused_imports)]
 pub(crate) use sql_format::{collapse_whitespace, format_sql};
 #[allow(unused_imports)]
 pub(crate) use tool_calls::{SqlCall, sql_tool_call, tool_call_detail};
+pub(crate) use write_ask::WriteAsk;
 
 /// Drops a boolean result flag that sits at its documented default, so a
 /// model-facing result does not carry `"truncated": false` or
@@ -98,10 +102,12 @@ pub(crate) fn omit_default_flag(value: &mut serde_json::Value, key: &str, defaul
     }
 }
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools_tests.rs"]
 mod tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/knowledge/tests/mod.rs"]
 mod contract_tools_tests;
@@ -110,22 +116,27 @@ mod contract_tools_tests;
 #[path = "tools/format_tests.rs"]
 mod format_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/observations_tests.rs"]
 mod observations_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/result_shape_tests.rs"]
 mod result_shape_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/column_health_tests.rs"]
 mod column_health_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/join_check_tests.rs"]
 mod join_check_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/tools_allow_drift_tests.rs"]
 mod tools_allow_drift_tests;

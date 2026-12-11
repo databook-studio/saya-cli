@@ -16,7 +16,7 @@ use super::RecallSource;
 use super::recall_fixture::{
     BYTE_BUDGET, CHAT, PROMPT, blocks_view, chat_plugin, identity_for, memory, registry_for,
 };
-use crate::agent::recall_turn::{RecallTurnInputs, recall_for_turn};
+use crate::agent::db::recall_turn::{RecallTurnInputs, recall_for_turn};
 use crate::contracts::RecallOutcomeKind;
 
 /// Test 1 — the hook supplies exactly what the shared function supplies for the

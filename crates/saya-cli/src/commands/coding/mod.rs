@@ -33,6 +33,10 @@ mod child_composition;
 mod child_controls;
 mod controls;
 mod create;
+#[cfg(feature = "databases")]
+pub(crate) mod database;
+#[cfg(not(feature = "databases"))]
+#[path = "no_database.rs"]
 pub(crate) mod database;
 mod delegate;
 mod delegate_batch;

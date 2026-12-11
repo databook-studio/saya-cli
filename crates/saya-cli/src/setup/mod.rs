@@ -25,14 +25,18 @@ mod flow_probe;
 mod flow_recover;
 mod pending_key;
 pub(crate) mod probe;
+#[cfg(feature = "databases")]
 mod probe_database;
 mod probe_provider;
 mod prompt;
 mod prompt_cloud;
+#[cfg(feature = "databases")]
 mod prompt_database;
 mod prompt_local;
 mod prompt_provider;
+#[cfg(feature = "databases")]
 mod prompt_snowflake;
+#[cfg(feature = "databases")]
 mod prompt_warehouse;
 mod review;
 
@@ -40,6 +44,7 @@ mod review;
 #[path = "setup_tests.rs"]
 mod tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "flow_tests.rs"]
 mod flow_tests;
@@ -64,6 +69,7 @@ mod prompt_cloud_tests;
 #[path = "prompt_provider_tests.rs"]
 mod prompt_provider_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "prompt_warehouse_tests.rs"]
 mod prompt_warehouse_tests;

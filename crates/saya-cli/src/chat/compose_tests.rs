@@ -85,6 +85,7 @@ fn system_message(body: &str) -> String {
         .join("\n")
 }
 
+#[cfg(feature = "databases")]
 /// Test 1, with a database: the run states the database section of its prompt
 /// and offers the SQL tools — the plugin is active on this run.
 #[tokio::test]

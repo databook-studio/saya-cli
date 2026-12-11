@@ -2,9 +2,12 @@
 //! diagnostics must not carry user-supplied values, and the `-p` guards
 //! refuse a stated intent rather than silently dropping it.
 
-use crate::cli::{Cli, InvestigationCommand};
+use crate::cli::Cli;
+#[cfg(feature = "databases")]
+use crate::cli::InvestigationCommand;
 use clap::Parser as _;
 
+#[cfg(feature = "databases")]
 /// The run command's Debug names its `--param` bindings and never prints a
 /// value: the TUI replay task and the session command enum embed the
 /// command in their own Debug, so a bound value must not ride diagnostics

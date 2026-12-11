@@ -10,9 +10,11 @@ use saya_harness::coding::policy::{
     ChildAuthorityRequest, ChildAuthorityView, ChildRole, PlatformSupport, RootDelegationInput,
 };
 use saya_harness::workspace::Workspace;
+#[cfg(feature = "databases")]
+use saya_types::DatabaseProfile;
 use saya_types::{
-    AgentId, Capabilities, DatabaseProfile, InvocationId, JobId, ManagedCheckoutId,
-    ProfileIdentity, RepositoryId, Sha256Digest, SnapshotId,
+    AgentId, Capabilities, InvocationId, JobId, ManagedCheckoutId, ProfileIdentity, RepositoryId,
+    Sha256Digest, SnapshotId,
 };
 
 pub(super) fn checkout(id: &str) -> ManagedCheckoutId {
@@ -37,6 +39,7 @@ pub(crate) fn read_only_view(checkout: &ManagedCheckoutId) -> ChildAuthorityView
     view(checkout, Capabilities::default())
 }
 
+#[cfg(feature = "databases")]
 /// A write-capable Implementer over `checkout` that admits exactly `profiles`:
 /// the shape a job with selected database profiles narrows onto its root and
 /// its helpers.
@@ -47,6 +50,7 @@ pub(crate) fn database_view(
     view_with_profiles(checkout, write_capabilities(), profiles)
 }
 
+#[cfg(feature = "databases")]
 /// The identity a profile resolves to under `cache_scope`: the same derivation
 /// the job's consent and the database surface use.
 pub(crate) fn profile_identity(

@@ -71,7 +71,7 @@ async fn show_one(
             ));
         }
     };
-    let cached = crate::commands::cached_schema_availability(&context.store, &identity).await;
+    let cached = crate::commands::db::cached_schema_availability(&context.store, &identity).await;
     let retrieved = match show_contract(
         &context.store,
         &object,
@@ -92,7 +92,7 @@ async fn show_one(
             let excluded_by_schema = usize::from(
                 contract.schema_state == ContractSchemaState::Stale && contract.claims.is_empty(),
             );
-            match serde_json::to_value(crate::commands::contract_view(&contract, name)) {
+            match serde_json::to_value(crate::commands::db::contract_view(&contract, name)) {
                 Ok(mut payload) => {
                     if let Some(object) = payload.as_object_mut() {
                         object.insert("excluded_by_schema".to_owned(), json!(excluded_by_schema));
@@ -142,7 +142,7 @@ async fn list_active(
                 }
             },
         };
-    let cached = crate::commands::cached_schema_availability(&context.store, &identity).await;
+    let cached = crate::commands::db::cached_schema_availability(&context.store, &identity).await;
     let schema_pair = (identity.clone(), cached);
     let request = RecallRequest {
         profiles: std::slice::from_ref(&identity),
@@ -165,7 +165,7 @@ async fn list_active(
     let contracts: Vec<_> = outcome
         .contracts
         .iter()
-        .map(|contract| crate::commands::contract_view(contract, name))
+        .map(|contract| crate::commands::db::contract_view(contract, name))
         .collect();
     // The model-facing policy drops a computed-stale contract entirely;
     // the count says what was excluded so it is never a silent absence.

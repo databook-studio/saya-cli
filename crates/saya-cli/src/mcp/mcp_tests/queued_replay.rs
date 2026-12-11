@@ -51,7 +51,7 @@ async fn a_binding_remapped_under_a_queued_replay_never_runs() {
     // `--connection other --revalidate`, succeeds and rewrites the binding
     // to the profile this server does not serve.
     capture_output_start();
-    let rebind = crate::commands::run_investigation_outcome(
+    let rebind = crate::commands::db::run_investigation_outcome(
         crate::cli::InvestigationCommand::Run {
             id: id.clone(),
             connection: Some("other".to_owned()),
@@ -94,7 +94,7 @@ async fn a_binding_remapped_under_a_queued_replay_never_runs() {
     // adapter builds carries the resolved target explicitly, so the re-read
     // binding is stale against it — refused, never executed.
     capture_output_start();
-    let outcome = crate::commands::run_investigation_outcome(
+    let outcome = crate::commands::db::run_investigation_outcome(
         crate::cli::InvestigationCommand::Run {
             id: id.clone(),
             connection: Some(target),

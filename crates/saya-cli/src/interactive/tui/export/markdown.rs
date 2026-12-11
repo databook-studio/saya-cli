@@ -6,7 +6,7 @@
 
 use super::markdown_text::{neutralize_cell, neutralize_text, sql_block, utc_timestamp};
 use super::shared::{BoundedWriter, normalize_row};
-use crate::slash::MAX_REPORT_ROWS;
+use crate::slash::db::MAX_REPORT_ROWS;
 use saya_types::{ExecutionEvidence, QueryResult, ResultScope};
 
 /// The hard ceiling on one rendered report, checked while building.

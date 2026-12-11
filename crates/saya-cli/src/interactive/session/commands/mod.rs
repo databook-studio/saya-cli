@@ -6,6 +6,9 @@ use saya_agent::{ApprovalPolicy, PermissionMode};
 use saya_store::FsSessionStore;
 use std::path::Path;
 
+#[cfg_attr(feature = "databases", path = "db.rs")]
+#[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
+mod db;
 pub(crate) mod pick_apply;
 
 /// `/sessions list` — the shared saved-session listing for both surfaces.

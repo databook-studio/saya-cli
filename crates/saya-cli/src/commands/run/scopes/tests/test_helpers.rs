@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// The `--allow` help text exactly as clap derives it from the doc
 /// comment — the string a user reads in `saya run --help`.
 fn clap_allow_help() -> String {
@@ -17,6 +18,7 @@ fn clap_allow_help() -> String {
         .to_string()
 }
 
+#[cfg(feature = "databases")]
 /// The grammar's families, derived from [`KNOWN`] itself: each token
 /// paired with its family key (the prefix before `:`, the name
 /// [`NOT_YET_WIRED`] entries use). A token added to [`KNOWN`] without a

@@ -20,7 +20,15 @@ pub(crate) fn add_local_checks(
     discover_local: bool,
     discover: impl FnOnce() -> Vec<Found>,
 ) {
-    if discover_local && task != DoctorTask::Query {
+    // The query task uses no model, so nothing is probed for it.
+    #[cfg(feature = "databases")]
+    let uses_a_model = task != DoctorTask::Query;
+    #[cfg(not(feature = "databases"))]
+    let uses_a_model = {
+        let _ = task;
+        true
+    };
+    if discover_local && uses_a_model {
         readiness.checks.extend(local_checks(&discover()));
     }
 }

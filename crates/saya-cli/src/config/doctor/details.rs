@@ -1,8 +1,13 @@
+#[cfg(feature = "databases")]
 use super::super::runtime::RuntimeConfig;
-use saya_config::{AiProvider, MapSecretResolver, SecretResolver};
+use saya_config::AiProvider;
+#[cfg(feature = "databases")]
+use saya_config::{MapSecretResolver, SecretResolver};
+#[cfg(feature = "databases")]
 use saya_types::DatabaseProfile;
 use url::Url;
 
+#[cfg(feature = "databases")]
 pub(super) struct SecretReport {
     pub(super) lines: Vec<String>,
     /// True when the *selected* profile has a referenced secret that does not
@@ -10,6 +15,7 @@ pub(super) struct SecretReport {
     pub(super) selected_unresolved: bool,
 }
 
+#[cfg(feature = "databases")]
 pub(super) fn secret_lines(runtime: &RuntimeConfig) -> SecretReport {
     let resolver = MapSecretResolver::new(runtime.secret_values.clone());
     let selected = runtime.resolved.profile_name.as_deref();
@@ -44,6 +50,7 @@ pub(super) fn secret_lines(runtime: &RuntimeConfig) -> SecretReport {
     }
 }
 
+#[cfg(feature = "databases")]
 /// Dry-runs every secret reference in every profile through the resolver.
 /// Values are never printed — only whether each reference resolves.
 pub(crate) fn profile_secrets(profile: &DatabaseProfile) -> Vec<&saya_types::SecretRef> {

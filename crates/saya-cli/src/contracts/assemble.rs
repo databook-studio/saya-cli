@@ -8,7 +8,7 @@
 //! serialized payloads. Measuring payloads here would bound the wrong unit, and
 //! the count-bounded contracts this returns are trimmed against the rendered
 //! body — and the agent message budget — by the prompt-recall caller. See
-//! `crate::agent::recall_context`.
+//! `crate::agent::db::recall_context`.
 //!
 //! This module computes each contract's schema state (including `Stale`, the
 //! `Invalid` verdict under its own name) and returns the contract regardless of

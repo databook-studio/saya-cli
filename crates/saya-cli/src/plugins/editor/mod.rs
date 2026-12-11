@@ -59,7 +59,7 @@ impl RunPlugin for EditorPlugin {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "databases"))]
 pub(crate) use tool::definition as tool_definition;
 
 #[cfg(test)]

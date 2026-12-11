@@ -6,12 +6,14 @@
 use super::*;
 use clap::Parser as _;
 
+#[cfg(feature = "databases")]
 /// Today's exact refusal. Spelled out here rather than read from the guard, so
 /// a reworded or reflowed sentence turns this red.
 const REFUSAL: &str = "`--permission-mode` starts the interactive session in a permission \
                        mode, not a subcommand: launch the session (`saya --permission-mode \
                        <mode>`) or run the subcommand without it";
 
+#[cfg(feature = "databases")]
 /// The refusal `argv` earns: the flag parses before the subcommand, and the
 /// subcommand's guard is what answers it.
 fn refused(argv: &[&str]) -> String {
@@ -26,6 +28,7 @@ fn refused(argv: &[&str]) -> String {
         .expect_err("a subcommand must refuse a stated permission mode")
 }
 
+#[cfg(feature = "databases")]
 /// Every launch surface that takes a mode today — `start`, `job resume`,
 /// `follow-up`, `mcp serve` — refuses `bypass` in the one wording, whatever
 /// the mode's value. The mode stated here is the widest one, because a

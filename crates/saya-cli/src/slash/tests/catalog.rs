@@ -3,6 +3,7 @@
 // resolution, the typo suggester's alias coverage, and the absence of a
 // second hand-maintained list anywhere in `saya-cli`'s sources.
 
+#[cfg(feature = "databases")]
 /// The commands the parser's `match name` answers to, read from its source.
 ///
 /// The parser stays a `match`, so the only way to prove the catalogue covers
@@ -11,8 +12,16 @@
 /// inside arm bodies (`/sessions`, `/tasks`). The retired `/coding` arm is a
 /// message, not a command, so it is not a name the catalogue owes a row.
 fn parser_arm_names() -> Vec<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/slash/dispatch.rs");
-    let source = std::fs::read_to_string(&path).expect("the parser source is readable");
+    let read = |file: &str| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+        std::fs::read_to_string(&path).expect("the parser source is readable")
+    };
+    // The database commands parse in `slash/db`, where their rows live too.
+    let source = format!(
+        "{}\n{}",
+        read("src/slash/dispatch.rs"),
+        read("src/slash/db/mod.rs")
+    );
     let mut names = Vec::new();
     let mut arm = String::new();
     for line in source.lines() {
@@ -37,6 +46,7 @@ fn parser_arm_names() -> Vec<String> {
     names
 }
 
+#[cfg(feature = "databases")]
 /// The catalogue's one-line description for a name, alias spellings included.
 fn description_of(name: &str) -> Option<&'static str> {
     catalog::entries()
@@ -73,6 +83,7 @@ fn sample_line(name: &str) -> String {
     format!("/{name}{tail}")
 }
 
+#[cfg(feature = "databases")]
 /// Both directions, counted: the parser answers 70 command names, the
 /// catalogue lists the same 70, and every catalogued name parses.
 #[test]
@@ -109,6 +120,7 @@ fn catalogue_and_parser_name_the_same_commands() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// Every alias resolves to the command it spells, carries its own description
 /// (so the popup row reads as today), and parses.
 #[test]
@@ -165,6 +177,7 @@ fn every_alias_resolves_to_its_command() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The typo suggester answers for alias spellings too, so a near-miss on an
 /// alias lands on the alias rather than on nothing.
 #[test]
@@ -231,6 +244,7 @@ fn setup_is_the_one_full_screen_only_command() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The `/help` listing is a view of the catalogue: every visible row is
 /// listed, carries a description and its own usage line, ranks are unique,
 /// and the folded aliases are the only names the listing does not show. A

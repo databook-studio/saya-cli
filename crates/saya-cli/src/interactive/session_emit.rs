@@ -22,16 +22,22 @@ pub(crate) fn emit_action(
         // Doctor is intercepted in the session loop (it needs `runtime`) and
         // never reaches here; the arm keeps the match exhaustive.
         SessionAction::Doctor => {}
+        // The database commands are intercepted in the session loop (the
+        // shared dispatchers, plus the `/investigation` headless
+        // save-without-SQL refusal); the arm keeps the match exhaustive.
+        SessionAction::Db(command) => {
+            if let Some(word) = command.tui_only() {
+                emit(
+                    TerminalEvent::Error {
+                        message: format!("{word} is only available in the interactive TUI"),
+                    },
+                    format,
+                );
+            }
+        }
         SessionAction::Coding(_)
         | SessionAction::Compact
         | SessionAction::Agent(_)
-        | SessionAction::Schema(_)
-        | SessionAction::Sql(_)
-        | SessionAction::Contracts(_)
-        // The `/investigation` family is intercepted in the session loop (the
-        // shared `run_investigation` dispatcher, plus the headless
-        // save-without-SQL refusal); the arm keeps the match exhaustive.
-        | SessionAction::Investigation(_)
         | SessionAction::Resume(_)
         // The `/run` family is intercepted in the session loop (it needs the
         // runtime, and the nested run's output never passes through this
@@ -97,24 +103,6 @@ pub(crate) fn emit_action(
         SessionAction::NotImplemented(feature) => {
             emit(TerminalEvent::NotImplemented { feature }, format)
         }
-        SessionAction::Export(_) => emit(
-            TerminalEvent::Error {
-                message: "export is only available in the interactive TUI".into(),
-            },
-            format,
-        ),
-        SessionAction::Chart(_) => emit(
-            TerminalEvent::Error {
-                message: "chart is only available in the interactive TUI".into(),
-            },
-            format,
-        ),
-        SessionAction::Explain(_) => emit(
-            TerminalEvent::Error {
-                message: "explain is only available in the interactive TUI".into(),
-            },
-            format,
-        ),
         SessionAction::Error(message) => emit(TerminalEvent::Error { message }, format),
         SessionAction::History(via_alias) => history(format, state, store, via_alias)?,
     }

@@ -15,7 +15,7 @@ use saya_types::{DatabaseObjectRef, ProfileIdentity};
 /// it bounds the *rendered* block the prompt-recall caller sends, and what reaches
 /// the request is the rendered body (headers, markers, conflict lines), not the
 /// serialized payloads `assemble` sees. Measuring payloads here would bound the
-/// wrong unit, so the byte bound lives in `crate::agent::recall_context`, against
+/// wrong unit, so the byte bound lives in `crate::agent::db::recall_context`, against
 /// the rendered body and the agent message budget. Callers that do not render a
 /// prompt block (the `contract_search` tool) pass it through unused.
 #[derive(Debug, Clone, Copy)]

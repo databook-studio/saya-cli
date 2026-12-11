@@ -283,6 +283,7 @@ impl NativeCodingJob {
     /// surface that can answer a clarification question and a submitted plan,
     /// so a job without one advertises no ask — a headless run must never stop
     /// for a question nobody can answer — and is refused `--plan` at start.
+    #[cfg(feature = "databases")]
     pub(crate) fn operator_present(&self) -> bool {
         self.operator.is_some()
     }

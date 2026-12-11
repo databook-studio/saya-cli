@@ -21,6 +21,7 @@ impl ApprovalDecider for RootTools {
         // A chat-surface run decides its database tools in the plugin's lane,
         // before the variant split: the read-only surface allows every name it
         // advertises unasked, so the lane has to come first to be the ask it is.
+        #[cfg(feature = "databases")]
         if let Some(allowed) = self.db_lane_approve(tool, arguments).await {
             return allowed;
         }
@@ -80,6 +81,7 @@ impl ApprovalDecider for RootTools {
     fn would_ask(&self, tool: &ToolDefinition, arguments: &Value) -> Option<bool> {
         // The lane's ask is the ask a `PermissionRequest` hook may pre-empt, so
         // the gate reads the same table the call is decided by.
+        #[cfg(feature = "databases")]
         if let Some(asked) = self.db_lane_would_ask(tool, arguments) {
             return Some(asked);
         }

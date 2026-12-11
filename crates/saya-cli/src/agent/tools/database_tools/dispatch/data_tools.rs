@@ -1,12 +1,12 @@
 //! The connector-backed tool arms of the dispatch: run the selected
 //! operation and record the observation of what it touched (spec §3).
 
-use super::DatabaseTools;
+use super::super::DatabaseTools;
 use crate::connection::OperationEntry;
 use saya_agent::ToolError;
 
 impl DatabaseTools {
-    pub(super) async fn dispatch_data_tool(
+    pub(in crate::agent::tools) async fn dispatch_data_tool(
         &self,
         name: &str,
         arguments: serde_json::Value,
@@ -17,15 +17,15 @@ impl DatabaseTools {
         match name {
             "schema_discovery" => {
                 let profile_id = entry.profile_id.as_deref();
-                let result = crate::agent::state_tools::schema_with_context(
+                let result = crate::agent::db::state_tools::schema_with_context(
                     &operation,
                     &context,
-                    self.state_db.as_ref(),
+                    self.sql.state_db.as_ref(),
                     profile_id,
                 )
                 .await;
                 reject_cancelled(&context)?;
-                if let Some(log) = &self.observations {
+                if let Some(log) = &self.sql.observations {
                     log.record_schema(name, profile_id, result.is_ok());
                 }
                 result
@@ -41,18 +41,18 @@ impl DatabaseTools {
                 // Best-effort: a missing receipt/log or a fail-closed detector
                 // records nothing; the turn is never failed by detection.
                 self.detect_and_record_overrides(sql, entry.dialect);
-                let executed = crate::agent::state_tools::query_typed(
+                let executed = crate::agent::db::state_tools::query_typed(
                     &operation,
                     sql,
-                    self.max_rows,
-                    self.state_db.as_ref(),
+                    self.sql.max_rows,
+                    self.sql.state_db.as_ref(),
                     entry.profile_id.as_deref(),
                     &context,
                     None,
                 )
                 .await;
                 reject_cancelled(&context)?;
-                if let Some(log) = &self.observations {
+                if let Some(log) = &self.sql.observations {
                     log.record_query(
                         name,
                         sql,
@@ -77,7 +77,7 @@ impl DatabaseTools {
                     .ok_or(ToolError::InvalidQueryArguments)?;
                 let result = self.result_shape(&operation, sql, &context).await;
                 reject_cancelled(&context)?;
-                if let Some(log) = &self.observations {
+                if let Some(log) = &self.sql.observations {
                     // result_shape runs SQL but returns no rows; record it like
                     // a query so the objects it touched are still credited as
                     // evidence, reading row_count/truncated from the shape when
@@ -99,7 +99,7 @@ impl DatabaseTools {
                     .ok_or(ToolError::InvalidQueryArguments)?;
                 let result = self.column_health(&operation, sql, &context).await;
                 reject_cancelled(&context)?;
-                if let Some(log) = &self.observations {
+                if let Some(log) = &self.sql.observations {
                     log.record_query(
                         name,
                         sql,
@@ -117,7 +117,7 @@ impl DatabaseTools {
                     .ok_or(ToolError::InvalidQueryArguments)?;
                 let result = self.join_check(&operation, sql, &context).await;
                 reject_cancelled(&context)?;
-                if let Some(log) = &self.observations {
+                if let Some(log) = &self.sql.observations {
                     log.record_query(
                         name,
                         sql,

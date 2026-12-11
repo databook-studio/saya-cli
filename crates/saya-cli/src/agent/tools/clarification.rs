@@ -10,6 +10,7 @@
 //! the call before the ordinary tool path and ends the turn on it — see
 //! `saya-agent`'s `loop_runner::clarification`.
 
+#[cfg(feature = "databases")]
 use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect};
 
 /// Whether `name` is the clarification ask.
@@ -17,6 +18,7 @@ pub(crate) fn is_ask(name: &str) -> bool {
     name == saya_agent::REQUEST_CLARIFICATION_TOOL
 }
 
+#[cfg(feature = "databases")]
 /// The one `request_clarification` definition. The bounds in the schema come
 /// from the same constants the loop enforces, so the advertised shape and the
 /// enforced one cannot drift.
@@ -62,6 +64,7 @@ pub(crate) fn definition() -> ToolDefinition {
     }
 }
 
+#[cfg(feature = "databases")]
 /// Places the ask in a database surface's list: second, right after
 /// `schema_discovery`, where every surface has advertised it. Appending it
 /// last would move the cached prefix of every request, so the position is

@@ -106,6 +106,7 @@ fn stale_session(label: &str) -> (PathBuf, LineSession) {
     (root, parts)
 }
 
+#[cfg(feature = "databases")]
 #[tokio::test]
 async fn a_profile_that_cannot_open_is_said_once_and_the_run_opens() {
     let (root, parts) = stale_session("stale");

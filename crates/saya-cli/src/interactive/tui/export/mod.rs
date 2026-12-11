@@ -66,7 +66,7 @@ pub(crate) fn write_result_overwrite(
 /// function from a slash command.
 pub(crate) fn write_result_for(
     result: &QueryResult,
-    request: &crate::slash::ExportRequest,
+    request: &crate::slash::db::ExportRequest,
 ) -> Result<usize, String> {
     write_within(
         result,
@@ -92,18 +92,19 @@ pub(crate) fn write_result_with_ceiling(
 fn write_within(
     result: &QueryResult,
     path: &Path,
-    format: Option<crate::slash::ExportFormat>,
+    format: Option<crate::slash::db::ExportFormat>,
     overwrite: bool,
     ceiling: usize,
 ) -> Result<usize, String> {
     // A stated format wins; the destination's extension selects otherwise.
-    let format = format.or_else(|| crate::slash::ExportFormat::of_path(&path.to_string_lossy()));
+    let format =
+        format.or_else(|| crate::slash::db::ExportFormat::of_path(&path.to_string_lossy()));
     // Fail fast on the destination before encoding anything.
     atomic::guard(path, overwrite)?;
     let bytes = match format {
-        Some(crate::slash::ExportFormat::Csv) => csv::encode_csv(result, ceiling)?,
-        Some(crate::slash::ExportFormat::Json) => json::encode_json(result, ceiling)?,
-        Some(crate::slash::ExportFormat::Markdown) | None => {
+        Some(crate::slash::db::ExportFormat::Csv) => csv::encode_csv(result, ceiling)?,
+        Some(crate::slash::db::ExportFormat::Json) => json::encode_json(result, ceiling)?,
+        Some(crate::slash::db::ExportFormat::Markdown) | None => {
             return Err("unsupported export format; use a .csv or .json path".into());
         }
     };

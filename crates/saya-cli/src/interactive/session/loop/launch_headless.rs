@@ -64,7 +64,8 @@ fn run_headless(ctx: LaunchContext) -> Result<i32, Box<dyn std::error::Error>> {
         drop(ctx);
         // The one-turn run has ended, cleanly or not. The end hooks observe it.
         session.end_hooks(&runtime);
-        crate::chart::cleanup_session_charts();
+        #[cfg(feature = "databases")]
+    crate::chart::cleanup_session_charts();
         let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(error) => {
@@ -151,6 +152,7 @@ fn run_headless(ctx: LaunchContext) -> Result<i32, Box<dyn std::error::Error>> {
         chat.close();
     }
     session.end_hooks(&runtime);
+    #[cfg(feature = "databases")]
     crate::chart::cleanup_session_charts();
     outcome?;
     // The piped loop's last save: a refusal at the record cap says its

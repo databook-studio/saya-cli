@@ -12,6 +12,7 @@ use thiserror::Error;
 pub(crate) enum AgentRuntimeError {
     #[error("{0}")]
     Provider(String),
+    #[cfg(feature = "databases")]
     #[error("{0}")]
     Database(String),
     #[error("{0}")]
@@ -178,6 +179,7 @@ fn leave_preset(base: &ResolvedAi, ai: &mut ResolvedAi) {
         });
 }
 
+#[cfg(feature = "databases")]
 /// The next step a turn-assembly failure is followed by, when one is known.
 ///
 /// An unresolvable secret reference is "what is configured did not work" — the

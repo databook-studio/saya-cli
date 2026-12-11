@@ -51,6 +51,7 @@ pub(crate) struct RunPlugins {
     /// answer remembered — as the primary database. `None` — a surface with no
     /// database, or one whose primary cannot be resolved — suggests no token,
     /// and such a call keeps asking.
+    #[cfg_attr(not(feature = "databases"), allow(dead_code))]
     pub(crate) primary: Option<String>,
 }
 

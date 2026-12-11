@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// The attached spelling on the real TUI: `/investigation run <id> --param=label=two
 /// confidential words` is rejected by the parser, but history was written
 /// first and the attached branch redacted only the first token, persisting

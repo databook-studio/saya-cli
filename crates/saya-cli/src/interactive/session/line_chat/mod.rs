@@ -106,6 +106,7 @@ mod review_restore_tests;
 #[path = "open_tests.rs"]
 mod open_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "open_stall_tests.rs"]
 mod open_stall_tests;

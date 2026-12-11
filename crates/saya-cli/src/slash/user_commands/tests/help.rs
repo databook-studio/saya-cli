@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// `/help` lists both kinds of command with their descriptions, beside the
 /// built-in listing it already printed.
 #[test]

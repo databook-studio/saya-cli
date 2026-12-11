@@ -16,18 +16,21 @@
 //! same commands, in both directions, so adding an arm without a row (or the
 //! reverse) fails the build.
 
-use Category::{Connections, Jobs, Memory, Model, Query, Runs, Session};
+use super::db;
+use crate::const_join::join;
+use Category::{Jobs, Memory, Model, Runs, Session};
 
-const BOTH: Surfaces = Surfaces::BOTH;
+pub(crate) const BOTH: Surfaces = Surfaces::BOTH;
 const TUI: Surfaces = Surfaces::TUI;
 
 /// The `/help` heading a command is listed under, in heading order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Category {
     Jobs,
-    Connections,
+    /// A heading only a database has (`slash::db`); never built without one.
+    #[allow(dead_code)]
+    Db(db::DbCategory),
     Model,
-    Query,
     Session,
     Memory,
     Runs,
@@ -35,23 +38,20 @@ pub(crate) enum Category {
 
 impl Category {
     /// The headings of the `/help` listing, in the order it prints them.
-    pub(crate) const ALL: [Category; 7] = [
-        Category::Jobs,
-        Category::Connections,
-        Category::Model,
-        Category::Query,
-        Category::Session,
-        Category::Memory,
-        Category::Runs,
-    ];
+    pub(crate) const ALL: [Category; 5 + db::BEFORE_MODEL.len() + db::AFTER_MODEL.len()] = join(&[
+        &[Category::Jobs],
+        db::BEFORE_MODEL,
+        &[Category::Model],
+        db::AFTER_MODEL,
+        &[Category::Session, Category::Memory, Category::Runs],
+    ]);
 
     /// The heading this category prints.
     pub(crate) const fn heading(self) -> &'static str {
         match self {
             Category::Jobs => "Jobs",
-            Category::Connections => "Connections",
+            Category::Db(category) => category.heading(),
             Category::Model => "Provider, model & privacy",
-            Category::Query => "Query & data",
             Category::Session => "Session",
             Category::Memory => "Memory",
             Category::Runs => "Runs",
@@ -106,6 +106,7 @@ pub(crate) struct Alias {
 }
 
 /// One slash command.
+#[derive(Clone, Copy)]
 pub(crate) struct CommandSpec {
     /// The canonical spelling, without the `/`.
     pub(crate) name: &'static str,
@@ -135,7 +136,7 @@ impl CommandSpec {
 }
 
 /// A row with no alias spelling.
-const fn cmd(
+pub(crate) const fn cmd(
     name: &'static str,
     category: Category,
     surfaces: Surfaces,
@@ -154,7 +155,7 @@ const fn cmd(
 }
 
 /// A row with the other spellings that resolve to it.
-const fn aliased(
+pub(crate) const fn aliased(
     name: &'static str,
     category: Category,
     surfaces: Surfaces,
@@ -193,16 +194,12 @@ const fn hidden_cmd(
     }
 }
 
-/// Every slash command, in the order the parser's `match` declares them (the
-/// order the completion popup lists them in). `listed` carries the `/help`
-/// view: its heading comes from `category`, its line and place from `listed`.
-/// A `hidden_cmd` row still parses, resolves and runs — it is offered nowhere.
 // rustfmt must not reflow the table: one row per two lines is what makes a
 // 56-row table reviewable, and the usage strings are read as they print.
 #[rustfmt::skip]
-pub(crate) const CATALOGUE: &[CommandSpec] = &[
+const HEAD_ROWS: &[CommandSpec] = &[
     cmd("start", Jobs, BOTH, "Start a job for long or background work; ordinary work is just a message",
-        Some(("/start [--id <id>] <task> [--write path] [--database-profile name] [--tools name,...] [--plan] [--in-place] [--checkout] [--approve]", 1))),
+        Some((db::START_USAGE, 1))),
     aliased("job", Jobs, BOTH, "Operate a durable job's lifecycle (review, apply, resume, list, show, cancel, and the rest) and its child controls",
         Some(("/job <export|events|review|apply|resume|list|show|cancel|doctor|setup|reconcile|worktrees|rewind|approve|deny|message|pause|continue|cancel-child|follow-up> …", 3)),
         &[Alias { name: "follow-up", description: "Deprecated alias for /job follow-up (removed next release)" },
@@ -219,14 +216,10 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/stop <id|all>", 6))),
     cmd("continue", Session, BOTH, "Continue the turn that paused: it sends the message Continue. The <id> <agent> spelling is the job control /job continue for this release",
         Some(("/continue [<id> <agent>]", 8))),
-    cmd("connect", Connections, BOTH, "Replace the active database profile",
-        Some(("/connect <profile>", 10))),
-    cmd("connections", Connections, BOTH, "List configured database connections",
-        Some(("/connections", 11))),
-    cmd("include", Connections, BOTH, "Add a secondary database profile to query scope",
-        Some(("/include <profile>", 12))),
-    cmd("exclude", Connections, BOTH, "Remove a database profile from query scope",
-        Some(("/exclude <profile>", 13))),
+];
+
+#[rustfmt::skip]
+const MODEL_ROWS: &[CommandSpec] = &[
     cmd("provider", Model, BOTH, "Set or view the AI provider",
         Some(("/provider [name]", 14))),
     cmd("model", Model, BOTH, "Set or view the AI model",
@@ -236,20 +229,10 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
     aliased("mode", Model, BOTH, "Set the session's consent mode: ask, accept-edits, plan, bypass, read-only, or never",
         Some(("/mode [ask|accept-edits|plan|bypass|read-only|never]", 17)),
         &[Alias { name: "approvals", description: "Deprecated alias for /mode (removed next release)" }]),
-    cmd("schema", Query, BOTH, "Inspect or refresh database schema",
-        Some(("/schema [refresh]", 20))),
-    cmd("sql", Query, BOTH, "Run a raw SQL query against the active profile",
-        Some(("/sql <query>", 21))),
-    aliased("export", Query, BOTH, "Export the last query's fresh result, or the captured /sql result with --snapshot; a .md path writes today's Markdown report",
-        Some(("/export [--snapshot|--refresh] [--overwrite] [--rows N] [--format csv|json|md] <path>", 22)),
-        &[Alias { name: "report", description: "Deprecated alias for /export --format md (removed next release)" }]),
-    aliased("investigation", Query, BOTH, "Save, list, show, run, export, import, or delete a saved investigation",
-        Some(("/investigation save|list|show|run|export|import|delete", 24)),
-        &[Alias { name: "investigations", description: "Open a picker over saved investigations (TUI); /investigation list prints" }]),
-    cmd("chart", Query, BOTH, "Re-run the last query and render the fresh result as an HTML chart",
-        Some(("/chart [type] [path]", 25))),
-    cmd("explain", Query, BOTH, "Explain the given or last SQL statement",
-        Some(("/explain [sql]", 26))),
+];
+
+#[rustfmt::skip]
+const SESSION_ROWS: &[CommandSpec] = &[
     cmd("clear", Session, BOTH, "Clear current session context",
         Some(("/clear", 28))),
     cmd("undo", Session, BOTH, "Undo the last turn's file edits: restore the run's checkpoint taken before that turn",
@@ -272,19 +255,10 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/setup", 34))),
     cmd("reload", Session, BOTH, "Re-read the configuration between turns: applies what is safe now, says what needs a new session. Data sharing and host commands never change in a running session.",
         Some(("/reload", 35))),
-    cmd("columns", Query, BOTH, "Choose which columns wide result tables show",
-        Some(("/columns [name,name,… | all]", 27))),
-    aliased("contracts", Memory, BOTH, "The knowledge store: list every contract, show one object's contract, review and decide the queue, and export or import the context",
-        Some(("/contracts <list|show|queue|confirm|reject|confirm-all|export|import>", 45)),
-        &[Alias { name: "contract", description: "Deprecated alias for /contracts (removed next release)" },
-          Alias { name: "queue", description: "Deprecated alias for /contracts queue (removed next release)" },
-          Alias { name: "confirm", description: "Deprecated alias for /contracts confirm (removed next release)" },
-          Alias { name: "reject", description: "Deprecated alias for /contracts reject (removed next release)" },
-          Alias { name: "approve-all", description: "Deprecated alias for /contracts confirm-all: it confirms knowledge claims, not job approvals (removed next release)" }]),
-    cmd("remember", Memory, BOTH, "Store a confirmed contract claim",
-        Some(("/remember <table> <kind> <value…>", 46))),
-    cmd("forget", Memory, BOTH, "Tombstone a contract claim so recall excludes it",
-        Some(("/forget <id>", 47))),
+];
+
+#[rustfmt::skip]
+const TAIL_ROWS: &[CommandSpec] = &[
     hidden_cmd("run", Runs, BOTH, "Start or operate a headless run from the session",
         Some(("/run <goal…> --allow <scopes>", 49))),
     hidden_cmd("runs", Runs, BOTH, "List runs, or show one run by id",
@@ -322,6 +296,30 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/exit  (alias /quit)", 44)),
         &[Alias { name: "quit", description: "Exit the REPL" }]),
 ];
+
+#[rustfmt::skip]
+const ROWS: [CommandSpec;
+    HEAD_ROWS.len()
+        + db::AFTER_CONTINUE.len()
+        + MODEL_ROWS.len()
+        + db::AFTER_MODE.len()
+        + SESSION_ROWS.len()
+        + db::AFTER_RELOAD.len()
+        + TAIL_ROWS.len()] = join(&[
+    HEAD_ROWS,
+    db::AFTER_CONTINUE,
+    MODEL_ROWS,
+    db::AFTER_MODE,
+    SESSION_ROWS,
+    db::AFTER_RELOAD,
+    TAIL_ROWS,
+]);
+
+/// Every slash command, in the order the parser's `match` declares them (the
+/// order the completion popup lists them in). `listed` carries the `/help`
+/// view: its heading comes from `category`, its line and place from `listed`.
+/// A `hidden_cmd` row still parses, resolves and runs — it is offered nowhere.
+pub(crate) const CATALOGUE: &[CommandSpec] = &ROWS;
 
 include!("catalog/documents.rs");
 include!("catalog/lookup.rs");

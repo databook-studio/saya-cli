@@ -13,10 +13,6 @@ pub enum SlashCommand {
     /// typed line uses, once (approved decision 11). The argument spelling
     /// `/continue <id> <agent>` is [`JobAlias::Continue`], a job control.
     ContinueTurn,
-    Connect(String),
-    Connections,
-    Include(String),
-    Exclude(String),
     Provider(Option<String>),
     Model(Option<String>),
     Privacy(Option<bool>),
@@ -24,19 +20,6 @@ pub enum SlashCommand {
     /// the spelling that stated it. `/approvals` is the one-release alias, so
     /// it produces **this** variant: one operation, two spellings, one state.
     Mode(ModeRequest),
-    Schema(bool),
-    Sql(String),
-    /// `/export [--snapshot|--refresh] [--overwrite] [--rows N]
-    /// [--format csv|json|md] <path>` — what to write and where, parsed once
-    /// here so every adapter sees the same request. No mode flag is the
-    /// legacy refresh. The extension or `--format` selects the file: `.md`
-    /// (or `--format md`) writes today's Markdown report, `.csv`/`.json` the
-    /// data file. `/report <args>` is this command's one-release alias, so it
-    /// produces **this** variant with [`ExportRequest::via_report_alias`]
-    /// set: one operation, one writer, two spellings.
-    Export(ExportRequest),
-    Chart(String),
-    Explain(String),
     Clear,
     /// `/compact [--new-session]` — shrink working memory through the one
     /// compaction operation (AC's chat compaction), and with `--new-session`
@@ -86,23 +69,10 @@ pub enum SlashCommand {
     /// argument. Data sharing, host commands, and the approval mode never
     /// change for a running session: the plan classifies them as pending.
     Reload,
-    /// Choose which columns wide result tables show in the TUI:
-    /// `/columns name1,name2` filters; `/columns` or `/columns all` resets.
-    Columns(Option<String>),
-    /// A contract slash command (`/contracts <verb>`, `/remember`, `/forget`,
-    /// and the one-release spellings `/contract`, `/queue`, `/confirm`,
-    /// `/reject`, `/approve-all`), already translated to the same
-    /// `ContractsCommand` the headless `saya contracts` parser produces, plus
-    /// the deprecation note a deprecated spelling states. The adapter hands it
-    /// to the shared `run_contracts_request` dispatcher — no second parsing.
-    Contracts(ContractsRequest),
-    /// A saved-investigation slash command (`/investigation …`, and
-    /// `/investigations` as `list`), already translated to the same
-    /// `InvestigationCommand` the headless `saya investigation` parser
-    /// produces. Both the headless REPL and the TUI hand it to the shared
-    /// `run_investigation` operation — no second parsing, store, or
-    /// rendering; only the TUI's save-without-SQL fill is adapter-specific.
-    Investigation(InvestigationCommand),
+    /// A database command (`slash::db`): the profiles, the query commands, the
+    /// contract store and the saved investigations. No value exists without
+    /// the `databases` feature.
+    Db(db::DbSlash),
     /// `/run <tail>` — start or operate a headless run from the session. The
     /// raw tail is handed to a nested `saya run` child process verbatim, whose
     /// output passes through the parent's stdout/stderr unmangled (the

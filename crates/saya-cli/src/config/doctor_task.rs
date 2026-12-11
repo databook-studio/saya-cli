@@ -7,11 +7,12 @@ mod ai;
 mod local;
 
 pub(crate) use local::add_local_checks;
-#[cfg(test)]
+#[cfg(all(test, feature = "databases"))]
 pub(crate) use local::local_checks;
 
 use std::path::Path;
 
+#[cfg(feature = "databases")]
 use saya_config::{MapSecretResolver, SecretResolver};
 
 use super::runtime::RuntimeConfig;
@@ -20,6 +21,7 @@ use crate::interactive::session_workspace;
 /// The task whose readiness `config doctor --task` reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DoctorTask {
+    #[cfg(feature = "databases")]
     Query,
     Ai,
     Coding,
@@ -29,6 +31,7 @@ impl DoctorTask {
     /// The stable task name on the wire and in text output.
     pub(crate) fn name(self) -> &'static str {
         match self {
+            #[cfg(feature = "databases")]
             Self::Query => "query",
             Self::Ai => "ai",
             Self::Coding => "coding",
@@ -71,6 +74,7 @@ pub(crate) struct TaskReadiness {
 
 pub(crate) fn readiness(runtime: &RuntimeConfig, task: DoctorTask, cwd: &Path) -> TaskReadiness {
     match task {
+        #[cfg(feature = "databases")]
         DoctorTask::Query => query_readiness(runtime),
         DoctorTask::Ai => ai::readiness(runtime),
         DoctorTask::Coding => coding_readiness(runtime, cwd),
@@ -140,13 +144,16 @@ fn ready(task: &'static str, checks: Vec<TaskCheck>) -> TaskReadiness {
     }
 }
 
+#[cfg(feature = "databases")]
 const NO_PROFILE_SELECTED: &str = "no connection profile is selected — add one to connections.toml or pass \
      --connections/--profile";
 
+#[cfg(feature = "databases")]
 /// The edit hint for a query task with no selected profile.
 const NO_PROFILE_HINT: &str = "Add a profile to connections.toml or pass \
      --connections/--profile; `saya setup` can do it.";
 
+#[cfg(feature = "databases")]
 /// Ready iff a profile is selected and every referenced secret resolves —
 /// exactly `can_run_query`, so the per-task exit code and the flat report
 /// cannot disagree.
@@ -171,13 +178,16 @@ fn query_readiness(runtime: &RuntimeConfig) -> TaskReadiness {
     ready("query", vec![profile, secrets_check(runtime)])
 }
 
+#[cfg(feature = "databases")]
 const SECRETS_OK: &str = "every referenced secret resolves";
 
+#[cfg(feature = "databases")]
 /// The edit hint when a profile's secrets do not resolve: the check's detail
 /// already names the redacted labels, so the hint only says what to do with
 /// them — values are never printed.
 const SECRETS_HINT: &str = "Export the variables named above; values are never printed.";
 
+#[cfg(feature = "databases")]
 fn secrets_check(runtime: &RuntimeConfig) -> TaskCheck {
     let Some(profile) = runtime.resolved.profile.as_ref() else {
         return check("secrets", CheckStatus::Ok, SECRETS_OK);

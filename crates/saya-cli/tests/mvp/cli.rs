@@ -1,8 +1,7 @@
 use clap::{CommandFactory, Parser};
-use saya_cli::{
-    Cli, Command, FormatArg, RenderFormat, SessionAction, SessionState, SlashCommand,
-    TerminalEvent, parse_slash_command, render_event,
-};
+use saya_cli::{Cli, Command, FormatArg, RenderFormat, TerminalEvent, render_event};
+#[cfg(feature = "databases")]
+use saya_cli::{SessionAction, SessionState, SlashCommand, parse_slash_command};
 
 #[test]
 fn help_exposes_interactive_and_automation_flags() {
@@ -39,15 +38,18 @@ fn parser_is_public_and_testable() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn slash_commands_parse_and_state_transitions_are_deterministic() {
     let mut state = SessionState::new("one", None, "model-a");
     assert_eq!(
         parse_slash_command("/connect analytics").unwrap(),
-        Some(SlashCommand::Connect("analytics".into()))
+        Some(SlashCommand::Db(saya_cli::DbSlash::Connect(
+            "analytics".into()
+        )))
     );
     let selected = state.apply(
-        SlashCommand::Connect("analytics".into()),
+        SlashCommand::Db(saya_cli::DbSlash::Connect("analytics".into())),
         &["analytics".into()],
     );
     assert!(
@@ -55,20 +57,20 @@ fn slash_commands_parse_and_state_transitions_are_deterministic() {
     );
     assert!(matches!(
         state.apply(
-            SlashCommand::Connect("unknown".into()),
+            SlashCommand::Db(saya_cli::DbSlash::Connect("unknown".into())),
             &["analytics".into()]
         ),
         SessionAction::Error(_)
     ));
     assert!(matches!(
         state.apply(
-            SlashCommand::Include("unknown".into()),
+            SlashCommand::Db(saya_cli::DbSlash::Include("unknown".into())),
             &["analytics".into()]
         ),
         SessionAction::Error(_)
     ));
     state.apply(
-        SlashCommand::Include("staging".into()),
+        SlashCommand::Db(saya_cli::DbSlash::Include("staging".into())),
         &["analytics".into(), "staging".into()],
     );
     state.apply(SlashCommand::Privacy(Some(true)), &[]);
@@ -104,8 +106,8 @@ fn slash_commands_parse_and_state_transitions_are_deterministic() {
         SessionAction::History(true)
     ));
     assert!(matches!(
-        state.apply(SlashCommand::Schema(false), &[]),
-        SessionAction::Schema(false)
+        state.apply(SlashCommand::Db(saya_cli::DbSlash::Schema(false)), &[]),
+        SessionAction::Db(saya_cli::DbSlash::Schema(false))
     ));
     assert_eq!(state.apply(SlashCommand::Exit, &[]), SessionAction::Exit);
 }

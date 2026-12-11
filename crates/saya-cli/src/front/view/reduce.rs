@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::entry::{Activity, Answer, Entry, Notice, Step, StepState, TranscriptView, TurnView};
 use super::entry_blocks::{Clarification, Error, Helper, HelperState, Stop};
+#[cfg(feature = "databases")]
 use super::entry_result::ResultPreview;
 use crate::chat::{ChatEvent, ChatOutcome};
 use crate::render::tool_groups::is_failure_summary;
@@ -17,6 +18,7 @@ use crate::render::tool_groups::is_failure_summary;
 pub(crate) fn apply(view: &mut TranscriptView, event: &ChatEvent) {
     match event {
         ChatEvent::Agent(agent) => apply_agent(view.current(), agent),
+        #[cfg(feature = "databases")]
         ChatEvent::QueryCaptured(capture) => view
             .current()
             .push(Entry::ResultPreview(ResultPreview::from_capture(capture))),

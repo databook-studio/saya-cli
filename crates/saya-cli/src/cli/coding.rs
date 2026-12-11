@@ -209,8 +209,12 @@ pub enum CodingCommand {
         /// pass `.` to cover the whole repository.
         #[arg(long = "write")]
         write_paths: Vec<String>,
+        #[cfg(feature = "databases")]
         /// Existing bounded, non-whitespace database profile name for read-only queries (repeatable).
         #[arg(long = "database-profile")]
+        database_profiles: Vec<String>,
+        #[cfg(not(feature = "databases"))]
+        #[arg(skip)]
         database_profiles: Vec<String>,
         /// Web destinations the job's `web_fetch` is limited to, as
         /// `<scheme>+<host>` (repeatable). Stating one is the approval for
@@ -270,6 +274,13 @@ pub enum CodingCommand {
         /// Durable job id.
         id: String,
     },
+    #[cfg_attr(
+        not(feature = "databases"),
+        command(
+            about = "Inspect model, Git, scope and confinement readiness.",
+            long_about = "Inspect model, Git, scope and confinement readiness."
+        )
+    )]
     /// Inspect model, Git, scope and confinement readiness without a database.
     Doctor {
         /// Explicitly call the configured provider with a bounded inert native-tool probe.

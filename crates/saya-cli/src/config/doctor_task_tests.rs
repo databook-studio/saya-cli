@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::{CheckStatus, DoctorTask, TaskCheck, TaskReadiness, readiness};
+#[cfg(feature = "databases")]
 use crate::config::doctor;
 use crate::config::runtime::RuntimeConfig;
 use crate::render::{RenderFormat, TerminalEvent, render_event};
@@ -54,6 +55,7 @@ fn check_named<'a>(readiness: &'a TaskReadiness, name: &str) -> &'a TaskCheck {
 
 // --- query: readiness equals the `can_run_query` decision ---
 
+#[cfg(feature = "databases")]
 fn query_runtime(profile_toml: Option<&str>) -> RuntimeConfig {
     match profile_toml {
         Some(toml) => runtime_from(
@@ -65,6 +67,7 @@ fn query_runtime(profile_toml: Option<&str>) -> RuntimeConfig {
     }
 }
 
+#[cfg(feature = "databases")]
 include!("doctor_task_tests/query_readiness.rs");
 
 // --- ai: provider, credentials, endpoint ---
@@ -117,4 +120,5 @@ fn user_config_file() -> String {
 
 include!("doctor_task_tests/hints.rs");
 
+#[cfg(feature = "databases")]
 include!("doctor_task_tests/local_models.rs");

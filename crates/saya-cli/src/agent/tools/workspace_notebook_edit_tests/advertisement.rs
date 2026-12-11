@@ -24,6 +24,7 @@ fn notebook_edit_is_advertised_only_where_workspace_writes_are_permitted() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The tool list is a cached prefix. `notebook_edit` is appended last, so
 /// `read`, `list`, `glob`, `grep`, `edit` and `write` keep their positions and
 /// the prefix the provider caches is unchanged.

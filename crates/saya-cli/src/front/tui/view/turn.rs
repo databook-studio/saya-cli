@@ -15,10 +15,12 @@ use std::time::Duration;
 
 use ratatui::text::{Line, Span};
 
+#[cfg(feature = "databases")]
+use super::result;
 use super::transcript::TranscriptFacts;
 use super::turn_rows::{GUTTER, indented, wrapped};
 use super::{
-    blocks, blocks_question, blocks_stop, highlight, inspector, result, turn_activity, turn_focus,
+    blocks, blocks_question, blocks_stop, highlight, inspector, turn_activity, turn_focus,
 };
 use crate::front::tui::focus::EntryPath;
 use crate::front::tui::theme::{Charset, Glyph, Token, glyph, style};
@@ -163,6 +165,7 @@ fn block(
             turn_activity::rows(activity, elapsed, facts, focused, content)
         }
         Entry::Answer(answer) => answer_rows(&answer.text, facts, content),
+        #[cfg(feature = "databases")]
         Entry::ResultPreview(preview) => result::rows(preview, facts, content),
         Entry::Notice(notice) | Entry::Steered(notice) => {
             super::blocks_notice::system_line(notice, facts, content)

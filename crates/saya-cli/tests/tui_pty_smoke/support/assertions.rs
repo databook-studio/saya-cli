@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// The positive/negative assertion set every rung shares: the splash must
 /// paint and the active profile must appear in the status bar, while none of
 /// the fatal-failure strings may appear anywhere on screen. The negatives are
@@ -8,6 +9,7 @@ fn assert_splash_and_status(screen: &vt100::Screen) {
     assert_splash_for_profile(screen, "demo", "screen");
 }
 
+#[cfg(feature = "databases")]
 /// Same as [`assert_splash_and_status`] but tags failure messages with `label`
 /// so a rung that asserts two launches (or names a non-`demo` profile) points
 /// at the one that broke.

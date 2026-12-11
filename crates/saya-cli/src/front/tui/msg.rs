@@ -9,7 +9,8 @@
 use ratatui::crossterm::event::KeyEvent;
 use saya_agent::PermissionMode;
 
-use super::direct::{Direct, DirectOutcome};
+use super::direct::Direct;
+use super::direct::DirectOutcome;
 use super::jobs::JobReport;
 use crate::agent::tools::consent::Answer;
 use crate::chat::ChatEvent;

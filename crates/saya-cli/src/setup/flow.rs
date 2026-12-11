@@ -19,14 +19,21 @@ use super::flow_options::FlowOptions;
 use super::flow_probe::{ProbeOutcome, run_probes};
 use super::flow_recover::{RecoveryOutcome, check_interrupted};
 use super::prompt::{Cancel, Prompter};
+#[cfg(feature = "databases")]
 use super::prompt_database::collect_database;
 use super::prompt_provider::collect_provider_for;
 use super::review;
 use super::{SetupDraft, plan};
 
+#[cfg(feature = "databases")]
 /// The refusal a script or a pipe gets: guidance, not a hang.
 pub(crate) const NON_INTERACTIVE_GUIDANCE: &str = "saya setup is interactive. \
     For a scripted start use `saya config init` (templates) or `saya demo` (sample database).";
+
+#[cfg(not(feature = "databases"))]
+/// The refusal a script or a pipe gets: guidance, not a hang.
+pub(crate) const NON_INTERACTIVE_GUIDANCE: &str = "saya setup is interactive. \
+    For a scripted start use `saya config init` (templates).";
 
 /// Every cancellation that did not restore files lands on this line.
 const NO_CHANGES: &str = "No files were changed.";
@@ -79,10 +86,13 @@ pub(crate) fn run_with(
         Ok(None) => (None, None),
         Err(Cancel) => return cancelled(&mut prompter, restored),
     };
+    #[cfg(feature = "databases")]
     let profile = match collect_database(&mut prompter) {
         Ok(draft) => draft,
         Err(Cancel) => return cancelled(&mut prompter, restored),
     };
+    #[cfg(not(feature = "databases"))]
+    let profile = None;
     if provider.is_none() && profile.is_none() {
         prompter.say("Nothing to configure.")?;
         return cancelled(&mut prompter, restored);

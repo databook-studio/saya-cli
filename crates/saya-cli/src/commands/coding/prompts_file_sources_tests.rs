@@ -4,7 +4,9 @@
 //! `file_sources::for_session` the interactive session uses.
 
 use super::system_with_file_sources;
-use crate::agent::file_sources::{FileSources, guidance};
+use crate::agent::file_sources::FileSources;
+#[cfg(feature = "databases")]
+use crate::agent::file_sources::guidance;
 
 /// A read-only job's root toolset never offers `shell`, so the folder that
 /// gives a write job the route gives this job none.
@@ -17,6 +19,7 @@ fn a_read_only_job_in_a_data_folder_gets_no_data_file_block() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The write job in the same folder still gets the route, and it stays the
 /// last thing in the prompt so the cacheable prefix is unchanged.
 #[test]

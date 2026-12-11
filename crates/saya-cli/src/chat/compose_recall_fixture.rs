@@ -40,9 +40,9 @@ pub(super) mod seed {
         KnowledgeSlot, KnowledgeState, ProfileIdentity, Schema, SchemaTree, Table,
     };
 
-    include!("../agent/recall_context_tests/fixtures/schema.rs");
+    include!("../agent/db/recall_context_tests/fixtures/schema.rs");
 
-    include!("../agent/recall_context_tests/fixtures/claims.rs");
+    include!("../agent/db/recall_context_tests/fixtures/claims.rs");
 
     /// Seeds the cached `orders` schema and one confirmed
     /// `default_time_column` claim under it, so a later recall reads the claim

@@ -43,6 +43,7 @@ pub(super) fn run(
 impl From<DoctorTaskArg> for DoctorTask {
     fn from(arg: DoctorTaskArg) -> Self {
         match arg {
+            #[cfg(feature = "databases")]
             DoctorTaskArg::Query => Self::Query,
             DoctorTaskArg::Ai => Self::Ai,
             DoctorTaskArg::Coding => Self::Coding,

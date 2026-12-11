@@ -11,6 +11,7 @@
 //! `interactive::tui::complete` reads the same rows, so the popup and the
 //! listing cannot drift into two hand-maintained copies.
 
+use super::db;
 use super::user_commands::{UserCommands, user_command_help, user_commands_section};
 use crate::slash::catalog::Category;
 
@@ -24,7 +25,7 @@ pub(crate) fn command_help(name: &str) -> Option<&'static str> {
     let clean_name = name.trim_start_matches('/').to_lowercase();
     let own = |name: &str| {
         command_help_connection_provider(name)
-            .or_else(|| command_help_query(name))
+            .or_else(|| db::command_help(name))
             .or_else(|| command_help_session(name))
             .or_else(|| command_help_jobs(name))
             .or_else(|| command_help_memory_runs(name))
@@ -39,7 +40,6 @@ pub(crate) fn command_help(name: &str) -> Option<&'static str> {
     })
 }
 include!("help/connection_provider.rs");
-include!("help/query.rs");
 include!("help/session.rs");
 include!("help/jobs.rs");
 include!("help/memory_runs.rs");

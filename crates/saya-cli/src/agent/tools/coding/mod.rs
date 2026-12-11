@@ -13,6 +13,7 @@ mod parent;
 pub(crate) mod plan_gate;
 mod readonly;
 mod root_approval;
+#[cfg(feature = "databases")]
 mod root_db_lane;
 mod root_mcp;
 mod root_mcp_search;
@@ -31,7 +32,7 @@ pub(crate) mod shell_secrets;
 pub(crate) mod task_tool;
 pub(crate) use direct::RootTools;
 pub(crate) use parent::definitions;
-#[cfg(test)]
+#[cfg(all(test, feature = "databases"))]
 pub(crate) use root_rewind::RootRewind;
 
 #[cfg(test)]
@@ -42,6 +43,7 @@ mod direct_allow_tests;
 #[path = "direct_mcp_search_tests.rs"]
 mod direct_mcp_search_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_ask_tests.rs"]
 mod direct_ask_tests;
@@ -50,10 +52,12 @@ mod direct_ask_tests;
 #[path = "default_advertisement_tests.rs"]
 mod default_advertisement_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_db_lane_tests.rs"]
 mod direct_db_lane_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_db_job_tests.rs"]
 mod direct_db_job_tests;

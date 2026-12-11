@@ -54,7 +54,7 @@ pub(crate) async fn schema(
     if let Some(result) = stopped_before_discovery(request_context.ct.is_cancelled(), deadline) {
         return Ok(result);
     }
-    let discovery = crate::agent::state_tools::schema(
+    let discovery = crate::agent::db::state_tools::schema(
         connector.as_ref(),
         Some(&context.store),
         Some(identity.as_str()),

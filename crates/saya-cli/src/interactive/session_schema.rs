@@ -22,9 +22,10 @@ pub(crate) async fn run(
         );
         return Ok(false);
     };
-    let code =
-        crate::commands::connection_schema::run(name, refresh, runtime, format, can_prompt, store)
-            .await?;
+    let code = crate::commands::db::connection_schema::run(
+        name, refresh, runtime, format, can_prompt, store,
+    )
+    .await?;
     Ok(code == 0)
 }
 

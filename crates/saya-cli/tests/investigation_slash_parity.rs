@@ -110,7 +110,7 @@ fn clap_investigation(args: &[&str]) -> InvestigationCommand {
 /// The slash leg: parse the line, expecting the investigation variant.
 fn slash_investigation(line: &str) -> InvestigationCommand {
     match parse_slash_command(line) {
-        Ok(Some(SlashCommand::Investigation(command))) => command,
+        Ok(Some(SlashCommand::Db(saya_cli::DbSlash::Investigation(command)))) => command,
         other => panic!("expected SlashCommand::Investigation for {line:?}, got {other:?}"),
     }
 }

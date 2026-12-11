@@ -13,10 +13,10 @@
 //! `ConsensusDecided` event are assertable in isolation from the runtime (which
 //! has its own tests in `runtime_tests.rs`).
 
-use super::super::decide::CandidateExecutor;
 use super::super::question_scope::QuestionScope;
 use super::super::turn_config::AgentRuntimeError;
 use super::AttemptRunner;
+use crate::agent::db::decide::CandidateExecutor;
 use crate::{answering_receipts::AnsweringReceiptSink, config::runtime::RuntimeConfig};
 use async_trait::async_trait;
 use saya_agent::{AgentEvent, AgentEventSink, AgentOutput, CancellationToken, TokenUsage};

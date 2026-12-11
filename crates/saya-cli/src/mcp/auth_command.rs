@@ -39,6 +39,7 @@ pub(crate) fn run(
             let listing = super::list::render(servers, keys, options.format);
             out.write_all(listing.as_bytes()).map_err(|e| e.to_string())
         }
+        #[cfg(feature = "databases")]
         McpCommand::Serve { .. } => unreachable!("`mcp serve` is dispatched on its own"),
     }
     .map(|()| 0)

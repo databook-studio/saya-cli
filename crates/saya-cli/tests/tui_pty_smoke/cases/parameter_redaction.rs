@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// `/investigation run` with `--param` on the real TUI: the
 /// value drives the run — the param-bound row paints — but never persists or
 /// echoes: not on the screen, not in the `input_history` file, not in the

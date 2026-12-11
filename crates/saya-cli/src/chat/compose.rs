@@ -37,6 +37,7 @@ use saya_types::JobId;
 use super::compose_plugins::{self, PluginSetup};
 use super::workspace_shape::WorkspaceShape;
 use super::{ChatFront, SessionOperator};
+#[cfg(feature = "databases")]
 use crate::agent::tools::CaptureHook;
 use crate::agent::tools::consent::Operator;
 use crate::agent::tools::shell_policy::ModeCell;
@@ -71,6 +72,7 @@ pub(crate) struct SessionRun {
     pub(crate) memory: MemoryMode,
     pub(crate) memory_reachable: bool,
     /// The session's query-capture hook, when the front previews what it runs.
+    #[cfg(feature = "databases")]
     pub(crate) capture: Option<CaptureHook>,
     /// The provider the run's post-turn learning pass calls, for a session whose
     /// memory mode is on. `None` means the run learns nothing: nothing is
@@ -140,6 +142,7 @@ impl RunComposition {
             allow_query_data,
             memory,
             memory_reachable,
+            #[cfg(feature = "databases")]
             capture,
             learning,
             tasks,
@@ -201,6 +204,8 @@ impl RunComposition {
                 allow_query_data,
                 memory,
                 memory_reachable,
+                #[cfg(feature = "databases")]
+                #[cfg(feature = "databases")]
                 capture,
                 learning,
                 budget,
@@ -241,6 +246,7 @@ impl RunComposition {
                 allow_query_data: run.allow_query_data,
                 memory: run.memory,
                 memory_reachable: run.memory_reachable,
+                #[cfg(feature = "databases")]
                 capture: run.capture,
                 learning: run.learning,
                 budget: run.budget,

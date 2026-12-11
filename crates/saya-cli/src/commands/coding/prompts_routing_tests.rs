@@ -4,7 +4,10 @@
 //! prefix, and the narrowest test target while iterating. Each line is pinned
 //! verbatim, and the block they form is bounded.
 
-use super::{system, system_with_file_sources};
+use super::system;
+#[cfg(feature = "databases")]
+use super::system_with_file_sources;
+#[cfg(feature = "databases")]
 use crate::agent::file_sources::{FileSources, guidance};
 
 /// The routing lines, exactly as the prompt states them.
@@ -55,6 +58,7 @@ fn both_postures_route_long_builds_to_the_background() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The data-file block is the append that must stay last: no routing line may
 /// trail it, or the cacheable prefix changes with the checkout's data files.
 #[test]

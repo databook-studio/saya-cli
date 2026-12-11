@@ -187,6 +187,7 @@ fn run_terminal(
         );
     }
     crate::local_metrics_format::print_metrics_section(&session.session_metrics());
+    #[cfg(feature = "databases")]
     crate::chart::cleanup_session_charts();
     // The surface's own exit code: a session that ended because the operator
     // left is a clean exit, exactly as the surface this one replaces was.

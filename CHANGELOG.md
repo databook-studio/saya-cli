@@ -23,6 +23,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   reported to the model plainly. It runs nothing and never touches the SQL path. Without
   the flag the tool list and every request are unchanged, and `[tools] allow` can narrow
   the tool.
+- **A `databases` cargo feature, on by default.** `saya-cli` can now be built without database
+  support: `cargo build -p saya-cli --no-default-features` links no connector and no database
+  driver, offers no database tools, commands, slash commands, setup steps or doctor sections, and
+  puts no database text in a request. It is an everyday agent for files, the shell, the web, jobs,
+  skills, MCP servers and plugins. The default build, the crates.io package, Homebrew and the
+  release archives keep the feature and are unchanged.
 
 ## 0.5.8 — 2026-12-11
 

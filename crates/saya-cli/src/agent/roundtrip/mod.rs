@@ -54,7 +54,7 @@ pub(crate) struct RoundTrip {
 /// Asks a model to restate what a statement computes and to judge whether that
 /// restatement answers the asked question. Exists so the logic is testable
 /// against a fake, with no provider and no network — mirroring
-/// [`crate::agent::decide::CandidateExecutor`].
+/// [`crate::agent::db::decide::CandidateExecutor`].
 #[async_trait]
 pub(crate) trait Restater: Sync {
     /// Restates what a statement computes, having been shown ONLY the
