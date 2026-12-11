@@ -14,12 +14,14 @@ mod shell_lane;
 mod tests;
 #[cfg(test)]
 mod tests_allow;
+databases! {
 #[cfg(test)]
 mod tests_ask;
 #[cfg(test)]
 pub(crate) mod tests_database;
 #[cfg(test)]
 mod tests_database_plugin;
+}
 #[cfg(test)]
 mod tests_edit;
 #[cfg(test)]

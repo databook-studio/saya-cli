@@ -83,6 +83,7 @@ const TABLE: &[(&str, Fate)] = &[
     ("/exit", Fate::Session),
 ];
 
+#[cfg(feature = "databases")]
 #[test]
 fn every_slash_command_maps_to_exactly_one_fate() {
     let harness = harness(ApprovalPolicy::Ask, false);

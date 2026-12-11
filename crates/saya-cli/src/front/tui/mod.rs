@@ -23,11 +23,18 @@
 pub(crate) mod cards_keys;
 pub(crate) mod changes_press;
 pub(crate) mod direct;
+databases! {
 pub(crate) mod direct_chart_args;
 pub(crate) mod direct_export;
+}
 pub(crate) mod direct_run;
+databases! {
 pub(crate) mod direct_save;
+}
 mod direct_shell;
+databases! {
+pub(crate) mod direct_sql;
+}
 pub(crate) mod direct_trust;
 pub(crate) mod focus;
 mod focus_text;
@@ -96,8 +103,12 @@ pub(crate) mod view;
 // unused in a lib build — they are the boundary, not dead code.
 #[allow(unused_imports)]
 pub(crate) use cards_keys::{CARD_PAGE_ROWS, CardIntent, card_intent};
+databases! {
 #[allow(unused_imports)]
-pub(crate) use direct::{Direct, DirectOutcome};
+pub(crate) use direct::Direct;
+}
+#[allow(unused_imports)]
+pub(crate) use direct::DirectOutcome;
 #[allow(unused_imports)]
 pub(crate) use direct_run::DirectDeps;
 #[allow(unused_imports)]
@@ -155,6 +166,7 @@ pub(crate) use update::update;
 #[path = "changes_fixture.rs"]
 pub(crate) mod changes_fixture;
 
+databases! {
 #[cfg(test)]
 #[path = "a11y_fixture.rs"]
 pub(crate) mod a11y_fixture;
@@ -162,6 +174,7 @@ pub(crate) mod a11y_fixture;
 #[cfg(test)]
 #[path = "a11y_samples.rs"]
 mod a11y_samples;
+}
 
 #[cfg(test)]
 #[path = "update_fixture.rs"]
@@ -196,6 +209,7 @@ pub(crate) mod run_fixture;
 #[path = "run_fixture_port.rs"]
 pub(crate) mod run_fixture_port;
 
+databases! {
 #[cfg(test)]
 #[path = "direct_fixture.rs"]
 mod direct_fixture;
@@ -203,6 +217,7 @@ mod direct_fixture;
 #[cfg(test)]
 #[path = "direct_tests.rs"]
 mod direct_tests;
+}
 
 // The surface's command table, and the catalogue guard that says every command
 // the palette offers is answered here.

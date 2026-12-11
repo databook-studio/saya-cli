@@ -72,6 +72,7 @@ pub(super) fn next_run(front: Arc<dyn ChatFront>, session: &str) -> SessionRun {
         allow_query_data: true,
         memory: MemoryMode::Off,
         memory_reachable: false,
+        #[cfg(feature = "databases")]
         capture: None,
         learning: None,
         tasks: None,

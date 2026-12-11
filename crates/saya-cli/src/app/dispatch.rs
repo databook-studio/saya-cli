@@ -125,6 +125,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     if let Command::Setup { route } = command {
         return crate::setup::flow::run(&cli, route);
     }
+    #[cfg(feature = "databases")]
     // The MCP server also dispatches before the interrupted-setup
     // warning: its stderr belongs to the client's log stream and its stdout
     // must stay protocol-only, so `mcp serve` never emits the startup
@@ -176,6 +177,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     {
         return commands::run_config_key(key.clone(), cli.options.format.into());
     }
+    #[cfg(feature = "databases")]
     if let Command::Demo { reset } = command {
         return demo::run(&cli, reset);
     }
@@ -184,6 +186,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     // do nothing and say nothing — a small dishonesty in the one surface a user
     // reaches for when memory "didn't record".
     if cli.options.verbose {
+        #[cfg(feature = "databases")]
         crate::agent::extraction_trace::enable();
         crate::local_metrics::set_enabled(true);
     }

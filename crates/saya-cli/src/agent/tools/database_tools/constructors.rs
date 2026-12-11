@@ -1,3 +1,4 @@
+databases! {
 impl DatabaseTools {
     const MAX_CONCURRENT_FAN_OUT_QUERIES: usize = 4;
 
@@ -117,25 +118,45 @@ impl DatabaseTools {
             context_byte_budget: saya_agent::AgentLimits::default().context_byte_budget,
         }
     }
+}
+}
 
+impl DatabaseTools {
     /// A tool set for one child — or the read-only root — bound to that
     /// surface's workspace root and nothing else; no connection can be
     /// selected.
     pub(in crate::agent::tools) fn for_child_checkout(workspace: Arc<Workspace>) -> Self {
+        Self::bare(Some(workspace))
+    }
+
+    /// The tool set with no connection and the given workspace, if any: what
+    /// every constructor without a database starts from.
+    fn bare(workspace: Option<Arc<Workspace>>) -> Self {
         Self {
             workspace_tasks: Arc::default(),
             read_witnesses: Arc::default(),
+            #[cfg(feature = "databases")]
             registry: Arc::new(ConnectionRegistry::new("none")),
+            #[cfg(feature = "databases")]
             max_rows: 0,
+            #[cfg(feature = "databases")]
             allow_query_data: false,
+            #[cfg(feature = "databases")]
             state_db: None,
+            #[cfg(feature = "databases")]
             max_concurrent_fan_out_queries: Self::MAX_CONCURRENT_FAN_OUT_QUERIES,
+            #[cfg(feature = "databases")]
             fan_out_query_timeout: Self::FAN_OUT_QUERY_TIMEOUT,
+            #[cfg(feature = "databases")]
             observations: None,
+            #[cfg(feature = "databases")]
             metrics: None,
+            #[cfg(feature = "databases")]
             recall_receipt: Mutex::new(None),
+            #[cfg(feature = "databases")]
             override_log: None,
-            workspace: Some(workspace),
+            workspace,
+            #[cfg(feature = "databases")]
             capture_hook: Mutex::new(None),
             checkpoints: None,
             spool_dir: None,
@@ -143,5 +164,19 @@ impl DatabaseTools {
             before_commit: None,
             context_byte_budget: saya_agent::AgentLimits::default().context_byte_budget,
         }
+    }
+}
+
+/// The constructor the workspace-tool tests share: they exercise files, not
+/// connections, so without a database there is nothing to hand it.
+#[cfg(all(test, not(feature = "databases")))]
+impl DatabaseTools {
+    pub(crate) fn with_registry(
+        _registry: ConnectionRegistry,
+        _max_rows: usize,
+        _allow_query_data: bool,
+        _state_db: Option<SqliteStateStore>,
+    ) -> Self {
+        Self::bare(None)
     }
 }

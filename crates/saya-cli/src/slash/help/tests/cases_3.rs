@@ -43,6 +43,7 @@ fn run_and_runs_stay_registered_and_described_but_unlisted() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/contracts` is one command over the knowledge store: eight verbs, one help
 /// entry, and each verb named in the prose a reader decides with. The five old
 /// spellings keep help of their own — it says they are deprecated aliases and

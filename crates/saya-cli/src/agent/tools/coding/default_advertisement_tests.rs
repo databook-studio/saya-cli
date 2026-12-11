@@ -126,3 +126,38 @@ async fn the_coding_surfaces_descriptions_fit_the_cap() {
     println!("coding surfaces' longest description: {longest:?}");
     perf_guard::assert_descriptions_within("job and helper", &measured);
 }
+
+/// Test 4 — a build without the `databases` feature composes no database tool
+/// for a job root or a helper, with or without evidence in the task: the names
+/// that carry a database never reach either list.
+#[cfg(not(feature = "databases"))]
+#[tokio::test]
+async fn a_jobs_and_a_helpers_advertisement_carries_no_database_tool() {
+    let case = fixture::Fixture::new("guard-job-nodb", &["tracked.txt"]).await;
+    let root = quiet_job(&case).await;
+    let definitions = root.definitions();
+    let advertised = names(&definitions);
+    assert!(
+        advertised.contains(&"read"),
+        "the job advertises the file tools: {advertised:?}"
+    );
+    let database: Vec<&&str> = advertised
+        .iter()
+        .filter(|name| perf_guard::DATABASE_TOOLS.contains(name))
+        .collect();
+    assert!(database.is_empty(), "the job advertises {database:?}");
+
+    let helper_case = fixture::Fixture::new("guard-helper-nodb", &["tracked.txt"]).await;
+    let workspace = compose_root_data(&helper_case, ResolvedTools::default(), None).await;
+    let helper = helper_advertisement(workspace, false);
+    let helper = names(&helper);
+    assert!(
+        helper.contains(&"read"),
+        "the helper advertises the file tools: {helper:?}"
+    );
+    let database: Vec<&&str> = helper
+        .iter()
+        .filter(|name| perf_guard::DATABASE_TOOLS.contains(name))
+        .collect();
+    assert!(database.is_empty(), "the helper advertises {database:?}");
+}

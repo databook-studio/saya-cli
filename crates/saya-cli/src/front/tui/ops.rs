@@ -23,7 +23,10 @@
 //! port with the launch's own options ([`super::reload`]).
 
 pub(crate) use super::ops_deps::OpsDeps;
-use super::ops_group::{apply, connections_words, read, roll};
+databases! {
+use super::ops_group::connections_words;
+}
+use super::ops_group::{apply, read, roll};
 use super::ops_work::Work;
 use crate::chat::{OpResult, ReadOp, RolloverRequest, SessionOp};
 use crate::slash::{SlashCommand, help_for};
@@ -141,6 +144,7 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         }
         // `/connections`: a read of the configuration in force, so the answer
         // follows a reload instead of repeating what the launch resolved.
+        #[cfg(feature = "databases")]
         OpResult::Read(ReadOp::Connections) => {
             Asked::Notice(connections_words(&deps.runtime.current()))
         }

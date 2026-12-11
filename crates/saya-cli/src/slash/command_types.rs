@@ -13,9 +13,13 @@ pub enum SlashCommand {
     /// typed line uses, once (approved decision 11). The argument spelling
     /// `/continue <id> <agent>` is [`JobAlias::Continue`], a job control.
     ContinueTurn,
+    #[cfg(feature = "databases")]
     Connect(String),
+    #[cfg(feature = "databases")]
     Connections,
+    #[cfg(feature = "databases")]
     Include(String),
+    #[cfg(feature = "databases")]
     Exclude(String),
     Provider(Option<String>),
     Model(Option<String>),
@@ -24,8 +28,11 @@ pub enum SlashCommand {
     /// the spelling that stated it. `/approvals` is the one-release alias, so
     /// it produces **this** variant: one operation, two spellings, one state.
     Mode(ModeRequest),
+    #[cfg(feature = "databases")]
     Schema(bool),
+    #[cfg(feature = "databases")]
     Sql(String),
+    #[cfg(feature = "databases")]
     /// `/export [--snapshot|--refresh] [--overwrite] [--rows N]
     /// [--format csv|json|md] <path>` — what to write and where, parsed once
     /// here so every adapter sees the same request. No mode flag is the
@@ -35,7 +42,9 @@ pub enum SlashCommand {
     /// produces **this** variant with [`ExportRequest::via_report_alias`]
     /// set: one operation, one writer, two spellings.
     Export(ExportRequest),
+    #[cfg(feature = "databases")]
     Chart(String),
+    #[cfg(feature = "databases")]
     Explain(String),
     Clear,
     /// `/compact [--new-session]` — shrink working memory through the one
@@ -86,9 +95,11 @@ pub enum SlashCommand {
     /// argument. Data sharing, host commands, and the approval mode never
     /// change for a running session: the plan classifies them as pending.
     Reload,
+    #[cfg(feature = "databases")]
     /// Choose which columns wide result tables show in the TUI:
     /// `/columns name1,name2` filters; `/columns` or `/columns all` resets.
     Columns(Option<String>),
+    #[cfg(feature = "databases")]
     /// A contract slash command (`/contracts <verb>`, `/remember`, `/forget`,
     /// and the one-release spellings `/contract`, `/queue`, `/confirm`,
     /// `/reject`, `/approve-all`), already translated to the same
@@ -96,6 +107,7 @@ pub enum SlashCommand {
     /// the deprecation note a deprecated spelling states. The adapter hands it
     /// to the shared `run_contracts_request` dispatcher — no second parsing.
     Contracts(ContractsRequest),
+    #[cfg(feature = "databases")]
     /// A saved-investigation slash command (`/investigation …`, and
     /// `/investigations` as `list`), already translated to the same
     /// `InvestigationCommand` the headless `saya investigation` parser

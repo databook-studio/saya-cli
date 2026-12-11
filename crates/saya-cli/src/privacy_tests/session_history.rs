@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 #[test]
 fn session_slash_state_becomes_the_next_prompt_override() {
     let mut state = crate::SessionState::new("session", None, "initial-model");

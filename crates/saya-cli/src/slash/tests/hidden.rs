@@ -42,6 +42,7 @@ fn hidden_commands_resolve_and_parse_but_are_listed_nowhere() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The `/help` listing prints no line and no heading for a hidden command:
 /// `/run` and `/runs` are the whole `Runs` section, so the empty heading goes
 /// with them, and `/recovery` leaves the `Session` section.

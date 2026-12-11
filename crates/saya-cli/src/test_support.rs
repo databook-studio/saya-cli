@@ -1,8 +1,11 @@
 //! Test-only support that belongs to no single surface.
 
+#[cfg(feature = "databases")]
 use std::path::Path;
+#[cfg(feature = "databases")]
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "databases")]
 /// Removes a fixture tree after the SQLite pools inside it have been dropped.
 ///
 /// A pool returns a leased connection through a task it spawns, and Windows

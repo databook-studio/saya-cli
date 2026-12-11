@@ -36,6 +36,7 @@ fn the_empty_palette_opens_on_everyday_commands() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn prefix_matches_rank_above_fuzzy_ones() {
     let listed = names("sta");

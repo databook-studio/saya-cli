@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// `/help start` must describe the shipped native coding surface. `--program`
 /// left `saya coding start` with the runner and interpreter doors: the flags
 /// that still parse are `--write`, `--database-profile` and `--approve`. And a

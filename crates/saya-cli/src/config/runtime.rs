@@ -161,6 +161,9 @@ fn load_with_provider(
         .connections
         .as_ref()
         .map(|path| source_cwd.join(path));
+    // This build has no database, so it reads no connections file: a file left
+    // by another build is ignored, never parsed, and names nothing here.
+    #[cfg(feature = "databases")]
     let selected_connections = explicit_connections
         .as_ref()
         .or_else(|| {
@@ -170,6 +173,11 @@ fn load_with_provider(
                 .filter(|path| path.exists())
         })
         .or_else(|| paths.user_connections.as_ref().filter(|path| path.exists()));
+    #[cfg(not(feature = "databases"))]
+    let selected_connections: Option<&PathBuf> = {
+        let _ = &explicit_connections;
+        None
+    };
     let connections =
         super::sources::read_connections(selected_connections, options.connections.is_some())?;
     let env_file = match options.env_file.as_ref() {

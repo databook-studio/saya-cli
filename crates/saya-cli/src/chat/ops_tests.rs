@@ -166,6 +166,7 @@ fn history_reads_the_sessions_listing() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn sql_never_touches_the_run() {
     let harness = harness(ApprovalPolicy::Ask, false);
@@ -180,6 +181,7 @@ fn sql_never_touches_the_run() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn no_read_only_command_enters_the_run() {
     let harness = harness(ApprovalPolicy::Ask, false);
@@ -210,6 +212,7 @@ fn no_read_only_command_enters_the_run() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn a_rollover_request_carries_what_changed_and_what_to() {
     let harness = harness(ApprovalPolicy::Ask, false);

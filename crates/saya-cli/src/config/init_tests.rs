@@ -1,6 +1,9 @@
+#[cfg(feature = "databases")]
 use super::create_files_with;
+#[cfg(feature = "databases")]
 use std::{fs, io};
 
+#[cfg(feature = "databases")]
 #[test]
 fn rollback_removes_the_first_file_when_the_second_write_fails() {
     let root =

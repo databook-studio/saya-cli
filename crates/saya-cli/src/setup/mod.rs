@@ -25,24 +25,32 @@ mod flow_probe;
 mod flow_recover;
 mod pending_key;
 pub(crate) mod probe;
+databases! {
 mod probe_database;
+}
 mod probe_provider;
 mod prompt;
 mod prompt_cloud;
+databases! {
 mod prompt_database;
+}
 mod prompt_local;
 mod prompt_provider;
+databases! {
 mod prompt_snowflake;
 mod prompt_warehouse;
+}
 mod review;
 
 #[cfg(test)]
 #[path = "setup_tests.rs"]
 mod tests;
 
+databases! {
 #[cfg(test)]
 #[path = "flow_tests.rs"]
 mod flow_tests;
+}
 
 #[cfg(test)]
 #[path = "prompt_local_tests.rs"]
@@ -64,9 +72,11 @@ mod prompt_cloud_tests;
 #[path = "prompt_provider_tests.rs"]
 mod prompt_provider_tests;
 
+databases! {
 #[cfg(test)]
 #[path = "prompt_warehouse_tests.rs"]
 mod prompt_warehouse_tests;
+}
 
 pub const CONFIG_FILE: &str = "config.toml";
 pub const CONNECTIONS_FILE: &str = "connections.toml";

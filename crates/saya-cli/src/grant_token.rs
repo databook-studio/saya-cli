@@ -20,14 +20,22 @@
 //! and the shape is judged by the grammar's own `Destination` rule, so a
 //! granted token names the destination the engine would fetch.
 
+databases! {
 mod family;
+}
 mod shell;
+databases! {
 mod token;
+}
 mod wording;
 
+databases! {
 pub(crate) use family::SQL_FAMILY;
+}
 pub(crate) use shell::{legacy_program_token, normalised_prefix, shell_token_for_host_route};
+databases! {
 pub(crate) use token::sql_token;
+}
 pub(crate) use wording::{
     always_answer_suffix, always_prefixes_phrase, grant_family, session_answers_line,
 };

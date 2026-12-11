@@ -4,7 +4,9 @@
 mod change;
 mod entry;
 mod entry_blocks;
+databases! {
 mod entry_result;
+}
 mod reduce;
 mod steps;
 mod steps_sql;
@@ -24,8 +26,10 @@ pub(crate) use entry_blocks::{
     Clarification, Command, CommandState, DiffKind, DiffLine, Edit, Error, Helper, HelperState,
     Stop,
 };
+databases! {
 #[allow(unused_imports)]
 pub(crate) use entry_result::ResultPreview;
+}
 #[allow(unused_imports)]
 pub(crate) use reduce::apply;
 #[allow(unused_imports)]

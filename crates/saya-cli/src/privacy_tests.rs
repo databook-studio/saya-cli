@@ -1,15 +1,22 @@
+#[cfg(feature = "databases")]
 use async_trait::async_trait;
+use saya_agent::ToolMetadata;
+#[cfg(feature = "databases")]
+use saya_agent::{AgentLimits, AllowReadOnlyApproval, ToolCall, run_agent};
+#[cfg(feature = "databases")]
 use saya_agent::{
-    AgentLimits, AgentRequest, AllowReadOnlyApproval, ChatMessage, ChatProvider, ChatRequest,
-    ChatResponse, ToolCall, ToolError, ToolExecutor, ToolMetadata, run_agent,
+    AgentRequest, ChatMessage, ChatProvider, ChatRequest, ChatResponse, ToolError, ToolExecutor,
 };
+#[cfg(feature = "databases")]
 use std::sync::{Arc, Mutex};
 
+#[cfg(feature = "databases")]
 struct MockProvider {
     responses: Mutex<Vec<ChatResponse>>,
     requests: Arc<Mutex<Vec<serde_json::Value>>>,
 }
 
+#[cfg(feature = "databases")]
 #[async_trait]
 impl ChatProvider for MockProvider {
     fn name(&self) -> &str {
@@ -27,8 +34,10 @@ impl ChatProvider for MockProvider {
     }
 }
 
+#[cfg(feature = "databases")]
 struct SentinelExecutor;
 
+#[cfg(feature = "databases")]
 #[async_trait]
 impl ToolExecutor for SentinelExecutor {
     async fn execute(&self, _: &str, _: serde_json::Value) -> Result<serde_json::Value, ToolError> {
@@ -36,6 +45,7 @@ impl ToolExecutor for SentinelExecutor {
     }
 }
 
+#[cfg(feature = "databases")]
 fn request() -> AgentRequest {
     AgentRequest {
         prompt: "show data".into(),
@@ -47,10 +57,12 @@ fn request() -> AgentRequest {
     }
 }
 
+#[cfg(feature = "databases")]
 fn text_response(value: &str) -> ChatResponse {
     ChatResponse::new(ChatMessage::text("assistant", value))
 }
 
+#[cfg(feature = "databases")]
 include!("privacy_tests/query_sharing.rs");
 
 include!("privacy_tests/session_history.rs");

@@ -6,7 +6,9 @@
 use super::draft::{ProviderDraft, SetupDraft};
 use super::flow_options::FlowOptions;
 use super::pending_key::PendingKey;
+databases! {
 use super::probe_database::{SSO_CONSENT_PROMPT, needs_sso_consent, probe_window_label};
+}
 use super::prompt::{Cancel, Prompter};
 
 /// The probes, one at a time: the database always, the provider only with
@@ -25,6 +27,7 @@ pub(crate) fn run_probes(
     runtime: &tokio::runtime::Runtime,
 ) -> Result<ProbeOutcome, Box<dyn std::error::Error>> {
     let mut failures = 0usize;
+    #[cfg(feature = "databases")]
     if let Some(profile) = &draft.profile {
         // Browser-SSO opens a browser only on explicit consent; declining
         // skips the probe and says so.

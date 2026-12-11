@@ -1,4 +1,9 @@
-use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect, ToolError};
+#[cfg(any(feature = "databases", test))]
+use saya_agent::ToolDefinition;
+use saya_agent::ToolError;
+databases! {
+use saya_agent::{LocalStateEffect, ToolConcurrency, ToolEffect};
+}
 
 use super::DatabaseTools;
 
@@ -14,43 +19,28 @@ impl DatabaseTools {
     /// hidden-not-advertised way: a write tool the model can see but never use
     /// wastes context and invites retries, so it is omitted until the run was
     /// constructed with workspace writes permitted.
+    #[cfg(any(feature = "databases", test))]
     pub(crate) fn definitions(
         allow_query_data: bool,
         has_state_store: bool,
         permit_candidate_writes: bool,
         permit_workspace_writes: bool,
     ) -> Vec<ToolDefinition> {
-        let connection_prop = serde_json::json!({
-            "type": "string",
-            "description": "Optional. Name of the database connection to target; defaults to the primary. Available connections and their dialects are listed in the system context."
-        });
-
-        let mut tools = vec![ToolDefinition {
-            name: "schema_discovery".into(),
-            description: "Inspect the selected database schema without changing data.".into(),
-            read_only: true,
-            parameters: serde_json::json!({
-                "type": "object",
-                "properties": {
-                    "connection": connection_prop
-                },
-                "additionalProperties": false
-            }),
-            effect: ToolEffect {
-                database_data: false,
-                external_side_effect: false,
-                requires_approval: false,
-                local_state: LocalStateEffect::None,
-            },
-            concurrency: ToolConcurrency::Serial,
-            completion: None,
-        }];
+        #[cfg(feature = "databases")]
+        let mut tools = schema_discovery_definition();
+        #[cfg(not(feature = "databases"))]
+        let mut tools: Vec<ToolDefinition> = Vec::new();
         super::super::workspace::append_definitions(&mut tools, permit_workspace_writes);
-        append_query_tools(&mut tools, connection_prop.clone(), allow_query_data);
+        #[cfg(feature = "databases")]
+        append_query_tools(&mut tools, connection_prop(), allow_query_data);
+        #[cfg(feature = "databases")]
         append_answer_tools(&mut tools, allow_query_data);
+        #[cfg(not(feature = "databases"))]
+        let _ = (allow_query_data, has_state_store);
         // Contract tools are a sibling concern (see `knowledge`); they are
         // appended here so the agent receives one flat definition list, matching
         // how this function is assembled for the database tools.
+        #[cfg(feature = "databases")]
         tools.extend(crate::agent::tools::knowledge::contract_tool_definitions(
             allow_query_data,
             has_state_store,
@@ -65,7 +55,41 @@ impl DatabaseTools {
     }
 }
 
+databases! {
+fn connection_prop() -> serde_json::Value {
+    serde_json::json!({
+        "type": "string",
+        "description": "Optional. Name of the database connection to target; defaults to the primary. Available connections and their dialects are listed in the system context."
+    })
+}
+
+fn schema_discovery_definition() -> Vec<ToolDefinition> {
+    vec![ToolDefinition {
+        name: "schema_discovery".into(),
+        description: "Inspect the selected database schema without changing data.".into(),
+        read_only: true,
+        parameters: serde_json::json!({
+            "type": "object",
+            "properties": {
+                "connection": connection_prop()
+            },
+            "additionalProperties": false
+        }),
+        effect: ToolEffect {
+            database_data: false,
+            external_side_effect: false,
+            requires_approval: false,
+            local_state: LocalStateEffect::None,
+        },
+        concurrency: ToolConcurrency::Serial,
+        completion: None,
+    }]
+}
+}
+
+#[cfg(feature = "databases")]
 include!("definitions/queries.rs");
+#[cfg(feature = "databases")]
 include!("definitions/answer.rs");
 
 pub(super) fn validate_arguments(
@@ -77,13 +101,20 @@ pub(super) fn validate_arguments(
     }
     let object = arguments.as_object().ok_or(ToolError::ArgumentsNotObject)?;
     let (allowed, requires_sql) = match name {
-        "schema_discovery" => (&["connection"][..], false),
         "request_clarification" => (&["question", "options"][..], false),
+        #[cfg(feature = "databases")]
+        "schema_discovery" => (&["connection"][..], false),
+        #[cfg(feature = "databases")]
         "bounded_sql_query" => (&["connection", "sql"][..], true),
+        #[cfg(feature = "databases")]
         "bounded_sql_query_all" => (&["sql"][..], true),
+        #[cfg(feature = "databases")]
         "result_shape" => (&["connection", "sql"][..], true),
+        #[cfg(feature = "databases")]
         "column_health" => (&["connection", "sql"][..], true),
+        #[cfg(feature = "databases")]
         "join_check" => (&["connection", "sql"][..], true),
+        #[cfg(feature = "databases")]
         "designate_answer" => (&["sql"][..], true),
         _ => return Err(ToolError::UnsupportedTool),
     };
@@ -103,6 +134,7 @@ pub(super) fn validate_arguments(
 }
 
 #[cfg(test)]
+#[cfg(feature = "databases")]
 mod tests {
     use super::*;
 

@@ -51,8 +51,11 @@ pub enum SessionAction {
     /// exhaustive. The request carries the spelling, so the alias's note is
     /// said by the one rotation.
     Rotate(crate::slash::CompactRequest),
+    #[cfg(feature = "databases")]
     Schema(bool),
+    #[cfg(feature = "databases")]
     Sql(String),
+    #[cfg(feature = "databases")]
     /// `/export` — the parsed request (mode, format, rows, overwrite, path)
     /// the TUI's export dispatch acts on: a `.csv`/`.json` destination
     /// writes the rows, a `.md` one (or `--format md`) writes today's
@@ -60,13 +63,17 @@ pub enum SessionAction {
     /// `--format md` form. Headless sessions never receive it: they refuse
     /// export as TUI-only.
     Export(crate::slash::ExportRequest),
+    #[cfg(feature = "databases")]
     Chart(String),
+    #[cfg(feature = "databases")]
     Explain(String),
+    #[cfg(feature = "databases")]
     /// A contract slash command, translated to the same `ContractsCommand` the
     /// headless `saya contracts` parser produces, plus the deprecation note a
     /// deprecated spelling states. The loops hand it to the shared
     /// `run_contracts_request` seam — no second parsing or DTO mapping.
     Contracts(crate::slash::ContractsRequest),
+    #[cfg(feature = "databases")]
     /// A saved-investigation slash command, translated to the same
     /// `InvestigationCommand` the headless `saya investigation` parser
     /// produces. Both loops hand it to the shared `run_investigation`

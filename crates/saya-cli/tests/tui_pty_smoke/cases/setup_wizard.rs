@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// The full sqlite wizard through the handoff: every prompt answered in turn
 /// (the pty cannot be pre-scripted here — typed-ahead bytes before the
 /// release are consumed by crossterm, so each prompt is waited for), the

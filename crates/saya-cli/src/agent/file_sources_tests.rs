@@ -80,6 +80,7 @@ impl Drop for Fixture {
     }
 }
 
+#[cfg(feature = "databases")]
 /// A data file and a `duckdb` on `PATH`: the interactive prompt carries the
 /// shell route, and it is the last thing in the prompt.
 #[test]
@@ -148,6 +149,7 @@ fn interactive_prompt_has_no_block_when_shell_is_not_offered() {
     assert!(!prompt.contains("duckdb"), "{prompt}");
 }
 
+#[cfg(feature = "databases")]
 /// The missing-CLI variant also reaches the interactive prompt: say so and
 /// give the install command, never guess at the file.
 #[test]

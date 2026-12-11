@@ -5,6 +5,7 @@
 // environment states the same thing, and stating neither leaves the TUI where
 // T19 put it.
 
+#[cfg(feature = "databases")]
 /// The one walk to a plain launch's prompt. The startup trust question is the
 /// LINE prompt on this surface — asked before the loop, on stderr, never as the
 /// TUI's pane — so it is answered `c` (continue unbound) here, and the loop's
@@ -53,6 +54,7 @@ fn settle_line_repl(tui: &mut InteractiveTui, label: &str) -> String {
     text
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn plain_flag_opens_the_line_repl_on_a_pty() {
     let home = scratch_home("plain-flag");
@@ -72,6 +74,7 @@ fn plain_flag_opens_the_line_repl_on_a_pty() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn saya_plain_env_opens_the_line_repl_on_a_pty() {
     let home = scratch_home("plain-env");
@@ -87,6 +90,7 @@ fn saya_plain_env_opens_the_line_repl_on_a_pty() {
     settle_line_repl(&mut tui, "SAYA_PLAIN=1");
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn no_plain_request_still_opens_the_full_screen_tui_on_a_pty() {
     let home = scratch_home("plain-absent");

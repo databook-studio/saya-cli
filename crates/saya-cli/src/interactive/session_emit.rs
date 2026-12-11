@@ -22,16 +22,17 @@ pub(crate) fn emit_action(
         // Doctor is intercepted in the session loop (it needs `runtime`) and
         // never reaches here; the arm keeps the match exhaustive.
         SessionAction::Doctor => {}
+        // The database commands are intercepted in the session loop (the
+        // shared dispatchers, plus the `/investigation` headless
+        // save-without-SQL refusal); the arm keeps the match exhaustive.
+        #[cfg(feature = "databases")]
+        SessionAction::Schema(_)
+        | SessionAction::Sql(_)
+        | SessionAction::Contracts(_)
+        | SessionAction::Investigation(_) => {}
         SessionAction::Coding(_)
         | SessionAction::Compact
         | SessionAction::Agent(_)
-        | SessionAction::Schema(_)
-        | SessionAction::Sql(_)
-        | SessionAction::Contracts(_)
-        // The `/investigation` family is intercepted in the session loop (the
-        // shared `run_investigation` dispatcher, plus the headless
-        // save-without-SQL refusal); the arm keeps the match exhaustive.
-        | SessionAction::Investigation(_)
         | SessionAction::Resume(_)
         // The `/run` family is intercepted in the session loop (it needs the
         // runtime, and the nested run's output never passes through this
@@ -97,18 +98,21 @@ pub(crate) fn emit_action(
         SessionAction::NotImplemented(feature) => {
             emit(TerminalEvent::NotImplemented { feature }, format)
         }
+        #[cfg(feature = "databases")]
         SessionAction::Export(_) => emit(
             TerminalEvent::Error {
                 message: "export is only available in the interactive TUI".into(),
             },
             format,
         ),
+        #[cfg(feature = "databases")]
         SessionAction::Chart(_) => emit(
             TerminalEvent::Error {
                 message: "chart is only available in the interactive TUI".into(),
             },
             format,
         ),
+        #[cfg(feature = "databases")]
         SessionAction::Explain(_) => emit(
             TerminalEvent::Error {
                 message: "explain is only available in the interactive TUI".into(),

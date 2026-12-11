@@ -21,6 +21,7 @@ use crate::interactive::session::commands::SessionAction;
 use crate::interactive::session::line_chat::Said;
 use crate::slash::{self, SlashCommand};
 
+databases! {
 /// The built-ins that run here, in the order they are announced. `init` and
 /// `review` state a turn; the rest answer in words.
 pub(super) const RUNNING: [&str; 11] = [
@@ -36,6 +37,14 @@ pub(super) const RUNNING: [&str; 11] = [
     "init",
     "review",
 ];
+}
+
+no_databases! {
+/// The built-ins that run here, in the order they are announced.
+pub(super) const RUNNING: [&str; 10] = [
+    "help", "model", "compact", "clear", "mode", "usage", "tasks", "skills", "init", "review",
+];
+}
 
 /// What a built-in did.
 pub(super) enum Ran {
@@ -129,9 +138,10 @@ pub(super) async fn run(session: &Session, line: &str) -> Ran {
         // The reads and the list forms the session-command layer answers.
         command @ (SlashCommand::Model(None)
         | SlashCommand::Skills
-        | SlashCommand::Connections
         | SlashCommand::Provider(None)
         | SlashCommand::Privacy(None)) => said(session.apply(command)),
+        #[cfg(feature = "databases")]
+        SlashCommand::Connections => said(session.apply(SlashCommand::Connections)),
         SlashCommand::Tasks(tail) => said(session.tasks_words(tail)),
         SlashCommand::Exit => said("close the session from the editor instead."),
         _ => terminal(&name),

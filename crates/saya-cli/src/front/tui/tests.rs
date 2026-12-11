@@ -3,6 +3,7 @@
 #[allow(unused_imports)]
 use super::*;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "a11y_tests.rs"]
 mod a11y_tests;
@@ -28,12 +29,15 @@ mod update_changes_tests;
 #[path = "update_tests.rs"]
 mod update_tests;
 // The `@` list: what typing a mention offers, and the keys that choose from it.
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_export_tests.rs"]
 mod direct_export_tests;
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_paint_tests.rs"]
 mod direct_paint_tests;
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_trust_tests.rs"]
 mod direct_trust_tests;
@@ -74,6 +78,7 @@ mod jobs_run_tests;
 
 #[path = "jobs_tests.rs"]
 mod jobs_tests;
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "jobs_unbound_tests.rs"]
 mod jobs_unbound_tests;
@@ -188,6 +193,7 @@ mod run_draw_pick_tests;
 #[cfg(all(test, unix))]
 #[path = "surface_resume_tests.rs"]
 mod surface_resume_tests;
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "surface_saved_tests.rs"]
 mod surface_saved_tests;

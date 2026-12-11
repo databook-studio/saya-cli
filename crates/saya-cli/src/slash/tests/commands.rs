@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 #[test]
 fn test_help_command() {
     assert_eq!(
@@ -118,6 +119,7 @@ fn sessions_unknown_subcommand_is_refused() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_parse_sql_command() {
     assert_eq!(
@@ -138,6 +140,7 @@ fn test_parse_sql_command() {
     );
 }
 
+#[cfg(feature = "databases")]
 fn export_request(mode: Option<ExportMode>, overwrite: bool, path: &str) -> ExportRequest {
     ExportRequest {
         mode,

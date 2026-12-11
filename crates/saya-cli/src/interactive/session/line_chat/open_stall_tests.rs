@@ -180,6 +180,7 @@ fn stalling_session(label: &str) -> (PathBuf, LineSession, Silent) {
     (root, parts, silent)
 }
 
+#[cfg(feature = "databases")]
 #[tokio::test]
 async fn a_stalled_connector_setup_is_cut_by_its_bound_and_the_operator_is_told() {
     let (root, parts, silent) = stalling_session("bound");

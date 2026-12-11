@@ -3,13 +3,17 @@
 //! dispatch, because this is the only place that knows the tool name, the SQL,
 //! the target connection, and the result together (spec §3).
 
+databases! {
 mod data_tools;
+}
 
 use saya_agent::ToolError;
 
 use super::DatabaseTools;
 use super::definitions::validate_arguments;
+databases! {
 use super::observations::{ObservationOutcome, ToolObservation};
+}
 
 impl DatabaseTools {
     /// Dispatches a read-only agent tool call to its selected connection.
@@ -23,16 +27,19 @@ impl DatabaseTools {
         arguments: serde_json::Value,
         context: saya_agent::ToolExecutionContext,
     ) -> Result<serde_json::Value, ToolError> {
-        // Contract tools have their own argument validation and execution
-        // (sibling concern) and never reach a connector; route them before the
-        // database-tool validation, which would reject their names.
-        //
-        // Contract tool calls record NOTHING. An observation about reading
-        // memory is not evidence about a database object, and recording it would
-        // let memory reinforce itself (spec §3). This early return is the whole
-        // of that rule: no recording, ever, for `contract_search`/`contract_read`.
-        if matches!(name, "contract_search" | "contract_read") {
-            return self.execute_contract_tool(name, arguments).await;
+        #[cfg(feature = "databases")]
+        {
+            // Contract tools have their own argument validation and execution
+            // (sibling concern) and never reach a connector; route them before the
+            // database-tool validation, which would reject their names.
+            //
+            // Contract tool calls record NOTHING. An observation about reading
+            // memory is not evidence about a database object, and recording it would
+            // let memory reinforce itself (spec §3). This early return is the whole
+            // of that rule: no recording, ever, for `contract_search`/`contract_read`.
+            if matches!(name, "contract_search" | "contract_read") {
+                return self.execute_contract_tool(name, arguments).await;
+            }
         }
         if super::super::workspace::is_tool_name(name) {
             return super::super::workspace::execute_with_context(self, name, &arguments, context)
@@ -49,6 +56,25 @@ impl DatabaseTools {
         if crate::agent::tools::clarification::is_ask(name) {
             return Ok(crate::agent::tools::clarification::result());
         }
+        #[cfg(feature = "databases")]
+        {
+            self.execute_database_tool(name, arguments, context).await
+        }
+        #[cfg(not(feature = "databases"))]
+        {
+            let _ = (arguments, context);
+            Err(ToolError::UnsupportedTool)
+        }
+    }
+
+    /// The database tools: the data-sharing gate, then the selected connection.
+    #[cfg(feature = "databases")]
+    async fn execute_database_tool(
+        &self,
+        name: &str,
+        arguments: serde_json::Value,
+        context: saya_agent::ToolExecutionContext,
+    ) -> Result<serde_json::Value, ToolError> {
         // The workspace tools are dispatched before connection resolution:
         // they read or write the run's workspace directory, not a database,
         // and a workspace-only run has no selected profile for
@@ -90,6 +116,7 @@ impl DatabaseTools {
             .await
     }
 
+    #[cfg(feature = "databases")]
     fn record_denied(&self, name: &str) {
         let Some(log) = &self.observations else {
             return;

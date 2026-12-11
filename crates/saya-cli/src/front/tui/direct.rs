@@ -16,28 +16,39 @@
 //! them off the loop's thread — `/sql` through today's bounded, read-only
 //! worker — and [`super::direct_trust`] holds the workspace trust answer.
 
+databases! {
 use std::sync::Arc;
 
 use saya_types::{ExecutionEvidence, QueryResult};
+}
 
 use super::model::Model;
 use super::msg::Cmd;
 use crate::commands::recovery::RecoveryCommand;
-use crate::front::view::{Entry, Error, Notice, ResultPreview};
+databases! {
+use crate::front::view::ResultPreview;
+}
+use crate::front::view::{Entry, Error, Notice};
+databases! {
 use crate::interactive::tui::LastQuery;
-use crate::slash::{ExportRequest, SlashCommand, parse_slash_command};
+use crate::slash::ExportRequest;
+}
+use crate::slash::{SlashCommand, parse_slash_command};
 
+databases! {
 /// What `/export` says with no result to write (`03` §4.1).
 pub(crate) const NOTHING_TO_EXPORT: &str = "Nothing to export yet — run a query first.";
 
 /// What `/chart` says with no result to chart, in today's words.
 pub(crate) const NOTHING_TO_CHART: &str = "Nothing to chart yet — run a query first.";
+}
 
 /// What the surface says to `/run …`, `/run cancel …` and `/runs` (O5): the
 /// harness run engine is not this surface's, and the pointer names the terminal
 /// command that drives it. The line REPL keeps today's behavior.
 pub(crate) const RUN_MOVED: &str = "/run moved out of chat — use `saya run` in a terminal";
 
+databases! {
 /// One command the surface reads as its own, already resolved against the
 /// state the surface holds: the run's connection, and the result to write.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,10 +80,12 @@ pub(crate) enum Direct {
         last_query: Option<LastQuery>,
     },
 }
+}
 
 /// What a direct command handed back.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum DirectOutcome {
+    #[cfg(feature = "databases")]
     /// The rows a query returned: a result entry (`02` §3.3).
     Result(ResultPreview),
     /// One line the surface says in the transcript, in its own voice
@@ -100,10 +113,12 @@ pub(crate) enum Read {
 /// Reads one submitted line as a direct command, or leaves it to a turn.
 pub(crate) fn read(model: &Model, line: &str) -> Read {
     match parse_slash_command(line) {
+        #[cfg(feature = "databases")]
         Ok(Some(SlashCommand::Sql(sql))) => Read::Cmd(Cmd::Direct(Direct::Sql {
             profile: model.database_name().map(str::to_owned),
             sql,
         })),
+        #[cfg(feature = "databases")]
         Ok(Some(SlashCommand::Export(request))) => match target(model) {
             Some((result, evidence)) => Read::Cmd(Cmd::Direct(Direct::Export {
                 request,
@@ -112,10 +127,12 @@ pub(crate) fn read(model: &Model, line: &str) -> Read {
             })),
             None => Read::Said(no_result(model)),
         },
+        #[cfg(feature = "databases")]
         Ok(Some(SlashCommand::Chart(args))) => match target(model) {
             Some((result, _)) => Read::Cmd(Cmd::Direct(Direct::Chart { args, result })),
             None => Read::Said(NOTHING_TO_CHART.to_owned()),
         },
+        #[cfg(feature = "databases")]
         Ok(Some(SlashCommand::Investigation(command))) => {
             Read::Cmd(Cmd::Direct(Direct::Investigation {
                 command,
@@ -152,6 +169,7 @@ pub(crate) fn read(model: &Model, line: &str) -> Read {
 pub(crate) fn land(model: &mut Model, outcome: DirectOutcome) {
     let entry = match outcome {
         DirectOutcome::Shell(ran) => Entry::Activity(super::direct_shell::block(&ran)),
+        #[cfg(feature = "databases")]
         DirectOutcome::Result(preview) => Entry::ResultPreview(preview),
         DirectOutcome::Notice(message) => Entry::Notice(Notice { message }),
         DirectOutcome::Error(message) => Entry::Error(Error {
@@ -162,6 +180,7 @@ pub(crate) fn land(model: &mut Model, outcome: DirectOutcome) {
     model.transcript.current().push(entry);
 }
 
+databases! {
 /// The result `/export` and `/chart` write: the one the cursor holds (T15)
 /// when it holds a result, else the newest result the conversation shows —
 /// with the execution's provenance, when it has one.
@@ -220,4 +239,5 @@ fn last_query(model: &Model) -> Option<LastQuery> {
             }),
             _ => None,
         })
+}
 }

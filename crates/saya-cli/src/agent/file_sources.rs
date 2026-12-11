@@ -78,6 +78,10 @@ pub(crate) fn for_session(shell_offered: bool, detected: FileSources) -> FileSou
 
 /// The guidance block for `sources`, or `None` where none applies.
 pub(crate) fn guidance(sources: FileSources) -> Option<&'static str> {
+    // A build without databases says nothing about querying data files either.
+    if cfg!(not(feature = "databases")) {
+        return None;
+    }
     match sources {
         FileSources::NoData => None,
         FileSources::DuckdbAvailable => Some(FILE_SOURCES),

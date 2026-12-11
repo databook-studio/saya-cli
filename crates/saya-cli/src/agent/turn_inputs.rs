@@ -44,6 +44,31 @@ pub(crate) async fn prepare_turn(
     let ai = effective_ai(&runtime.resolved.ai, overrides);
     let provider = provider::build(&ai, &runtime.secret_resolver())
         .map_err(|error| AgentRuntimeError::Provider(error.to_string()))?;
+    #[cfg(feature = "databases")]
+    let (registry, failures) = database_registry(runtime, overrides, can_prompt, metrics).await?;
+    // This build links no database, so a run has none to connect.
+    #[cfg(not(feature = "databases"))]
+    let (registry, failures) = {
+        let _ = (can_prompt, metrics);
+        (crate::connection::ConnectionRegistry::new(""), Vec::new())
+    };
+    Ok(TurnInputs {
+        ai,
+        provider,
+        registry,
+        failures,
+    })
+}
+
+databases! {
+/// The connections a run opens over: the selected profile plus each included
+/// one that resolves, and the profiles that were skipped with their reasons.
+async fn database_registry(
+    runtime: &RuntimeConfig,
+    overrides: &super::turn_config::PromptOverrides,
+    can_prompt: bool,
+    metrics: Option<&LocalMetrics>,
+) -> Result<(ConnectionRegistry, Vec<(String, String)>), AgentRuntimeError> {
     let (profile_name, profile) = super::profile::selected(runtime, overrides.profile.as_ref())?;
 
     let mut secondaries = Vec::new();
@@ -63,7 +88,7 @@ pub(crate) async fn prepare_turn(
         }
     }
 
-    let (registry, failures) = match profile.as_ref() {
+    Ok(match profile.as_ref() {
         Some(primary_profile) => {
             let primary_name = profile_name.as_deref().unwrap_or("");
             let built = crate::connection::build_registry(
@@ -92,15 +117,10 @@ pub(crate) async fn prepare_turn(
             }
         }
         None => (crate::connection::ConnectionRegistry::new(""), Vec::new()),
-    };
-    Ok(TurnInputs {
-        ai,
-        provider,
-        registry,
-        failures,
     })
 }
 
 #[cfg(test)]
 #[path = "turn_inputs_tests.rs"]
 mod tests;
+}

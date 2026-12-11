@@ -5,7 +5,9 @@
 //! hard cap. No behavior change: moved verbatim, re-exported through
 //! `system_prompt` so existing call sites keep their paths.
 
+databases! {
 use saya_agent::ContextBlock;
+}
 
 /// Whether this turn can honour what the memory section promises.
 ///
@@ -19,6 +21,7 @@ pub(crate) fn memory_reachable(has_state_store: bool, allow_query_data: bool) ->
     has_state_store && allow_query_data
 }
 
+databases! {
 /// Hint prose for adapting the most recent executed SQL query. Carried on the
 /// user turn as a [`ContextBlock`] body (see [`last_sql_hint_block`]) — never in
 /// the system prompt, where it would change on every follow-up that ran SQL and
@@ -49,4 +52,5 @@ pub(crate) fn last_sql_hint_block(sql: &str) -> Option<ContextBlock> {
         body: last_sql_hint(sql),
         truncated: false,
     })
+}
 }

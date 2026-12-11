@@ -9,9 +9,13 @@ pub use agent::{FollowUpCommand, StartCommand};
 pub use coding::CodingCommand;
 pub use coding_root::RootMode;
 pub(crate) use job::refusal as job_lane_refusal;
+databases! {
 mod connection;
+}
 mod foundation;
+databases! {
 mod investigation;
+}
 mod overrides;
 mod package;
 pub(crate) mod print;
@@ -24,14 +28,20 @@ mod runtime;
 mod value_args;
 
 pub use command::Command;
+databases! {
 pub use connection::{ConnectionCommand, ContractsCommand};
+}
 pub use foundation::{ConfigCommand, KeyCommand, McpCommand, PreferencesCommand, SessionsCommand};
+databases! {
 pub use investigation::InvestigationCommand;
+}
 pub use package::PackageCommand;
 pub use retired::RetiredCoding;
 pub use run::RunCommand;
 pub use runtime::{RuntimeCheckAction, RuntimeCommand};
-pub use value_args::{ClaimKindArg, DoctorTaskArg, ForgetReasonArg, ReviewDecisionArg};
+pub use value_args::DoctorTaskArg;
+databases! {
+pub use value_args::{ClaimKindArg, ForgetReasonArg, ReviewDecisionArg};
 
 const AFTER_HELP: &str = "Examples:\n  \
 saya                                   start the interactive REPL\n  \
@@ -41,12 +51,29 @@ echo \"SELECT 1\" | saya query           piped SQL works too\n  \
 saya query --sql \"SELECT 1\"            bounded read-only SQL\n  \
 saya config doctor                     diagnose setup problems\n  \
 saya completions --shell zsh > completion.zsh\n\nExit codes: 0 ok · 2 usage · 3 connection/config · 4 safety/query · 5 agent · 6 paused · 130 cancelled";
+}
+
+no_databases! {
+const AFTER_HELP: &str = "Examples:\n  \
+saya                                   start the interactive REPL\n  \
+saya ask \"summarize the notes in this folder\"  one-shot question\n  \
+saya -p \"fix the failing test\"         one-shot headless task\n  \
+saya config doctor                     diagnose setup problems\n  \
+saya completions --shell zsh > completion.zsh\n\nExit codes: 0 ok · 2 usage · 3 config · 4 safety · 5 agent · 6 paused · 130 cancelled";
+}
+
+databases! {
+const ABOUT: &str = "Database-aware AI for the terminal";
+}
+no_databases! {
+const ABOUT: &str = "Your everyday AI agent for the terminal";
+}
 
 #[derive(Debug, Clone, Parser)]
 #[command(
     name = "saya",
     version,
-    about = "Database-aware AI for the terminal",
+    about = ABOUT,
     after_help = AFTER_HELP
 )]
 pub struct Cli {
@@ -95,8 +122,12 @@ pub struct GlobalOptions {
     /// session can run (session only).
     #[arg(long = "permission-mode", value_name = "MODE")]
     pub permission_mode: Option<String>,
+    #[cfg(feature = "databases")]
     /// Connection profile to use (overrides `default_profile` in config).
     #[arg(long, global = true)]
+    pub profile: Option<String>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
     pub profile: Option<String>,
     /// Override the configured AI model for this invocation.
     #[arg(long, global = true)]
@@ -127,14 +158,26 @@ pub struct GlobalOptions {
     /// config layer reads.
     #[arg(skip)]
     pub max_cost_usd: Option<f64>,
+    #[cfg(feature = "databases")]
     /// Override the configured row cap for query results.
     #[arg(long, value_name = "N", global = true)]
     pub max_rows: Option<usize>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
+    pub max_rows: Option<usize>,
+    #[cfg(feature = "databases")]
     /// Answer with the best of N independent attempts (default 1; each is a full agent run).
     #[arg(long, value_name = "N", global = true)]
     pub candidates: Option<usize>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
+    pub candidates: Option<usize>,
+    #[cfg(feature = "databases")]
     /// Additional profiles to query alongside the active one.
     #[arg(long = "include-profile", global = true)]
+    pub include_profiles: Vec<String>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
     pub include_profiles: Vec<String>,
     /// Deprecated alias of `--mode`, removed next release: when tool calls need
     /// approval — ask|read-only|never|bypass (headless default: never, no `shell`).
@@ -162,8 +205,13 @@ pub struct GlobalOptions {
     /// Explicit config.toml path (overrides user/project discovery).
     #[arg(long, global = true)]
     pub config: Option<std::path::PathBuf>,
+    #[cfg(feature = "databases")]
     /// Explicit connections.toml path.
     #[arg(long, global = true)]
+    pub connections: Option<std::path::PathBuf>,
+    /// Accepted and ignored: this build reads no connections file.
+    #[cfg(not(feature = "databases"))]
+    #[arg(long, global = true, hide = true)]
     pub connections: Option<std::path::PathBuf>,
     /// Explicit env file with SAYA_* overrides (never implicit .env).
     #[arg(long, global = true)]
@@ -237,10 +285,12 @@ impl ThemeArg {
     }
 }
 
+databases! {
 /// The manual Debug impl: the run command's `--param` values never
 /// ride diagnostics.
 #[path = "cli_debug.rs"]
 mod debug;
+}
 
 #[cfg(test)]
 #[path = "cli_tests.rs"]

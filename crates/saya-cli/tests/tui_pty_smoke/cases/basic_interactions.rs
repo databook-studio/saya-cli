@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// `/sql` then `/export --snapshot` on the real TUI: the file lands and the
 /// TUI survives. The dispatch panic killed the session on exactly this
 /// path (`helper passes the action through` at the chain's next step).
@@ -39,6 +40,7 @@ fn tui_sql_then_export_snapshot_survives_and_writes_the_file() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/sql` then `/investigation save <name>` on the real TUI: the save fills
 /// from the last query, stores the document, and the TUI survives.
 #[test]

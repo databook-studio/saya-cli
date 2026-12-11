@@ -10,10 +10,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use saya_config::MapSecretResolver;
+databases! {
 use saya_types::DatabaseProfile;
+}
 
 use super::draft::ProviderDraft;
+databases! {
 use super::probe_database::database;
+}
 use super::probe_provider::provider;
 
 /// Each probe gets this window, one at a time (probes are 15 s each).
@@ -44,15 +48,18 @@ impl ProbeResult {
     }
 }
 
+databases! {
 /// The probe seams the flow drives. Tests inject closures that answer
 /// instantly; the real wiring is [`FlowProbes::real`].
 pub(crate) type DatabaseProbe = Arc<
     dyn Fn(&DatabaseProfile) -> Pin<Box<dyn Future<Output = ProbeResult> + Send>> + Send + Sync,
 >;
+}
 pub(crate) type ProviderProbe =
     Arc<dyn Fn(&ProviderDraft) -> Pin<Box<dyn Future<Output = ProbeResult> + Send>> + Send + Sync>;
 
 pub(crate) struct FlowProbes {
+    #[cfg(feature = "databases")]
     pub(crate) database: DatabaseProbe,
     pub(crate) provider: ProviderProbe,
 }
@@ -61,7 +68,9 @@ impl FlowProbes {
     /// The real probes: an env-backed resolver built from `env`, the real
     /// connector factory, and the real provider builder.
     pub(crate) fn real(env: &BTreeMap<String, String>) -> Self {
+        #[cfg(feature = "databases")]
         let database_env = env.clone();
+        #[cfg(feature = "databases")]
         let db: DatabaseProbe = Arc::new(move |profile| {
             let profile = profile.clone();
             let env = database_env.clone();
@@ -80,6 +89,7 @@ impl FlowProbes {
             })
         });
         Self {
+            #[cfg(feature = "databases")]
             database: db,
             provider: prov,
         }

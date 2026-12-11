@@ -1,27 +1,38 @@
 use std::sync::Arc;
+databases! {
 use std::sync::Mutex;
 use std::time::Duration;
+}
 
 use saya_harness::workspace::Workspace;
+#[cfg(any(feature = "databases", test))]
 use saya_store::SqliteStateStore;
 
+#[cfg(any(feature = "databases", test))]
 use crate::connection::ConnectionRegistry;
+databases! {
 use crate::contracts::RecallReceipt;
 use crate::local_metrics::LocalMetrics;
 
 mod capture;
 mod column_health;
+}
 mod definitions;
 mod dispatch;
+databases! {
 mod fan_out;
 mod join_check;
 mod observations;
-mod recorder;
-mod result_shape;
 // Request-scoped log of override findings. Mirrors `propose/log.rs`; the
 // runtime drains it after the loop to emit one `KnowledgeOverridden` event.
 mod override_log;
+mod recorder;
+mod result_shape;
 
+// The capture hook types: the TUI builds the hook from its stream
+// channel; the runtime attaches it to the tools; the drain consumes the
+// messages it produces.
+pub(crate) use capture::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason};
 // `ObservationLog` types the `observations` field; the observation records and
 // the drained log are re-exported so the agent runtime's learning wiring
 // (`agent::learning`) and the sibling integration test (`observations_tests`)
@@ -32,10 +43,7 @@ pub(crate) use observations::{
 // `OverrideLog` types the `override_log` field; re-exported so the runtime can
 // drain it to emit one `KnowledgeOverridden` event.
 pub(crate) use override_log::OverrideLog;
-// The capture hook types: the TUI builds the hook from its stream
-// channel; the runtime attaches it to the tools; the drain consumes the
-// messages it produces.
-pub(crate) use capture::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason};
+}
 // The workspace tool bounds type the workspace tools' harness arguments.
 // Re-exported for tests only, so the sibling tests build oversized files and
 // over-bound directories against the exact bounds rather than copies of them
@@ -63,27 +71,36 @@ pub(crate) use super::workspace::WORKSPACE_WRITE_MAX_BYTES;
 pub(crate) struct DatabaseTools {
     pub(super) workspace_tasks: Arc<super::workspace::WorkspaceTasks>,
     pub(super) read_witnesses: Arc<super::workspace::ReadWitnesses>,
+    #[cfg(feature = "databases")]
     // `pub(super)` so the sibling `knowledge` module (also a child of
     // `agent::tools`) can resolve a connection and read the privacy/store flags
     // without re-deriving provider policy. Shared (`Arc`) so a run's recall
     // source reads the same connections the tools query: recall selects against
     // the profile identities of the registry the run actually runs on.
     pub(super) registry: Arc<ConnectionRegistry>,
+    #[cfg(feature = "databases")]
     pub(super) max_rows: usize,
+    #[cfg(feature = "databases")]
     pub(super) allow_query_data: bool,
+    #[cfg(feature = "databases")]
     pub(super) state_db: Option<SqliteStateStore>,
+    #[cfg(feature = "databases")]
     pub(super) max_concurrent_fan_out_queries: usize,
+    #[cfg(feature = "databases")]
     pub(super) fan_out_query_timeout: Duration,
+    #[cfg(feature = "databases")]
     /// Request-scoped observation collector. `None` leaves behaviour identical
     // to before Phase 3b-2; recording is a no-op when absent (spec §4). An
     // `Arc` lets the application operation that creates the log keep a handle to
     // drain it after the turn while the tools hold their own reference.
     pub(super) observations: Option<Arc<ObservationLog>>,
+    #[cfg(feature = "databases")]
     /// Request-scoped local metrics collector for the turn's question scope.
     /// `None` — every construction that has not called [`Self::with_metrics`]
     /// — leaves behaviour identical: the operation owner records no phase
     /// samples. An `Arc` so the question scope and the tools share one cell.
     pub(super) metrics: Option<Arc<LocalMetrics>>,
+    #[cfg(feature = "databases")]
     /// The turn's recall receipt, shared with the override detector. `None` in
     /// tests that drive the executor without a receipt; an absent receipt means
     /// no detection — never a guess. A cell because the plugin holds its chat
@@ -91,6 +108,7 @@ pub(crate) struct DatabaseTools {
     /// tools once recall has run. An `Arc` so the runtime and the tools share
     /// one reference.
     pub(super) recall_receipt: Mutex<Option<Arc<RecallReceipt>>>,
+    #[cfg(feature = "databases")]
     /// Request-scoped log of override findings, drained by the runtime to emit
     /// one `KnowledgeOverridden` event. `None` in tests; an absent log
     /// means no event, never a side effect. An `Arc` so the runtime can drain
@@ -103,6 +121,7 @@ pub(crate) struct DatabaseTools {
     /// typed error: no workspace, no read. An `Arc` so the engine's handle and
     /// the tools share one resolved root.
     pub(super) workspace: Option<Arc<Workspace>>,
+    #[cfg(feature = "databases")]
     /// The TUI's capture hook: after one successful single-connection
     /// `bounded_sql_query` it receives the typed result the model saw (or the
     /// over-budget refusal), before the tool's result returns to the loop.

@@ -6,6 +6,7 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
     let mut parts = trimmed[1..].split_whitespace();
     let name = parts.next().unwrap_or_default();
     let arg = parts.collect::<Vec<_>>().join(" ");
+    #[cfg(feature = "databases")]
     let required = || {
         (!arg.is_empty())
             .then_some(arg.clone())
@@ -46,9 +47,13 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
                 .trim_start();
             job::parse_continue(tail)?
         }
+        #[cfg(feature = "databases")]
         "connect" => SlashCommand::Connect(required()?),
+        #[cfg(feature = "databases")]
         "connections" => SlashCommand::Connections,
+        #[cfg(feature = "databases")]
         "include" => SlashCommand::Include(required()?),
+        #[cfg(feature = "databases")]
         "exclude" => SlashCommand::Exclude(required()?),
         "provider" => SlashCommand::Provider((!arg.is_empty()).then_some(arg)),
         "model" => SlashCommand::Model((!arg.is_empty()).then_some(arg)),
@@ -57,7 +62,9 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
         // one variant, one grammar, one switch.
         "approvals" => SlashCommand::Mode(ModeRequest::alias(parse_mode(&arg)?)),
         "mode" => SlashCommand::Mode(ModeRequest::mode(parse_mode(&arg)?)),
+        #[cfg(feature = "databases")]
         "schema" => SlashCommand::Schema(arg == "refresh"),
+        #[cfg(feature = "databases")]
         "sql" => {
             let query = trimmed.strip_prefix("/sql").unwrap_or("").trim();
             if query.is_empty() {
@@ -65,17 +72,21 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
             }
             SlashCommand::Sql(query.to_string())
         }
+        #[cfg(feature = "databases")]
         "export" => {
             let tail = trimmed.strip_prefix("/export").unwrap_or("").trim_start();
             SlashCommand::Export(parse_export(tail)?)
         }
+        #[cfg(feature = "databases")]
         // `/report` is `/export --format md`'s one-release alias, not a
         // second command: one variant, one writer, one document.
         "report" => {
             let tail = trimmed.strip_prefix("/report").unwrap_or("").trim_start();
             SlashCommand::Export(parse_report(tail)?)
         }
+        #[cfg(feature = "databases")]
         "chart" => SlashCommand::Chart(arg.trim().to_string()),
+        #[cfg(feature = "databases")]
         "explain" => SlashCommand::Explain(arg.trim().to_string()),
         "clear" => SlashCommand::Clear,
         "compact" => {
@@ -194,6 +205,7 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
             let tail = trimmed.strip_prefix("/diff").unwrap_or("").trim();
             SlashCommand::Recovery(parse_diff(tail)?)
         }
+        #[cfg(feature = "databases")]
         "columns" => SlashCommand::Columns((!arg.is_empty()).then_some(arg)),
         "undo" => {
             // `/undo` takes no argument: the run's checkpoints are named with
@@ -228,6 +240,7 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
         }
         "thinking" => SlashCommand::Thinking(parse_bool(&arg)?),
         "workspace" => SlashCommand::Workspace,
+        #[cfg(feature = "databases")]
         "contracts" | "contract" | "remember" | "forget" | "queue" | "confirm" | "reject"
         | "approve-all" => {
             // The contract slash adapters: translate to the same
@@ -237,6 +250,7 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
             return contracts::parse_contract_command(name, &arg)
                 .map(|maybe| maybe.map(SlashCommand::Contracts));
         }
+        #[cfg(feature = "databases")]
         "investigation" | "investigations" => {
             // The saved-investigation slash adapter: translate to the same
             // `InvestigationCommand` the headless parser produces and hand it

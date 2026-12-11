@@ -27,6 +27,7 @@ fn job_command(words: &[&str]) -> CodingCommand {
     }
 }
 
+#[cfg(feature = "databases")]
 /// `saya start` parsed into the one command the operation runs.
 fn start_command(words: &[&str]) -> CodingCommand {
     let argv: Vec<String> = ["saya", "start"]
@@ -71,6 +72,7 @@ fn job_lifecycle_verbs_parse_identically_on_cli_and_slash() {
     }
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn start_slash_mirrors_saya_start() {
     let words = [

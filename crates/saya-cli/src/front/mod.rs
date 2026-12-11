@@ -15,9 +15,13 @@ mod view;
 // as unused in a lib build — they are the boundary, not dead code.
 #[allow(unused_imports)]
 pub(crate) use line::{LineFront, LineGate, SettledTurn, TurnRecord, TurnTotals};
+databases! {
+#[allow(unused_imports)]
+pub(crate) use view::ResultPreview;
+}
 #[allow(unused_imports)]
 pub(crate) use view::{
     Activity, Answer, Clarification, Command, CommandState, DiffLine, Edit, Entry, Error, Helper,
-    HelperState, Notice, ResultPreview, Step, StepState, Stop, TranscriptView, TurnView,
-    UserMessage, apply, elapsed_text, folded_summary, sql_one_line, step_fact, step_line,
+    HelperState, Notice, Step, StepState, Stop, TranscriptView, TurnView, UserMessage, apply,
+    elapsed_text, folded_summary, sql_one_line, step_fact, step_line,
 };

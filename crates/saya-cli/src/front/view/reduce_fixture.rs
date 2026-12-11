@@ -2,10 +2,12 @@
 //! and the readers that count a turn's blocks.
 
 use saya_agent::AgentEvent;
+#[cfg(feature = "databases")]
 use saya_types::{QueryResult, SqlDialect};
 use serde_json::json;
 
 use super::{Activity, Entry, TranscriptView, TurnView, apply};
+#[cfg(feature = "databases")]
 use crate::agent::tools::{AgentCapture, CaptureEvent};
 use crate::chat::{ChatEvent, ChatOutcome};
 
@@ -55,6 +57,7 @@ pub(super) fn text(delta: &str) -> ChatEvent {
     })
 }
 
+#[cfg(feature = "databases")]
 /// The typed result one successful query hands the front.
 fn capture() -> ChatEvent {
     let result = QueryResult {
@@ -135,6 +138,9 @@ pub(super) fn d14_events() -> Vec<ChatEvent> {
         events.push(requested("bounded_sql_query", json!({"sql": sql})));
         events.push(completed("bounded_sql_query", "1 row"));
     }
-    events.extend([text(ANSWER[0]), text(ANSWER[1]), capture(), ended()]);
+    events.extend([text(ANSWER[0]), text(ANSWER[1])]);
+    #[cfg(feature = "databases")]
+    events.push(capture());
+    events.push(ended());
     events
 }

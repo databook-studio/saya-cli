@@ -53,12 +53,14 @@ pub(crate) use super::palette::{Palette, ROWS as PALETTE_ROWS};
 pub(crate) use super::palette_rows::rows as palette_rows;
 #[allow(unused_imports)]
 pub(crate) use super::pick_rows::{ROWS as PICK_ROWS, rows as pick_rows};
+databases! {
 #[allow(unused_imports)]
 pub(crate) use super::result::refusal as refusal_words;
 #[allow(unused_imports)]
 pub(crate) use super::result::rows as result_rows;
 #[allow(unused_imports)]
 pub(crate) use super::result_table::{Key as TableKey, PREVIEW_ROWS, TableView, full_rows};
+}
 #[allow(unused_imports)]
 pub(crate) use super::sessions::{Command as SessionCommand, Picker};
 #[allow(unused_imports)]

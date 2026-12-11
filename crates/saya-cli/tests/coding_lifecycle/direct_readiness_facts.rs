@@ -49,6 +49,7 @@ async fn readiness_lists_the_changed_paths_with_their_kind() {
     assert_eq!(readiness["w_changed"], true, "{readiness}");
 }
 
+#[cfg(feature = "databases")]
 #[tokio::test]
 async fn changed_paths_are_bounded_and_flag_truncation() {
     // 65 changed paths: one more than the view lists.

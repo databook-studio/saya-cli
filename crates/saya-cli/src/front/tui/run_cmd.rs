@@ -11,7 +11,9 @@ use std::io;
 
 use saya_agent::PermissionMode;
 
+databases! {
 use super::direct::Direct;
+}
 use super::msg::Cmd;
 use crate::agent::tools::consent::Answer;
 use crate::interactive::tui::TerminalModes;
@@ -37,6 +39,7 @@ pub(crate) trait CmdPort: Send + Sync {
     fn switch_mode(&self, mode: PermissionMode);
     /// Put this text on the clipboard (`02` §6's `c`).
     fn copy(&self, text: String);
+    #[cfg(feature = "databases")]
     /// Run one command the surface answers itself (`03` §4.1): the query, the
     /// export, the chart, the investigation.
     fn direct(&self, command: Direct);
@@ -101,6 +104,7 @@ pub(crate) fn perform(port: &dyn CmdPort, cmd: Cmd) {
         Cmd::SwitchMode(mode) => port.switch_mode(mode),
         Cmd::SetMode(mode) => port.switch_mode(mode),
         Cmd::Copy(text) => port.copy(text),
+        #[cfg(feature = "databases")]
         Cmd::Direct(command) => port.direct(command),
         Cmd::Bang(command) => port.bang(command),
         Cmd::Trust => port.trust(),

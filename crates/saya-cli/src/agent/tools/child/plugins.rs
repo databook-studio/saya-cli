@@ -6,11 +6,13 @@
 //! the executor routes them through it instead of through a second door of its
 //! own.
 
+databases! {
 use std::sync::Arc;
+}
 
-use saya_agent::{
-    ActivePlugins, PluginRegistry, RunContext, RunPlugin, RunSurface, ToolDefinition,
-};
+use saya_agent::{ActivePlugins, PluginRegistry, RunContext};
+databases! {
+use saya_agent::{RunPlugin, RunSurface, ToolDefinition};
 use saya_harness::coding::child::ChildFactoryError;
 use saya_harness::coding::policy::ChildAuthorityView;
 
@@ -41,6 +43,7 @@ pub(super) fn database_plugins(
         },
     ))
 }
+}
 
 /// The plugins active for `ctx` out of a registry that was checked against the
 /// core tool names once. The one place a registry is turned into its active
@@ -49,6 +52,7 @@ pub(crate) fn active_plugins(registry: &PluginRegistry, ctx: &RunContext) -> Act
     registry.active(ctx)
 }
 
+databases! {
 /// Every non-database tool name this child surface can advertise: the ones
 /// composed so far, plus every name the lanes attached after the database
 /// plugin can still add. The registry refuses a plugin tool that would take one
@@ -62,4 +66,5 @@ pub(super) fn core_tool_names(
         .map(|definition| definition.name.clone())
         .chain(later.into_iter().map(|definition| definition.name))
         .collect()
+}
 }

@@ -1,3 +1,14 @@
+// The database-only items of a module, stated once as a block instead of one
+// cfg each. `databases! { .. }` is compiled with the `databases` feature,
+// `no_databases! { .. }` without it. Defined before any `mod` so every module
+// sees them.
+macro_rules! databases {
+    ($($item:item)*) => { $( #[cfg(feature = "databases")] $item )* };
+}
+macro_rules! no_databases {
+    ($($item:item)*) => { $( #[cfg(not(feature = "databases"))] $item )* };
+}
+
 mod agent;
 mod always_allow;
 mod answering_receipts;
@@ -5,6 +16,7 @@ mod app;
 mod approval_facts;
 mod budget_wording;
 mod change_diff;
+#[cfg(feature = "databases")]
 mod chart;
 #[allow(dead_code)] // contract types only: the session, turn and front consume them
 mod chat;
@@ -12,8 +24,10 @@ mod cli;
 mod commands;
 mod config;
 mod connection;
+#[cfg(feature = "databases")]
 #[allow(dead_code)] // contract ops surface, not yet wired into an adapter
 mod contracts;
+#[cfg(feature = "databases")]
 mod demo;
 #[allow(dead_code)] // theme + view model land before the screens that read them
 mod front;
@@ -62,10 +76,14 @@ mod update;
 use clap::Parser;
 
 pub use app::run;
+#[cfg(feature = "databases")]
 pub use cli::{
-    ClaimKindArg, Cli, CodingCommand, Command, ConfigCommand, ConnectionCommand, ContractsCommand,
-    ForgetReasonArg, FormatArg, GlobalOptions, InvestigationCommand, PrintOptions,
-    ReviewDecisionArg, RootMode, RunCommand, ThemeArg,
+    ClaimKindArg, ConnectionCommand, ContractsCommand, ForgetReasonArg, InvestigationCommand,
+    ReviewDecisionArg,
+};
+pub use cli::{
+    Cli, CodingCommand, Command, ConfigCommand, FormatArg, GlobalOptions, PrintOptions, RootMode,
+    RunCommand, ThemeArg,
 };
 pub use commands::coding::{
     ChildFollowUpRequest, ChildFollowUpStarted, CodingApplication, CodingApprovalRequest,
@@ -73,10 +91,12 @@ pub use commands::coding::{
     NativeCodingJob, OneShotMode, OneShotRequest, OneShotResult, dispatch_coding, launch_plan,
     oneshot_finish, oneshot_start, resolve_mode,
 };
+#[cfg(feature = "databases")]
 pub use commands::{
-    Replay, RunOutcome, capture_output_start, capture_output_take, run_contracts,
-    run_contracts_request, run_investigation, run_investigation_outcome, run_management,
+    Replay, RunOutcome, run_contracts, run_contracts_request, run_investigation,
+    run_investigation_outcome,
 };
+pub use commands::{capture_output_start, capture_output_take, run_management};
 pub use config::runtime::{RuntimeConfig, approval_name, load_with_sources};
 // The `TerminalEvent::DoctorTask` payload types: a public enum may not
 // expose crate-only types, so they ride the same public re-export the

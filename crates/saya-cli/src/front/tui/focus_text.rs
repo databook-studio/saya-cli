@@ -18,6 +18,7 @@ pub(crate) fn plain(entry: &Entry) -> Option<(&'static str, String)> {
     match entry {
         Entry::UserMessage(message) => Some(("message", message.text.clone())),
         Entry::Answer(answer) => Some(("answer", answer.text.clone())),
+        #[cfg(feature = "databases")]
         Entry::ResultPreview(preview) => Some(("SQL", preview.sql.clone())),
         Entry::Notice(notice) | Entry::Steered(notice) => Some(("note", notice.message.clone())),
         Entry::Edit(edit) => Some(("diff", diff_text(&edit.lines))),

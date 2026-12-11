@@ -32,7 +32,7 @@ pub use io_view::{ContractExportView, ContractImportClaimView, ContractImportVie
 
 // The ask-path tests pin the Question block's text through this one shaper; the
 // old TUI's transcript was its other reader.
-#[cfg(test)]
+#[cfg(all(test, feature = "databases"))]
 pub(crate) use render_clarification::clarification_text;
 
 // The supplied-knowledge line: the text/CLI adapter prints it and the TUI

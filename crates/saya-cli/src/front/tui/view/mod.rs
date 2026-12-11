@@ -87,8 +87,10 @@ mod palette_match;
 mod palette_rows;
 pub(crate) mod pick;
 mod pick_rows;
+databases! {
 mod result;
 mod result_table;
+}
 mod sessions;
 mod sessions_cells;
 mod sessions_row;
@@ -179,12 +181,14 @@ mod palette_tests;
 mod pick_rows_tests;
 #[cfg(test)]
 mod pick_tests;
+databases! {
 #[cfg(test)]
 mod result_fixture;
 #[cfg(test)]
 mod result_tests;
 #[cfg(test)]
 mod result_view_tests;
+}
 #[cfg(test)]
 mod sessions_fixture;
 #[cfg(test)]

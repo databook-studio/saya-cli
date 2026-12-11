@@ -1,7 +1,9 @@
 //! Agent-facing database tool definitions, execution, and display helpers.
 
-#[cfg(test)]
-use crate::connection::{ConnectionEntry, ConnectionRegistry};
+#[cfg(all(test, feature = "databases"))]
+use crate::connection::ConnectionEntry;
+#[cfg(all(test, feature = "databases"))]
+use crate::connection::ConnectionRegistry;
 
 /// The evidence rule that decides which optional tools a coding-shaped surface
 /// advertises: `list`, `delete`, the web tools, and `helpers`.
@@ -10,9 +12,11 @@ pub(crate) mod child;
 /// The one clarification ask: its definition and its fixed result, shared by
 /// every surface that advertises it.
 pub(crate) mod clarification;
+databases! {
 #[cfg(test)]
 #[path = "tools/clarification_tool_tests.rs"]
 mod clarification_tool_tests;
+}
 pub(crate) mod coding;
 /// The two consent seams an egressing call passes through — who is asked
 /// ([`consent::Operator`]) and who decides ([`consent::OwnedToolApproval`]) —
@@ -23,7 +27,9 @@ mod executor;
 /// The one rule for a model write that lands in a repository's git directory:
 /// the shapes that name it, and the question such a write is put under.
 pub(crate) mod git_write;
+databases! {
 mod knowledge;
+}
 /// The one lean, model-facing text and advertised schema for the shared
 /// coding tools.
 pub(crate) mod lean;
@@ -61,8 +67,7 @@ mod write_ask_mode_tests;
 mod write_ask_tests;
 
 pub(crate) use database_tools::DatabaseTools;
-pub(crate) use narrow::{admits, narrow};
-pub(crate) use write_ask::WriteAsk;
+databases! {
 // Re-exported through `tools` (not the private `database_tools` module) so the
 // agent runtime's learning wiring and tests can reach the observation types.
 // `ToolObservation` is consumed only by tests; the others by `agent::learning`.
@@ -71,10 +76,15 @@ pub(crate) use write_ask::WriteAsk;
 pub(crate) use database_tools::{
     DrainedObservations, ObservationLog, ObservationOutcome, OverrideLog, ToolObservation,
 };
+}
+pub(crate) use narrow::{admits, narrow};
+pub(crate) use write_ask::WriteAsk;
 // The capture hook types: the TUI builds the hook from its stream
 // channel; the runtime attaches it to the tools; the messages and their drain
 // consume what it produces.
+databases! {
 pub(crate) use database_tools::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason};
+}
 #[allow(unused_imports)]
 pub(crate) use sql_format::{collapse_whitespace, format_sql};
 #[allow(unused_imports)]
@@ -98,6 +108,7 @@ pub(crate) fn omit_default_flag(value: &mut serde_json::Value, key: &str, defaul
     }
 }
 
+databases! {
 #[cfg(test)]
 #[path = "tools_tests.rs"]
 mod tests;
@@ -105,11 +116,13 @@ mod tests;
 #[cfg(test)]
 #[path = "tools/knowledge/tests/mod.rs"]
 mod contract_tools_tests;
+}
 
 #[cfg(test)]
 #[path = "tools/format_tests.rs"]
 mod format_tests;
 
+databases! {
 #[cfg(test)]
 #[path = "tools/observations_tests.rs"]
 mod observations_tests;
@@ -129,6 +142,7 @@ mod join_check_tests;
 #[cfg(test)]
 #[path = "tools/tools_allow_drift_tests.rs"]
 mod tools_allow_drift_tests;
+}
 
 #[cfg(test)]
 #[path = "tools/workspace_read_tests.rs"]

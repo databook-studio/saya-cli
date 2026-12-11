@@ -254,8 +254,7 @@ impl ToolExecutor for ChildTools {
                     )
                     .await;
             }
-            "delete" | "read" | "list" | "write" | "edit" | "notebook_edit" | "glob" | "grep"
-            | "web_fetch" | "web_search" | "schema_discovery" | "bounded_sql_query" => {
+            name if serves_with_context(name) => {
                 let cancellation = self
                     .coding
                     .as_ref()
@@ -275,4 +274,24 @@ impl ToolExecutor for ChildTools {
             _ => return Err(ToolError::UnsupportedTool),
         }
     }
+}
+
+/// The names this door hands to the context door: the workspace and web tools,
+/// and the two standard database tools where the build has a database. Without
+/// one a database name is unknown here, and must not be handed on — the
+/// context door would hand it straight back.
+fn serves_with_context(name: &str) -> bool {
+    matches!(
+        name,
+        "delete"
+            | "read"
+            | "list"
+            | "write"
+            | "edit"
+            | "notebook_edit"
+            | "glob"
+            | "grep"
+            | "web_fetch"
+            | "web_search"
+    ) || (cfg!(feature = "databases") && matches!(name, "schema_discovery" | "bounded_sql_query"))
 }

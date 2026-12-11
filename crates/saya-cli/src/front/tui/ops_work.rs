@@ -11,9 +11,11 @@
 //! operation needs no second rendering to reach this surface.
 
 use super::ops::{Asked, OpsDeps};
-use super::ops_work_io::{
-    EXPLAIN_NEEDS_A_STATEMENT, block_on, captured, section_answer, statement,
-};
+databases! {
+use super::ops_work_io::captured;
+use super::ops_work_io::{EXPLAIN_NEEDS_A_STATEMENT, statement};
+}
+use super::ops_work_io::{block_on, section_answer};
 use crate::chat::ops_status::Section;
 
 /// One shared operation the port performs off the loop's thread.
@@ -21,8 +23,10 @@ use crate::chat::ops_status::Section;
 pub(crate) enum Work {
     /// `/status`, and the two aliases that open one of its sections.
     Status(Option<Section>),
+    #[cfg(feature = "databases")]
     /// `/schema [refresh]` — the schema view, or a refresh of it.
     Schema { refresh: bool },
+    #[cfg(feature = "databases")]
     /// `/explain [sql]` — the statement's plan.
     Explain(String),
     /// `/sessions`, `/sessions list` — the shared saved-session listing.
@@ -34,6 +38,7 @@ pub(crate) enum Work {
     SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the worktree's project preferences.
     Preferences(crate::cli::PreferencesCommand),
+    #[cfg(feature = "databases")]
     /// `/contracts …` — the knowledge store's one operation.
     Contracts(crate::slash::ContractsRequest),
     /// `/diff` — the whole session's net change, read for the changes pane.
@@ -46,8 +51,10 @@ pub(crate) enum Work {
     Permissions(crate::slash::PermissionsRequest),
     /// `/allow <scopes…>` — seed the session's grant store.
     Allow(Vec<String>),
+    #[cfg(feature = "databases")]
     /// `/sql <query>` — one bounded read-only statement.
     Sql(String),
+    #[cfg(feature = "databases")]
     /// `/investigation …` — saved investigations.
     Investigation(crate::cli::InvestigationCommand),
 }
@@ -142,6 +149,7 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
                 Asked::Error(text)
             }
         }
+        #[cfg(feature = "databases")]
         Work::Contracts(request) => {
             let runtime = deps.runtime.current();
             captured(
@@ -199,6 +207,7 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
                 Err(text) => Asked::Error(text),
             }
         }
+        #[cfg(feature = "databases")]
         Work::Schema { refresh } => {
             let runtime = deps.runtime.current();
             let profile = deps.state().profile.clone();
@@ -214,13 +223,16 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
                 |completed| completed,
             )
         }
+        #[cfg(feature = "databases")]
         Work::Sql(sql) => statement(deps, sql),
+        #[cfg(feature = "databases")]
         Work::Explain(sql) => {
             if sql.trim().is_empty() {
                 return Asked::Notice(EXPLAIN_NEEDS_A_STATEMENT.to_owned());
             }
             statement(deps, format!("EXPLAIN {sql}"))
         }
+        #[cfg(feature = "databases")]
         Work::Investigation(command) => {
             let runtime = deps.runtime.current();
             captured(

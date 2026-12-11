@@ -38,7 +38,9 @@ pub(super) fn read(deps: &OpsDeps, command: SlashCommand, read: ReadOp) -> Asked
             let mut state = deps.state();
             Asked::Notice(crate::chat::usage_answer(&mut state, &runtime, request))
         }
+        #[cfg(feature = "databases")]
         ReadOp::Schema { refresh } => Asked::Work(Work::Schema { refresh }),
+        #[cfg(feature = "databases")]
         ReadOp::Explain(sql) => Asked::Work(Work::Explain(sql)),
         // Bare `/sessions` opens the picker a saved session is chosen from, and
         // `list` keeps printing the same rows as words.
@@ -47,6 +49,7 @@ pub(super) fn read(deps: &OpsDeps, command: SlashCommand, read: ReadOp) -> Asked
         ReadOp::SessionsDelete(id) => Asked::Work(Work::SessionsDelete(id)),
         ReadOp::SessionsExport(request) => Asked::Work(Work::SessionsExport(request)),
         ReadOp::Preferences(request) => Asked::Work(Work::Preferences(request)),
+        #[cfg(feature = "databases")]
         ReadOp::Contracts(request) => Asked::Work(Work::Contracts(request)),
         ReadOp::Recovery(crate::commands::recovery::RecoveryCommand::SessionDiff) => {
             Asked::Work(Work::SessionDiff)
@@ -54,17 +57,23 @@ pub(super) fn read(deps: &OpsDeps, command: SlashCommand, read: ReadOp) -> Asked
         ReadOp::Recovery(request) => Asked::Work(Work::Recovery(request)),
         ReadOp::Doctor => Asked::Work(Work::Doctor),
         ReadOp::Permissions(request) => Asked::Work(Work::Permissions(request)),
+        #[cfg(feature = "databases")]
         ReadOp::Sql(sql) => Asked::Work(Work::Sql(sql)),
+        #[cfg(feature = "databases")]
         // The direct reader holds the surface's last result and claims these
         // three before this table; with none in hand there is nothing to write
         // or to chart, which is exactly what the surface says.
         ReadOp::Export(_) => Asked::Notice(super::direct::NOTHING_TO_EXPORT.to_owned()),
+        #[cfg(feature = "databases")]
         ReadOp::Chart(_) => Asked::Notice(super::direct::NOTHING_TO_CHART.to_owned()),
+        #[cfg(feature = "databases")]
         ReadOp::Investigation(request) => Asked::Work(Work::Investigation(request)),
         // The harness run engine is not this surface's (O5): one pointer line
         // to the terminal command that drives it.
         ReadOp::Runs(_) => Asked::Notice(super::direct::RUN_MOVED.to_owned()),
-        ReadOp::Help(_) | ReadOp::Connections => apply(deps, command),
+        ReadOp::Help(_) => apply(deps, command),
+        #[cfg(feature = "databases")]
+        ReadOp::Connections => apply(deps, command),
     }
 }
 
@@ -88,12 +97,12 @@ pub(super) fn roll(deps: &OpsDeps, command: SlashCommand, request: RolloverReque
             said: String::new(),
             request,
         },
-        ContextChange::Connect
-        | ContextChange::Include
-        | ContextChange::Exclude
-        | ContextChange::Provider
-        | ContextChange::Model
-        | ContextChange::Privacy => Asked::Roll {
+        #[cfg(feature = "databases")]
+        ContextChange::Connect | ContextChange::Include | ContextChange::Exclude => Asked::Roll {
+            said: apply(deps, command).into_words(),
+            request,
+        },
+        ContextChange::Provider | ContextChange::Model | ContextChange::Privacy => Asked::Roll {
             said: apply(deps, command).into_words(),
             request,
         },

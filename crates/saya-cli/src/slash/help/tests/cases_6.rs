@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// K1 pinned the user-visible `/help` listing byte for byte: the catalogue
 /// replaces the four hand-maintained tables, and the bytes the user reads must
 /// not move. K2 folded `/approvals` into `/mode`. K3 is the one deliberate move
@@ -28,6 +29,7 @@ fn help_listing_is_byte_identical() {
     assert_eq!(help_text(), LISTING);
 }
 
+#[cfg(feature = "databases")]
 const LISTING: &str = r#"Slash commands:
 
 Jobs

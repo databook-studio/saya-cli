@@ -1,14 +1,18 @@
 fn command_help_connection_provider(name: &str) -> Option<&'static str> {
     match name {
+        #[cfg(feature = "databases")]
         "connect" => {
             Some("connect <profile> — set the active database profile. Example: /connect prod")
         }
+        #[cfg(feature = "databases")]
         "connections" => Some(
             "connections — list configured database connection profiles. Example: /connections",
         ),
+        #[cfg(feature = "databases")]
         "include" => Some(
             "include <profile> — include an additional database profile. Example: /include staging",
         ),
+        #[cfg(feature = "databases")]
         "exclude" => {
             Some("exclude <profile> — exclude a database profile. Example: /exclude staging")
         }
@@ -39,9 +43,11 @@ fn command_help_connection_provider(name: &str) -> Option<&'static str> {
              model is asked to do, not what Plan guarantees. `build` is an alias for `ask`. \
              Example: /mode plan",
         ),
+        #[cfg(feature = "databases")]
         "schema" => Some(
             "schema [refresh] — display or refresh database schema context. Example: /schema refresh",
         ),
+        #[cfg(feature = "databases")]
         "sql" => Some(
             "sql <query> — execute a raw SQL query directly. Example: /sql SELECT * FROM users LIMIT 10;",
         ),

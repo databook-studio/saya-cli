@@ -1,10 +1,13 @@
+#[cfg(feature = "databases")]
 /// The submitted parameter value. Synthetic — shaped like the reproduction
 /// value (not a credential pattern), so only the param
 /// redaction can keep it off disk; the generic redaction alone never would.
 const PARAM_VALUE: &str = "synthetic-confidential-customer-922";
+#[cfg(feature = "databases")]
 /// The redacted spelling every persisted/echoed copy must show instead.
 const PARAM_REDACTED: &str = "--param label=…";
 
+#[cfg(feature = "databases")]
 /// Seeds the demo database with one matching row (id 4242) and a decoy, so
 /// the run's result is non-empty only when the submitted value actually
 /// reached the query: the run refuses (missing required parameter) if the
@@ -34,6 +37,7 @@ fn seed_sentinel(database: &Path, value: &str) {
         });
 }
 
+#[cfg(feature = "databases")]
 /// Saves the parameterized investigation headlessly under the same isolated
 /// env the TUI child gets (`tui_command`'s variables): the document lands
 /// beside the state DB — the investigations root the TUI's composed runtime
@@ -103,6 +107,7 @@ fn save_param_investigation(home: &Path) -> String {
     ids.remove(0)
 }
 
+#[cfg(feature = "databases")]
 /// Writes the config + connections the param-redaction case shares between
 /// the headless save and the TUI child: the offline smoke config pinning
 /// `default_profile = 'demo'` (what the save and the run both bind against)
@@ -127,6 +132,7 @@ fn write_param_redact_config(home: &Path) {
     .expect("param-redact connections write");
 }
 
+#[cfg(feature = "databases")]
 /// Spawns the TUI for the param-redaction case: the config the headless save
 /// already used, and the seeded database file left untouched (never
 /// truncated), so the sentinel row survives into the TUI's session.
@@ -172,6 +178,7 @@ fn param_redact_tui(home: &Path) -> Result<InteractiveTui, String> {
     })
 }
 
+#[cfg(feature = "databases")]
 /// Boundedly waits until at least one saved-session JSON exists under the
 /// session dir (the dispatch path saves after every turn). A timeout prints
 /// a note rather than failing — the absence assertions then run over
@@ -190,6 +197,7 @@ fn wait_for_session_file(sessions: &Path, within: Duration) {
     eprintln!("note: no session file was written under {:?}", sessions);
 }
 
+#[cfg(feature = "databases")]
 /// Every file under `root`, recursively (the session store's layout).
 fn files_under(root: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();

@@ -1,8 +1,7 @@
 use clap::{CommandFactory, Parser};
-use saya_cli::{
-    Cli, Command, FormatArg, RenderFormat, SessionAction, SessionState, SlashCommand,
-    TerminalEvent, parse_slash_command, render_event,
-};
+use saya_cli::{Cli, Command, FormatArg, RenderFormat, TerminalEvent, render_event};
+#[cfg(feature = "databases")]
+use saya_cli::{SessionAction, SessionState, SlashCommand, parse_slash_command};
 
 #[test]
 fn help_exposes_interactive_and_automation_flags() {
@@ -39,6 +38,7 @@ fn parser_is_public_and_testable() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn slash_commands_parse_and_state_transitions_are_deterministic() {
     let mut state = SessionState::new("one", None, "model-a");

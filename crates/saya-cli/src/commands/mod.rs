@@ -1,15 +1,20 @@
 pub(crate) mod coding;
 mod config;
+databases! {
 pub(crate) mod connection;
 pub(crate) mod connection_schema;
 mod connection_schema_cache;
 mod contracts;
 mod investigation;
+}
 mod output;
 pub(crate) mod package;
 pub(crate) mod preferences;
 mod query;
 pub(crate) mod query_input;
+databases! {
+mod query_sql;
+}
 pub(crate) mod runtime;
 // Recovery operations: the surface-neutral list/diff/restore over
 // recorded edit checkpoints, plus the `/recovery` command layer the
@@ -17,23 +22,15 @@ pub(crate) mod runtime;
 pub(crate) mod recovery;
 pub(crate) mod run;
 pub(crate) mod saved_sessions;
+databases! {
 mod state;
+}
 
 use crate::{cli::Command, config::runtime::RuntimeConfig, render::RenderFormat};
 use saya_agent::ApprovalPolicy;
 use saya_store::SqliteStateStore;
 
-pub use contracts::{run_contracts, run_contracts_request};
-pub use investigation::run_investigation;
-pub use investigation::{Replay, RunOutcome, run_investigation_outcome};
-pub use output::{capture_output_start, capture_output_take, failure_message, result};
-pub use run::run_management;
-// Re-exported `pub(crate)` so the agent contract tools (2b-3a) reuse the single
-// all-zero "no schema observed" fingerprint rather than inventing a second one.
-pub(crate) use contracts::unobserved_fingerprint;
-// Re-exported `pub(crate)` so the agent contract tools reuse the single
-// identity-dropping `RetrievedContract → ContractView` mapping.
-pub(crate) use contracts::contract_view;
+databases! {
 // Re-exported `pub(crate)` so the agent contract tools load the cached schema
 // the same way the CLI read commands do — one schema-lookup convention, not a
 // second one that could disagree on "no cache" vs "empty cache". The write
@@ -42,6 +39,18 @@ pub(crate) use contracts::contract_view;
 // `cached_schema_availability` so a store error or undiscovered profile is
 // `LiveSchemaUnavailable`, not a collapsed empty tree that would read `Stale`.
 pub(crate) use contracts::cached_schema_availability;
+// Re-exported `pub(crate)` so the agent contract tools reuse the single
+// identity-dropping `RetrievedContract → ContractView` mapping.
+pub(crate) use contracts::contract_view;
+// Re-exported `pub(crate)` so the agent contract tools (2b-3a) reuse the single
+// all-zero "no schema observed" fingerprint rather than inventing a second one.
+pub(crate) use contracts::unobserved_fingerprint;
+pub use contracts::{run_contracts, run_contracts_request};
+pub use investigation::run_investigation;
+pub use investigation::{Replay, RunOutcome, run_investigation_outcome};
+}
+pub use output::{capture_output_start, capture_output_take, failure_message, result};
+pub use run::run_management;
 
 pub async fn run(
     command: Command,
@@ -100,6 +109,7 @@ pub async fn run(
             .await
         }
         Command::Config { command } => config::run(command, runtime, format),
+        #[cfg(feature = "databases")]
         Command::Connection { command } => {
             connection::run(command, runtime, format, can_prompt, &state).await
         }
@@ -118,12 +128,15 @@ pub async fn run(
             )
             .await
         }
+        #[cfg(feature = "databases")]
         Command::Query { sql, file } => {
-            query::run(sql, file, runtime, format, can_prompt, &state).await
+            query_sql::run(sql, file, runtime, format, can_prompt, &state).await
         }
+        #[cfg(feature = "databases")]
         Command::Contracts { command } => {
             contracts::run_contracts(command, runtime, format, &state).await
         }
+        #[cfg(feature = "databases")]
         Command::Investigation { command } => {
             investigation::run_investigation(command, runtime, format, can_prompt, &state).await
         }
@@ -137,6 +150,7 @@ pub async fn run(
         // Completions are handled in app::dispatch before the runtime loads;
         // reaching here is a programming error.
         Command::Completions { .. } => unreachable!("handled in dispatch"),
+        #[cfg(feature = "databases")]
         // Demo is likewise handled in app::dispatch before the runtime loads.
         Command::Demo { .. } => unreachable!("handled in dispatch"),
         // Setup is likewise handled in app::dispatch before the runtime loads:

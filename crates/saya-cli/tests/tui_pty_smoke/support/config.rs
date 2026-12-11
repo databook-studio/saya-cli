@@ -3,6 +3,7 @@ struct ScratchConfig {
     connections: PathBuf,
 }
 
+#[cfg(feature = "databases")]
 /// Whether the scratch config turns `[memory]` on. `Off` writes no `[memory]`
 /// table (the original smoke test); `Assisted` writes `[memory] mode =
 /// 'assisted'` — the section every failing demo tape ran.
@@ -12,6 +13,7 @@ enum Memory {
     Assisted,
 }
 
+#[cfg(feature = "databases")]
 /// Writes a minimal, offline config + connections file under `home`. No
 /// `--env-file`, the offline `ollama` provider stated so the ready screen
 /// paints, and a single `demo` profile pointing at a scratch SQLite file the

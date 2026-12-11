@@ -132,6 +132,7 @@ async fn an_application_without_an_operator_leaves_the_job_without_one() {
     assert!(job.operator().is_none());
 }
 
+#[cfg(feature = "databases")]
 /// The ask is a database tool: a job with an operator but no selected profile
 /// advertises nothing on its data surface, so a code-only job is offered no
 /// question to put.

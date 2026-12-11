@@ -1,4 +1,5 @@
 impl SessionState {
+    #[cfg_attr(not(feature = "databases"), allow(unused_variables))]
     pub fn apply(&mut self, command: SlashCommand, available: &[String]) -> SessionAction {
         use crate::chat::ops_status::{Note, Section};
         match command {
@@ -12,6 +13,7 @@ impl SessionState {
             SlashCommand::ContinueTurn => {
                 SessionAction::Message(crate::chat::NOTHING_TO_CONTINUE.into())
             }
+            #[cfg(feature = "databases")]
             SlashCommand::Connect(name) => {
                 if !available.iter().any(|profile| profile == &name) {
                     return SessionAction::Error(format!("Unknown configured profile: {name}"));
@@ -19,6 +21,7 @@ impl SessionState {
                 self.profile = Some(name.clone());
                 SessionAction::Message(format!("Selected profile: {name}"))
             }
+            #[cfg(feature = "databases")]
             SlashCommand::Connections => SessionAction::Message(if available.is_empty() {
                 "No configured connection profiles. Add one to .saya/connections.toml \
                  (see `saya config init`) or pass --connections."
@@ -26,6 +29,7 @@ impl SessionState {
             } else {
                 format!("Profiles: {}", available.join(", "))
             }),
+            #[cfg(feature = "databases")]
             SlashCommand::Include(name) => {
                 if !available.iter().any(|profile| profile == &name) {
                     return SessionAction::Error(format!("Unknown configured profile: {name}"));
@@ -35,6 +39,7 @@ impl SessionState {
                 }
                 SessionAction::Message(format!("Included profile: {name}"))
             }
+            #[cfg(feature = "databases")]
             SlashCommand::Exclude(name) => {
                 self.included_profiles.retain(|item| item != &name);
                 SessionAction::Message(format!("Excluded profile: {name}"))
@@ -69,10 +74,15 @@ impl SessionState {
                 Some(_) => SessionAction::Mode(request),
                 None => SessionAction::Message(mode_report(self)),
             },
+            #[cfg(feature = "databases")]
             SlashCommand::Schema(refresh) => SessionAction::Schema(refresh),
+            #[cfg(feature = "databases")]
             SlashCommand::Sql(query) => SessionAction::Sql(query),
+            #[cfg(feature = "databases")]
             SlashCommand::Export(request) => SessionAction::Export(request),
+            #[cfg(feature = "databases")]
             SlashCommand::Chart(args) => SessionAction::Chart(args),
+            #[cfg(feature = "databases")]
             SlashCommand::Explain(sql) => SessionAction::Explain(sql),
             SlashCommand::Compact(request) => {
                 if request.new_session {
@@ -159,6 +169,7 @@ impl SessionState {
                     SessionAction::Error(message)
                 }
             }
+            #[cfg(feature = "databases")]
             SlashCommand::Columns(_) => {
                 SessionAction::Message("Column selection applies in the interactive TUI.".into())
             }
@@ -166,7 +177,9 @@ impl SessionState {
                 topic.as_deref(),
                 &self.user_commands,
             )),
+            #[cfg(feature = "databases")]
             SlashCommand::Contracts(request) => SessionAction::Contracts(request),
+            #[cfg(feature = "databases")]
             SlashCommand::Investigation(command) => SessionAction::Investigation(command),
             SlashCommand::Run(args) => {
                 // Plan's escape hatch stays shut here: a run writes through

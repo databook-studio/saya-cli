@@ -8,6 +8,7 @@ impl fmt::Display for SlashParseError {
 }
 impl std::error::Error for SlashParseError {}
 
+databases! {
 /// Which result an `/export` writes: the result the user already inspected
 /// (a snapshot of the latest captured `/sql` success, no query) or a fresh
 /// read (the last query re-run on its original connection).
@@ -105,6 +106,7 @@ impl ExportRequest {
 /// same bound — one source — so a caller that skips the parser cannot
 /// exceed it either.
 pub(crate) const MAX_REPORT_ROWS: usize = 100;
+}
 
 /// The parsed arguments of one `/permissions`, and which spelling stated it.
 ///

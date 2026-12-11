@@ -27,8 +27,12 @@ pub struct StartCommand {
     /// Repository-relative paths this job may edit (repeatable; `.` covers all).
     #[arg(long = "write")]
     pub write_paths: Vec<String>,
+    #[cfg(feature = "databases")]
     /// Existing database profiles for read-only queries (repeatable).
     #[arg(long = "database-profile")]
+    pub database_profiles: Vec<String>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
     pub database_profiles: Vec<String>,
     /// Web destinations `web_fetch` is limited to, as `<scheme>+<host>`
     /// (repeatable); stating one approves that host and no other.

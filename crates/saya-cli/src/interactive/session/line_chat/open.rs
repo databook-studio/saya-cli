@@ -287,7 +287,11 @@ pub(super) async fn session_run(
         // A setup failure is worded the way the `ask` has always worded it: an
         // unresolved secret names the step that resolves it, at the one seam
         // both the question and the plain loop pass through.
-        .map_err(|error| crate::agent::turn_config::with_next_step(error).to_string())?;
+        .map_err(|error| {
+            #[cfg(feature = "databases")]
+            let error = crate::agent::turn_config::with_next_step(error);
+            error.to_string()
+        })?;
     let allow_query_data = query_data_allowed_for_endpoint(
         inputs.ai.provider,
         inputs.ai.base_url.as_deref(),
@@ -329,6 +333,7 @@ pub(super) async fn session_run(
         allow_query_data,
         memory,
         memory_reachable: memory_reachable(true, allow_query_data),
+        #[cfg(feature = "databases")]
         capture: None,
         // Memory off learns nothing; with memory on, the run learns through the
         // plugin's post-turn hook, on its own provider and model.

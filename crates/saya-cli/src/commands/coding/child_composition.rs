@@ -266,6 +266,16 @@ impl NativeCodingJob {
                 owner_failure: Arc::new(super::NativeOwnerFailureState::default()),
                 failed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             }));
+        // The helper's data surface rides the same factory: the profiles the
+        // job selected, and the ask when an operator can answer it.
+        #[cfg(feature = "databases")]
+        let factory =
+            factory.with_databases(crate::commands::coding::database::CodingDatabaseTools::new(
+                host.runtime.clone(),
+                host.store.clone(),
+                self.request.database_identities.clone(),
+                self.operator_present(),
+            ));
         let node = ScheduledChild::new(
             composition.spec,
             if instruction.is_some() {
@@ -274,14 +284,7 @@ impl NativeCodingJob {
                 task.dependencies
             },
             provider,
-            Arc::new(factory.with_databases(
-                crate::commands::coding::database::CodingDatabaseTools::new(
-                    host.runtime.clone(),
-                    host.store.clone(),
-                    self.request.database_identities.clone(),
-                    self.operator_present(),
-                ),
-            )),
+            Arc::new(factory),
         )
         .map_err(CodingError::owner)?;
         // The helper's own tool calls join the parent run's stream, stamped with

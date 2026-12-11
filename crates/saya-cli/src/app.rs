@@ -1,6 +1,10 @@
+databases! {
+use crate::cli::ConnectionCommand;
+use crate::demo;
+}
 use crate::{
-    cli::{Cli, Command, ConfigCommand, ConnectionCommand, McpCommand},
-    commands, config, demo, interactive,
+    cli::{Cli, Command, ConfigCommand, McpCommand},
+    commands, config, interactive,
 };
 use std::{io::IsTerminal, path::Path};
 
@@ -118,7 +122,9 @@ pub(crate) fn refuse_tools_on_subcommand(
 /// Whether this subcommand composes a tool surface `--tools` can narrow.
 fn honours_tools(command: &Command) -> bool {
     match command {
-        Command::Ask { .. } | Command::Run { .. } | Command::Demo { .. } => true,
+        Command::Ask { .. } | Command::Run { .. } => true,
+        #[cfg(feature = "databases")]
+        Command::Demo { .. } => true,
         // `saya start` is the only start spelling: one list governs it.
         Command::Start(_) => true,
         _ => false,
@@ -225,6 +231,18 @@ pub(crate) fn consent_alias_note(options: &crate::cli::GlobalOptions) -> Option<
         .then_some(PERMISSION_MODE_FLAG_NOTE)
 }
 
+no_databases! {
+/// A connection command names the profile it works on; every other command
+/// takes the global options as stated.
+fn command_options(
+    options: &crate::cli::GlobalOptions,
+    _command: &Command,
+) -> crate::cli::GlobalOptions {
+    options.clone()
+}
+}
+
+databases! {
 fn command_options(
     options: &crate::cli::GlobalOptions,
     command: &Command,
@@ -242,6 +260,7 @@ fn command_options(
         options.profile = profile;
     }
     options
+}
 }
 
 #[cfg(test)]

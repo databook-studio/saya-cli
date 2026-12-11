@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 #[test]
 fn tui_paints_splash_and_status_bar_on_a_real_pty() {
     let home = scratch_home("off");
@@ -18,6 +19,7 @@ fn tui_paints_splash_and_status_bar_on_a_real_pty() {
     assert_splash_and_status(&screen);
 }
 
+#[cfg(feature = "databases")]
 /// Memory-on startup path. The recorded memory demos
 /// run `[memory] mode = "assisted"` and the demo tapes captured the REPL
 /// exiting at startup with `Error: local state store is unavailable`, the TUI
@@ -46,6 +48,7 @@ fn tui_paints_splash_with_memory_on_empty_home() {
     assert_splash_and_status(&screen);
 }
 
+#[cfg(feature = "databases")]
 /// Memory-on after a prior store write that needs no database (rung 2). A
 /// first `saya` launch reaches the splash, which opens the state store at
 /// startup (`reload_at_refs` → `get_schema` → `pool()` with

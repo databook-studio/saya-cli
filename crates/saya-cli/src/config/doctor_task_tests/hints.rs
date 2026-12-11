@@ -84,6 +84,7 @@ fn ready_checks_carry_no_hint_and_the_wire_omits_the_key() {
     assert!(!serialized.contains("\"hint\""), "{serialized}");
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn the_profile_fail_hint_names_the_setup_command() {
     let runtime = runtime_from("", "", BTreeMap::new());
@@ -99,6 +100,7 @@ fn the_profile_fail_hint_names_the_setup_command() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn the_secrets_fail_hint_says_to_export_without_printing_values() {
     let runtime = runtime_from(

@@ -4,6 +4,7 @@ use std::{
     path::Path,
 };
 
+#[cfg(feature = "databases")]
 const CONFIG_TEMPLATE: &str = r#"default_profile = "analytics"
 
 [ai]
@@ -25,6 +26,23 @@ max_rows = 1000
 theme = "auto"
 "#;
 
+#[cfg(not(feature = "databases"))]
+const CONFIG_TEMPLATE: &str = r#"[ai]
+provider = "ollama"
+model = "qwen2.5-coder:14b"
+base_url = "http://localhost:11434"
+allow_data_sharing = false
+# Sampling temperature (0.0–2.0). Lower = more concise/deterministic and
+# usually faster; higher = more varied. Defaults to 0.1 when omitted.
+temperature = 0.1
+
+[ui]
+# TUI colour palette: dark, light, or auto (auto honours COLORFGBG and
+# falls back to dark). The --theme flag overrides this for one invocation.
+theme = "auto"
+"#;
+
+#[cfg(feature = "databases")]
 const CONNECTIONS_TEMPLATE: &str = r#"[profiles.analytics]
 type = "postgresql"
 host = "localhost"
@@ -44,10 +62,11 @@ pub(crate) fn create_user_files(user_dir: &Path) -> io::Result<String> {
         /* create_parents */ true,
         create_private_file,
         |dir| {
-            format!(
-                "Created config.toml and connections.toml in {}",
-                dir.display()
-            )
+            #[cfg(feature = "databases")]
+            let files = "config.toml and connections.toml";
+            #[cfg(not(feature = "databases"))]
+            let files = "config.toml";
+            format!("Created {files} in {}", dir.display())
         },
     )
 }
@@ -62,7 +81,13 @@ pub(crate) fn create_project_files(cwd: &Path) -> io::Result<String> {
         &cwd.join(".saya"),
         /* create_parents */ false,
         create_private_file,
-        |_| "Created .saya/config.toml and .saya/connections.toml".into(),
+        |_| {
+            #[cfg(feature = "databases")]
+            let created = "Created .saya/config.toml and .saya/connections.toml";
+            #[cfg(not(feature = "databases"))]
+            let created = "Created .saya/config.toml";
+            created.into()
+        },
     )
 }
 
@@ -73,6 +98,7 @@ fn create_files_with(
     message: impl Fn(&Path) -> String,
 ) -> io::Result<String> {
     let config = directory.join("config.toml");
+    #[cfg(feature = "databases")]
     let connections = directory.join("connections.toml");
     if config.exists() {
         return Err(io::Error::new(
@@ -80,6 +106,7 @@ fn create_files_with(
             "config.toml already exists",
         ));
     }
+    #[cfg(feature = "databases")]
     if connections.exists() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
@@ -95,8 +122,11 @@ fn create_files_with(
     let result = (|| {
         write_file(&config, CONFIG_TEMPLATE)?;
         created.push(config.clone());
-        write_file(&connections, CONNECTIONS_TEMPLATE)?;
-        created.push(connections.clone());
+        #[cfg(feature = "databases")]
+        {
+            write_file(&connections, CONNECTIONS_TEMPLATE)?;
+            created.push(connections.clone());
+        }
         Ok::<(), io::Error>(())
     })();
     if let Err(error) = result {

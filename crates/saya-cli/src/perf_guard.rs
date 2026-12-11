@@ -85,16 +85,47 @@ pub(crate) const ALWAYS_ON_HELPER: &[&str] = &[
     "bounded_sql_query",
 ];
 
+/// Every tool the database plugin and its family can offer. A build without the
+/// `databases` feature advertises none of them on any surface, with or without
+/// evidence in the request.
+#[cfg(all(
+    not(feature = "databases"),
+    any(target_os = "macos", target_os = "linux")
+))]
+pub(crate) const DATABASE_TOOLS: &[&str] = &[
+    "use_database",
+    "schema_discovery",
+    "bounded_sql_query",
+    "bounded_sql_query_all",
+    "result_shape",
+    "column_health",
+    "join_check",
+    "designate_answer",
+    "contract_search",
+    "contract_read",
+];
+
+/// Words no request of a build without the `databases` feature may carry: the
+/// system prompt, the tool list and every tool's text are paid on every turn,
+/// and a database word in them is a database the build does not have.
+#[cfg(all(
+    not(feature = "databases"),
+    any(target_os = "macos", target_os = "linux")
+))]
+pub(crate) const DATABASE_WORDS: &[&str] = &["database", "sql", "contract_", "schema_discovery"];
+
 /// The longest description one advertised tool may carry, in bytes: today's
 /// longest — `shell`, 757 bytes — plus a 5 % headroom.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) const TOOL_DESCRIPTION_CAP: usize = 795;
 
+databases! {
 /// The longest the database plugin's section of the system prompt may be, in
 /// bytes: today's section with one connection and memory on — 2 660 bytes — plus
 /// a 5 % headroom. The section rides every request of a run that has latched the
 /// family.
 pub(crate) const DB_SECTION_CAP: usize = 2793;
+}
 
 /// Asserts every name `advertised` is on `listed`.
 // Read only by the Windows-less advertisement tests, so the helpers take their gate.

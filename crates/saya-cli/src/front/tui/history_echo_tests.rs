@@ -101,6 +101,7 @@ fn a_line_that_runs_nothing_is_still_the_rings() {
     let _ = std::fs::remove_file(&path);
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn a_param_value_neither_persists_nor_echoes() {
     let path = history_path("param");

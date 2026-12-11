@@ -22,6 +22,7 @@ fn handle_setup(ctx: &mut TurnContext) -> Result<TurnOutcome, Box<dyn std::error
     Ok(TurnOutcome::Errored)
 }
 
+databases! {
 fn handle_schema(
     refresh: bool,
     ctx: &mut TurnContext,
@@ -54,6 +55,7 @@ fn handle_schema(
         TurnOutcome::Errored
     })
 }
+}
 
 fn handle_doctor(ctx: &mut TurnContext) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let ActionParts {
@@ -78,6 +80,7 @@ fn handle_doctor(ctx: &mut TurnContext) -> Result<TurnOutcome, Box<dyn std::erro
     Ok(TurnOutcome::Completed)
 }
 
+databases! {
 fn handle_sql(
     sql: String,
     ctx: &mut TurnContext,
@@ -190,4 +193,5 @@ fn handle_investigation(
     } else {
         TurnOutcome::Errored
     })
+}
 }

@@ -1,5 +1,6 @@
 use clap::ValueEnum;
 
+databases! {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ClaimKindArg {
     Description,
@@ -31,16 +32,19 @@ pub enum ForgetReasonArg {
     Obsolete,
     Privacy,
 }
+}
 
 /// The task `config doctor --task` reports readiness for: `query`, `ai`, or
 /// `coding`. Clap's mirror of `config::doctor_task::DoctorTask`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum DoctorTaskArg {
+    #[cfg(feature = "databases")]
     Query,
     Ai,
     Coding,
 }
 
+databases! {
 /// The decision a `/confirm`, `/reject`, or `/use` short-reference command
 /// carries, resolved by `run_contracts` against the stored claim the prefix
 /// names. `Confirm` and `Reject` reach the existing mutating ops; `UseOnce`
@@ -51,4 +55,5 @@ pub enum ReviewDecisionArg {
     Confirm,
     Reject,
     UseOnce,
+}
 }

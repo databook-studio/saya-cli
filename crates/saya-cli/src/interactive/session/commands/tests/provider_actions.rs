@@ -35,6 +35,7 @@ fn test_provider_some_sets_provider_without_available() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// `/export` carries the parsed request through unchanged — the TUI's
 /// export dispatch owns the behaviour; the adapter owns nothing but the
 /// mapping.
@@ -52,6 +53,7 @@ fn export_request_maps_to_the_same_action() {
     assert_eq!(action, SessionAction::Export(request));
 }
 
+#[cfg(feature = "databases")]
 /// `/report` is `/export --format md`'s one-release alias: the adapter maps
 /// the one request through, the TUI's export dispatch owns the behaviour.
 #[test]
@@ -70,6 +72,7 @@ fn report_request_maps_to_the_export_action() {
     assert_eq!(action, SessionAction::Export(request));
 }
 
+#[cfg(feature = "databases")]
 /// `/investigation` carries the translated command through unchanged —
 /// both loops hand it to the shared `run_investigation` operation; the
 /// adapter owns nothing but the mapping.

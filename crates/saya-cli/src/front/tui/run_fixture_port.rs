@@ -9,6 +9,7 @@ use saya_agent::PermissionMode;
 
 use std::io;
 
+#[cfg(feature = "databases")]
 use super::direct::Direct;
 use super::run_clock::Clock;
 use super::run_cmd::CmdPort;
@@ -53,6 +54,7 @@ pub(crate) enum Call {
     SwitchMode(PermissionMode),
     /// The text handed to the clipboard (`02` §6's `c`).
     Copy(String),
+    #[cfg(feature = "databases")]
     /// One command the surface answers itself (`03` §4.1).
     Direct(Direct),
     /// The trust question answered by binding the launch folder.
@@ -139,6 +141,7 @@ impl CmdPort for FakePort {
         self.record(Call::Copy(text));
     }
 
+    #[cfg(feature = "databases")]
     fn direct(&self, command: Direct) {
         self.record(Call::Direct(command));
     }

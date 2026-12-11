@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// A profile whose SQLite file is not there does not fail the launch: the
 /// surface opens anyway, as a session with no database, says so once, and a
 /// question still gets an answer — the database plugin is not attached at all.

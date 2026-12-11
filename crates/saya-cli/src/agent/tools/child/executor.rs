@@ -286,6 +286,7 @@ impl ChildTools {
     /// definitions they deliver are appended to the advertised list by the
     /// composer; this is the executor half, so dispatch and advertisement come
     /// from one owner.
+    #[cfg(feature = "databases")]
     pub(crate) fn attach_plugins(&mut self, plugins: ActivePlugins) {
         self.plugins = Some(plugins);
     }

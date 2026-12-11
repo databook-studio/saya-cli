@@ -1,5 +1,7 @@
 use crate::render::{RenderFormat, TerminalEvent, render_event};
+databases! {
 use saya_types::ConnectionError;
+}
 use std::cell::RefCell;
 
 // A thread-local capture buffer. When set, `emit` appends rendered output here
@@ -54,6 +56,7 @@ pub fn result(message: String, format: RenderFormat) -> Result<i32, Box<dyn std:
     Ok(0)
 }
 
+databases! {
 pub fn failure(
     code: i32,
     error: ConnectionError,
@@ -66,6 +69,7 @@ pub fn failure(
         format,
     );
     Ok(code)
+}
 }
 
 pub fn failure_message(

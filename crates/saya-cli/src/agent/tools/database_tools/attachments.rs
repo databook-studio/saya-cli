@@ -4,23 +4,26 @@ impl DatabaseTools {
     /// identical with and without a collector.
     /// Test seam: the deleted turn body bound the question scope's collector;
     /// the metrics tests bind it themselves.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "databases"))]
     pub(crate) fn with_metrics(mut self, metrics: Option<Arc<LocalMetrics>>) -> Self {
         self.metrics = metrics;
         self
     }
 
+    #[cfg(feature = "databases")]
     /// Returns a reference to the active connection registry.
     pub(crate) fn registry(&self) -> &ConnectionRegistry {
         &self.registry
     }
 
+    #[cfg(feature = "databases")]
     /// The same registry as a shared handle: what a run's recall source holds so
     /// it selects against the connections the tools query.
     pub(crate) fn registry_handle(&self) -> Arc<ConnectionRegistry> {
         Arc::clone(&self.registry)
     }
 
+    #[cfg(feature = "databases")]
     /// Returns a reference to the optional state database.
     pub(crate) fn state_db(&self) -> Option<&SqliteStateStore> {
         self.state_db.as_ref()
@@ -35,6 +38,7 @@ impl DatabaseTools {
         self
     }
 
+    #[cfg(feature = "databases")]
     /// Attaches the TUI's capture hook together with the turn's context
     /// byte budget for direct executor calls. The agent loop overrides it with
     /// its exact per-call result share. Only the `bounded_sql_query` arm
@@ -52,6 +56,7 @@ impl DatabaseTools {
         self
     }
 
+    #[cfg(feature = "databases")]
     /// Installs the run's capture hook on a toolset that is already shared.
     /// The plugin owns the chat surface's tools behind an `Arc`, so it cannot
     /// rebuild them to attach a hook; this cell is that attachment point.
@@ -129,6 +134,7 @@ impl DatabaseTools {
         self
     }
 
+    #[cfg(feature = "databases")]
     #[cfg(test)]
     pub(super) fn with_registry_and_fan_out_limits(
         registry: ConnectionRegistry,
@@ -160,6 +166,7 @@ impl DatabaseTools {
         }
     }
 
+    #[cfg(feature = "databases")]
     /// Test-only construction with a shared observation log attached.
     #[cfg(test)]
     pub(super) fn with_registry_and_observations(

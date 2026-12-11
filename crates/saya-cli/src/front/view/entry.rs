@@ -7,7 +7,9 @@
 use serde_json::Value;
 
 use super::entry_blocks::{Clarification, Command, Edit, Error, Helper, HelperState, Stop};
+databases! {
 use super::entry_result::ResultPreview;
+}
 
 /// The conversation as its front holds it: one view per turn, oldest first.
 #[derive(Debug, Default, PartialEq)]
@@ -161,6 +163,7 @@ pub(crate) enum Entry {
     Activity(Activity),
     /// The model's answer, as its text streams in.
     Answer(Answer),
+    #[cfg(feature = "databases")]
     /// The result the answer rests on.
     ResultPreview(ResultPreview),
     /// Something the session itself has to say.
@@ -190,6 +193,7 @@ impl Entry {
             Self::UserMessage(_) => 0,
             Self::Activity(_) | Self::Edit(_) | Self::Command(_) | Self::Helper(_) => 1,
             Self::Answer(_) | Self::Steered(_) => 2,
+            #[cfg(feature = "databases")]
             Self::ResultPreview(_) => 3,
             Self::Notice(_) | Self::Error(_) | Self::Stop(_) | Self::Question(_) => 4,
         }

@@ -13,6 +13,7 @@ fn help_mentions_never_permissions() {
     cleanup(&root);
 }
 
+#[cfg(feature = "databases")]
 /// Independence smoke: `saya --help` still presents the whole surface
 /// (typed database knowledge under `contracts` and preferences beside it),
 /// with no database profile needed anywhere in this file.

@@ -16,7 +16,10 @@
 //! same commands, in both directions, so adding an arm without a row (or the
 //! reverse) fails the build.
 
-use Category::{Connections, Jobs, Memory, Model, Query, Runs, Session};
+databases! {
+use Category::{Connections, Query};
+}
+use Category::{Jobs, Memory, Model, Runs, Session};
 
 const BOTH: Surfaces = Surfaces::BOTH;
 const TUI: Surfaces = Surfaces::TUI;
@@ -25,8 +28,10 @@ const TUI: Surfaces = Surfaces::TUI;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Category {
     Jobs,
+    #[cfg(feature = "databases")]
     Connections,
     Model,
+    #[cfg(feature = "databases")]
     Query,
     Session,
     Memory,
@@ -35,6 +40,7 @@ pub(crate) enum Category {
 
 impl Category {
     /// The headings of the `/help` listing, in the order it prints them.
+    #[cfg(feature = "databases")]
     pub(crate) const ALL: [Category; 7] = [
         Category::Jobs,
         Category::Connections,
@@ -45,12 +51,24 @@ impl Category {
         Category::Runs,
     ];
 
+    /// The headings of the `/help` listing, in the order it prints them.
+    #[cfg(not(feature = "databases"))]
+    pub(crate) const ALL: [Category; 5] = [
+        Category::Jobs,
+        Category::Model,
+        Category::Session,
+        Category::Memory,
+        Category::Runs,
+    ];
+
     /// The heading this category prints.
     pub(crate) const fn heading(self) -> &'static str {
         match self {
             Category::Jobs => "Jobs",
+            #[cfg(feature = "databases")]
             Category::Connections => "Connections",
             Category::Model => "Provider, model & privacy",
+            #[cfg(feature = "databases")]
             Category::Query => "Query & data",
             Category::Session => "Session",
             Category::Memory => "Memory",
@@ -201,8 +219,12 @@ const fn hidden_cmd(
 // 56-row table reviewable, and the usage strings are read as they print.
 #[rustfmt::skip]
 pub(crate) const CATALOGUE: &[CommandSpec] = &[
+    #[cfg(feature = "databases")]
     cmd("start", Jobs, BOTH, "Start a job for long or background work; ordinary work is just a message",
         Some(("/start [--id <id>] <task> [--write path] [--database-profile name] [--tools name,...] [--plan] [--in-place] [--checkout] [--approve]", 1))),
+    #[cfg(not(feature = "databases"))]
+    cmd("start", Jobs, BOTH, "Start a job for long or background work; ordinary work is just a message",
+        Some(("/start [--id <id>] <task> [--write path] [--tools name,...] [--plan] [--in-place] [--checkout] [--approve]", 1))),
     aliased("job", Jobs, BOTH, "Operate a durable job's lifecycle (review, apply, resume, list, show, cancel, and the rest) and its child controls",
         Some(("/job <export|events|review|apply|resume|list|show|cancel|doctor|setup|reconcile|worktrees|rewind|approve|deny|message|pause|continue|cancel-child|follow-up> …", 3)),
         &[Alias { name: "follow-up", description: "Deprecated alias for /job follow-up (removed next release)" },
@@ -219,12 +241,16 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/stop <id|all>", 6))),
     cmd("continue", Session, BOTH, "Continue the turn that paused: it sends the message Continue. The <id> <agent> spelling is the job control /job continue for this release",
         Some(("/continue [<id> <agent>]", 8))),
+    #[cfg(feature = "databases")]
     cmd("connect", Connections, BOTH, "Replace the active database profile",
         Some(("/connect <profile>", 10))),
+    #[cfg(feature = "databases")]
     cmd("connections", Connections, BOTH, "List configured database connections",
         Some(("/connections", 11))),
+    #[cfg(feature = "databases")]
     cmd("include", Connections, BOTH, "Add a secondary database profile to query scope",
         Some(("/include <profile>", 12))),
+    #[cfg(feature = "databases")]
     cmd("exclude", Connections, BOTH, "Remove a database profile from query scope",
         Some(("/exclude <profile>", 13))),
     cmd("provider", Model, BOTH, "Set or view the AI provider",
@@ -236,18 +262,24 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
     aliased("mode", Model, BOTH, "Set the session's consent mode: ask, accept-edits, plan, bypass, read-only, or never",
         Some(("/mode [ask|accept-edits|plan|bypass|read-only|never]", 17)),
         &[Alias { name: "approvals", description: "Deprecated alias for /mode (removed next release)" }]),
+    #[cfg(feature = "databases")]
     cmd("schema", Query, BOTH, "Inspect or refresh database schema",
         Some(("/schema [refresh]", 20))),
+    #[cfg(feature = "databases")]
     cmd("sql", Query, BOTH, "Run a raw SQL query against the active profile",
         Some(("/sql <query>", 21))),
+    #[cfg(feature = "databases")]
     aliased("export", Query, BOTH, "Export the last query's fresh result, or the captured /sql result with --snapshot; a .md path writes today's Markdown report",
         Some(("/export [--snapshot|--refresh] [--overwrite] [--rows N] [--format csv|json|md] <path>", 22)),
         &[Alias { name: "report", description: "Deprecated alias for /export --format md (removed next release)" }]),
+    #[cfg(feature = "databases")]
     aliased("investigation", Query, BOTH, "Save, list, show, run, export, import, or delete a saved investigation",
         Some(("/investigation save|list|show|run|export|import|delete", 24)),
         &[Alias { name: "investigations", description: "Open a picker over saved investigations (TUI); /investigation list prints" }]),
+    #[cfg(feature = "databases")]
     cmd("chart", Query, BOTH, "Re-run the last query and render the fresh result as an HTML chart",
         Some(("/chart [type] [path]", 25))),
+    #[cfg(feature = "databases")]
     cmd("explain", Query, BOTH, "Explain the given or last SQL statement",
         Some(("/explain [sql]", 26))),
     cmd("clear", Session, BOTH, "Clear current session context",
@@ -272,8 +304,10 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
         Some(("/setup", 34))),
     cmd("reload", Session, BOTH, "Re-read the configuration between turns: applies what is safe now, says what needs a new session. Data sharing and host commands never change in a running session.",
         Some(("/reload", 35))),
+    #[cfg(feature = "databases")]
     cmd("columns", Query, BOTH, "Choose which columns wide result tables show",
         Some(("/columns [name,name,… | all]", 27))),
+    #[cfg(feature = "databases")]
     aliased("contracts", Memory, BOTH, "The knowledge store: list every contract, show one object's contract, review and decide the queue, and export or import the context",
         Some(("/contracts <list|show|queue|confirm|reject|confirm-all|export|import>", 45)),
         &[Alias { name: "contract", description: "Deprecated alias for /contracts (removed next release)" },
@@ -281,8 +315,10 @@ pub(crate) const CATALOGUE: &[CommandSpec] = &[
           Alias { name: "confirm", description: "Deprecated alias for /contracts confirm (removed next release)" },
           Alias { name: "reject", description: "Deprecated alias for /contracts reject (removed next release)" },
           Alias { name: "approve-all", description: "Deprecated alias for /contracts confirm-all: it confirms knowledge claims, not job approvals (removed next release)" }]),
+    #[cfg(feature = "databases")]
     cmd("remember", Memory, BOTH, "Store a confirmed contract claim",
         Some(("/remember <table> <kind> <value…>", 46))),
+    #[cfg(feature = "databases")]
     cmd("forget", Memory, BOTH, "Tombstone a contract claim so recall excludes it",
         Some(("/forget <id>", 47))),
     hidden_cmd("run", Runs, BOTH, "Start or operate a headless run from the session",

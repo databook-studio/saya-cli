@@ -7,12 +7,14 @@ mod ai;
 mod local;
 
 pub(crate) use local::add_local_checks;
-#[cfg(test)]
+#[cfg(all(test, feature = "databases"))]
 pub(crate) use local::local_checks;
 
 use std::path::Path;
 
+databases! {
 use saya_config::{MapSecretResolver, SecretResolver};
+}
 
 use super::runtime::RuntimeConfig;
 use crate::interactive::session_workspace;
@@ -20,6 +22,7 @@ use crate::interactive::session_workspace;
 /// The task whose readiness `config doctor --task` reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DoctorTask {
+    #[cfg(feature = "databases")]
     Query,
     Ai,
     Coding,
@@ -29,6 +32,7 @@ impl DoctorTask {
     /// The stable task name on the wire and in text output.
     pub(crate) fn name(self) -> &'static str {
         match self {
+            #[cfg(feature = "databases")]
             Self::Query => "query",
             Self::Ai => "ai",
             Self::Coding => "coding",
@@ -71,6 +75,7 @@ pub(crate) struct TaskReadiness {
 
 pub(crate) fn readiness(runtime: &RuntimeConfig, task: DoctorTask, cwd: &Path) -> TaskReadiness {
     match task {
+        #[cfg(feature = "databases")]
         DoctorTask::Query => query_readiness(runtime),
         DoctorTask::Ai => ai::readiness(runtime),
         DoctorTask::Coding => coding_readiness(runtime, cwd),
@@ -140,6 +145,7 @@ fn ready(task: &'static str, checks: Vec<TaskCheck>) -> TaskReadiness {
     }
 }
 
+databases! {
 const NO_PROFILE_SELECTED: &str = "no connection profile is selected — add one to connections.toml or pass \
      --connections/--profile";
 
@@ -201,6 +207,7 @@ fn secrets_check(runtime: &RuntimeConfig) -> TaskCheck {
             SECRETS_HINT,
         ),
     }
+}
 }
 
 /// The `ai` checks plus `workspace`. The database is NOT consulted: a

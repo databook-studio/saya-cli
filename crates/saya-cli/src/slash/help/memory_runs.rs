@@ -1,29 +1,37 @@
 fn command_help_memory_runs(name: &str) -> Option<&'static str> {
     match name {
+        #[cfg(feature = "databases")]
         "contracts" => Some(
             "contracts <list|show|queue|confirm|reject|confirm-all|export|import> — the knowledge store. `list` prints every recalled contract for the active profile; `show <catalog.schema.object>` prints one object's contract; `queue [limit]` lists the candidate claims awaiting review; `confirm <claim-id-prefix>` and `reject <claim-id-prefix>` decide one candidate; `confirm-all [--yes] [limit]` approves the whole queue (each candidate still gets the per-item validation `confirm` applies, and without --yes the queue is only printed); `export <path>` and `import <path>` move the context. Example: /contracts list   or   /contracts show analytics.public.orders",
         ),
+        #[cfg(feature = "databases")]
         // The five deprecated spellings keep help of their own: it says they
         // are aliases, names the verb that replaces them, and describes the
         // operations that verb has.
         "contract" => Some(
             "contract <list|show|queue|confirm|reject|confirm-all|export|import> — deprecated alias of /contracts, removed in the next release: use /contracts. It runs the same operations: list every recalled contract, show one object's contract with /contracts show <catalog.schema.object>, review the queue, decide a candidate, and export or import the context. Example: /contracts show analytics.public.orders",
         ),
+        #[cfg(feature = "databases")]
         "remember" => Some(
             "remember <catalog.schema.object> <kind> <value…> [because <reason…>] — store a confirmed claim. Kinds: description, alias, grain, time-column, column-description <column> <value…>, column-role <column> <role>. The optional `because <reason…>` (directive kinds only) records why the claim holds. Example: /remember analytics.public.orders time-column created_at because orders complete on return",
         ),
+        #[cfg(feature = "databases")]
         "forget" => Some(
             "forget <claim-id> — tombstone a claim so recall excludes it. Example: /forget abc-123",
         ),
+        #[cfg(feature = "databases")]
         "queue" => Some(
             "queue [limit] — deprecated alias of /contracts queue, removed in the next release: use /contracts queue. It lists candidate knowledge claims awaiting review. Example: /contracts queue 20",
         ),
+        #[cfg(feature = "databases")]
         "confirm" => Some(
             "confirm <claim-id-prefix> — deprecated alias of /contracts confirm, removed in the next release: use /contracts confirm <claim-id-prefix>. It confirms the knowledge claim named by its short id prefix (the ki-xxxx form /contracts shows). Example: /contracts confirm ki-a86a3f",
         ),
+        #[cfg(feature = "databases")]
         "reject" => Some(
             "reject <claim-id-prefix> — deprecated alias of /contracts reject, removed in the next release: use /contracts reject <claim-id-prefix>. It rejects the knowledge claim named by its short id prefix. Example: /contracts reject ki-a86a3f",
         ),
+        #[cfg(feature = "databases")]
         "approve-all" => Some(
             "approve-all [--yes] [limit] — deprecated alias of /contracts confirm-all, removed in the next release: use /contracts confirm-all [--yes] [limit]. It confirms knowledge claims only, never job approvals — those are /job approve <id>. It approves every candidate in the review queue: the same set /contracts queue shows. Each candidate still gets the per-item validation /contracts confirm applies, so some may be refused; every confirmation and every refusal is reported by id. Without --yes the queue is printed and nothing is approved. Example: /contracts confirm-all --yes",
         ),

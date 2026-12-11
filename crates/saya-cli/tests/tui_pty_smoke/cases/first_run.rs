@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// The whole first-run path inside one TUI session: the status row reads
 /// `no database` (an EMPTY config home, no connections file), `/setup` runs the
 /// sqlite wizard through the handoff, and back in the surface the automatic
@@ -126,6 +127,7 @@ fn first_run_setup_cancel_changes_nothing() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// A wizard FAILURE returns the TUI to the user with the error block: a
 /// pre-seeded `team` profile makes the flow's plan refuse the duplicate name
 /// before anything is written — a real, cheap failure (exit 2, no chmod, no

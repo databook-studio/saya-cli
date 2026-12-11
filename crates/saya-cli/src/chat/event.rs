@@ -11,7 +11,9 @@ use std::path::PathBuf;
 
 use saya_agent::{AgentEvent, BudgetDimension};
 
+databases! {
 use crate::agent::tools::CaptureEvent;
+}
 use crate::commands::coding::TurnStop;
 
 /// One session event, as the surface receives it.
@@ -35,6 +37,7 @@ pub(crate) enum ChatEvent {
     Question(Question),
     /// One turn ended, and how it ended.
     TurnEnded(ChatOutcome),
+    #[cfg(feature = "databases")]
     /// What a successful query handed the surface — the typed result or the
     /// refusal that kept it — for the preview, `/export`, `/chart` and
     /// `/investigation save` to read.

@@ -3,10 +3,11 @@ fn action_outcome(action: &SessionAction) -> TurnOutcome {
         SessionAction::Exit => TurnOutcome::Exit,
         SessionAction::Error(_)
         | SessionAction::Cancelled
-        | SessionAction::NotImplemented(_)
-        | SessionAction::Export(_)
-        | SessionAction::Chart(_)
-        | SessionAction::Explain(_) => TurnOutcome::Errored,
+        | SessionAction::NotImplemented(_) => TurnOutcome::Errored,
+        #[cfg(feature = "databases")]
+        SessionAction::Export(_) | SessionAction::Chart(_) | SessionAction::Explain(_) => {
+            TurnOutcome::Errored
+        }
         _ => TurnOutcome::Completed,
     }
 }

@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// Spawns `saya` on a pty, drains its output until the screen settles, and
 /// returns the parsed vt100 screen. Returns `Err(String)` only if a pty
 /// cannot be allocated or the child cannot be spawned; any other failure

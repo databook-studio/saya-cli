@@ -154,6 +154,7 @@ fn the_jobs_drawer_says_the_same_words_with_colour_off() {
     }
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn the_open_palette_is_painted_over_the_transcript() {
     let mut model = Model::default();

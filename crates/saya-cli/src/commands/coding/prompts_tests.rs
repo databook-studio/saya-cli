@@ -1,7 +1,10 @@
 use super::{DIRECT, system, system_with_file_sources};
-use crate::agent::file_sources::{FileSources, guidance};
+use crate::agent::file_sources::FileSources;
+#[cfg(feature = "databases")]
+use crate::agent::file_sources::guidance;
 use crate::agent::tools::DatabaseTools;
 
+#[cfg(feature = "databases")]
 /// The coding job gets the shared data-file block: the same text the
 /// interactive session appends, at the end so the prefix stays cacheable.
 #[test]
@@ -26,6 +29,7 @@ fn a_checkout_without_data_files_keeps_the_plain_prompt() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The missing-CLI variant names the install instead of a command that
 /// cannot run.
 #[test]
@@ -362,5 +366,33 @@ fn direct_prompt_makes_delegation_optional() {
             !prompt.contains(mandate),
             "the direct prompt must not carry the delegate-only mandate: {mandate}"
         );
+    }
+}
+
+/// A build without the `databases` feature states no database in any root
+/// prompt: the direct, read-only and plan variants, and the prompt of a run
+/// with no workspace at all, which would otherwise promise database tools.
+#[cfg(not(feature = "databases"))]
+#[test]
+fn no_root_prompt_names_a_database() {
+    let mut prompts = vec![super::NO_WORKSPACE.to_owned()];
+    for plan in [false, true] {
+        for read_only in [false, true] {
+            prompts.push(system(plan, read_only));
+        }
+    }
+    // The data-file guidance is the one block a run appends for what it finds.
+    for sources in [
+        FileSources::DuckdbAvailable,
+        FileSources::DuckdbMissing,
+        FileSources::NoData,
+    ] {
+        prompts.push(system_with_file_sources(false, false, sources));
+    }
+    for prompt in prompts {
+        let lower = prompt.to_lowercase();
+        for word in ["database", "sql", "duckdb", "schema_discovery", "contract_"] {
+            assert!(!lower.contains(word), "a prompt says `{word}`: {prompt}");
+        }
     }
 }

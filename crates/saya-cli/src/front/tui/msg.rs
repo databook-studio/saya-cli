@@ -9,7 +9,10 @@
 use ratatui::crossterm::event::KeyEvent;
 use saya_agent::PermissionMode;
 
-use super::direct::{Direct, DirectOutcome};
+databases! {
+use super::direct::Direct;
+}
+use super::direct::DirectOutcome;
 use super::jobs::JobReport;
 use crate::agent::tools::consent::Answer;
 use crate::chat::ChatEvent;
@@ -143,6 +146,7 @@ pub(crate) enum Cmd {
     /// Put this text on the clipboard (`02` §6's `c`): the entry's source, as
     /// the view model holds it, never its painted rows.
     Copy(String),
+    #[cfg(feature = "databases")]
     /// Run one command the surface answers itself (`03` §4.1): `/sql`,
     /// `/export`, `/chart`, `/investigation`. Performed off the loop's thread;
     /// its answer comes back as [`Msg::Worker`].

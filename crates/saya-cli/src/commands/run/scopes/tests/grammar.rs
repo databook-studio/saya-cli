@@ -32,6 +32,7 @@ fn the_removed_runner_and_interpreter_families_are_refused_on_both_surfaces() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The three help surfaces that enumerate the scope grammar — the clap
 /// `--allow` doc comment, the `/run` slash help, and the `/allow` slash
 /// help — and [`NOT_YET_WIRED`] must agree, surface by surface, in both

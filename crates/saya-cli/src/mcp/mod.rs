@@ -7,15 +7,20 @@
 //! logs go to stderr.
 
 pub(crate) mod auth_command;
+databases! {
 mod catalog;
+}
 pub(crate) mod client;
+databases! {
 mod connect_deadline;
 mod connector;
 mod context;
 mod context_tools;
 mod line_gate;
+}
 mod list;
 pub(crate) mod oauth;
+databases! {
 mod policy;
 mod query_cancellation;
 mod query_tool;
@@ -86,4 +91,5 @@ pub(crate) fn serve(
         .enable_all()
         .build()?
         .block_on(server::run(policy, context))
+}
 }

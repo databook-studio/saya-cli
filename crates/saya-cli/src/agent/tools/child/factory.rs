@@ -12,11 +12,17 @@ use saya_harness::coding::child::{
 };
 use saya_harness::coding::policy::ChildAuthorityView;
 
-use super::{ChildTools, TrustedCheckoutPair, child_toolset, decider, plugins};
+databases! {
+use super::plugins;
+}
+use super::{ChildTools, TrustedCheckoutPair, child_toolset, decider};
 use crate::agent::provider;
 use crate::agent::tools::consent::OwnedToolApproval;
-use crate::agent::tools::shell_policy::{self, BackgroundOwner, ShellTool};
+use crate::agent::tools::shell_policy::ShellTool;
+databases! {
+use crate::agent::tools::shell_policy::{self, BackgroundOwner};
 use crate::commands::coding::database::CodingDatabaseTools;
+}
 
 /// Composes one verified, confined child's runtime dependencies from pieces
 /// already prepared by the composition root: a trusted checkout pairing, the
@@ -51,6 +57,7 @@ pub(crate) struct CliChildFactory {
     mcp: Option<Arc<crate::mcp::client::McpTools>>,
     /// The job's database surface, when it selected a profile. The factory
     /// attaches it only where the view admits at least one of them.
+    #[cfg(feature = "databases")]
     databases: Option<Arc<CodingDatabaseTools>>,
     coding: Option<Arc<crate::commands::coding::checks::ChildCodingOperations>>,
     /// The job's `[tools] allow` set as a helper sees it: the job's list minus
@@ -92,6 +99,7 @@ impl CliChildFactory {
         self
     }
 
+    #[cfg(feature = "databases")]
     pub(crate) fn with_databases(mut self, databases: CodingDatabaseTools) -> Self {
         self.databases = Some(Arc::new(databases));
         self
@@ -175,6 +183,7 @@ impl CliChildFactory {
             web: None,
             mcp: None,
             coding: None,
+            #[cfg(feature = "databases")]
             databases: None,
             tools: saya_config::ResolvedTools::default(),
             hooks: None,
@@ -223,6 +232,7 @@ impl CliChildFactory {
         // offered no ask. The registry is the one door: the definitions come
         // from the active plugin, and the executor routes the same names back to
         // it.
+        #[cfg(feature = "databases")]
         if let Some(databases) = &self.databases
             && !view.database_profiles().is_empty()
         {

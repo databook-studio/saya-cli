@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 #[test]
 fn test_parse_chart_command() {
     assert_eq!(
@@ -10,6 +11,7 @@ fn test_parse_chart_command() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_parse_explain_command() {
     assert_eq!(
@@ -22,6 +24,7 @@ fn test_parse_explain_command() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_parse_columns_command() {
     assert_eq!(
@@ -38,6 +41,7 @@ fn test_parse_columns_command() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_unknown_command_suggestion() {
     let err = parse_slash_command("/conect prod").unwrap_err();

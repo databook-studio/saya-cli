@@ -108,6 +108,7 @@ pub(crate) struct DirectCodingTools {
     /// The plugin's database lane, when this run put the plugin on the chat
     /// surface: `None` — every job surface — decides database calls the way
     /// this surface always did.
+    #[cfg(feature = "databases")]
     pub(super) db_lane: Option<Arc<crate::plugins::database::approval::DbApprovalLane>>,
 }
 
@@ -221,6 +222,7 @@ impl DirectCodingTools {
             evidence: Mutex::new(evidence),
             evidence_stated: AtomicBool::new(false),
             tools,
+            #[cfg(feature = "databases")]
             db_lane: None,
         }
     }

@@ -335,10 +335,9 @@ impl ChatFront for LineFront {
             // The rest is the sink's or the operator's: a question is put
             // through `ask`, a capture is the front's preview, a ready event
             // names a run the plain loop already described at startup.
-            ChatEvent::Ready { .. }
-            | ChatEvent::Question(_)
-            | ChatEvent::QueryCaptured(_)
-            | ChatEvent::Agent(_) => {}
+            #[cfg(feature = "databases")]
+            ChatEvent::QueryCaptured(_) => {}
+            ChatEvent::Ready { .. } | ChatEvent::Question(_) | ChatEvent::Agent(_) => {}
         }
     }
 }

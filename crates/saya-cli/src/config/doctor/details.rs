@@ -1,8 +1,14 @@
+databases! {
 use super::super::runtime::RuntimeConfig;
-use saya_config::{AiProvider, MapSecretResolver, SecretResolver};
+}
+use saya_config::AiProvider;
+databases! {
+use saya_config::{MapSecretResolver, SecretResolver};
 use saya_types::DatabaseProfile;
+}
 use url::Url;
 
+databases! {
 pub(super) struct SecretReport {
     pub(super) lines: Vec<String>,
     /// True when the *selected* profile has a referenced secret that does not
@@ -69,6 +75,7 @@ pub(crate) fn profile_secrets(profile: &DatabaseProfile) -> Vec<&saya_types::Sec
             .chain(passphrase.iter())
             .collect(),
     }
+}
 }
 
 /// Host/port the AI provider is configured to contact. `None` means there is
