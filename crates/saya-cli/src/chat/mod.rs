@@ -9,6 +9,7 @@
 
 pub(crate) mod bang;
 pub(crate) mod bang_note;
+pub(crate) mod block_fit;
 mod compact;
 mod compose;
 mod compose_plugins;
