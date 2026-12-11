@@ -36,8 +36,8 @@ pub(crate) use contracts_profile::resolve_profile;
 // them at the same paths as before.
 pub(crate) use schema_cache::{cached_schema, cached_schema_availability, unobserved_fingerprint};
 
-use super::output::{self, failure_message};
 use crate::cli::ContractsCommand;
+use crate::commands::output::{self, failure_message};
 use crate::config::runtime::RuntimeConfig;
 use crate::contracts::ContractOpError;
 use crate::render::{RenderFormat, TerminalEvent};

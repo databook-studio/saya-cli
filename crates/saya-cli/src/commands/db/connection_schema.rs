@@ -1,8 +1,5 @@
-use super::{
-    connection, connection_schema_cache,
-    output::{emit, failure},
-    state,
-};
+use super::{connection, connection_schema_cache, state};
+use crate::commands::output::{emit, failure};
 use crate::{
     config::runtime::RuntimeConfig,
     profile_identity::profile_identity,

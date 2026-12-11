@@ -22,7 +22,7 @@ use mapping::{
 use validation::validate_arguments;
 
 use super::DatabaseTools;
-use crate::commands::cached_schema_availability;
+use crate::commands::db::cached_schema_availability;
 use crate::contracts::args::parse_qualified;
 use crate::contracts::{
     RecallBounds, RecallMode, RecallRequest, RetrievalPolicy, now_unix_ms, recall,

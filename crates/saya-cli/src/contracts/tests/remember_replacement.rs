@@ -12,7 +12,7 @@ async fn remember_single_slot_different_value_replaces_and_names_previous() {
 
     let first_grain = ClaimPayload::table_grain("one row per rental", None).unwrap();
     let second_grain = ClaimPayload::table_grain("one row per rental per day", None).unwrap();
-    let unobserved_fp = crate::commands::unobserved_fingerprint();
+    let unobserved_fp = crate::commands::db::unobserved_fingerprint();
 
     let outcome1 = remember(&store, &obj, &first_grain, unobserved_fp.clone())
         .await

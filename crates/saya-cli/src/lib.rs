@@ -82,7 +82,7 @@ pub use commands::coding::{
     oneshot_finish, oneshot_start, resolve_mode,
 };
 #[cfg(feature = "databases")]
-pub use commands::{
+pub use commands::db::{
     Replay, RunOutcome, run_contracts, run_contracts_request, run_investigation,
     run_investigation_outcome,
 };

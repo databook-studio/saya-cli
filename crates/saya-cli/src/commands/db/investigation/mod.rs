@@ -167,7 +167,7 @@ pub(super) fn store_failure(
     format: RenderFormat,
 ) -> Result<i32, Box<dyn std::error::Error>> {
     let (code, message) = store_error_parts(&error, id);
-    super::output::failure_message(code, message, format)
+    crate::commands::output::failure_message(code, message, format)
 }
 
 /// The (exit code, message) mapping for a store error. Store

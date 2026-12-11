@@ -1,4 +1,4 @@
-use super::output::emit;
+use crate::commands::output::emit;
 use crate::{
     profile_identity::profile_identity,
     render::{RenderFormat, TerminalEvent},

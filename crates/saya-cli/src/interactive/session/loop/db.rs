@@ -101,7 +101,7 @@ fn handle_contracts(
     // `run_contracts` dispatcher the headless `saya contracts` path uses, plus
     // the one-line note a deprecated spelling states (printed once, there);
     // the captured output goes to the terminal through the shared `emit` seam.
-    let code = block_on(crate::commands::run_contracts_request(
+    let code = block_on(crate::commands::db::run_contracts_request(
         request, runtime, format, state_db,
     ))?;
     if let Some(outcome) = persist(state, store, format, save_refused)? {
@@ -157,7 +157,7 @@ fn handle_investigation(
         }
         return Ok(TurnOutcome::Errored);
     }
-    let code = block_on(crate::commands::run_investigation(
+    let code = block_on(crate::commands::db::run_investigation(
         command, runtime, format, terminal, state_db,
     ))?;
     if let Some(outcome) = persist(state, store, format, save_refused)? {

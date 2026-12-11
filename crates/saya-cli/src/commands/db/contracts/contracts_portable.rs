@@ -15,7 +15,7 @@ use std::path::Path;
 
 use super::contracts_profile::resolve_profile;
 use super::{EXIT_CONTRACT_ERROR, cached_schema_availability};
-use crate::commands::connection;
+use crate::commands::db::connection;
 use crate::commands::output::{emit, failure_message};
 use crate::config::runtime::RuntimeConfig;
 use crate::contracts::SchemaAvailability;

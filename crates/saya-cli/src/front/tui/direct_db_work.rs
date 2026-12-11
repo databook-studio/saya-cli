@@ -61,7 +61,7 @@ pub(crate) fn perform_work(deps: &OpsDeps, work: DbWork) -> Asked {
         DbWork::Contracts(request) => {
             let runtime = deps.runtime.current();
             captured(
-                crate::commands::run_contracts_request(
+                crate::commands::db::run_contracts_request(
                     request,
                     &runtime,
                     deps.format,
@@ -95,7 +95,7 @@ pub(crate) fn perform_work(deps: &OpsDeps, work: DbWork) -> Asked {
         DbWork::Investigation(command) => {
             let runtime = deps.runtime.current();
             captured(
-                crate::commands::run_investigation(
+                crate::commands::db::run_investigation(
                     command,
                     &runtime,
                     deps.format,

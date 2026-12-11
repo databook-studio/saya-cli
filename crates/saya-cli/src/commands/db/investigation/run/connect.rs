@@ -2,10 +2,8 @@ use super::super::run_outcome::RunOutcome;
 use super::super::{EXIT_INVESTIGATION_ERROR, EXIT_SAFETY, fingerprint, params, run_binding};
 use super::support;
 use super::{ConnectedReplay, InitialReplay, RunRequest, Stage};
-use crate::commands::{
-    connection,
-    output::{failure, failure_message},
-};
+use crate::commands::db::connection;
+use crate::commands::output::{failure, failure_message};
 use crate::config::runtime::RuntimeConfig;
 use crate::render::RenderFormat;
 use saya_connectors::{prepare_for_dialect, sql_references};

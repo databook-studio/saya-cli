@@ -133,7 +133,7 @@ fn investigation(
     crate::commands::capture_output_start();
     let runtime = deps.runtime.current();
     let outcome = crate::interactive::session::lifecycle::resume::block_on(
-        crate::commands::run_investigation(
+        crate::commands::db::run_investigation(
             command,
             &runtime,
             deps.format,

@@ -82,7 +82,7 @@ async fn saved_id(
     state_db: &saya_store::SqliteStateStore,
 ) -> String {
     capture_output_start();
-    let outcome = crate::commands::run_investigation_outcome(
+    let outcome = crate::commands::db::run_investigation_outcome(
         crate::cli::InvestigationCommand::Save {
             name: "remap probe".into(),
             description: None,

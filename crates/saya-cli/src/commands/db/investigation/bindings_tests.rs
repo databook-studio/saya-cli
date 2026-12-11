@@ -4,7 +4,7 @@
 //! list.
 
 use super::{bind_values, evidence_fields};
-use crate::commands::investigation::params::parse_specs;
+use crate::commands::db::investigation::params::parse_specs;
 use saya_types::{BoundParam, ParamType, ParamValue};
 
 fn bound(name: &str, value: ParamValue) -> BoundParam {

@@ -1,5 +1,6 @@
 use super::super::{EXIT_INVESTIGATION_ERROR, run_outcome::RunOutcome};
-use crate::commands::{output::failure_message, state};
+use crate::commands::db::state;
+use crate::commands::output::failure_message;
 use crate::render::RenderFormat;
 use saya_agent::CancellationToken;
 use saya_store::{AuditOperation, AuditStatus, SqliteStateStore};

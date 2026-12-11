@@ -77,7 +77,7 @@ pub(crate) async fn run_extraction(
         return ExtractionOutcome::ok(Vec::new(), usage);
     }
 
-    let fingerprint = crate::commands::unobserved_fingerprint();
+    let fingerprint = crate::commands::db::unobserved_fingerprint();
     match ingest_proposals(store, filtered, fingerprint).await {
         Ok(dtos) => ExtractionOutcome::ok(dtos, usage),
         Err(error) => ExtractionOutcome::failed(error.into(), usage),

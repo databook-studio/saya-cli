@@ -76,7 +76,7 @@ async fn put_item(
         },
         state,
         schema_binding_json: serde_json::to_string(&binding).unwrap(),
-        fingerprint: crate::commands::unobserved_fingerprint(),
+        fingerprint: crate::commands::db::unobserved_fingerprint(),
     };
     store.put_knowledge_item(request).await.unwrap();
 }

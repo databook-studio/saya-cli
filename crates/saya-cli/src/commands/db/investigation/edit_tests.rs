@@ -7,7 +7,7 @@
 //! private to that module.
 
 use crate::cli::InvestigationCommand;
-use crate::commands::investigation::run_investigation_in;
+use crate::commands::db::investigation::run_investigation_in;
 use crate::commands::{capture_output_start, capture_output_take};
 use crate::config::runtime::{RuntimeConfig, load_with_sources};
 use crate::render::RenderFormat;

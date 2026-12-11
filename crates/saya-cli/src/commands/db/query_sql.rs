@@ -9,12 +9,10 @@ use saya_store::{AuditOperation, AuditStatus, SqliteStateStore};
 use saya_types::ConnectionError;
 use std::{path::PathBuf, time::Instant};
 
-use super::{
-    output::{emit, failure, failure_message},
-    state,
-};
+use super::state;
+use crate::commands::output::{emit, failure, failure_message};
 
-pub(super) async fn run(
+pub(in crate::commands) async fn run(
     sql: Option<String>,
     file: Option<PathBuf>,
     runtime: &RuntimeConfig,
@@ -22,7 +20,7 @@ pub(super) async fn run(
     can_prompt: bool,
     state_db: &SqliteStateStore,
 ) -> Result<i32, Box<dyn std::error::Error>> {
-    let sql = super::query_input::input(sql, file)?;
+    let sql = crate::commands::query_input::input(sql, file)?;
     if sql.trim().is_empty() {
         return Err("query requires --sql or --file".into());
     }

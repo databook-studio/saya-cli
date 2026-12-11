@@ -200,7 +200,7 @@ mod tests {
                 },
                 state,
                 schema_binding_json: serde_json::to_string(&binding).unwrap(),
-                fingerprint: crate::commands::unobserved_fingerprint(),
+                fingerprint: crate::commands::db::unobserved_fingerprint(),
             })
             .await
             .unwrap();

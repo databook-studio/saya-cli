@@ -1,15 +1,12 @@
-use super::{
-    connection_schema,
-    output::{failure, result},
-    state,
-};
+use super::{connection_schema, state};
+use crate::commands::output::{failure, result};
 use crate::{cli::ConnectionCommand, config::runtime::RuntimeConfig, render::RenderFormat};
 use saya_connectors::{ConnectorOptions, DatabaseConnector, build_connector_with_prompt};
 use saya_store::{AuditOperation, AuditStatus, SqliteStateStore};
 use saya_types::DatabaseProfile;
 use std::time::Instant;
 
-pub(super) async fn run(
+pub(in crate::commands) async fn run(
     command: ConnectionCommand,
     runtime: &RuntimeConfig,
     format: RenderFormat,
