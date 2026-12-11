@@ -65,26 +65,24 @@ mod write_ask_mode_tests;
 mod write_ask_tests;
 
 pub(crate) use database_tools::DatabaseTools;
-#[cfg(feature = "databases")]
 // Re-exported through `tools` (not the private `database_tools` module) so the
 // agent runtime's learning wiring and tests can reach the observation types.
 // `ToolObservation` is consumed only by tests; the others by `agent::learning`.
-// `OverrideLog` is drained by the runtime to emit `KnowledgeOverridden`.
+// `OverrideLog` is drained by the runtime to emit `KnowledgeOverridden`. The
+// capture hook types: the TUI builds the hook from its stream channel; the
+// runtime attaches it to the tools; the messages and their drain consume them.
+#[cfg(feature = "databases")]
 #[allow(unused_imports)]
-pub(crate) use database_tools::{
-    DrainedObservations, ObservationLog, ObservationOutcome, OverrideLog, ToolObservation,
+pub(crate) use database_tools::sql::{
+    AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason, DrainedObservations,
+    ObservationLog, ObservationOutcome, OverrideLog, ToolObservation,
 };
 pub(crate) use narrow::{admits, narrow};
-pub(crate) use write_ask::WriteAsk;
-// The capture hook types: the TUI builds the hook from its stream
-// channel; the runtime attaches it to the tools; the messages and their drain
-// consume what it produces.
-#[cfg(feature = "databases")]
-pub(crate) use database_tools::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason};
 #[allow(unused_imports)]
 pub(crate) use sql_format::{collapse_whitespace, format_sql};
 #[allow(unused_imports)]
 pub(crate) use tool_calls::{SqlCall, sql_tool_call, tool_call_detail};
+pub(crate) use write_ask::WriteAsk;
 
 /// Drops a boolean result flag that sits at its documented default, so a
 /// model-facing result does not carry `"truncated": false` or

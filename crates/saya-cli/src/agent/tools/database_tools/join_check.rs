@@ -18,7 +18,7 @@ use saya_connectors::{
 };
 use saya_types::SqlDialect;
 
-use super::DatabaseTools;
+use super::super::DatabaseTools;
 use crate::connection::OperationEntry;
 
 impl DatabaseTools {
@@ -48,8 +48,8 @@ impl DatabaseTools {
         let joined_result = crate::agent::state_tools::query_with_context(
             operation,
             &probe.joined_rows,
-            self.max_rows,
-            self.state_db.as_ref(),
+            self.sql.max_rows,
+            self.sql.state_db.as_ref(),
             operation.entry.profile_id.as_deref(),
             context,
             None,
@@ -58,8 +58,8 @@ impl DatabaseTools {
         let base_result = crate::agent::state_tools::query_with_context(
             operation,
             &probe.base_rows,
-            self.max_rows,
-            self.state_db.as_ref(),
+            self.sql.max_rows,
+            self.sql.state_db.as_ref(),
             operation.entry.profile_id.as_deref(),
             context,
             None,

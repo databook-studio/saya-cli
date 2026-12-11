@@ -43,8 +43,8 @@ impl DatabaseTools {
         let connection = arguments
             .get("connection")
             .and_then(serde_json::Value::as_str);
-        let entry = self.registry.resolve(connection)?;
-        let profile_name = resolve_name(self.registry.primary_name(), connection);
+        let entry = self.sql.registry.resolve(connection)?;
+        let profile_name = resolve_name(self.sql.registry.primary_name(), connection);
         let empty = empty_for(name);
         let Some(identity) = entry.profile_id.as_deref() else {
             return Ok(empty(REASON_NO_IDENTITY));
@@ -52,10 +52,10 @@ impl DatabaseTools {
         let identity =
             ProfileIdentity::parse(identity).map_err(|_| ToolError::InvalidQueryArguments)?;
 
-        if !self.allow_query_data {
+        if !self.sql.allow_query_data {
             return Ok(empty(REASON_PRIVACY));
         }
-        let Some(store) = self.state_db.as_ref() else {
+        let Some(store) = self.sql.state_db.as_ref() else {
             return Ok(empty(REASON_STORE));
         };
 

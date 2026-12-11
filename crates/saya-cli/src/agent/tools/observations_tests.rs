@@ -15,7 +15,7 @@ use saya_types::{
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::agent::tools::database_tools::{
+use crate::agent::tools::database_tools::sql::{
     DrainedObservations, ObservationLog, ObservationOutcome, ToolObservation,
 };
 use crate::connection::{ConnectionEntry, ConnectionRegistry};

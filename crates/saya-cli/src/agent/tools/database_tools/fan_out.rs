@@ -1,7 +1,7 @@
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use saya_agent::{ToolError, ToolExecutionContext};
 
-use super::DatabaseTools;
+use super::super::DatabaseTools;
 
 impl DatabaseTools {
     /// Runs `sql` against every connected database independently, collecting a
@@ -12,10 +12,10 @@ impl DatabaseTools {
         sql: &str,
         context: &ToolExecutionContext,
     ) -> Result<serde_json::Value, ToolError> {
-        let mut entries = self.registry.operation_entries();
+        let mut entries = self.sql.registry.operation_entries();
         entries
             .iter_mut()
-            .for_each(|(_, entry)| entry.metrics = self.metrics.as_deref());
+            .for_each(|(_, entry)| entry.metrics = self.sql.metrics.as_deref());
         if entries.is_empty() {
             return Err(ToolError::NoConnectionSelected);
         }
@@ -27,7 +27,7 @@ impl DatabaseTools {
         self.detect_and_record_overrides(sql, entries[0].1.entry.dialect);
         let mut entries = entries.into_iter().enumerate();
         let mut pending = FuturesUnordered::new();
-        for _ in 0..self.max_concurrent_fan_out_queries {
+        for _ in 0..self.sql.max_concurrent_fan_out_queries {
             if let Some((index, (name, entry))) = entries.next() {
                 pending.push(self.query_one(index, name, entry, sql, context));
             }
@@ -78,16 +78,16 @@ impl DatabaseTools {
         let outcome = crate::agent::state_tools::query_with_context(
             &entry,
             sql,
-            self.max_rows,
-            self.state_db.as_ref(),
+            self.sql.max_rows,
+            self.sql.state_db.as_ref(),
             entry.entry.profile_id.as_deref(),
             context,
-            Some(self.fan_out_query_timeout),
+            Some(self.sql.fan_out_query_timeout),
         )
         .await;
         // Record one observation per connection: a fan-out that touched five
         // databases is five observations, each with its own profile (spec §3).
-        if let Some(log) = &self.observations {
+        if let Some(log) = &self.sql.observations {
             log.record_query(
                 "bounded_sql_query_all",
                 sql,

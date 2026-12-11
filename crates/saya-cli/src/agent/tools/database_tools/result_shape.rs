@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use saya_agent::{ToolError, ToolExecutionContext};
 
-use super::DatabaseTools;
+use super::super::DatabaseTools;
 use crate::connection::OperationEntry;
 
 impl DatabaseTools {
@@ -34,8 +34,8 @@ impl DatabaseTools {
         let result = crate::agent::state_tools::query_with_context(
             operation,
             sql,
-            self.max_rows,
-            self.state_db.as_ref(),
+            self.sql.max_rows,
+            self.sql.state_db.as_ref(),
             operation.entry.profile_id.as_deref(),
             context,
             None,
