@@ -43,6 +43,13 @@ pub(crate) trait ChatFront: Send + Sync {
         false
     }
 
+    /// The editor this surface can ask to insert text, when its host said it
+    /// has one. Closed by default: a front with no editor offers the run no
+    /// tool for it, so its requests carry no byte of the feature.
+    fn editor(&self) -> Option<Arc<dyn super::EditorHost>> {
+        None
+    }
+
     /// Hands the surface the run's running work once the run is composed, so
     /// its panel can list helpers and stop them. A surface with no panel keeps
     /// the default: nothing to hold.

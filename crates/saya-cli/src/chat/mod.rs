@@ -9,9 +9,11 @@
 
 pub(crate) mod bang;
 pub(crate) mod bang_note;
+pub(crate) mod block_fit;
 mod compact;
 mod compose;
 mod compose_plugins;
+pub(crate) mod editor;
 mod event;
 mod front;
 mod headless;
@@ -56,6 +58,7 @@ mod workspace_summary;
 pub(crate) use compact::{Compacted, Compaction};
 #[allow(unused_imports)]
 pub(crate) use compose::{RunComposition, SessionRun};
+pub(crate) use editor::EditorHost;
 #[allow(unused_imports)]
 pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Checkout, Question};
 #[allow(unused_imports)]

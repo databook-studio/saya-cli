@@ -27,6 +27,10 @@ use crate::slash::user_commands::{UserCommands, UserLine};
 pub(super) struct Prompt {
     pub(super) text: String,
     pub(super) images: Vec<ImageBlock>,
+    /// The host's attached context (`_meta.saya.context`), already rendered as
+    /// untrusted blocks; empty when none. It rides ahead of the composed
+    /// message and is never recorded with the turn.
+    pub(super) context: String,
     /// A slash line no command of the user's names: a built-in, run by the
     /// built-in layer and never sent to the model. Attachments are dropped.
     pub(super) slash: Option<String>,
@@ -75,6 +79,7 @@ pub(super) fn parse(
             return Err(format!("the prompt is over {cap} bytes"));
         }
     }
+    let context = super::context::render(&super::context::parse(params)?);
     let said = words.join("\n\n");
     if said.trim().is_empty() && mentions.is_empty() && buffers.is_empty() && images.is_empty() {
         return Err("the prompt is empty".to_owned());
@@ -87,6 +92,7 @@ pub(super) fn parse(
             return Ok(Prompt {
                 text: String::new(),
                 images: Vec::new(),
+                context: String::new(),
                 slash,
             });
         }
@@ -100,6 +106,7 @@ pub(super) fn parse(
     Ok(Prompt {
         text,
         images,
+        context,
         slash: None,
     })
 }

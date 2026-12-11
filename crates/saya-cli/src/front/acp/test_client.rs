@@ -22,6 +22,16 @@ pub(super) enum Perm {
     Hold,
 }
 
+/// How the scripted client answers the next `_saya/insertText` the server puts.
+#[derive(Clone, Debug)]
+pub(super) enum Insert {
+    Applied(bool),
+    /// A JSON-RPC error answer.
+    Error,
+    /// A result that does not say whether the text was applied.
+    Malformed,
+}
+
 pub(super) struct Client {
     writer: DuplexStream,
     reader: LineReader<DuplexStream>,
@@ -31,6 +41,13 @@ pub(super) struct Client {
     pub(super) asked: Vec<Value>,
     /// What the next asks are answered with; an empty queue rejects.
     pub(super) policy: std::collections::VecDeque<Perm>,
+    /// Every `_saya/insertText` the server put, in order.
+    pub(super) inserted: Vec<Value>,
+    /// Every frame, in order, as `{"dir": "client" | "agent", "frame": ...}`:
+    /// what a recorded transcript is made of.
+    pub(super) log: Vec<Value>,
+    /// What the next inserts are answered with; an empty queue applies them.
+    pub(super) inserts: std::collections::VecDeque<Insert>,
     next_id: u64,
 }
 
@@ -40,6 +57,7 @@ impl Client {
     }
 
     pub(super) async fn send(&mut self, value: Value) {
+        self.log.push(json!({"dir": "client", "frame": value}));
         self.send_raw(&format!("{value}\n")).await;
     }
 
@@ -50,6 +68,7 @@ impl Client {
                 let value: Value = serde_json::from_slice(&line)
                     .unwrap_or_else(|_| panic!("stdout carried a non-JSON line: {line:?}"));
                 assert_eq!(value["jsonrpc"], "2.0", "a frame without jsonrpc: {value}");
+                self.log.push(json!({"dir": "agent", "frame": value}));
                 Some(value)
             }
             Next::Oversize => panic!("the server wrote an oversize line"),
@@ -79,6 +98,21 @@ impl Client {
     /// Answers a request the server made of this client, per the policy.
     async fn answer_server_request(&mut self, frame: &Value) {
         let id = frame["id"].clone();
+        if frame["method"] == "_saya/insertText" {
+            self.inserted.push(frame.clone());
+            let reply = match self.inserts.pop_front().unwrap_or(Insert::Applied(true)) {
+                Insert::Applied(applied) => json!({"result": {"applied": applied}}),
+                Insert::Error => json!({"error": {"code": -32000, "message": "no editor"}}),
+                Insert::Malformed => json!({"result": {"ok": 1}}),
+            };
+            let mut frame = json!({"jsonrpc": "2.0", "id": id});
+            frame
+                .as_object_mut()
+                .unwrap()
+                .extend(reply.as_object().unwrap().clone());
+            self.send(frame).await;
+            return;
+        }
         if frame["method"] != "session/request_permission" {
             let error = json!({"code": -32601, "message": "not supported"});
             self.send(json!({"jsonrpc": "2.0", "id": id, "error": error}))
@@ -123,6 +157,13 @@ impl Client {
 
     pub(super) async fn initialize(&mut self) -> Value {
         self.call("initialize", json!({"protocolVersion": 1})).await
+    }
+
+    /// `initialize` as a host that states `capabilities` (the client's
+    /// `clientCapabilities` object).
+    pub(super) async fn initialize_with(&mut self, capabilities: Value) -> Value {
+        let params = json!({"protocolVersion": 1, "clientCapabilities": capabilities});
+        self.call("initialize", params).await
     }
 
     /// Reads frames until `count` notifications are held, then returns them all.
@@ -170,6 +211,9 @@ pub(super) async fn run<T>(
         notes: Vec::new(),
         asked: Vec::new(),
         policy: Default::default(),
+        inserted: Vec::new(),
+        log: Vec::new(),
+        inserts: Default::default(),
         next_id: 0,
     };
     let server = serve(server_in, server_out, settings);

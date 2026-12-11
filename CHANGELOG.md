@@ -3,6 +3,27 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **Attach editor context to a prompt (`saya acp`).** A host may send up to eight
+  items (`cell`, `selection`, `table` or `text`) in `_meta.saya.context` of
+  `session/prompt`. Each is shown to the model as a labelled block of untrusted data
+  ahead of the question, never as the user's own words, and is redacted first. Text over
+  16 KiB, or past 64 KiB in all, is cut with a marker the block carries; a ninth item or
+  a malformed one refuses the prompt. Nothing attached is saved with the session, and a
+  prompt with no context sends the same bytes as before. The agent advertises the
+  bounds in `agentCapabilities._meta.saya.contextAttach`.
+- **Insert text into the host's editor (`saya acp`).** A client that states
+  `clientCapabilities._meta.saya.insertText: true` gives the model one extra tool,
+  `insert_into_editor`, added after every other. A call becomes the request
+  `_saya/insertText` (`sessionId`, `text`, `language`, `target` of `cursor` or
+  `newCell`) and the host answers `{applied}`; a decline, an error or a silent host is
+  reported to the model plainly. It runs nothing and never touches the SQL path. Without
+  the flag the tool list and every request are unchanged, and `[tools] allow` can narrow
+  the tool.
+
 ## 0.5.8 — 2026-12-11
 
 ### Added

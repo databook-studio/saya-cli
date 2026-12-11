@@ -13,9 +13,10 @@
 //! a user who runs commands for a long time before asking costs the request a
 //! bounded amount.
 
-use saya_agent::{ContextBlock, render_untrusted_block};
+use saya_agent::ContextBlock;
 
 use super::bang::{End, Ran};
+use super::block_fit::{clip, fit};
 
 /// The label every note's block carries.
 pub(crate) const NOTE_LABEL: &str = "user-command";
@@ -85,39 +86,12 @@ fn render(ran: &Ran) -> String {
         body.push('\n');
         body.push_str(output);
     }
-    let mut block = ContextBlock {
+    let block = ContextBlock {
         label: NOTE_LABEL.to_owned(),
         body,
         truncated: false,
     };
-    // The block's own framing is a fixed cost: what is left is the body's room.
-    let framing = render_untrusted_block(&ContextBlock {
-        body: String::new(),
-        truncated: true,
-        ..block.clone()
-    })
-    .len();
-    let mut room = MAX_NOTE_BYTES.saturating_sub(framing);
-    // Escaping can grow a body that quotes the block's own delimiters, so the
-    // cut is checked against the rendered size and tightened until it fits.
-    while render_untrusted_block(&block).len() > MAX_NOTE_BYTES && room > 0 {
-        block.body = clip(&block.body, room);
-        block.truncated = true;
-        room = room.saturating_sub(64);
-    }
-    render_untrusted_block(&block)
-}
-
-/// `text` cut to at most `max` bytes on a character boundary.
-fn clip(text: &str, max: usize) -> String {
-    if text.len() <= max {
-        return text.to_owned();
-    }
-    let at = (0..=max)
-        .rev()
-        .find(|at| text.is_char_boundary(*at))
-        .unwrap_or(0);
-    text[..at].to_owned()
+    fit(block, MAX_NOTE_BYTES)
 }
 
 /// How the command ended, in the words the model reads.

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::content;
 use super::schema;
 use super::server::Server;
-use super::session::Session;
+use super::session::{Composed, Session};
 use super::updates::one_line;
 use super::wire::{
     self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, RESOURCE_NOT_FOUND,
@@ -49,7 +49,10 @@ impl Server {
     ) -> Option<String> {
         let answered = match method {
             "initialize" => match schema::offered_version(&params) {
-                Ok(_) => Ok(wire::response(id, schema::initialize_result())),
+                Ok(_) => {
+                    self.inserts.set(schema::client_inserts_text(&params));
+                    Ok(wire::response(id, schema::initialize_result()))
+                }
                 Err(message) => Err((INVALID_PARAMS, message.to_owned())),
             },
             "session/new" => return self.new_session(id, &params),
@@ -119,7 +122,7 @@ impl Server {
             return None;
         }
         match session.compose(prompt) {
-            Ok(text) => self.turn(id, session, text, false),
+            Ok(composed) => self.turn(id, session, composed, false),
             Err(message) => {
                 session.busy.set(false);
                 return invalid(&one_line(&message));
@@ -134,12 +137,12 @@ impl Server {
         self: &Rc<Self>,
         id: &Value,
         session: Rc<Session>,
-        text: String,
+        composed: Composed,
         review: bool,
     ) {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
-            let result = session.prompt(text, review).await;
+            let result = session.prompt(composed, review).await;
             session.busy.set(false);
             let frame = match result {
                 Ok(reason) => wire::response(&id, json!({ "stopReason": reason })),

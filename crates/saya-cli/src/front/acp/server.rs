@@ -116,6 +116,7 @@ where
         settings: Arc::new(settings),
         sessions: RefCell::default(),
         opening: Cell::new(0),
+        inserts: Cell::new(false),
         tasks: RefCell::default(),
     });
     let mut lines = LineReader::new(reader);
@@ -181,6 +182,9 @@ pub(super) struct Server {
     pub(super) sessions: RefCell<HashMap<String, Rc<Session>>>,
     /// Sessions being composed: counted against the limit before they exist.
     pub(super) opening: Cell<usize>,
+    /// The client advertised it can insert text into its editor
+    /// (`clientCapabilities._meta.saya.insertText`), as of the last `initialize`.
+    pub(super) inserts: Cell<bool>,
     /// Opens and prompts in flight. They run beside the read loop, which must
     /// stay free to read the next frame (a second prompt, a cancel).
     pub(super) tasks: RefCell<JoinSet<()>>,

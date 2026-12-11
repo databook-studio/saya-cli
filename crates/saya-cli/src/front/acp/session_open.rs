@@ -1,0 +1,139 @@
+//! Opening one session: the run composed exactly as the full-screen surface
+//! composes its own, over the record it claims, with this protocol's front.
+
+use std::cell::{Cell, RefCell};
+use std::path::Path;
+use std::sync::Arc;
+
+use saya_agent::ApprovalPolicy;
+
+use super::front::AcpFront;
+use super::modes;
+use super::peer::Peer;
+use super::record::Record;
+use super::server::{Out, Settings};
+use super::session::Session;
+use super::updates::Chunks;
+use crate::agent::turn_config::PromptOverrides;
+use crate::chat::ChatFront;
+use crate::interactive::session::line_chat::{LineSession, open_surface};
+use crate::interactive::session::tasks::SessionTasks;
+use crate::plugins::database::DatabaseBudget;
+use crate::render::RenderFormat;
+
+/// Whether a session is new or one a record already holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Start {
+    Fresh,
+    Load,
+}
+
+/// The facts a session's run is composed from. The mode is `ask`, and calls
+/// that need approval are put to the editor, so this surface can prompt.
+pub(super) fn line_session(
+    settings: &Settings,
+    id: &str,
+    cwd: &Path,
+) -> Result<LineSession, String> {
+    let runtime = (settings.runtime)(cwd)?;
+    let budget = DatabaseBudget::of(&runtime);
+    Ok(LineSession {
+        session: id.to_owned(),
+        folder: Some(cwd.to_path_buf()),
+        runtime: Arc::new(runtime),
+        store: settings.store.clone(),
+        mode: ApprovalPolicy::Ask,
+        overrides: PromptOverrides::default(),
+        format: RenderFormat::Text,
+        sink: None,
+        budget,
+        can_prompt: true,
+        grants: saya_agent::SessionGrants::default(),
+        state_root: settings.state_root.clone(),
+        cancellation: None,
+        tasks: Some(SessionTasks::default()),
+        facts: None,
+        seed: Vec::new(),
+        skills: Arc::new(crate::plugins::skills::Skills::load_with(
+            &settings.config_home,
+            Some(cwd),
+            &crate::plugins::packages::session::headless(&settings.config_home, Some(cwd)),
+        )),
+    })
+}
+
+/// Composes and opens a session over `cwd`, which the caller checked exists.
+/// The session's record is claimed first, as every surface claims one.
+/// `inserts` is whether the client advertised it can insert text in its editor.
+pub(super) async fn open(
+    settings: &Settings,
+    out: Out,
+    peer: Arc<Peer>,
+    id: String,
+    cwd: &Path,
+    start: Start,
+    inserts: bool,
+) -> Result<Session, String> {
+    let mut parts = line_session(settings, &id, cwd)?;
+    let mut record = match start {
+        Start::Fresh => Record::fresh(&settings.session_dir, &id, &parts.runtime, cwd).await?,
+        Start::Load => Record::existing(&settings.session_dir, &id, &parts.runtime).await?,
+    };
+    parts.facts = Some(Arc::clone(&record.facts));
+    parts.seed = record.state.replayed_pairs();
+    // Never wider than `ask`: a recorded bypass was clamped by the record.
+    parts.mode = record
+        .state
+        .approval_mode
+        .parse()
+        .unwrap_or(ApprovalPolicy::Ask);
+    let tasks = parts.tasks.clone().unwrap_or_default();
+    tasks.replace(record.state.task_list.clone());
+    record.state.skills = Arc::clone(&parts.skills);
+    let runtime = Arc::clone(&parts.runtime);
+    let thinking = runtime.resolved.ai.show_thinking;
+    let front = Arc::new(AcpFront::new(
+        Chunks::new(out, &id),
+        thinking,
+        peer,
+        &id,
+        inserts,
+    ));
+    front.watch(tasks.clone());
+    front.set_window(crate::chat::window_tokens(&runtime, &record.state.model));
+    let opened = open_surface(
+        parts,
+        &record.opening(),
+        Arc::clone(&front) as Arc<dyn ChatFront>,
+    )
+    .await?;
+    let line = opened.into_line();
+    // The same packages the skills loaded, as the third source of commands;
+    // their notices were already said once, so this read is quiet.
+    let commands = crate::slash::user_commands::load_with(
+        &settings.config_home,
+        Some(&cwd.join(".saya").join("commands")),
+        &crate::plugins::packages::session::quiet(&settings.config_home, Some(cwd)),
+    );
+    let chat = line
+        .chat()
+        .ok_or_else(|| "the session's run could not be opened".to_owned())?;
+    let mode = line
+        .mode_cell()
+        .ok_or_else(|| "the session's run has no mode".to_owned())?;
+    let want = modes::id_of(mode.get());
+    Ok(Session {
+        id,
+        chat: RefCell::new(chat),
+        mode: RefCell::new(mode),
+        want: Cell::new(want),
+        front,
+        line: RefCell::new(line),
+        record: RefCell::new(record),
+        tasks,
+        runtime,
+        cwd: cwd.to_path_buf(),
+        commands,
+        busy: Cell::new(false),
+    })
+}

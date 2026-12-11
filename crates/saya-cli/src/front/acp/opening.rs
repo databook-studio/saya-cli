@@ -14,7 +14,8 @@ use super::options;
 use super::requests::MAX_SESSIONS;
 use super::schema;
 use super::server::Server;
-use super::session::{self, Session, Start};
+use super::session::Session;
+use super::session_open::{self as session, Start};
 use super::updates::one_line;
 use super::wire::{self, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST};
 
@@ -57,11 +58,13 @@ impl Server {
             return Some(wire::error(id, INVALID_REQUEST, "too many open sessions"));
         }
         self.opening.set(self.opening.get() + 1);
+        let inserts = self.inserts.get();
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             let peer = Arc::clone(&server.peer);
             let out = server.out.clone();
-            let opened = session::open(&server.settings, out, peer, name, &cwd, start).await;
+            let opened =
+                session::open(&server.settings, out, peer, name, &cwd, start, inserts).await;
             server.opening.set(server.opening.get() - 1);
             match opened {
                 Ok(session) => server.opened(&id, session, start).await,
