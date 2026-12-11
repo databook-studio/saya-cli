@@ -7,6 +7,7 @@
 
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use saya_store::{FsSessionStore, SessionStore};
@@ -105,21 +106,29 @@ impl Server {
         };
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
+            let gated = || {
+                let gate = server.settings.close_gate.as_ref();
+                gate.is_some_and(|open| !open.load(Ordering::Acquire))
+            };
             if session.busy.get() {
                 session.cancel().await;
-                let ended = async {
-                    while session.busy.get() {
-                        tokio::time::sleep(Duration::from_millis(5)).await;
-                    }
-                };
-                if tokio::time::timeout(server.settings.close_wait, ended)
-                    .await
-                    .is_err()
-                {
-                    eprintln!("saya acp: a closed session's turn did not end in time");
-                }
             }
-            let frame = match session.close().await {
+            let ended = async {
+                while session.busy.get() || gated() {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            };
+            let settled = tokio::time::timeout(server.settings.close_wait, ended)
+                .await
+                .is_ok();
+            // A turn that has not stopped is never closed under: the run, the
+            // record's lock and the session stay as they are.
+            let closed = if settled {
+                session.close().await
+            } else {
+                Err("the turn did not stop".to_owned())
+            };
+            let frame = match closed {
                 Ok(()) => {
                     server.sessions.borrow_mut().remove(&session.id);
                     wire::response(&id, json!({}))
