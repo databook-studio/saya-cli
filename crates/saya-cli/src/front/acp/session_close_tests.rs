@@ -135,3 +135,44 @@ async fn closing_frees_a_slot_of_the_four_open_sessions() {
     assert!(refused["error"].is_object(), "{refused}");
     assert!(reopened["result"]["sessionId"].is_string(), "{reopened}");
 }
+
+#[tokio::test]
+async fn a_turn_that_does_not_stop_keeps_the_session_open_and_locked() {
+    let rig = Rig::new("close-stuck", vec![Reply::Text("never finished")]);
+    rig.provider.hold_first();
+    let mut settings = rig.settings("coding");
+    settings.close_wait = std::time::Duration::ZERO;
+    let (_, (closed, listed, loaded)) = run(settings, async |client| {
+        let id = open(client, &rig).await;
+        client
+            .send(json!({"jsonrpc":"2.0","id":90,"method":"session/prompt","params":prompt(&id, "go")}))
+            .await;
+        while rig.provider.arrived() == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        let closed = client.call("session/close", json!({"sessionId": id})).await;
+        let listed = client
+            .call("session/set_mode", json!({"sessionId": id, "modeId": "ask"}))
+            .await;
+        let loaded = client
+            .call(
+                "session/load",
+                json!({"sessionId": id, "cwd": rig.folder, "mcpServers": []}),
+            )
+            .await;
+        rig.provider.release();
+        (closed, listed, loaded)
+    })
+    .await;
+    assert_eq!(closed["error"]["code"], -32001, "{closed}");
+    let message = closed["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("did not stop") && message.contains("still open"),
+        "{message}"
+    );
+    assert_ne!(listed["error"]["code"], -32002, "still open: {listed}");
+    assert!(
+        loaded["error"].is_object(),
+        "the lock is still held: {loaded}"
+    );
+}

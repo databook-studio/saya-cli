@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::server::Server;
 use super::updates::one_line;
-use super::wire::{self, INTERNAL_ERROR, INVALID_PARAMS};
+use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS};
 use crate::commands::saved_sessions::list_sessions;
 
 /// The most sessions one listing returns, newest first. There is no next page:
@@ -22,8 +22,6 @@ use crate::commands::saved_sessions::list_sessions;
 const LISTED: usize = 50;
 /// The longest title, in characters.
 const TITLE_CHARS: usize = 80;
-/// How long a close waits for a cancelled turn to end before it gives up.
-const CLOSE_WAIT: Duration = Duration::from_secs(30);
 
 /// A folder as comparisons see it: resolved when it exists.
 fn resolved(path: &str) -> PathBuf {
@@ -97,13 +95,14 @@ impl Server {
 
     /// `session/close`: the turn in flight is cancelled (as `session/cancel`
     /// does), the run and the record's lock are released, and the session's
-    /// state is dropped. Later requests to the id are not found.
+    /// state is dropped. Later requests to the id are not found. A turn that
+    /// does not stop within the wait answers an error instead: the session
+    /// stays open, listed and locked, and the close can be asked again.
     pub(super) fn close_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
         let session = match self.session_of(id, params) {
             Ok(session) => session,
             Err(frame) => return Some(frame),
         };
-        self.sessions.borrow_mut().remove(&session.id);
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             if session.busy.get() {
@@ -113,12 +112,25 @@ impl Server {
                         tokio::time::sleep(Duration::from_millis(5)).await;
                     }
                 };
-                if tokio::time::timeout(CLOSE_WAIT, ended).await.is_err() {
+                if tokio::time::timeout(server.settings.close_wait, ended)
+                    .await
+                    .is_err()
+                {
                     eprintln!("saya acp: a closed session's turn did not end in time");
                 }
             }
-            session.close().await;
-            server.out.send(wire::response(&id, json!({}))).await;
+            let frame = match session.close().await {
+                Ok(()) => {
+                    server.sessions.borrow_mut().remove(&session.id);
+                    wire::response(&id, json!({}))
+                }
+                Err(_) => wire::error(
+                    &id,
+                    BUSY,
+                    "the turn did not stop, so the session is still open",
+                ),
+            };
+            server.out.send(frame).await;
         });
         None
     }
