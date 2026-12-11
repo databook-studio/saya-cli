@@ -10,11 +10,8 @@
 //! the same one the surface's `/investigation` already uses, so a shared
 //! operation needs no second rendering to reach this surface.
 
+use super::direct_db::DbWork;
 use super::ops::{Asked, OpsDeps};
-#[cfg(feature = "databases")]
-use super::ops_work_io::captured;
-#[cfg(feature = "databases")]
-use super::ops_work_io::{EXPLAIN_NEEDS_A_STATEMENT, statement};
 use super::ops_work_io::{block_on, section_answer};
 use crate::chat::ops_status::Section;
 
@@ -23,12 +20,8 @@ use crate::chat::ops_status::Section;
 pub(crate) enum Work {
     /// `/status`, and the two aliases that open one of its sections.
     Status(Option<Section>),
-    #[cfg(feature = "databases")]
-    /// `/schema [refresh]` — the schema view, or a refresh of it.
-    Schema { refresh: bool },
-    #[cfg(feature = "databases")]
-    /// `/explain [sql]` — the statement's plan.
-    Explain(String),
+    /// A database operation (`direct_db`).
+    Db(DbWork),
     /// `/sessions`, `/sessions list` — the shared saved-session listing.
     SessionsList,
     /// `/sessions delete <id>` — the shared delete, never prompting.
@@ -38,9 +31,6 @@ pub(crate) enum Work {
     SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the worktree's project preferences.
     Preferences(crate::cli::PreferencesCommand),
-    #[cfg(feature = "databases")]
-    /// `/contracts …` — the knowledge store's one operation.
-    Contracts(crate::slash::ContractsRequest),
     /// `/diff` — the whole session's net change, read for the changes pane.
     SessionDiff,
     /// `/recovery …` — the session's per-edit recovery store.
@@ -51,12 +41,6 @@ pub(crate) enum Work {
     Permissions(crate::slash::PermissionsRequest),
     /// `/allow <scopes…>` — seed the session's grant store.
     Allow(Vec<String>),
-    #[cfg(feature = "databases")]
-    /// `/sql <query>` — one bounded read-only statement.
-    Sql(String),
-    #[cfg(feature = "databases")]
-    /// `/investigation …` — saved investigations.
-    Investigation(crate::cli::InvestigationCommand),
 }
 
 /// The whole-session diff the pane paints, or the words `/diff` says instead —
@@ -149,19 +133,6 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
                 Asked::Error(text)
             }
         }
-        #[cfg(feature = "databases")]
-        Work::Contracts(request) => {
-            let runtime = deps.runtime.current();
-            captured(
-                crate::commands::run_contracts_request(
-                    request,
-                    &runtime,
-                    deps.format,
-                    &deps.state_db,
-                ),
-                |code| code == 0,
-            )
-        }
         Work::SessionDiff => match session_diff(deps) {
             Ok(diff) => Asked::Notice(crate::commands::recovery::render_session_diff(&diff)),
             Err(said) => asked(said),
@@ -207,44 +178,6 @@ pub(crate) fn perform(deps: &OpsDeps, work: Work) -> Asked {
                 Err(text) => Asked::Error(text),
             }
         }
-        #[cfg(feature = "databases")]
-        Work::Schema { refresh } => {
-            let runtime = deps.runtime.current();
-            let profile = deps.state().profile.clone();
-            captured(
-                crate::interactive::session_schema::run(
-                    &runtime,
-                    profile.as_deref(),
-                    refresh,
-                    false,
-                    deps.format,
-                    &deps.state_db,
-                ),
-                |completed| completed,
-            )
-        }
-        #[cfg(feature = "databases")]
-        Work::Sql(sql) => statement(deps, sql),
-        #[cfg(feature = "databases")]
-        Work::Explain(sql) => {
-            if sql.trim().is_empty() {
-                return Asked::Notice(EXPLAIN_NEEDS_A_STATEMENT.to_owned());
-            }
-            statement(deps, format!("EXPLAIN {sql}"))
-        }
-        #[cfg(feature = "databases")]
-        Work::Investigation(command) => {
-            let runtime = deps.runtime.current();
-            captured(
-                crate::commands::run_investigation(
-                    command,
-                    &runtime,
-                    deps.format,
-                    false,
-                    &deps.state_db,
-                ),
-                |code| code == 0,
-            )
-        }
+        Work::Db(work) => super::direct_db::perform_work(deps, work),
     }
 }

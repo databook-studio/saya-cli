@@ -4,10 +4,7 @@ fn action_outcome(action: &SessionAction) -> TurnOutcome {
         SessionAction::Error(_)
         | SessionAction::Cancelled
         | SessionAction::NotImplemented(_) => TurnOutcome::Errored,
-        #[cfg(feature = "databases")]
-        SessionAction::Export(_) | SessionAction::Chart(_) | SessionAction::Explain(_) => {
-            TurnOutcome::Errored
-        }
+        SessionAction::Db(command) if command.tui_only().is_some() => TurnOutcome::Errored,
         _ => TurnOutcome::Completed,
     }
 }

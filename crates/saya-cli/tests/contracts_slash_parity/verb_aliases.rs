@@ -57,8 +57,8 @@ async fn run_slash_request(
     store: &SqliteStateStore,
 ) -> (ContractsCommand, Option<&'static str>, i32, String, String) {
     let request = match parse_slash_command(line) {
-        Ok(Some(SlashCommand::Contracts(request))) => request,
-        other => panic!("expected SlashCommand::Contracts for {line:?}, got {other:?}"),
+        Ok(Some(SlashCommand::Db(saya_cli::DbSlash::Contracts(request)))) => request,
+        other => panic!("expected SlashCommand::Db(saya_cli::DbSlash::Contracts) for {line:?}, got {other:?}"),
     };
     let command = request.command.clone();
     let note = request.note;

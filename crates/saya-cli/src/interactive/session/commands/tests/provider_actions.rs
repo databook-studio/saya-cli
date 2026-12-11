@@ -41,7 +41,7 @@ fn test_provider_some_sets_provider_without_available() {
 /// mapping.
 #[test]
 fn export_request_maps_to_the_same_action() {
-    use crate::slash::{ExportMode, ExportRequest};
+    use crate::slash::db::{ExportMode, ExportRequest};
     let mut state = SessionState::new("test", None, "gpt-4o");
     let request = ExportRequest {
         mode: Some(ExportMode::Snapshot),
@@ -49,8 +49,8 @@ fn export_request_maps_to_the_same_action() {
         path: "out.csv".into(),
         ..ExportRequest::default()
     };
-    let action = state.apply(SlashCommand::Export(request.clone()), &[]);
-    assert_eq!(action, SessionAction::Export(request));
+    let action = state.apply(SlashCommand::Db(crate::slash::db::DbSlash::Export(request.clone())), &[]);
+    assert_eq!(action, SessionAction::Db(crate::slash::db::DbSlash::Export(request)));
 }
 
 #[cfg(feature = "databases")]
@@ -58,7 +58,7 @@ fn export_request_maps_to_the_same_action() {
 /// the one request through, the TUI's export dispatch owns the behaviour.
 #[test]
 fn report_request_maps_to_the_export_action() {
-    use crate::slash::{ExportFormat, ExportRequest};
+    use crate::slash::db::{ExportFormat, ExportRequest};
     let mut state = SessionState::new("test", None, "gpt-4o");
     let request = ExportRequest {
         rows: Some(20),
@@ -68,8 +68,8 @@ fn report_request_maps_to_the_export_action() {
         via_report_alias: true,
         ..ExportRequest::default()
     };
-    let action = state.apply(SlashCommand::Export(request.clone()), &[]);
-    assert_eq!(action, SessionAction::Export(request));
+    let action = state.apply(SlashCommand::Db(crate::slash::db::DbSlash::Export(request.clone())), &[]);
+    assert_eq!(action, SessionAction::Db(crate::slash::db::DbSlash::Export(request)));
 }
 
 #[cfg(feature = "databases")]
@@ -84,6 +84,6 @@ fn investigation_command_maps_to_the_same_action() {
         limit: None,
         offset: None,
     };
-    let action = state.apply(SlashCommand::Investigation(command.clone()), &[]);
-    assert_eq!(action, SessionAction::Investigation(command));
+    let action = state.apply(SlashCommand::Db(crate::slash::db::DbSlash::Investigation(command.clone())), &[]);
+    assert_eq!(action, SessionAction::Db(crate::slash::db::DbSlash::Investigation(command)));
 }

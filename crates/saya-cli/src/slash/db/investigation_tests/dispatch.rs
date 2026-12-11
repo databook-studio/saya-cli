@@ -19,12 +19,12 @@ fn bare_investigation_lists_and_an_unknown_subcommand_is_a_usage_error() {
     // Through the full parser too.
     assert_eq!(
         parse_slash_command("/investigation").unwrap(),
-        Some(crate::slash::SlashCommand::Investigation(
+        Some(crate::slash::SlashCommand::Db(crate::slash::db::DbSlash::Investigation(
             InvestigationCommand::List {
                 limit: None,
                 offset: None
             }
-        ))
+        )))
     );
     assert!(parse_slash_command("/investigation bogus").is_err());
 }
@@ -34,34 +34,36 @@ fn bare_investigation_lists_and_an_unknown_subcommand_is_a_usage_error() {
 /// value the clap parser produces.
 #[test]
 fn every_subcommand_parses_through_the_slash_parser() {
-    use crate::slash::SlashCommand::Investigation as Inv;
+    let inv = |command| {
+        crate::slash::SlashCommand::Db(crate::slash::db::DbSlash::Investigation(command))
+    };
     assert_eq!(
         parse_slash_command("/investigation save Total orders").unwrap(),
-        Some(Inv(save("Total orders", None, None, None, None)))
+        Some(inv(save("Total orders", None, None, None, None)))
     );
     assert_eq!(
         parse_slash_command("/investigation list").unwrap(),
-        Some(Inv(InvestigationCommand::List {
+        Some(inv(InvestigationCommand::List {
             limit: None,
             offset: None
         }))
     );
     assert_eq!(
         parse_slash_command("/investigation show abc-123").unwrap(),
-        Some(Inv(InvestigationCommand::Show {
+        Some(inv(InvestigationCommand::Show {
             id: "abc-123".into()
         }))
     );
     assert_eq!(
         parse_slash_command("/investigation delete abc-123").unwrap(),
-        Some(Inv(InvestigationCommand::Delete {
+        Some(inv(InvestigationCommand::Delete {
             id: "abc-123".into(),
             revision: None
         }))
     );
     assert_eq!(
         parse_slash_command("/investigation export abc out.json").unwrap(),
-        Some(Inv(InvestigationCommand::Export {
+        Some(inv(InvestigationCommand::Export {
             id: "abc".into(),
             path: PathBuf::from("out.json"),
             overwrite: false
@@ -69,13 +71,13 @@ fn every_subcommand_parses_through_the_slash_parser() {
     );
     assert_eq!(
         parse_slash_command("/investigation import out.json").unwrap(),
-        Some(Inv(InvestigationCommand::Import {
+        Some(inv(InvestigationCommand::Import {
             path: PathBuf::from("out.json")
         }))
     );
     assert_eq!(
         parse_slash_command("/investigation edit abc-123 --name Renamed").unwrap(),
-        Some(Inv(InvestigationCommand::Edit {
+        Some(inv(InvestigationCommand::Edit {
             id: "abc-123".into(),
             name: Some("Renamed".into()),
             description: None,
@@ -86,7 +88,7 @@ fn every_subcommand_parses_through_the_slash_parser() {
     );
     assert_eq!(
         parse_slash_command("/investigation run abc --connection staging").unwrap(),
-        Some(Inv(InvestigationCommand::Run {
+        Some(inv(InvestigationCommand::Run {
             id: "abc".into(),
             connection: Some("staging".into()),
             revalidate: false,

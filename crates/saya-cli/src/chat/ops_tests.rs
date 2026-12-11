@@ -172,7 +172,9 @@ fn sql_never_touches_the_run() {
     let harness = harness(ApprovalPolicy::Ask, false);
     assert_eq!(
         harness.ops.run(command("/sql select 1")),
-        OpResult::Read(ReadOp::Sql("select 1".to_owned()))
+        OpResult::Read(ReadOp::Db(crate::slash::db::DbSlash::Sql(
+            "select 1".to_owned()
+        )))
     );
     assert!(
         harness.port.calls().is_empty(),
@@ -217,8 +219,16 @@ fn no_read_only_command_enters_the_run() {
 fn a_rollover_request_carries_what_changed_and_what_to() {
     let harness = harness(ApprovalPolicy::Ask, false);
     let cases = [
-        ("/connect analytics", ContextChange::Connect, "analytics"),
-        ("/include warehouse", ContextChange::Include, "warehouse"),
+        (
+            "/connect analytics",
+            ContextChange::Db(crate::chat::db::DbChange::Connect),
+            "analytics",
+        ),
+        (
+            "/include warehouse",
+            ContextChange::Db(crate::chat::db::DbChange::Include),
+            "warehouse",
+        ),
         ("/privacy off", ContextChange::Privacy, "off"),
     ];
     for (text, change, value) in cases {

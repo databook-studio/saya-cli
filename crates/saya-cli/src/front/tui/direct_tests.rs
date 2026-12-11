@@ -5,7 +5,8 @@
 
 use std::path::Path;
 
-use super::direct::{Direct, NOTHING_TO_CHART, RUN_MOVED};
+use super::direct::{Direct, RUN_MOVED};
+use super::direct_db::NOTHING_TO_CHART;
 use super::direct_fixture::{Fixture, submit};
 use super::direct_run;
 use super::msg::{Cmd, Msg, Worker};

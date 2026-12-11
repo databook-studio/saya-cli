@@ -6,13 +6,8 @@ use super::ops::Asked;
 use super::ops_deps::OpsDeps;
 use super::ops_work::Work;
 use crate::chat::{ContextChange, ReadOp, RolloverRequest};
-use crate::config::runtime::RuntimeConfig;
 use crate::interactive::session::commands::SessionAction;
 use crate::slash::SlashCommand;
-
-/// What `/connections` says with no profile configured, in today's words.
-pub(crate) const NO_PROFILES: &str = "No configured connection profiles. Add one to \
-     .saya/connections.toml (see `saya config init`) or pass --connections.";
 
 /// A read of something other than the run: the session-command layer's, or the
 /// shared operation that owns it.
@@ -38,10 +33,6 @@ pub(super) fn read(deps: &OpsDeps, command: SlashCommand, read: ReadOp) -> Asked
             let mut state = deps.state();
             Asked::Notice(crate::chat::usage_answer(&mut state, &runtime, request))
         }
-        #[cfg(feature = "databases")]
-        ReadOp::Schema { refresh } => Asked::Work(Work::Schema { refresh }),
-        #[cfg(feature = "databases")]
-        ReadOp::Explain(sql) => Asked::Work(Work::Explain(sql)),
         // Bare `/sessions` opens the picker a saved session is chosen from, and
         // `list` keeps printing the same rows as words.
         ReadOp::Sessions => Asked::Sessions,
@@ -49,31 +40,17 @@ pub(super) fn read(deps: &OpsDeps, command: SlashCommand, read: ReadOp) -> Asked
         ReadOp::SessionsDelete(id) => Asked::Work(Work::SessionsDelete(id)),
         ReadOp::SessionsExport(request) => Asked::Work(Work::SessionsExport(request)),
         ReadOp::Preferences(request) => Asked::Work(Work::Preferences(request)),
-        #[cfg(feature = "databases")]
-        ReadOp::Contracts(request) => Asked::Work(Work::Contracts(request)),
         ReadOp::Recovery(crate::commands::recovery::RecoveryCommand::SessionDiff) => {
             Asked::Work(Work::SessionDiff)
         }
         ReadOp::Recovery(request) => Asked::Work(Work::Recovery(request)),
         ReadOp::Doctor => Asked::Work(Work::Doctor),
         ReadOp::Permissions(request) => Asked::Work(Work::Permissions(request)),
-        #[cfg(feature = "databases")]
-        ReadOp::Sql(sql) => Asked::Work(Work::Sql(sql)),
-        #[cfg(feature = "databases")]
-        // The direct reader holds the surface's last result and claims these
-        // three before this table; with none in hand there is nothing to write
-        // or to chart, which is exactly what the surface says.
-        ReadOp::Export(_) => Asked::Notice(super::direct::NOTHING_TO_EXPORT.to_owned()),
-        #[cfg(feature = "databases")]
-        ReadOp::Chart(_) => Asked::Notice(super::direct::NOTHING_TO_CHART.to_owned()),
-        #[cfg(feature = "databases")]
-        ReadOp::Investigation(request) => Asked::Work(Work::Investigation(request)),
         // The harness run engine is not this surface's (O5): one pointer line
         // to the terminal command that drives it.
         ReadOp::Runs(_) => Asked::Notice(super::direct::RUN_MOVED.to_owned()),
         ReadOp::Help(_) => apply(deps, command),
-        #[cfg(feature = "databases")]
-        ReadOp::Connections => apply(deps, command),
+        ReadOp::Db(command) => super::direct_db::read_op(deps, command),
     }
 }
 
@@ -97,12 +74,10 @@ pub(super) fn roll(deps: &OpsDeps, command: SlashCommand, request: RolloverReque
             said: String::new(),
             request,
         },
-        #[cfg(feature = "databases")]
-        ContextChange::Connect | ContextChange::Include | ContextChange::Exclude => Asked::Roll {
-            said: apply(deps, command).into_words(),
-            request,
-        },
-        ContextChange::Provider | ContextChange::Model | ContextChange::Privacy => Asked::Roll {
+        ContextChange::Provider
+        | ContextChange::Model
+        | ContextChange::Privacy
+        | ContextChange::Db(_) => Asked::Roll {
             said: apply(deps, command).into_words(),
             request,
         },
@@ -148,19 +123,4 @@ impl Asked {
             _ => String::new(),
         }
     }
-}
-
-/// The profile list `/connections` names, in today's wording: the one the
-/// configuration in force holds, which is what a reload just moved.
-pub(super) fn connections_words(runtime: &RuntimeConfig) -> String {
-    let names: Vec<&str> = runtime
-        .connections
-        .profiles
-        .keys()
-        .map(String::as_str)
-        .collect();
-    if names.is_empty() {
-        return NO_PROFILES.to_owned();
-    }
-    format!("Profiles: {}", names.join(", "))
 }

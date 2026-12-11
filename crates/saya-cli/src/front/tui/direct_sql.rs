@@ -18,11 +18,11 @@ use std::sync::Arc;
 use saya_agent::CancellationToken;
 use saya_types::QueryResult;
 
-use super::direct::{Direct, DirectOutcome};
-use super::direct_export::export;
-use super::direct_run::DirectDeps;
-use super::msg::Worker;
 use crate::front::ResultPreview;
+use crate::front::tui::direct::{Direct, DirectOutcome};
+use crate::front::tui::direct_db::export::export;
+use crate::front::tui::direct_run::DirectDeps;
+use crate::front::tui::msg::Worker;
 use crate::interactive::tui::{
     CAP_REFUSAL, LastQuery, SqlTask, spawn_sql_task, try_acquire_worker_permit,
 };
@@ -51,7 +51,7 @@ pub(crate) fn perform(deps: &DirectDeps, command: Direct) -> Worker {
 /// `/chart`: today's suggester and renderer, written where the operator asked
 /// — a reserved temp file otherwise — and said in one toast.
 fn chart(result: &QueryResult, args: &str) -> Worker {
-    let (kind, path_arg) = super::direct_chart_args::parse_chart_args(args);
+    let (kind, path_arg) = crate::front::tui::direct_db::chart_args::parse_chart_args(args);
     let mut spec = crate::chart::suggest_spec(result);
     if let Some(kind) = kind {
         spec.kind = kind;
@@ -120,15 +120,16 @@ fn investigation(
     command: crate::cli::InvestigationCommand,
     last_query: Option<LastQuery>,
 ) -> Worker {
-    let command = match super::direct_save::fill_save_from_last_query(command, &last_query) {
-        Ok(command) => command,
-        Err(message) => {
-            return Worker {
-                message,
-                ..Worker::default()
-            };
-        }
-    };
+    let command =
+        match crate::front::tui::direct_db::save::fill_save_from_last_query(command, &last_query) {
+            Ok(command) => command,
+            Err(message) => {
+                return Worker {
+                    message,
+                    ..Worker::default()
+                };
+            }
+        };
     crate::commands::capture_output_start();
     let runtime = deps.runtime.current();
     let outcome = crate::interactive::session::lifecycle::resume::block_on(

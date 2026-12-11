@@ -12,7 +12,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use saya_agent::PermissionMode;
 
-#[cfg(feature = "databases")]
 use super::direct::Direct;
 use super::direct_run::DirectDeps;
 use super::jobs_open::JobDeps;
@@ -184,7 +183,6 @@ impl CmdPort for SessionPort {
         self.copy_text(text);
     }
 
-    #[cfg(feature = "databases")]
     fn direct(&self, command: Direct) {
         self.run_direct(command);
     }

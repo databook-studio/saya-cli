@@ -23,8 +23,6 @@
 //! port with the launch's own options ([`super::reload`]).
 
 pub(crate) use super::ops_deps::OpsDeps;
-#[cfg(feature = "databases")]
-use super::ops_group::connections_words;
 use super::ops_group::{apply, read, roll};
 use super::ops_work::Work;
 use crate::chat::{OpResult, ReadOp, RolloverRequest, SessionOp};
@@ -140,12 +138,6 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         // session's own command table, in the same text the line front prints.
         OpResult::Read(ReadOp::Help(topic)) => {
             Asked::Notice(help_for(topic.as_deref(), &deps.commands))
-        }
-        // `/connections`: a read of the configuration in force, so the answer
-        // follows a reload instead of repeating what the launch resolved.
-        #[cfg(feature = "databases")]
-        OpResult::Read(ReadOp::Connections) => {
-            Asked::Notice(connections_words(&deps.runtime.current()))
         }
         OpResult::Read(op) => read(deps, command, op),
         OpResult::Rollover(request) => roll(deps, command, request),

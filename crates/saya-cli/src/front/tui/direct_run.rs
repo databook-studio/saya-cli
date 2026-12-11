@@ -23,5 +23,4 @@ pub(crate) struct DirectDeps {
     pub(crate) trust: Arc<dyn TrustStore>,
 }
 
-#[cfg(feature = "databases")]
-pub(crate) use super::direct_sql::perform;
+pub(crate) use super::direct_db::perform;

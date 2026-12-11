@@ -17,24 +17,11 @@ fn finish_action(
     if let SessionAction::Setup = action {
         return handle_setup(ctx);
     }
-    #[cfg(feature = "databases")]
-    if let SessionAction::Schema(refresh) = action {
-        return handle_schema(refresh, ctx);
+    if let SessionAction::Db(command) = action {
+        return db::finish(command, ctx);
     }
     if let SessionAction::Doctor = action {
         return handle_doctor(ctx);
-    }
-    #[cfg(feature = "databases")]
-    if let SessionAction::Sql(sql) = action {
-        return handle_sql(sql, ctx);
-    }
-    #[cfg(feature = "databases")]
-    if let SessionAction::Contracts(command) = action {
-        return handle_contracts(command, ctx);
-    }
-    #[cfg(feature = "databases")]
-    if let SessionAction::Investigation(command) = action {
-        return handle_investigation(command, ctx);
     }
     if let SessionAction::Runs(run_id) = action {
         return handle_runs(run_id, ctx);
@@ -90,6 +77,14 @@ fn finish_action(
     if let SessionAction::Reload = action {
         return handle_reload(ctx);
     }
+    finish_generic(action, ctx)
+}
+
+/// An action that states itself: emitted as it is, then the session saved.
+fn finish_generic(
+    action: SessionAction,
+    ctx: &mut TurnContext,
+) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let ActionParts {
         state,
         store,

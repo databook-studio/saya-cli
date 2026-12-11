@@ -41,7 +41,7 @@ use crate::cli::ContractsCommand;
 use crate::config::runtime::RuntimeConfig;
 use crate::contracts::ContractOpError;
 use crate::render::{RenderFormat, TerminalEvent};
-use crate::slash::ContractsRequest;
+use crate::slash::db::ContractsRequest;
 use saya_store::SqliteStateStore;
 use saya_types::ClaimId;
 

@@ -12,6 +12,9 @@ pub(crate) mod bang_note;
 mod compact;
 mod compose;
 mod compose_plugins;
+#[cfg_attr(feature = "databases", path = "db.rs")]
+#[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
+pub(crate) mod db;
 mod event;
 mod front;
 mod headless;

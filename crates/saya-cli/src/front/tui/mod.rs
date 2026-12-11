@@ -23,16 +23,11 @@
 pub(crate) mod cards_keys;
 pub(crate) mod changes_press;
 pub(crate) mod direct;
-#[cfg(feature = "databases")]
-pub(crate) mod direct_chart_args;
-#[cfg(feature = "databases")]
-pub(crate) mod direct_export;
+#[cfg_attr(feature = "databases", path = "direct_db.rs")]
+#[cfg_attr(not(feature = "databases"), path = "direct_db_none.rs")]
+pub(crate) mod direct_db;
 pub(crate) mod direct_run;
-#[cfg(feature = "databases")]
-pub(crate) mod direct_save;
 mod direct_shell;
-#[cfg(feature = "databases")]
-pub(crate) mod direct_sql;
 pub(crate) mod direct_trust;
 pub(crate) mod focus;
 mod focus_text;
@@ -101,7 +96,6 @@ pub(crate) mod view;
 // unused in a lib build — they are the boundary, not dead code.
 #[allow(unused_imports)]
 pub(crate) use cards_keys::{CARD_PAGE_ROWS, CardIntent, card_intent};
-#[cfg(feature = "databases")]
 #[allow(unused_imports)]
 pub(crate) use direct::Direct;
 #[allow(unused_imports)]

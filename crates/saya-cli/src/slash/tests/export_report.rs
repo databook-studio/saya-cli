@@ -7,7 +7,7 @@
 #[test]
 fn export_selects_the_format_from_the_extension() {
     let markdown = parse_slash_command("/export out.md").unwrap().unwrap();
-    let SlashCommand::Export(request) = markdown else {
+    let SlashCommand::Db(crate::slash::db::DbSlash::Export(request)) = markdown else {
         panic!("/export parses to the one Export variant: {markdown:?}");
     };
     assert_eq!(request.path, "out.md");
@@ -25,13 +25,13 @@ fn export_selects_the_format_from_the_extension() {
     assert!(!request.via_report_alias, "the canonical spelling states it");
 
     let csv = parse_slash_command("/export out.csv").unwrap().unwrap();
-    let SlashCommand::Export(request) = csv else {
+    let SlashCommand::Db(crate::slash::db::DbSlash::Export(request)) = csv else {
         panic!("/export parses to the one Export variant");
     };
     assert_eq!(request.format(), Some(ExportFormat::Csv));
     assert!(!request.is_report());
     let spelled = parse_slash_command("/export OUT.JSON").unwrap().unwrap();
-    let SlashCommand::Export(request) = spelled else {
+    let SlashCommand::Db(crate::slash::db::DbSlash::Export(request)) = spelled else {
         panic!("/export parses to the one Export variant");
     };
     assert_eq!(
@@ -52,7 +52,7 @@ fn the_format_flag_selects_and_rows_bounds_the_table() {
         ("/export --format md out.md", ExportFormat::Markdown),
     ] {
         let parsed = parse_slash_command(text).unwrap().unwrap();
-        let SlashCommand::Export(request) = parsed else {
+        let SlashCommand::Db(crate::slash::db::DbSlash::Export(request)) = parsed else {
             panic!("{text} parses to the one Export variant");
         };
         assert_eq!(request.format(), Some(format), "{text}");
@@ -60,7 +60,7 @@ fn the_format_flag_selects_and_rows_bounds_the_table() {
     let parsed = parse_slash_command("/export --rows 20 --format md notes.md")
         .unwrap()
         .unwrap();
-    let SlashCommand::Export(request) = parsed else {
+    let SlashCommand::Db(crate::slash::db::DbSlash::Export(request)) = parsed else {
         panic!("the flags parse in any order before the path");
     };
     assert_eq!(request.rows, Some(20));
@@ -79,7 +79,7 @@ fn report_is_export_format_md_with_its_note() {
     let canonical = parse_slash_command("/export --rows 20 --overwrite my notes.md")
         .unwrap()
         .unwrap();
-    let (SlashCommand::Export(alias), SlashCommand::Export(canonical)) = (alias, canonical)
+    let (SlashCommand::Db(crate::slash::db::DbSlash::Export(alias)), SlashCommand::Db(crate::slash::db::DbSlash::Export(canonical))) = (alias, canonical)
     else {
         panic!("/report and /export are one variant");
     };
@@ -123,12 +123,12 @@ fn report_refuses_data_destinations_and_foreign_formats() {
     // `/report --format md` states what it already is, and parses.
     assert_eq!(
         parse_slash_command("/report --format md out.md").unwrap(),
-        Some(SlashCommand::Export(ExportRequest {
+        Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(ExportRequest {
             format: Some(ExportFormat::Markdown),
             path: "out.md".into(),
             via_report_alias: true,
             ..ExportRequest::default()
-        }))
+        })))
     );
 }
 

@@ -14,11 +14,11 @@ use std::path::Path;
 
 use saya_types::{ExecutionEvidence, QueryResult};
 
-use super::direct::DirectOutcome;
-use super::msg::Worker;
+use crate::front::tui::direct::DirectOutcome;
+use crate::front::tui::msg::Worker;
 use crate::interactive::tui::export::write_report;
 use crate::interactive::tui::write_result_for;
-use crate::slash::ExportRequest;
+use crate::slash::db::ExportRequest;
 
 /// What the surface says when a result has no execution to report: the
 /// provenance is what the document is made of.

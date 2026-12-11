@@ -56,12 +56,10 @@ impl SessionPort {
             // prefix and its provider were composed once, at open
             // (`chat::rollover`). The line rolls it into a successor composed
             // from the new state, seeded with the conversation so far.
-            #[cfg(feature = "databases")]
-            ContextChange::Connect | ContextChange::Include | ContextChange::Exclude => {
-                self.line.restate(self.state().prompt_overrides());
-                self.restated_row();
-            }
-            ContextChange::Provider | ContextChange::Model | ContextChange::Privacy => {
+            ContextChange::Provider
+            | ContextChange::Model
+            | ContextChange::Privacy
+            | ContextChange::Db(_) => {
                 self.line.restate(self.state().prompt_overrides());
                 self.restated_row();
             }

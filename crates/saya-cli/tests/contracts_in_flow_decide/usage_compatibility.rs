@@ -30,7 +30,7 @@ async fn usage_errors_never_echo_user_argument_text() {
     // error string.
     assert!(parsed.is_ok(), "single token should parse: {parsed:?}");
     let cmd = match parsed.unwrap() {
-        Some(SlashCommand::Contracts(c)) => c,
+        Some(SlashCommand::Db(saya_cli::DbSlash::Contracts(c))) => c,
         other => panic!("expected Contracts, got {other:?}"),
     };
     // The resolved command carries the prefix, but that never surfaces in a

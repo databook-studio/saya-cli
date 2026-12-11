@@ -1,10 +1,113 @@
+//! `/export` and its `/report` alias: the request the parser produces and the
+//! grammar of its tail.
+
+use crate::slash::SlashParseError;
+
+/// Which result an `/export` writes: the result the user already inspected
+/// (a snapshot of the latest captured `/sql` success, no query) or a fresh
+/// read (the last query re-run on its original connection).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportMode {
+    /// Export the captured result; nothing is executed.
+    Snapshot,
+    /// Re-run the last query and export the fresh result.
+    Refresh,
+}
+
+/// Which file one `/export` writes: rows as a data file, or today's Markdown
+/// report. The extension or `--format` selects it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportFormat {
+    /// Rows as CSV.
+    Csv,
+    /// Rows as JSON.
+    Json,
+    /// Today's `/report` bytes: the Markdown document with provenance.
+    Markdown,
+}
+
+impl ExportFormat {
+    /// The format a `--format` word names; `None` for anything else, so an
+    /// unknown word is a usage error rather than a silent default.
+    pub(crate) fn parse(word: &str) -> Option<Self> {
+        match word {
+            "csv" => Some(Self::Csv),
+            "json" => Some(Self::Json),
+            "md" => Some(Self::Markdown),
+            _ => None,
+        }
+    }
+
+    /// The format a destination's extension names; `None` for an extension
+    /// that names no format (`/export out.txt` is refused by the writer).
+    pub(crate) fn of_path(path: &str) -> Option<Self> {
+        let lowered = path.to_lowercase();
+        if lowered.ends_with(".csv") {
+            Some(Self::Csv)
+        } else if lowered.ends_with(".json") {
+            Some(Self::Json)
+        } else if lowered.ends_with(".md") {
+            Some(Self::Markdown)
+        } else {
+            None
+        }
+    }
+
+    /// The `--format` word that names this format.
+    pub(crate) const fn word(self) -> &'static str {
+        match self {
+            Self::Csv => "csv",
+            Self::Json => "json",
+            Self::Markdown => "md",
+        }
+    }
+}
+
+/// The parsed arguments of one `/export`: the mode (`None` is the legacy
+/// form, which refreshes), whether an existing destination may be replaced,
+/// how many rows a Markdown report carries, the format stated with
+/// `--format`, and the destination path — everything after the flags,
+/// whitespace included, so paths with spaces keep working.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ExportRequest {
+    pub mode: Option<ExportMode>,
+    pub overwrite: bool,
+    /// `--rows N` — the Markdown report's table bound.
+    pub rows: Option<usize>,
+    /// `--format` as stated; `None` lets the destination's extension select.
+    pub format: Option<ExportFormat>,
+    pub path: String,
+    /// The deprecated `/report` spelling stated it (one release only).
+    pub via_report_alias: bool,
+}
+
+impl ExportRequest {
+    /// The format this request writes: `--format` when stated, else the
+    /// destination's extension. `None` names no format at all.
+    pub fn format(&self) -> Option<ExportFormat> {
+        self.format.or(ExportFormat::of_path(&self.path))
+    }
+
+    /// Whether this request writes today's Markdown report — a `.md`
+    /// destination, or `--format md`.
+    pub fn is_report(&self) -> bool {
+        self.format() == Some(ExportFormat::Markdown)
+    }
+}
+
+/// The `--rows` cap for `/report`: at most this many rows of the captured
+/// result land in the report's table. The report renderer clamps to the
+/// same bound — one source — so a caller that skips the parser cannot
+/// exceed it either.
+pub(crate) const MAX_REPORT_ROWS: usize = 100;
+
 /// Parses the `/export` tail: leading flags in any order, then the path —
 /// the rest of the tail verbatim. The extension or `--format csv|json|md`
 /// selects the file; `.md` (or `--format md`) writes today's Markdown report.
 /// Unknown `--flag`s, both modes together, an unknown or repeated `--format`,
 /// a bad `--rows`, and a missing path are usage errors, so a flag is never
 /// read as path text and a path is never read as a flag.
-fn parse_export(tail: &str) -> Result<ExportRequest, SlashParseError> {
+pub(super) fn parse_export(tail: &str) -> Result<ExportRequest, SlashParseError> {
     parse_export_tail(tail, false)
 }
 
@@ -14,7 +117,7 @@ fn parse_export(tail: &str) -> Result<ExportRequest, SlashParseError> {
 /// keeps today's hint that data files belong to `/export`, and a `--format`
 /// naming another format is refused with the same pointer: a report is
 /// Markdown, one document, whatever spelling asked for it.
-fn parse_report(tail: &str) -> Result<ExportRequest, SlashParseError> {
+pub(super) fn parse_report(tail: &str) -> Result<ExportRequest, SlashParseError> {
     parse_export_tail(tail, true)
 }
 

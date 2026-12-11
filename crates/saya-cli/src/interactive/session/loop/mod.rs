@@ -23,6 +23,9 @@ include!("approval.rs");
 include!("headless_context.rs");
 include!("headless_loop.rs");
 include!("prepared_run.rs");
+#[cfg_attr(feature = "databases", path = "db.rs")]
+#[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
+mod db;
 include!("action_context.rs");
 include!("action_outcome.rs");
 include!("action_surface.rs");

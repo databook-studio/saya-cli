@@ -118,7 +118,10 @@ fn a_connect_moves_the_session_profile() {
     let fixture = Fixture::new("connect");
     match perform(&fixture.deps, command("/connect local")) {
         Asked::Roll { request, said } => {
-            assert_eq!(request.change, ContextChange::Connect);
+            assert_eq!(
+                request.change,
+                ContextChange::Db(crate::chat::db::DbChange::Connect)
+            );
             assert!(
                 said.contains("Selected profile: local"),
                 "the connect names the profile it selected: {said}"

@@ -12,8 +12,16 @@
 /// inside arm bodies (`/sessions`, `/tasks`). The retired `/coding` arm is a
 /// message, not a command, so it is not a name the catalogue owes a row.
 fn parser_arm_names() -> Vec<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/slash/dispatch.rs");
-    let source = std::fs::read_to_string(&path).expect("the parser source is readable");
+    let read = |file: &str| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+        std::fs::read_to_string(&path).expect("the parser source is readable")
+    };
+    // The database commands parse in `slash/db`, where their rows live too.
+    let source = format!(
+        "{}\n{}",
+        read("src/slash/dispatch.rs"),
+        read("src/slash/db/mod.rs")
+    );
     let mut names = Vec::new();
     let mut arm = String::new();
     for line in source.lines() {

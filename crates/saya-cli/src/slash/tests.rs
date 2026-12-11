@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "databases")]
+use crate::slash::db::{ExportFormat, ExportMode, ExportRequest};
 include!("tests/catalog.rs");
 include!("tests/hidden.rs");
 include!("tests/commands.rs");

@@ -51,35 +51,9 @@ pub enum SessionAction {
     /// exhaustive. The request carries the spelling, so the alias's note is
     /// said by the one rotation.
     Rotate(crate::slash::CompactRequest),
-    #[cfg(feature = "databases")]
-    Schema(bool),
-    #[cfg(feature = "databases")]
-    Sql(String),
-    #[cfg(feature = "databases")]
-    /// `/export` — the parsed request (mode, format, rows, overwrite, path)
-    /// the TUI's export dispatch acts on: a `.csv`/`.json` destination
-    /// writes the rows, a `.md` one (or `--format md`) writes today's
-    /// Markdown report. `/report` is the one-release alias of that
-    /// `--format md` form. Headless sessions never receive it: they refuse
-    /// export as TUI-only.
-    Export(crate::slash::ExportRequest),
-    #[cfg(feature = "databases")]
-    Chart(String),
-    #[cfg(feature = "databases")]
-    Explain(String),
-    #[cfg(feature = "databases")]
-    /// A contract slash command, translated to the same `ContractsCommand` the
-    /// headless `saya contracts` parser produces, plus the deprecation note a
-    /// deprecated spelling states. The loops hand it to the shared
-    /// `run_contracts_request` seam — no second parsing or DTO mapping.
-    Contracts(crate::slash::ContractsRequest),
-    #[cfg(feature = "databases")]
-    /// A saved-investigation slash command, translated to the same
-    /// `InvestigationCommand` the headless `saya investigation` parser
-    /// produces. Both loops hand it to the shared `run_investigation`
-    /// operation; only the TUI adds the save-without-SQL fill from the last
-    /// selectable query (the headless REPL has no last query).
-    Investigation(crate::cli::InvestigationCommand),
+    /// A database command the loops perform (`commands::db`): `/schema`,
+    /// `/sql`, `/export`, `/chart`, `/explain`, `/contracts`, `/investigation`.
+    Db(crate::slash::db::DbSlash),
     /// `/run <tail>` — spawn the nested `saya run` child with the raw tail
     /// verbatim (`interactive::session_run` owns the spawn and the
     /// stream-passthrough rule). Carrying the tail, not parsed parts, is the

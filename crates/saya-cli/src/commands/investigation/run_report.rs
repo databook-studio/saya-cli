@@ -10,7 +10,7 @@ use super::run::RunRequest;
 use crate::commands::output::{emit, failure_message};
 use crate::interactive::tui::export::write_report;
 use crate::render::{RenderFormat, TerminalEvent};
-use crate::slash::MAX_REPORT_ROWS;
+use crate::slash::db::MAX_REPORT_ROWS;
 use saya_types::{ExecutionEvidence, QueryResult};
 
 /// The usage refusals for the report flags, checked before anything runs

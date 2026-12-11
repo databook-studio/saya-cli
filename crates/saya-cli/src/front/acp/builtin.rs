@@ -17,32 +17,20 @@ use super::server::Server;
 use super::session::Session;
 use super::updates::one_line;
 use super::wire::{self, INVALID_PARAMS};
+use crate::const_join::join;
 use crate::interactive::session::commands::SessionAction;
 use crate::interactive::session::line_chat::Said;
 use crate::slash::{self, SlashCommand};
 
-#[cfg(feature = "databases")]
 /// The built-ins that run here, in the order they are announced. `init` and
 /// `review` state a turn; the rest answer in words.
-pub(super) const RUNNING: [&str; 11] = [
-    "help",
-    "model",
-    "compact",
-    "clear",
-    "mode",
-    "usage",
-    "tasks",
-    "skills",
-    "connections",
-    "init",
-    "review",
-];
-
-#[cfg(not(feature = "databases"))]
-/// The built-ins that run here, in the order they are announced.
-pub(super) const RUNNING: [&str; 10] = [
-    "help", "model", "compact", "clear", "mode", "usage", "tasks", "skills", "init", "review",
-];
+pub(super) const RUNNING: [&str; 10 + slash::db::ANNOUNCED.len()] = join(&[
+    &[
+        "help", "model", "compact", "clear", "mode", "usage", "tasks", "skills",
+    ],
+    slash::db::ANNOUNCED,
+    &["init", "review"],
+]);
 
 /// What a built-in did.
 pub(super) enum Ran {
@@ -138,8 +126,9 @@ pub(super) async fn run(session: &Session, line: &str) -> Ran {
         | SlashCommand::Skills
         | SlashCommand::Provider(None)
         | SlashCommand::Privacy(None)) => said(session.apply(command)),
-        #[cfg(feature = "databases")]
-        SlashCommand::Connections => said(session.apply(SlashCommand::Connections)),
+        SlashCommand::Db(command) if slash::db::answered_here(&command) => {
+            said(session.apply(SlashCommand::Db(command)))
+        }
         SlashCommand::Tasks(tail) => said(session.tasks_words(tail)),
         SlashCommand::Exit => said("close the session from the editor instead."),
         _ => terminal(&name),

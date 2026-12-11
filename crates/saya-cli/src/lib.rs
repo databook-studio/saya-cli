@@ -13,6 +13,7 @@ mod cli;
 mod commands;
 mod config;
 mod connection;
+mod const_join;
 #[cfg(feature = "databases")]
 #[allow(dead_code)] // contract ops surface, not yet wired into an adapter
 mod contracts;
@@ -103,6 +104,8 @@ pub use render::{
 // lines with it, and `run_management` is the one dispatcher the slash
 // adapters and the headless `saya run` commands share.
 pub use render_run::render_run_event;
+#[cfg(feature = "databases")]
+pub use slash::db::DbSlash;
 pub use slash::{SessionsRequest, SlashCommand, parse_slash_command};
 // The documented view of the slash catalogue: `docs/reference/slash-commands.md`'s command
 // table is rendered from it by `tests/docs_claims/command_table.rs`, so the

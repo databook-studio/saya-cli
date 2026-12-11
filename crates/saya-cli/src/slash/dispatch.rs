@@ -6,12 +6,9 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
     let mut parts = trimmed[1..].split_whitespace();
     let name = parts.next().unwrap_or_default();
     let arg = parts.collect::<Vec<_>>().join(" ");
-    #[cfg(feature = "databases")]
-    let required = || {
-        (!arg.is_empty())
-            .then_some(arg.clone())
-            .ok_or_else(|| SlashParseError("command requires an argument".into()))
-    };
+    if let Some(parsed) = db::parse(name, trimmed, &arg) {
+        return parsed.map(|command| command.map(SlashCommand::Db));
+    }
     let command = match name {
         // The retired `/coding` spelling is still recognized, so the answer
         // names the spellings that work instead of "unknown command".
@@ -47,14 +44,6 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
                 .trim_start();
             job::parse_continue(tail)?
         }
-        #[cfg(feature = "databases")]
-        "connect" => SlashCommand::Connect(required()?),
-        #[cfg(feature = "databases")]
-        "connections" => SlashCommand::Connections,
-        #[cfg(feature = "databases")]
-        "include" => SlashCommand::Include(required()?),
-        #[cfg(feature = "databases")]
-        "exclude" => SlashCommand::Exclude(required()?),
         "provider" => SlashCommand::Provider((!arg.is_empty()).then_some(arg)),
         "model" => SlashCommand::Model((!arg.is_empty()).then_some(arg)),
         "privacy" => SlashCommand::Privacy(parse_bool(&arg)?),
@@ -62,32 +51,6 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
         // one variant, one grammar, one switch.
         "approvals" => SlashCommand::Mode(ModeRequest::alias(parse_mode(&arg)?)),
         "mode" => SlashCommand::Mode(ModeRequest::mode(parse_mode(&arg)?)),
-        #[cfg(feature = "databases")]
-        "schema" => SlashCommand::Schema(arg == "refresh"),
-        #[cfg(feature = "databases")]
-        "sql" => {
-            let query = trimmed.strip_prefix("/sql").unwrap_or("").trim();
-            if query.is_empty() {
-                return Err(SlashParseError("sql requires a query".into()));
-            }
-            SlashCommand::Sql(query.to_string())
-        }
-        #[cfg(feature = "databases")]
-        "export" => {
-            let tail = trimmed.strip_prefix("/export").unwrap_or("").trim_start();
-            SlashCommand::Export(parse_export(tail)?)
-        }
-        #[cfg(feature = "databases")]
-        // `/report` is `/export --format md`'s one-release alias, not a
-        // second command: one variant, one writer, one document.
-        "report" => {
-            let tail = trimmed.strip_prefix("/report").unwrap_or("").trim_start();
-            SlashCommand::Export(parse_report(tail)?)
-        }
-        #[cfg(feature = "databases")]
-        "chart" => SlashCommand::Chart(arg.trim().to_string()),
-        #[cfg(feature = "databases")]
-        "explain" => SlashCommand::Explain(arg.trim().to_string()),
         "clear" => SlashCommand::Clear,
         "compact" => {
             // Bare compacts this session; `--new-session` compacts and
@@ -205,8 +168,6 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
             let tail = trimmed.strip_prefix("/diff").unwrap_or("").trim();
             SlashCommand::Recovery(parse_diff(tail)?)
         }
-        #[cfg(feature = "databases")]
-        "columns" => SlashCommand::Columns((!arg.is_empty()).then_some(arg)),
         "undo" => {
             // `/undo` takes no argument: the run's checkpoints are named with
             // `/rewind`, and a trailing word here would be a silent ignore.
@@ -240,30 +201,6 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
         }
         "thinking" => SlashCommand::Thinking(parse_bool(&arg)?),
         "workspace" => SlashCommand::Workspace,
-        #[cfg(feature = "databases")]
-        "contracts" | "contract" | "remember" | "forget" | "queue" | "confirm" | "reject"
-        | "approve-all" => {
-            // The contract slash adapters: translate to the same
-            // `ContractsCommand` the headless parser produces and hand it to
-            // the shared dispatcher. No second parsing or DTO mapping lives here.
-            // `confirm`/`reject` translate to `ContractsCommand::Decide`.
-            return contracts::parse_contract_command(name, &arg)
-                .map(|maybe| maybe.map(SlashCommand::Contracts));
-        }
-        #[cfg(feature = "databases")]
-        "investigation" | "investigations" => {
-            // The saved-investigation slash adapter: translate to the same
-            // `InvestigationCommand` the headless parser produces and hand it
-            // to the shared `run_investigation` operation. `/investigations`
-            // is `list`. The tail is verbatim — a flag value runs to the next
-            // known flag, so SQL keeps its interior whitespace.
-            let tail = trimmed
-                .strip_prefix(&format!("/{name}"))
-                .unwrap_or("")
-                .trim_start();
-            return investigation::parse_investigation_command(name, tail)
-                .map(|command| Some(SlashCommand::Investigation(command)));
-        }
         "run" => {
             // `/run` and `/run cancel <id>`. The subcommand word is matched
             // first, exactly as the headless `saya run` CLI disambiguates:

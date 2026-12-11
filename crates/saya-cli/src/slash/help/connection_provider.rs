@@ -1,21 +1,5 @@
 fn command_help_connection_provider(name: &str) -> Option<&'static str> {
     match name {
-        #[cfg(feature = "databases")]
-        "connect" => {
-            Some("connect <profile> — set the active database profile. Example: /connect prod")
-        }
-        #[cfg(feature = "databases")]
-        "connections" => Some(
-            "connections — list configured database connection profiles. Example: /connections",
-        ),
-        #[cfg(feature = "databases")]
-        "include" => Some(
-            "include <profile> — include an additional database profile. Example: /include staging",
-        ),
-        #[cfg(feature = "databases")]
-        "exclude" => {
-            Some("exclude <profile> — exclude a database profile. Example: /exclude staging")
-        }
         "provider" => {
             Some("provider [name] — set the AI provider, or list the choices (a picker in the full-screen terminal). Example: /provider groq")
         }
@@ -42,14 +26,6 @@ fn command_help_connection_provider(name: &str) -> Option<&'static str> {
              derived write permits off; ending with a plan rather than a half-done edit is what the \
              model is asked to do, not what Plan guarantees. `build` is an alias for `ask`. \
              Example: /mode plan",
-        ),
-        #[cfg(feature = "databases")]
-        "schema" => Some(
-            "schema [refresh] — display or refresh database schema context. Example: /schema refresh",
-        ),
-        #[cfg(feature = "databases")]
-        "sql" => Some(
-            "sql <query> — execute a raw SQL query directly. Example: /sql SELECT * FROM users LIMIT 10;",
         ),
         _ => None,
     }

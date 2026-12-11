@@ -17,15 +17,11 @@ use saya_agent::PermissionMode;
 
 use crate::agent::tools::shell_policy::ModeCell;
 use crate::chat::ops_status::Section;
-#[cfg(feature = "databases")]
-use crate::cli::InvestigationCommand;
 use crate::cli::PreferencesCommand;
 use crate::commands::recovery::RecoveryCommand;
 use crate::interactive::session::commands::approval_name;
 use crate::interactive::session::lifecycle::notes::NotesCommand;
 use crate::interactive::session::permissions::mode;
-#[cfg(feature = "databases")]
-use crate::slash::ExportRequest;
 use crate::slash::{ModeRequest, PermissionsRequest, RewindRequest};
 
 /// The session's handles, as one operation sees them.
@@ -99,15 +95,8 @@ pub(crate) struct RolloverRequest {
 /// the same reason — the seed of the epoch that follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ContextChange {
-    #[cfg(feature = "databases")]
-    /// `/connect <profile>` — the primary database.
-    Connect,
-    #[cfg(feature = "databases")]
-    /// `/include <profile>` — a secondary database.
-    Include,
-    #[cfg(feature = "databases")]
-    /// `/exclude <profile>` — remove one.
-    Exclude,
+    /// `/connect`, `/include`, `/exclude` — the databases (`chat::db`).
+    Db(super::db::DbChange),
     /// `/provider <name>` — the model provider.
     Provider,
     /// `/model <name>` — the model.
@@ -137,9 +126,8 @@ pub(crate) enum SessionOp {
     Allow(Vec<String>),
     /// `/thinking`: whether the transcript shows reasoning.
     Thinking(Option<bool>),
-    #[cfg(feature = "databases")]
-    /// `/columns`: the wide-table column filter.
-    Columns(Option<String>),
+    /// `/columns` — the wide-table column filter (`chat::db`).
+    Db(crate::slash::db::DbSlash),
     /// `/reload`: re-read the configuration between turns.
     Reload,
     /// `/setup`: hand the terminal to the guided setup.
@@ -186,32 +174,15 @@ pub(crate) enum SessionOp {
 /// command names, for the surface to run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ReadOp {
-    #[cfg(feature = "databases")]
-    /// `/connections` — the profiles this configuration knows.
-    Connections,
+    /// A database read: `/connections`, `/schema`, `/sql`, `/export`, `/chart`,
+    /// `/explain`, `/contracts`, `/investigation` (`chat::db`).
+    Db(crate::slash::db::DbSlash),
     /// `/provider` bare — the provider in force.
     Provider,
     /// `/model` bare — the model in force.
     Model,
     /// `/privacy` bare — the data-sharing gate.
     Privacy,
-    #[cfg(feature = "databases")]
-    /// `/schema [refresh]` — the schema view, or a refresh of it.
-    Schema { refresh: bool },
-    #[cfg(feature = "databases")]
-    /// `/sql <query>` — one bounded read-only statement.
-    Sql(String),
-    #[cfg(feature = "databases")]
-    /// `/export …` — write the last result (or, for a `.md` destination,
-    /// today's Markdown report). `/report` states the same read through its
-    /// one-release alias.
-    Export(ExportRequest),
-    #[cfg(feature = "databases")]
-    /// `/chart [type] [path]` — a chart of the last result.
-    Chart(String),
-    #[cfg(feature = "databases")]
-    /// `/explain [sql]` — the statement's plan.
-    Explain(String),
     /// `/status` — the one panel: five sections, built from the facts this
     /// session already holds and never from a probe.
     Status,
@@ -235,13 +206,6 @@ pub(crate) enum ReadOp {
     SessionsExport(crate::slash::SessionsExportRequest),
     /// `/preferences …` — the worktree's project preferences.
     Preferences(PreferencesCommand),
-    #[cfg(feature = "databases")]
-    /// `/contracts <verb>` — the knowledge store: the one operation the
-    /// deprecated spellings alias, plus the note they state.
-    Contracts(crate::slash::ContractsRequest),
-    #[cfg(feature = "databases")]
-    /// `/investigation …` — saved investigations.
-    Investigation(InvestigationCommand),
     /// `/runs [id]` — the run engine's own store.
     Runs(Option<String>),
     /// `/permissions` — one read-only view of what this session may do: the

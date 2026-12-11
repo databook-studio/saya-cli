@@ -24,6 +24,7 @@
 use std::sync::Arc;
 
 use super::RunPort;
+use super::db;
 use super::ops_context::{ContextChange, OpsContext, ReadOp, RolloverRequest, SessionOp};
 use super::ops_status::Section;
 use crate::interactive::session::permissions::mode;
@@ -109,22 +110,11 @@ impl ChatOps {
     /// The one operation `command` maps to.
     pub(crate) fn operation(&self, command: &SlashCommand) -> Op {
         match command {
+            // The databases: their own context changes, reads and session ops.
+            SlashCommand::Db(command) => db::operation(command),
             // The job surface: a separate job the session starts or steers,
             // never a turn of the session's own run.
             SlashCommand::Coding(command) => Op::Session(SessionOp::Job(command.clone())),
-            #[cfg(feature = "databases")]
-            // A context change: the database, the model, the provider, privacy.
-            SlashCommand::Connect(profile) => {
-                Op::Rollover(ContextChange::Connect, Some(profile.clone()))
-            }
-            #[cfg(feature = "databases")]
-            SlashCommand::Include(profile) => {
-                Op::Rollover(ContextChange::Include, Some(profile.clone()))
-            }
-            #[cfg(feature = "databases")]
-            SlashCommand::Exclude(profile) => {
-                Op::Rollover(ContextChange::Exclude, Some(profile.clone()))
-            }
             // Bare shows what is in force; a stated value changes the context.
             SlashCommand::Provider(None) => Op::Read(ReadOp::Provider),
             SlashCommand::Provider(Some(name)) => {
@@ -139,19 +129,7 @@ impl ChatOps {
                 ContextChange::Privacy,
                 Some(if *sharing { "on" } else { "off" }.to_owned()),
             ),
-            #[cfg(feature = "databases")]
-            SlashCommand::Connections => Op::Read(ReadOp::Connections),
             SlashCommand::Mode(request) => Op::Session(SessionOp::Mode(*request)),
-            #[cfg(feature = "databases")]
-            SlashCommand::Schema(refresh) => Op::Read(ReadOp::Schema { refresh: *refresh }),
-            #[cfg(feature = "databases")]
-            SlashCommand::Sql(query) => Op::Read(ReadOp::Sql(query.clone())),
-            #[cfg(feature = "databases")]
-            SlashCommand::Export(request) => Op::Read(ReadOp::Export(request.clone())),
-            #[cfg(feature = "databases")]
-            SlashCommand::Chart(kind) => Op::Read(ReadOp::Chart(kind.clone())),
-            #[cfg(feature = "databases")]
-            SlashCommand::Explain(sql) => Op::Read(ReadOp::Explain(sql.clone())),
             // The conversation itself: emptying or shrinking it is a new epoch.
             SlashCommand::Clear => Op::Rollover(ContextChange::Clear, None),
             // One compaction operation: bare shrinks this session's working
@@ -174,12 +152,6 @@ impl ChatOps {
                 Op::Read(ReadOp::SessionsExport(request.clone()))
             }
             SlashCommand::Preferences(command) => Op::Read(ReadOp::Preferences(command.clone())),
-            #[cfg(feature = "databases")]
-            SlashCommand::Contracts(request) => Op::Read(ReadOp::Contracts(request.clone())),
-            #[cfg(feature = "databases")]
-            SlashCommand::Investigation(command) => {
-                Op::Read(ReadOp::Investigation(command.clone()))
-            }
             SlashCommand::Runs(id) => Op::Read(ReadOp::Runs(id.clone())),
             // `saya run` is a shell command, and a chat session does not start jobs that way.
             SlashCommand::Run(_) | SlashCommand::RunCancel(_) => Op::Unavailable(RUN_ELSEWHERE),
@@ -217,8 +189,6 @@ impl ChatOps {
             SlashCommand::Review(extra) => Op::Session(SessionOp::Review(extra.clone())),
             SlashCommand::Setup => Op::Session(SessionOp::Setup),
             SlashCommand::Reload => Op::Session(SessionOp::Reload),
-            #[cfg(feature = "databases")]
-            SlashCommand::Columns(names) => Op::Session(SessionOp::Columns(names.clone())),
             SlashCommand::Exit => Op::Session(SessionOp::Exit),
         }
     }

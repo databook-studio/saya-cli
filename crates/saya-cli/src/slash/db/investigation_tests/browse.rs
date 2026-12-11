@@ -51,26 +51,26 @@ fn investigations_alias_parses_as_list() {
     );
     // And through the full slash parser, the alias lands on the same command.
     assert_eq!(parse_slash_command("/investigations").unwrap(), Some(
-        crate::slash::SlashCommand::Investigation(list.clone())
+        crate::slash::SlashCommand::Db(crate::slash::db::DbSlash::Investigation(list.clone()))
     ));
     // Row 156: `/investigations` is an alias of `/investigation list`, and a
     // bare `/investigation` lists in the line REPL too — one command, three
     // spellings, and the bounds work on all of them.
     assert_eq!(parse_slash_command("/investigation list").unwrap(), Some(
-        crate::slash::SlashCommand::Investigation(list.clone())
+        crate::slash::SlashCommand::Db(crate::slash::db::DbSlash::Investigation(list.clone()))
     ));
     assert_eq!(parse_slash_command("/investigation").unwrap(), Some(
-        crate::slash::SlashCommand::Investigation(list.clone())
+        crate::slash::SlashCommand::Db(crate::slash::db::DbSlash::Investigation(list.clone()))
     ));
     for line in ["/investigations --limit 7", "/investigation --limit 7"] {
         assert_eq!(
             parse_slash_command(line).unwrap(),
-            Some(crate::slash::SlashCommand::Investigation(
+            Some(crate::slash::SlashCommand::Db(crate::slash::db::DbSlash::Investigation(
                 InvestigationCommand::List {
                     limit: Some(7),
                     offset: None
                 }
-            )),
+            ))),
             "{line}"
         );
     }

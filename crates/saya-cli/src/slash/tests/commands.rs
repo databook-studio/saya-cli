@@ -124,11 +124,11 @@ fn sessions_unknown_subcommand_is_refused() {
 fn test_parse_sql_command() {
     assert_eq!(
         parse_slash_command("/sql SELECT * FROM users;"),
-        Ok(Some(SlashCommand::Sql("SELECT * FROM users;".into())))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Sql("SELECT * FROM users;".into()))))
     );
     assert_eq!(
         parse_slash_command("/sql   SELECT  a,  b  FROM  table  "),
-        Ok(Some(SlashCommand::Sql("SELECT  a,  b  FROM  table".into())))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Sql("SELECT  a,  b  FROM  table".into()))))
     );
     assert_eq!(
         parse_slash_command("/sql"),

@@ -9,7 +9,7 @@ fn session_slash_state_becomes_the_next_prompt_override() {
     state.apply(crate::SlashCommand::Model(Some("next-model".into())), &[]);
     state.apply(crate::SlashCommand::Privacy(Some(true)), &[]);
     state.apply(
-        crate::SlashCommand::Connect("analytics".into()),
+        crate::SlashCommand::Db(crate::slash::db::DbSlash::Connect("analytics".into())),
         &["analytics".into()],
     );
     let overrides = state.prompt_overrides();

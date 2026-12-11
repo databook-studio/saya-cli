@@ -4,9 +4,7 @@
 
 use std::sync::Arc;
 
-#[cfg(feature = "databases")]
 use super::direct::Direct;
-#[cfg(feature = "databases")]
 use super::direct_run::perform as perform_direct;
 use super::direct_trust;
 use super::run_cmd_port::SessionPort;
@@ -27,7 +25,6 @@ impl SessionPort {
         });
     }
 
-    #[cfg(feature = "databases")]
     pub(super) fn run_direct(&self, command: Direct) {
         // A direct command is a query or a file write: it takes as long as it
         // takes, so it runs on a blocking task and hands its answer back through

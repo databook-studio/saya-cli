@@ -109,12 +109,12 @@ fn report_data_file_extension_gets_a_usage_hint() {
 /// The alias's request: the one `Export` variant, the format fixed to
 /// Markdown, and the spelling recorded so the answer can say the note.
 fn report_request(path: &str, rows: Option<usize>, overwrite: bool) -> SlashCommand {
-    SlashCommand::Export(ExportRequest {
+    SlashCommand::Db(crate::slash::db::DbSlash::Export(ExportRequest {
         rows,
         overwrite,
         format: Some(ExportFormat::Markdown),
         path: path.into(),
         via_report_alias: true,
         ..ExportRequest::default()
-    })
+    }))
 }
