@@ -53,6 +53,15 @@ All notable changes to SAYA CLI are recorded here. This project follows
   skills, MCP servers and plugins. The default build, the crates.io package, Homebrew and the
   release archives keep the feature and are unchanged.
 
+### Fixed
+
+- **A declined permission request is no longer reported as a child-authority refusal.** When an
+  editor rejected (or cancelled, or dropped) a write's `session/request_permission`, the call's
+  failed update and the tool result the model read said "the child authority does not grant this
+  tool". They now carry the approval wording every other front uses ("tool call denied by
+  approval policy", "approval was not granted"). A refusal the authority itself makes keeps its
+  own wording.
+
 ## 0.5.8 — 2026-12-11
 
 ### Added

@@ -201,7 +201,7 @@ async fn call_arguments_never_widen_authority() {
 
 #[test]
 fn refusal_detail_is_fixed_and_names_nothing() {
-    let decider = ChildApprovalDecider::from_view(&permissive());
+    let decider = ChildApprovalDecider::from_view(&bare());
     let first = decider
         .refusal_detail(&workspace_delete(), &no_args())
         .unwrap();
@@ -209,6 +209,16 @@ fn refusal_detail_is_fixed_and_names_nothing() {
     assert_eq!(first, second);
     assert!(!first.contains("delete"));
     assert!(!first.contains("sql_like"));
+}
+
+#[test]
+fn a_call_the_gate_admits_carries_no_refusal_detail() {
+    // Something later (the operator's answer) refused it: the authority did not.
+    let decider = ChildApprovalDecider::from_view(&permissive());
+    assert_eq!(
+        decider.refusal_detail(&workspace_delete(), &no_args()),
+        None
+    );
 }
 
 #[allow(clippy::duplicate_mod)] // intentional: this test group links its own private copy of the shared fixture (own statics)
