@@ -135,3 +135,58 @@ async fn closing_frees_a_slot_of_the_four_open_sessions() {
     assert!(refused["error"].is_object(), "{refused}");
     assert!(reopened["result"]["sessionId"].is_string(), "{reopened}");
 }
+
+#[tokio::test]
+async fn a_turn_that_does_not_stop_keeps_the_session_open_and_locked() {
+    let rig = Rig::new("close-stuck", vec![Reply::Text("never finished")]);
+    rig.provider.hold_first();
+    let gate = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut settings = rig.settings("coding");
+    settings.close_wait = std::time::Duration::from_millis(300);
+    settings.close_gate = Some(gate.clone());
+    let (_, (closed, mode, loaded, again)) = run(settings, async |client| {
+        let id = open(client, &rig).await;
+        client
+            .send(json!({"jsonrpc":"2.0","id":90,"method":"session/prompt","params":prompt(&id, "go")}))
+            .await;
+        while rig.provider.arrived() == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        client
+            .send(json!({"jsonrpc":"2.0","id":91,"method":"session/close","params":{"sessionId": id}}))
+            .await;
+        // The gate is shut: the wait cannot count the turn as stopped, whatever
+        // the load, so the close answers its error and the prompt its stop.
+        let mut first = Vec::new();
+        while first.len() < 2 {
+            first.push(client.answer().await);
+        }
+        let closed = first.iter().find(|a| a["id"] == 91).cloned().unwrap();
+        let mode = client
+            .call("session/set_mode", json!({"sessionId": id, "modeId": "ask"}))
+            .await;
+        let loaded = client
+            .call(
+                "session/load",
+                json!({"sessionId": id, "cwd": rig.folder, "mcpServers": []}),
+            )
+            .await;
+        rig.provider.release();
+        gate.store(true, std::sync::atomic::Ordering::Release);
+        let again = client.call("session/close", json!({"sessionId": id})).await;
+        (closed, mode, loaded, again)
+    })
+    .await;
+    assert_eq!(closed["error"]["code"], -32001, "{closed}");
+    let message = closed["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("did not stop") && message.contains("still open"),
+        "{message}"
+    );
+    assert_ne!(mode["error"]["code"], -32002, "still open: {mode}");
+    assert!(
+        loaded["error"].is_object(),
+        "the lock is still held: {loaded}"
+    );
+    assert_eq!(again["result"], json!({}), "{again}");
+}

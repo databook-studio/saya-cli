@@ -201,3 +201,18 @@ fn bedrock_with_only_instance_metadata_still_says_what_to_set_and_that_it_is_tri
     let container = env_of(&[("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "/creds")]);
     assert_eq!(super::unavailable_with(&ai, &none, &container), None);
 }
+
+fn azure_without_a_key_reference() -> ResolvedAi {
+    ResolvedAi {
+        api_key: None,
+        ..route("[ai]\nprovider = \"azure\"\nbase_url = \"https://r.openai.azure.com\"\n")
+    }
+}
+
+#[test]
+fn azure_key_auth_without_a_key_reference_names_the_default_variable() {
+    let none = MapSecretResolver::new(BTreeMap::new());
+    let words = super::unavailable_with(&azure_without_a_key_reference(), &none, &env_of(&[]))
+        .expect("no key reference is not ready");
+    assert!(words.contains("AZURE_OPENAI_API_KEY"), "{words}");
+}

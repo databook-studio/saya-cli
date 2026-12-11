@@ -160,7 +160,8 @@ impl Server {
         let mut tasks = std::mem::take(&mut *self.tasks.borrow_mut());
         while tasks.join_next().await.is_some() {}
         for session in sessions {
-            session.close().await;
+            // At the end of input the process is leaving: a refusal changes nothing.
+            let _ = session.close().await;
         }
     }
 }

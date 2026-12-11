@@ -90,6 +90,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- **Azure key readiness.** An Azure route on key auth with no API-key reference is no
+  longer treated as ready: `/provider azure` asks the setup questions instead of
+  failing on the next turn with "API key unavailable".
+- **ACP `session/close` with a turn that will not stop.** When the cancelled turn has
+  not ended within the wait, the close answers an error and the session stays open,
+  listed and locked, instead of being removed while its run still holds the job.
+
 - **Remote MCP session re-initialise.** When a server forgets a session (`404`),
   the new session now starts with a freshly built `initialize` request with a new
   id instead of replaying the first one.

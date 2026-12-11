@@ -103,7 +103,19 @@ fn azure(ai: &ResolvedAi, resolver: &dyn SecretResolver) -> Option<Option<String
     }
     let cloud = ai.cloud.clone().unwrap_or_default();
     if cloud.auth != Some(CloudAuth::Entra) {
-        return None;
+        // Key auth is ready only with a key reference the provider build can
+        // resolve. A stated reference is read by the ordinary key words; none
+        // stated names the conventional variable, as the build would fail.
+        if ai.api_key.is_some() {
+            return None;
+        }
+        let variable = ai
+            .preset
+            .and_then(saya_config::preset)
+            .map_or("AZURE_OPENAI_API_KEY", |row| row.key_env);
+        return Some(Some(format!(
+            "no API key for azure: set {variable} (or [ai] api_key to a reference)"
+        )));
     }
     let (what, reference) = match (&cloud.credentials, &cloud.client_secret) {
         (Some(token), _) => ("no Entra access token for azure", token),

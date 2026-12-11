@@ -288,9 +288,12 @@ impl Session {
     /// Closes the run: the lease is released and the session ends. The
     /// record's lock goes with it, so another process (or this one, loading
     /// the id again) can claim the session while a task still holds the handle.
-    pub(super) async fn close(&self) {
+    /// A turn that has not stopped refuses the quit: that is returned and
+    /// nothing is released.
+    pub(super) async fn close(&self) -> Result<(), String> {
         let chat = Arc::clone(&self.chat.borrow());
-        let _ = chat.quit().await;
+        chat.quit().await?;
         self.record.borrow_mut().release();
+        Ok(())
     }
 }

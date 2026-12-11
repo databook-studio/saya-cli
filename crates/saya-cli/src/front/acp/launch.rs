@@ -43,6 +43,8 @@ pub(crate) fn serve_process(options: &GlobalOptions) -> i32 {
         state_root: None,
         session_dir: crate::interactive::session::lifecycle::paths::default_session_dir(),
         config_home: crate::config::sources::user_config_dir(),
+        close_wait: super::server::CLOSE_WAIT,
+        close_gate: None,
     })
 }
 
