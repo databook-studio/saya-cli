@@ -12,7 +12,7 @@ use saya_agent::{
 
 use super::breaker::{AttemptOutcome, LearningBreaker, classify};
 use super::{ProposalGating, TurnRecord, run_extraction};
-use crate::agent::extraction_trace::trace_extraction;
+use crate::agent::db::extraction_trace::trace_extraction;
 use crate::agent::tools::{DatabaseTools, ObservationLog};
 use crate::contracts::RecallReceipt;
 

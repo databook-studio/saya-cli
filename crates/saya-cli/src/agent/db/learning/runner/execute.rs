@@ -1,6 +1,6 @@
 use super::ExtractionOutcome;
-use crate::agent::learning::extraction_stream::{ExtractionStreamError, collect_extraction};
-use crate::agent::learning::{
+use crate::agent::db::learning::extraction_stream::{ExtractionStreamError, collect_extraction};
+use crate::agent::db::learning::{
     ExtractionError, TurnRecord, build_extraction_prompt, filter_anti_self_reinforcement,
     ingest_proposals, parse_extraction_response, resolve_proposals,
 };

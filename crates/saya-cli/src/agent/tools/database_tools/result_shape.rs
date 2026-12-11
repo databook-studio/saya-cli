@@ -31,7 +31,7 @@ impl DatabaseTools {
         // or a fail-closed detector records nothing; the turn is never failed by
         // detection.
         self.detect_and_record_overrides(sql, operation.entry.dialect);
-        let result = crate::agent::state_tools::query_with_context(
+        let result = crate::agent::db::state_tools::query_with_context(
             operation,
             sql,
             self.sql.max_rows,

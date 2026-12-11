@@ -2,13 +2,13 @@
 //! each attempt's nominated SQL, and call [`decide`] to pick a winner. Testable
 //! in isolation via the [`AttemptRunner`] trait and a fake [`CandidateExecutor`].
 //!
-//! [`decide`]: super::super::decide::decide
+//! [`decide`]: crate::agent::db::decide::decide
 
-use super::super::decide::{CandidateExecutor, decide};
 use super::super::question_scope::QuestionScope;
 use super::super::turn_config::AgentRuntimeError;
 use super::AttemptRunner;
 use super::stop::{apply_stop_reason, ended_on_settled_clarification};
+use crate::agent::db::decide::{CandidateExecutor, decide};
 use crate::answering_receipts::AnsweringReceiptSink;
 use saya_agent::{AgentEvent, AgentEventSink, AgentOutput, CancellationToken, TokenUsage};
 use saya_types::SqlDialect;

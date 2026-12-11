@@ -28,7 +28,7 @@ async fn agent_query_hook_receives_the_rows_the_model_saw() {
     // 60-row table is capped to it.
     assert_eq!(
         capture.row_cap,
-        crate::agent::state_tools::model_row_cap(200)
+        crate::agent::db::state_tools::model_row_cap(200)
     );
     assert_eq!(capture.result.rows.len(), 50);
     assert!(capture.result.truncated);

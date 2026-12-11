@@ -1,6 +1,6 @@
 use super::IngestionError;
-use crate::agent::learning::resolver::ResolvedProposal;
-use crate::agent::recall_context::claim_value;
+use crate::agent::db::learning::resolver::ResolvedProposal;
+use crate::agent::db::recall_context::claim_value;
 use saya_agent::ProposedClaimDto;
 use saya_store::{KnowledgeItemRequest, KnowledgeItemStore};
 use saya_types::{

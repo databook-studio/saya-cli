@@ -65,7 +65,7 @@ async fn join_rule_and_metric_survive_store_recall_and_render() {
         .iter()
         .find(|c| matches!(c.value, ClaimPayload::JoinRule { .. }))
         .expect("join rule recalled");
-    let (col, val) = crate::agent::recall_context::claim_value(&join.value);
+    let (col, val) = crate::agent::db::recall_context::claim_value(&join.value);
     assert_eq!(col, None);
     assert_eq!(
         val,
@@ -76,7 +76,7 @@ async fn join_rule_and_metric_survive_store_recall_and_render() {
         .iter()
         .find(|c| matches!(c.value, ClaimPayload::MetricDefinition { .. }))
         .expect("metric recalled");
-    let (col, val) = crate::agent::recall_context::claim_value(&metric.value);
+    let (col, val) = crate::agent::db::recall_context::claim_value(&metric.value);
     assert_eq!(col, None);
     assert_eq!(
         val,

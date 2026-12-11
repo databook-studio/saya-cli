@@ -75,7 +75,7 @@ impl DatabaseTools {
         sql: &str,
         context: &ToolExecutionContext,
     ) -> (usize, String, String, Result<serde_json::Value, ToolError>) {
-        let outcome = crate::agent::state_tools::query_with_context(
+        let outcome = crate::agent::db::state_tools::query_with_context(
             &entry,
             sql,
             self.sql.max_rows,

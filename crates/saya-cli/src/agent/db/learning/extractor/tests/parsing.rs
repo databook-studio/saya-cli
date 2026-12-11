@@ -85,7 +85,7 @@ fn test_parse_carries_reason_onto_a_directive_payload() {
     // `DefaultTimeColumn` is `#[non_exhaustive]`, so the match uses `..`;
     // `claim_value` is the single source of the rendered value, so reading
     // the column through it avoids moving the payload out of the vec.
-    let (column, value) = crate::agent::recall_context::claim_value(&res[0].value);
+    let (column, value) = crate::agent::db::recall_context::claim_value(&res[0].value);
     assert_eq!(column, None);
     assert_eq!(value, "created_at");
     // The reason is on the payload, not on the rendered value.

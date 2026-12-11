@@ -1,6 +1,6 @@
-use crate::agent::learning::resolver::ResolvedProposal;
-use crate::agent::learning::turn_record::SuppliedContractDto;
-use crate::agent::recall_context::claim_value;
+use crate::agent::db::learning::resolver::ResolvedProposal;
+use crate::agent::db::learning::turn_record::SuppliedContractDto;
+use crate::agent::db::recall_context::claim_value;
 use crate::contracts::SuppliedContract;
 use saya_types::ClaimOrigin;
 

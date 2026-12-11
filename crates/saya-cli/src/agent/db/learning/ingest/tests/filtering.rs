@@ -155,7 +155,7 @@ fn test_anti_self_reinforcement_allows_new_inferred_slot_or_object() {
 
 #[test]
 fn test_anti_self_reinforcement_dto_variant() {
-    use crate::agent::learning::turn_record::SuppliedClaimDto;
+    use crate::agent::db::learning::turn_record::SuppliedClaimDto;
 
     let obj = test_object("orders");
     let supplied_dto = vec![SuppliedContractDto {

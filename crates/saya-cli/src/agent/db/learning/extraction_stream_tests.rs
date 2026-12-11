@@ -1,7 +1,9 @@
 //! Tests for the fail-fast extraction stream collector.
 
 use super::{ExtractionStreamError, collect_extraction};
-use crate::agent::learning::{ExtractionError, ExtractionRunnerError, TurnRecord, run_extraction};
+use crate::agent::db::learning::{
+    ExtractionError, ExtractionRunnerError, TurnRecord, run_extraction,
+};
 use crate::connection::ConnectionRegistry;
 use crate::contracts::RecallReceipt;
 use async_trait::async_trait;
@@ -16,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::agent::learning::turn_table::TurnObjectTable;
+use crate::agent::db::learning::turn_table::TurnObjectTable;
 
 /// A provider whose stream replays a canned event sequence, optionally never
 /// ending, and records the cancellation token the collector handed it.

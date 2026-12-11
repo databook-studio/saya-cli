@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::agent::learning::turn_table::TurnObjectTable;
+use crate::agent::db::learning::turn_table::TurnObjectTable;
 use crate::connection::ConnectionEntry;
 
 struct StaticExtractionProvider {
@@ -140,7 +140,7 @@ fn test_registry(name: &str, identity: &ProfileIdentity) -> ConnectionRegistry {
     );
     reg
 }
-use crate::agent::learning::TurnRecord;
+use crate::agent::db::learning::TurnRecord;
 use crate::connection::ConnectionRegistry;
 use crate::contracts::RecallReceipt;
 

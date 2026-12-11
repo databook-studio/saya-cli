@@ -1,6 +1,6 @@
 //! Runs the agent multiple times and decides which answer to believe.
 //!
-//! Wires [`crate::agent::decide`] into the `ask` path: when `candidates > 1`,
+//! Wires [`crate::agent::db::decide`] into the `ask` path: when `candidates > 1`,
 //! the question is asked `candidates` times in sequence — each attempt one
 //! turn of its own chat session, on a fresh history — the nominated SQL of each
 //! attempt is collected, and [`decide`] votes on result-set fingerprints,

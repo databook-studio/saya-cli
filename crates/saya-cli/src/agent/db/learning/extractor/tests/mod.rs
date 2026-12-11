@@ -16,7 +16,7 @@ fn setup_test_table() -> TurnObjectTable {
     table
 }
 use super::fences::strip_markdown_fences;
-use crate::agent::learning::{ProposalOrigin, TurnObjectId};
+use crate::agent::db::learning::{ProposalOrigin, TurnObjectId};
 use saya_types::KnowledgeSlot;
 
 mod fences;

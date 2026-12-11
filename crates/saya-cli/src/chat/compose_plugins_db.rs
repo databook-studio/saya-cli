@@ -71,7 +71,7 @@ pub(in crate::chat) async fn run_plugins(
     ));
     // What this session's memory mode attaches: the write permission and the
     // observation log the learning pass reads, both absent with memory off.
-    let setup_learning = crate::agent::learning::LearningSetup::from(memory);
+    let setup_learning = crate::agent::db::learning::LearningSetup::from(memory);
     // Whether this run has a database side at all: the same fact the plugin's
     // own activation rule reads, taken before the registry moves into the tools.
     let has_profile = !connections.is_empty();

@@ -1,10 +1,10 @@
 //! The production [`CandidateExecutor`]: a nominated statement run over a live
 //! connector for the active profile, for the vote across candidate attempts.
 
-use super::super::decide::CandidateExecutor;
-use super::super::profile;
 use super::super::question_scope::QuestionScope;
 use super::super::turn_config::{AgentRuntimeError, PromptOverrides};
+use crate::agent::db::decide::CandidateExecutor;
+use crate::agent::db::profile;
 use async_trait::async_trait;
 use saya_connectors::{ConnectorOptions, DatabaseConnector, build_connector_with_prompt};
 use saya_types::{QueryRequest, QueryResult, SqlDialect};

@@ -69,7 +69,8 @@ async fn database_registry(
     can_prompt: bool,
     metrics: Option<&LocalMetrics>,
 ) -> Result<(ConnectionRegistry, Vec<(String, String)>), AgentRuntimeError> {
-    let (profile_name, profile) = super::profile::selected(runtime, overrides.profile.as_ref())?;
+    let (profile_name, profile) =
+        super::db::profile::selected(runtime, overrides.profile.as_ref())?;
 
     let mut secondaries = Vec::new();
     let mut seen = std::collections::HashSet::new();

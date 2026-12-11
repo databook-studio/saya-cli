@@ -6,10 +6,10 @@
 //! Under-qualified object references are resolved against the active profile's
 //! real `SchemaTree` (never fabricated with "default").
 
-use crate::agent::learning::extractor_schema::{ExtractedProposal, ProposalOrigin};
-use crate::agent::learning::gate::contains_assertion_intent;
-use crate::agent::learning::profile_catalog::{ProfileCatalog, ProfileLookupError};
-use crate::agent::learning::turn_table::{TurnObjectId, TurnObjectTable};
+use crate::agent::db::learning::extractor_schema::{ExtractedProposal, ProposalOrigin};
+use crate::agent::db::learning::gate::contains_assertion_intent;
+use crate::agent::db::learning::profile_catalog::{ProfileCatalog, ProfileLookupError};
+use crate::agent::db::learning::turn_table::{TurnObjectId, TurnObjectTable};
 use crate::connection::ConnectionRegistry;
 use saya_types::{
     ClaimOrigin, ClaimPayload, DatabaseObjectRef, KnowledgeSlot, KnowledgeState, SchemaBinding,

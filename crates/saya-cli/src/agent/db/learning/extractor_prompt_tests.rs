@@ -1,7 +1,7 @@
 //! Tests for the structured extraction prompt builder.
 
 use super::*;
-use crate::agent::learning::turn_table::TurnObjectTable;
+use crate::agent::db::learning::turn_table::TurnObjectTable;
 use saya_agent::OverrideFindingDto;
 use saya_types::ClaimId;
 

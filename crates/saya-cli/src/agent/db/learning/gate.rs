@@ -5,7 +5,7 @@
 //! 2. User assertion intent: explicit definitional or corrective language.
 //! 3. Database object activity: tool observations touching database objects with non-trivial answers.
 
-use crate::agent::learning::turn_record::TurnRecord;
+use crate::agent::db::learning::turn_record::TurnRecord;
 use crate::agent::tools::DrainedObservations;
 
 /// The decision produced by evaluating a turn's proposal worthiness.
@@ -107,7 +107,7 @@ pub(crate) fn contains_assertion_intent(prompt: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent::learning::turn_table::TurnObjectTable;
+    use crate::agent::db::learning::turn_table::TurnObjectTable;
     use crate::agent::tools::{ObservationOutcome, ToolObservation};
     use saya_agent::OverrideFindingDto;
     use saya_types::ClaimId;

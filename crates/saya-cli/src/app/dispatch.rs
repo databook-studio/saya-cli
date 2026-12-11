@@ -187,7 +187,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
     // reaches for when memory "didn't record".
     if cli.options.verbose {
         #[cfg(feature = "databases")]
-        crate::agent::extraction_trace::enable();
+        crate::agent::db::extraction_trace::enable();
         crate::local_metrics::set_enabled(true);
     }
     refuse_continue_on_run(&command, cli.options.continue_session)?;

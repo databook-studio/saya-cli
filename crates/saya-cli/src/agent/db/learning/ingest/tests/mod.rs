@@ -1,6 +1,6 @@
 use super::*;
-use crate::agent::learning::ResolvedProposal;
-use crate::agent::learning::turn_record::SuppliedContractDto;
+use crate::agent::db::learning::ResolvedProposal;
+use crate::agent::db::learning::turn_record::SuppliedContractDto;
 use crate::contracts::{SuppliedClaim, SuppliedContract};
 use saya_store::SqliteStateStore;
 use saya_types::{

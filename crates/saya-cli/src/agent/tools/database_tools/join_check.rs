@@ -45,7 +45,7 @@ impl DatabaseTools {
             }));
         };
 
-        let joined_result = crate::agent::state_tools::query_with_context(
+        let joined_result = crate::agent::db::state_tools::query_with_context(
             operation,
             &probe.joined_rows,
             self.sql.max_rows,
@@ -55,7 +55,7 @@ impl DatabaseTools {
             None,
         )
         .await?;
-        let base_result = crate::agent::state_tools::query_with_context(
+        let base_result = crate::agent::db::state_tools::query_with_context(
             operation,
             &probe.base_rows,
             self.sql.max_rows,

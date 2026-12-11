@@ -12,7 +12,7 @@ use saya_agent::ContextBlock;
 use saya_config::ResolvedMemory;
 use saya_store::SqliteStateStore;
 
-use crate::agent::recall_turn::{RecallTurnInputs, recall_for_turn};
+use crate::agent::db::recall_turn::{RecallTurnInputs, recall_for_turn};
 use crate::connection::ConnectionRegistry;
 use crate::contracts::RecallReceipt;
 

@@ -17,7 +17,7 @@ impl DatabaseTools {
         match name {
             "schema_discovery" => {
                 let profile_id = entry.profile_id.as_deref();
-                let result = crate::agent::state_tools::schema_with_context(
+                let result = crate::agent::db::state_tools::schema_with_context(
                     &operation,
                     &context,
                     self.sql.state_db.as_ref(),
@@ -41,7 +41,7 @@ impl DatabaseTools {
                 // Best-effort: a missing receipt/log or a fail-closed detector
                 // records nothing; the turn is never failed by detection.
                 self.detect_and_record_overrides(sql, entry.dialect);
-                let executed = crate::agent::state_tools::query_typed(
+                let executed = crate::agent::db::state_tools::query_typed(
                     &operation,
                     sql,
                     self.sql.max_rows,

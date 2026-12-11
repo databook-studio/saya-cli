@@ -17,7 +17,7 @@ use saya_agent::shape_tool_result;
 use saya_types::{QueryResult, SqlDialect};
 
 use super::super::DatabaseTools;
-use crate::agent::state_tools::ExecutedQuery;
+use crate::agent::db::state_tools::ExecutedQuery;
 use crate::connection::ConnectionEntry;
 use crate::interactive::tui::capture::accounted_bytes_within;
 

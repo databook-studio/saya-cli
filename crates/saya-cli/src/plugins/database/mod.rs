@@ -66,7 +66,7 @@ use saya_agent::{
     ToolDefinition, ToolExecutor, TurnOutcome, TurnPolicy,
 };
 
-use crate::agent::knowledge_event::knowledge_supplied_event;
+use crate::agent::db::knowledge_event::knowledge_supplied_event;
 use crate::agent::tools::workspace::is_tool_name;
 use crate::agent::tools::{CaptureHook, DatabaseTools, clarification};
 use crate::contracts::RecallReceipt;
