@@ -53,6 +53,8 @@ mod linux_canary;
 #[cfg(target_os = "linux")]
 mod linux_fork;
 #[cfg(target_os = "linux")]
+mod linux_ro_canary;
+#[cfg(target_os = "linux")]
 mod linux_sys;
 #[cfg(target_os = "macos")]
 pub mod macos;
@@ -312,7 +314,8 @@ pub enum SandboxError {
     WriteDenialOutsideRoots { path: String },
 
     /// This platform's sandbox cannot carve a denied path out of an allowed
-    /// tree (Landlock is allow-only); refused at prepare time, fail closed.
+    /// tree (Landlock is allow-only; only a denial covering a whole root is
+    /// expressible there); refused at prepare time, fail closed.
     #[error("a write denial is not expressible on {platform}: {reason}")]
     WriteDenialNotExpressible {
         platform: &'static str,

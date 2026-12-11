@@ -48,7 +48,7 @@ use super::{RunSandbox, SandboxError};
 /// silently under-restricting.
 pub(super) const MIN_LANDLOCK_ABI: u32 = 3;
 
-/// The read/write universe of an `fs_roots` root [UNVERIFIED access set:
+/// The read/write universe of a writable `fs_roots` root [UNVERIFIED access set:
 /// everything except EXECUTE and REFER].
 const ROOT_ALLOWED: u64 = sys::LANDLOCK_ACCESS_FS_WRITE_FILE
     | sys::LANDLOCK_ACCESS_FS_READ_FILE
@@ -115,16 +115,7 @@ impl Confinement {
     /// Builds the confinement the draft describes, refusing the shapes this
     /// design cannot honour (ABI too old, paths that cannot be marshalled).
     pub(super) fn new(sb: &RunSandbox, program_dirs: &[PathBuf]) -> Result<Self, SandboxError> {
-        // Landlock is allow-only: a PATH_BENEATH rule can only add access, so
-        // a denial inside an allowed root has no expression here. Refused
-        // (fail closed) rather than dropped — a silently wider sandbox than
-        // the caller asked for is exactly what this module forbids.
-        if !sb.write_denied().is_empty() {
-            return Err(SandboxError::WriteDenialNotExpressible {
-                platform: "linux",
-                reason: "Landlock is allow-only",
-            });
-        }
+        denials_expressible(sb)?;
         let abi = sys::landlock_abi().map_err(|source| SandboxError::Io {
             context: "landlock ABI version query".into(),
             source,
@@ -208,8 +199,14 @@ fn build_rules(
     let mut rules = Vec::new();
     // The workspace roots are read+write; program directories, loader
     // directories, and the host's toolchain roots are read+execute only.
+    // A root the policy write-denies as a whole is granted read+execute only.
     for root in sb.fs_roots() {
-        rules.push((marshal(root)?, ROOT_ALLOWED));
+        let rights = if sb.write_denied().contains(root) {
+            EXEC_ALLOWED
+        } else {
+            ROOT_ALLOWED
+        };
+        rules.push((marshal(root)?, rights));
     }
     for path in program_dirs
         .iter()
@@ -240,6 +237,34 @@ pub(super) fn pre_exec_closure(
     confinement: Arc<Confinement>,
 ) -> impl FnMut() -> io::Result<()> + Send + Sync + 'static {
     move || confinement.apply()
+}
+
+/// Refuses every write denial Landlock cannot express.
+///
+/// Landlock is allow-only: a rule can only add access. A denial that covers a
+/// whole allowed root is expressible anyway — the root is granted read and
+/// execute and no write-class right, so nothing under it can change. A denial
+/// strictly beneath a root that stays writable has no expression: the root's
+/// rule would still allow it. That is refused (fail closed), never dropped,
+/// because a silently wider sandbox than the caller asked for is exactly what
+/// this module forbids.
+fn denials_expressible(sb: &RunSandbox) -> Result<(), SandboxError> {
+    // A denied root nested beneath another root that stays writable would be
+    // reopened by that root's rule (Landlock rules union), so it is refused too.
+    let expressible = sb.write_denied().iter().all(|denied| {
+        sb.fs_roots().contains(denied)
+            && !sb
+                .fs_roots()
+                .iter()
+                .any(|root| !sb.write_denied().contains(root) && denied.starts_with(root))
+    });
+    if expressible {
+        return Ok(());
+    }
+    Err(SandboxError::WriteDenialNotExpressible {
+        platform: "linux",
+        reason: "Landlock is allow-only: only a denial covering a whole root is expressible",
+    })
 }
 
 fn marshal(path: impl AsRef<Path>) -> Result<std::ffi::CString, SandboxError> {

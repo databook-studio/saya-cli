@@ -22,6 +22,7 @@ use super::{
     linux::{Confinement, MIN_LANDLOCK_ABI},
     linux_canary::{confinement_exec_allowed, landlock_enforcement_check, namespace_egress_check},
     linux_fork::{collect_canary, fork_with_pipe, raw_io, write_words},
+    linux_ro_canary::read_only_root_check,
     probe_support::{OwnedProbeDirectory, uname_line},
     report::{Check, ProbeReport},
 };
@@ -174,25 +175,50 @@ pub(super) fn run(sb: &RunSandbox) -> ProbeReport {
 
     let outside = TempRoot::new("outside");
     let outside_path = outside.canonical();
+    // The canary proves "inside allowed / outside denied" in a root the policy
+    // leaves writable. When every root is write-denied (read-only mode), it
+    // uses its own scratch root instead — never the workspace — added to the
+    // probe policy only; the real policy is untouched.
+    let scratch = sb
+        .fs_roots()
+        .iter()
+        .all(|root| sb.write_denied().contains(root))
+        .then(|| TempRoot::new("scratch"));
+    let (probe_sb, canary_root) = match &scratch {
+        Some(scratch) => {
+            let mut widened = sb.clone();
+            widened.fs_roots.push(scratch.canonical());
+            (widened, scratch.canonical())
+        }
+        None => {
+            let writable = sb
+                .fs_roots()
+                .iter()
+                .find(|root| !sb.write_denied().contains(root))
+                .cloned()
+                .unwrap_or_else(|| sb.fs_roots()[0].clone());
+            (sb.clone(), writable)
+        }
+    };
     // Fresh, uniquely named targets: the canary creates `inside` (a directory
     // under the root) and must fail to create `outside` (a file outside it);
     // an existing path would answer EEXIST before the sandbox decided anything.
-    let mut owned_entry =
-        match OwnedProbeDirectory::create(&sb.fs_roots()[0], &unique("canary-inside")) {
-            Ok(entry) => entry,
-            Err(_) => {
-                checks.push(Check::fail(
-                    "landlock_enforcement",
-                    true,
-                    "could not create a fresh owned canary namespace",
-                ));
-                return ProbeReport::new("linux", uname, checks);
-            }
-        };
+    let mut owned_entry = match OwnedProbeDirectory::create(&canary_root, &unique("canary-inside"))
+    {
+        Ok(entry) => entry,
+        Err(_) => {
+            checks.push(Check::fail(
+                "landlock_enforcement",
+                true,
+                "could not create a fresh owned canary namespace",
+            ));
+            return ProbeReport::new("linux", uname, checks);
+        }
+    };
     let inside = owned_entry.target().to_owned();
     let denied = outside_path.join(unique("canary-denied"));
 
-    match Confinement::new(sb, &[canary_program_dir()]) {
+    match Confinement::new(&probe_sb, &[canary_program_dir()]) {
         Err(e) => checks.push(Check::fail(
             "landlock_enforcement",
             true,
@@ -211,6 +237,13 @@ pub(super) fn run(sb: &RunSandbox) -> ProbeReport {
             checks.push(filesystem);
             checks.push(namespace_egress_check(&conf, &inside, &denied));
             checks.push(confinement_exec_allowed(&conf));
+            for root in sb
+                .fs_roots()
+                .iter()
+                .filter(|r| sb.write_denied().contains(r))
+            {
+                checks.push(read_only_root_check(&conf, root, &unique("ro")));
+            }
         }
     }
 

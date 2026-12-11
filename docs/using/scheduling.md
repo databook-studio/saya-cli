@@ -20,8 +20,8 @@ scripted use](../reference/cli-headless.md); the same defaults for CI are in
   unless an `--allow-command` rule or `bypass` sends it to the host.
   macOS and Linux have one; Windows does not (see [What Saya contains on
   Windows](../capabilities/files-and-shell.md#what-saya-contains-on-windows)).
-  On Linux, `read-only` has no shell at all, because the Linux sandbox cannot
-  make the folder write-denied; `accept-edits` does. Read the platform notes
+  Under `read-only` the sandbox shell can read and run but change nothing, on
+  Linux as on macOS. Read the platform notes
   in [files and shell](../capabilities/files-and-shell.md) before relying on a
   command in a scheduled job.
 - **A key is a secret reference, never a literal in the entry.** Schedulers

@@ -72,11 +72,12 @@ network namespace, applied in the child before it runs:
   confinement, and the behaviour is that of a host with no sandbox described
   above. `saya job doctor` reports `confinement_proven: false` on such a host,
   without naming which check failed.
-- **Not available on Linux: `read-only` serving a command from a write-denied
-  checkout.** Landlock only adds access, so it cannot make one folder inside an
-  allowed root write-denied. The `read-only` sandbox is therefore never proven
-  on Linux, and under `read-only` the root has no `shell` (the file tools read
-  as usual). `accept-edits` and `ask` use the sandbox as above.
+- **`read-only` on Linux.** The whole checkout is granted read and execute
+  only, so a command can read and run programs but every create, write, delete
+  and rename under it is refused. At startup a canary proves the checkout
+  refuses a write and still opens for reading. A denial of only part of a
+  writable checkout (for example `.git` alone) cannot be expressed and is
+  refused rather than widened.
 
 A host call inherits this process's environment minus saya's own secrets: every
 environment-variable name the resolved config names as a secret (provider keys
@@ -93,8 +94,7 @@ a command that fails for want of network is attributable to the lane it ran in.
 With no operator and no proven sandbox the call is refused instead, with a
 reason naming the same way out. Under `read-only` a host call is served from
 the sandbox, whose root is write-denied, so the command can read and run but
-change nothing; a host that proves no sandbox has no shell under `read-only`,
-and on Linux no host does (see above).
+change nothing; a host that proves no sandbox has no shell under `read-only`.
 Under `never` the root has no `shell` tool.
 
 A command is capped at 65536 bytes (64 KiB). The timeout defaults to 120 s and
