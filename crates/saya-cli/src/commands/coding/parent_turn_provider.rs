@@ -22,6 +22,9 @@ use std::{
 /// Load ceiling, not a product bound: how long a held turn waits for its test
 /// before the provider answers anyway.
 const HOLD: Duration = Duration::from_secs(60);
+/// The pause after each piece of a chunked answer: longer than the ACP front's
+/// batching window, so every piece reaches the editor as its own update.
+const CHUNK_GAP: Duration = Duration::from_millis(150);
 
 /// One request's scripted reply, in the order requests arrive: a `write` call
 /// makes the turn change one file of the working checkout, a `read` or a search
@@ -30,6 +33,8 @@ const HOLD: Duration = Duration::from_secs(60);
 /// provider answers every request.
 pub(crate) enum Reply {
     Text(&'static str),
+    /// A final text streamed as several content chunks, in this order.
+    Chunks(&'static [&'static str]),
     Write {
         path: &'static str,
         content: &'static str,
@@ -119,8 +124,13 @@ impl Scripted {
                         thread::sleep(Duration::from_millis(5));
                     }
                 }
+                let mut pieces = Vec::new();
                 let response = match script.get(turn) {
                     Some(Reply::Text(text)) => answer(text),
+                    Some(Reply::Chunks(parts)) => {
+                        pieces = answer_chunks(parts);
+                        pieces.concat()
+                    }
                     Some(Reply::Write { path, content }) => tool_call(
                         &format!("call-{turn}"),
                         "write",
@@ -146,9 +156,17 @@ impl Scripted {
                 };
                 let _ = write!(
                     stream,
-                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     response.len()
                 );
+                if pieces.is_empty() {
+                    let _ = stream.write_all(response.as_bytes());
+                }
+                for piece in &pieces {
+                    let _ = stream.write_all(piece.as_bytes());
+                    let _ = stream.flush();
+                    thread::sleep(CHUNK_GAP);
+                }
                 let _ = stream.flush();
             }
         });
@@ -233,6 +251,23 @@ fn answer(text: &str) -> String {
         "data: {delta}\n\ndata: {}\n\ndata: [DONE]\n\n",
         serde_json::json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
     )
+}
+
+/// The stream's events, one per piece: each is written on its own with a gap
+/// after it, so a front that batches what arrives together sees separate chunks.
+fn answer_chunks(parts: &[&str]) -> Vec<String> {
+    let mut pieces = Vec::new();
+    for (index, part) in parts.iter().enumerate() {
+        let finish = (index + 1 == parts.len()).then_some("stop");
+        let delta = serde_json::json!({
+            "choices": [{"index": 0, "delta": {"content": part}, "finish_reason": finish}]
+        });
+        pieces.push(format!("data: {delta}\n\n"));
+    }
+    let usage =
+        serde_json::json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}});
+    pieces.push(format!("data: {usage}\n\ndata: [DONE]\n\n"));
+    pieces
 }
 
 /// One tool call as the OpenAI-compatible stream carries it: the arguments are

@@ -238,4 +238,6 @@ A client that wants typed query results (a results grid) says so in `initialize`
 
 Recorded transcripts of these, which a host can replay against `saya acp`, are in
 `crates/saya-cli/tests/fixtures/acp/` (`e2_context_attach`, `e4_insert_text`,
-`e1_host_connections`, `e3_sql_events`).
+`e1_host_connections`, `e3_sql_events`), beside the core protocol's (`c1` to `c8`: initialize and
+new, streaming, approvals, cancel, config options, list/close/load, plan). The README there gives
+the format and how to replay them.
