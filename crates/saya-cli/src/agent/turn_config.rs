@@ -179,7 +179,7 @@ fn leave_preset(base: &ResolvedAi, ai: &mut ResolvedAi) {
         });
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// The next step a turn-assembly failure is followed by, when one is known.
 ///
 /// An unresolvable secret reference is "what is configured did not work" — the
@@ -202,7 +202,6 @@ pub(crate) fn with_next_step(error: AgentRuntimeError) -> AgentRuntimeError {
         }
         other => other,
     }
-}
 }
 
 #[cfg(test)]

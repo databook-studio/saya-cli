@@ -6,9 +6,8 @@
 use super::draft::{ProviderDraft, SetupDraft};
 use super::flow_options::FlowOptions;
 use super::pending_key::PendingKey;
-databases! {
+#[cfg(feature = "databases")]
 use super::probe_database::{SSO_CONSENT_PROMPT, needs_sso_consent, probe_window_label};
-}
 use super::prompt::{Cancel, Prompter};
 
 /// The probes, one at a time: the database always, the provider only with

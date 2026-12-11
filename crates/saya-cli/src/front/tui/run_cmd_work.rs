@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-databases! {
+#[cfg(feature = "databases")]
 use super::direct::Direct;
+#[cfg(feature = "databases")]
 use super::direct_run::perform as perform_direct;
-}
 use super::direct_trust;
 use super::run_cmd_port::SessionPort;
 use crate::interactive::tui::{TrustResolution, copy_to_native_clipboard, osc52_copy};

@@ -1,14 +1,3 @@
-// The database-only items of a module, stated once as a block instead of one
-// cfg each. `databases! { .. }` is compiled with the `databases` feature,
-// `no_databases! { .. }` without it. Defined before any `mod` so every module
-// sees them.
-macro_rules! databases {
-    ($($item:item)*) => { $( #[cfg(feature = "databases")] $item )* };
-}
-macro_rules! no_databases {
-    ($($item:item)*) => { $( #[cfg(not(feature = "databases"))] $item )* };
-}
-
 mod agent;
 mod always_allow;
 mod answering_receipts;

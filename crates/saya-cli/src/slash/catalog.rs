@@ -16,9 +16,8 @@
 //! same commands, in both directions, so adding an arm without a row (or the
 //! reverse) fails the build.
 
-databases! {
+#[cfg(feature = "databases")]
 use Category::{Connections, Query};
-}
 use Category::{Jobs, Memory, Model, Runs, Session};
 
 const BOTH: Surfaces = Surfaces::BOTH;

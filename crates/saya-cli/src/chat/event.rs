@@ -11,9 +11,8 @@ use std::path::PathBuf;
 
 use saya_agent::{AgentEvent, BudgetDimension};
 
-databases! {
+#[cfg(feature = "databases")]
 use crate::agent::tools::CaptureEvent;
-}
 use crate::commands::coding::TurnStop;
 
 /// One session event, as the surface receives it.

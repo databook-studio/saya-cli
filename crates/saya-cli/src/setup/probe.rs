@@ -10,14 +10,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use saya_config::MapSecretResolver;
-databases! {
+#[cfg(feature = "databases")]
 use saya_types::DatabaseProfile;
-}
 
 use super::draft::ProviderDraft;
-databases! {
+#[cfg(feature = "databases")]
 use super::probe_database::database;
-}
 use super::probe_provider::provider;
 
 /// Each probe gets this window, one at a time (probes are 15 s each).
@@ -48,13 +46,12 @@ impl ProbeResult {
     }
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// The probe seams the flow drives. Tests inject closures that answer
 /// instantly; the real wiring is [`FlowProbes::real`].
 pub(crate) type DatabaseProbe = Arc<
     dyn Fn(&DatabaseProfile) -> Pin<Box<dyn Future<Output = ProbeResult> + Send>> + Send + Sync,
 >;
-}
 pub(crate) type ProviderProbe =
     Arc<dyn Fn(&ProviderDraft) -> Pin<Box<dyn Future<Output = ProbeResult> + Send>> + Send + Sync>;
 

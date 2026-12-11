@@ -119,13 +119,12 @@ pub(crate) const DATABASE_WORDS: &[&str] = &["database", "sql", "contract_", "sc
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) const TOOL_DESCRIPTION_CAP: usize = 795;
 
-databases! {
+#[cfg(feature = "databases")]
 /// The longest the database plugin's section of the system prompt may be, in
 /// bytes: today's section with one connection and memory on — 2 660 bytes — plus
 /// a 5 % headroom. The section rides every request of a run that has latched the
 /// family.
 pub(crate) const DB_SECTION_CAP: usize = 2793;
-}
 
 /// Asserts every name `advertised` is on `listed`.
 // Read only by the Windows-less advertisement tests, so the helpers take their gate.

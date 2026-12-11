@@ -1,8 +1,8 @@
 use std::sync::Arc;
-databases! {
+#[cfg(feature = "databases")]
 use std::sync::Mutex;
+#[cfg(feature = "databases")]
 use std::time::Duration;
-}
 
 use saya_harness::workspace::Workspace;
 #[cfg(any(feature = "databases", test))]
@@ -10,29 +10,38 @@ use saya_store::SqliteStateStore;
 
 #[cfg(any(feature = "databases", test))]
 use crate::connection::ConnectionRegistry;
-databases! {
+#[cfg(feature = "databases")]
 use crate::contracts::RecallReceipt;
+#[cfg(feature = "databases")]
 use crate::local_metrics::LocalMetrics;
 
+#[cfg(feature = "databases")]
 mod capture;
+#[cfg(feature = "databases")]
 mod column_health;
-}
 mod definitions;
 mod dispatch;
-databases! {
+#[cfg(feature = "databases")]
 mod fan_out;
+#[cfg(feature = "databases")]
 mod join_check;
+#[cfg(feature = "databases")]
 mod observations;
+#[cfg(feature = "databases")]
 // Request-scoped log of override findings. Mirrors `propose/log.rs`; the
 // runtime drains it after the loop to emit one `KnowledgeOverridden` event.
 mod override_log;
+#[cfg(feature = "databases")]
 mod recorder;
+#[cfg(feature = "databases")]
 mod result_shape;
 
+#[cfg(feature = "databases")]
 // The capture hook types: the TUI builds the hook from its stream
 // channel; the runtime attaches it to the tools; the drain consumes the
 // messages it produces.
 pub(crate) use capture::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason};
+#[cfg(feature = "databases")]
 // `ObservationLog` types the `observations` field; the observation records and
 // the drained log are re-exported so the agent runtime's learning wiring
 // (`agent::learning`) and the sibling integration test (`observations_tests`)
@@ -40,10 +49,10 @@ pub(crate) use capture::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusal
 pub(crate) use observations::{
     DrainedObservations, ObservationLog, ObservationOutcome, ToolObservation,
 };
+#[cfg(feature = "databases")]
 // `OverrideLog` types the `override_log` field; re-exported so the runtime can
 // drain it to emit one `KnowledgeOverridden` event.
 pub(crate) use override_log::OverrideLog;
-}
 // The workspace tool bounds type the workspace tools' harness arguments.
 // Re-exported for tests only, so the sibling tests build oversized files and
 // over-bound directories against the exact bounds rather than copies of them

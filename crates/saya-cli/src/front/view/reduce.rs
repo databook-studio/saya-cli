@@ -9,9 +9,8 @@ use serde_json::Value;
 
 use super::entry::{Activity, Answer, Entry, Notice, Step, StepState, TranscriptView, TurnView};
 use super::entry_blocks::{Clarification, Error, Helper, HelperState, Stop};
-databases! {
+#[cfg(feature = "databases")]
 use super::entry_result::ResultPreview;
-}
 use crate::chat::{ChatEvent, ChatOutcome};
 use crate::render::tool_groups::is_failure_summary;
 

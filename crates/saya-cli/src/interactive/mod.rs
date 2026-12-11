@@ -30,10 +30,10 @@ pub(crate) mod session;
 #[cfg(test)]
 #[path = "session/permissions/launch_posture_tests.rs"]
 mod session_launch_posture_tests;
-databases! {
+#[cfg(feature = "databases")]
 pub(crate) mod session_schema;
+#[cfg(feature = "databases")]
 pub(crate) mod session_sql;
-}
 #[cfg(test)]
 #[path = "session/permissions/trust_tests.rs"]
 mod session_trust_tests;
@@ -42,10 +42,10 @@ pub(crate) mod turn_summary;
 // identity through the same `resolve_root` the session binds — one resolution,
 // never a second walk-up.
 pub(crate) mod session_workspace;
-databases! {
+#[cfg(feature = "databases")]
 pub(crate) mod sql_execution;
+#[cfg(feature = "databases")]
 pub(crate) mod sql_operation;
-}
 // What the new surface reuses from the old TUI: the composer's buffer and
 // completion, the wrap and fuzzy rules, the input history, the tables, the
 // clipboard attempt, the terminal guard and its `/setup` handoff, the export

@@ -11,38 +11,36 @@
 //!
 //! Everything below is re-exported here so the new surface names one module.
 
-databases! {
+#[cfg(feature = "databases")]
 pub(crate) mod capture;
-}
 mod clipboard;
 mod coding;
 mod complete;
-databases! {
+#[cfg(feature = "databases")]
 mod exec;
+#[cfg(feature = "databases")]
 pub(crate) mod export;
-}
 mod fuzzy;
 mod history;
 mod input;
 pub(crate) mod replay;
-databases! {
+#[cfg(feature = "databases")]
 mod sql_task;
+#[cfg(feature = "databases")]
 mod table;
-}
 mod terminal;
 // The `/setup` handoff boundary: the surface wires it in as a command.
 mod terminal_handoff;
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(test)]
 mod terminal_handoff_tests;
-}
 mod trust;
 pub(crate) mod ui;
-databases! {
+#[cfg(feature = "databases")]
 mod worker_permits;
+#[cfg(feature = "databases")]
 #[cfg(test)]
 mod worker_permits_tests;
-}
 pub(crate) mod wrap;
 
 /// What both surfaces say to a quit while a job of the session still runs: a
@@ -70,13 +68,12 @@ pub(crate) use input::InputBuffer;
 #[allow(unused_imports)]
 pub(crate) use ui::surface::markdown_spans;
 
-databases! {
+#[cfg(feature = "databases")]
 // The new front paints its result tables from today's rendering rather than a
 // second copy of it: the box table and its alignment, the wide-table scroller,
 // the column fitting and the view state that scroller reads.
 #[allow(unused_imports)]
 pub(crate) use table::{WideTableView, clip_table_block, format_table};
-}
 
 // The new front enters and leaves the terminal through today's guard rather
 // than a second raw-mode setup, and its panic hook restores through the same
@@ -96,24 +93,26 @@ pub(crate) use terminal_handoff::{SetupHandoff, TerminalModes, run_guided_setup}
 #[allow(unused_imports)]
 pub(crate) use clipboard::{copy_to_native_clipboard, osc52_copy};
 
-databases! {
+#[cfg(feature = "databases")]
 // The new front's `/sql` is today's direct query, not a second one: the bounded
 // worker task (which goes through the read-only safety layer), the permit whose
 // cap it holds, the process-wide refusal when all four are taken, and the last
 // query a bare `save` is filled from.
 #[allow(unused_imports)]
 pub(crate) use sql_task::{LastQuery, SqlTask, spawn as spawn_sql_task};
+#[cfg(feature = "databases")]
 #[allow(unused_imports)]
 pub(crate) use worker_permits::{CAP_REFUSAL, try_acquire_worker_permit};
 
+#[cfg(feature = "databases")]
 // `/export` writes with today's two-phase export (encode under a ceiling, then
 // publish atomically) rather than a second writer, so the bytes a new-surface
 // export writes are the bytes today's writes.
 #[allow(unused_imports)]
 pub(crate) use export::write_result_for;
+#[cfg(feature = "databases")]
 #[cfg(test)]
 pub(crate) use export::write_result_overwrite;
-}
 
 // The new surface's jobs drawer reads today's job plumbing rather than a second
 // copy of it: the panel a job runs under and the messages its worker queues —

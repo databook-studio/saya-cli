@@ -18,21 +18,19 @@
 
 use std::sync::Arc;
 
-databases! {
+#[cfg(feature = "databases")]
 use crate::agent::tools::CaptureHook;
-}
-no_databases! {
+#[cfg(not(feature = "databases"))]
 use crate::commands::coding::{CodingApplication, CodingError, NativeCodingJob, RunPlugins};
-}
 use crate::connection::ConnectionRegistry;
 use crate::plugins::database::DatabaseBudget;
 use saya_config::MemoryMode;
 
-databases! {
+#[cfg(feature = "databases")]
 #[path = "compose_plugins_db.rs"]
 mod database;
+#[cfg(feature = "databases")]
 pub(in crate::chat) use database::run_plugins;
-}
 
 /// What a session hands the database plugin once, at composition.
 pub(super) struct PluginSetup {
@@ -57,7 +55,7 @@ pub(super) struct PluginSetup {
     pub(super) skills: Arc<crate::plugins::skills::Skills>,
 }
 
-no_databases! {
+#[cfg(not(feature = "databases"))]
 /// The registry a session's run activates its plugins out of: the session's
 /// skills, and no database plugin in this build.
 pub(super) async fn run_plugins(
@@ -77,5 +75,4 @@ pub(super) async fn run_plugins(
         },
         primary: None,
     })
-}
 }

@@ -12,9 +12,8 @@ pub(crate) use local::local_checks;
 
 use std::path::Path;
 
-databases! {
+#[cfg(feature = "databases")]
 use saya_config::{MapSecretResolver, SecretResolver};
-}
 
 use super::runtime::RuntimeConfig;
 use crate::interactive::session_workspace;
@@ -145,14 +144,16 @@ fn ready(task: &'static str, checks: Vec<TaskCheck>) -> TaskReadiness {
     }
 }
 
-databases! {
+#[cfg(feature = "databases")]
 const NO_PROFILE_SELECTED: &str = "no connection profile is selected — add one to connections.toml or pass \
      --connections/--profile";
 
+#[cfg(feature = "databases")]
 /// The edit hint for a query task with no selected profile.
 const NO_PROFILE_HINT: &str = "Add a profile to connections.toml or pass \
      --connections/--profile; `saya setup` can do it.";
 
+#[cfg(feature = "databases")]
 /// Ready iff a profile is selected and every referenced secret resolves —
 /// exactly `can_run_query`, so the per-task exit code and the flat report
 /// cannot disagree.
@@ -177,13 +178,16 @@ fn query_readiness(runtime: &RuntimeConfig) -> TaskReadiness {
     ready("query", vec![profile, secrets_check(runtime)])
 }
 
+#[cfg(feature = "databases")]
 const SECRETS_OK: &str = "every referenced secret resolves";
 
+#[cfg(feature = "databases")]
 /// The edit hint when a profile's secrets do not resolve: the check's detail
 /// already names the redacted labels, so the hint only says what to do with
 /// them — values are never printed.
 const SECRETS_HINT: &str = "Export the variables named above; values are never printed.";
 
+#[cfg(feature = "databases")]
 fn secrets_check(runtime: &RuntimeConfig) -> TaskCheck {
     let Some(profile) = runtime.resolved.profile.as_ref() else {
         return check("secrets", CheckStatus::Ok, SECRETS_OK);
@@ -207,7 +211,6 @@ fn secrets_check(runtime: &RuntimeConfig) -> TaskCheck {
             SECRETS_HINT,
         ),
     }
-}
 }
 
 /// The `ai` checks plus `workspace`. The database is NOT consulted: a

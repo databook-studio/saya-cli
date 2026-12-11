@@ -13,13 +13,11 @@ mod key_shadow;
 use cloud::cloud_lines;
 #[cfg(test)]
 use details::parse_host_port;
-databases! {
+#[cfg(feature = "databases")]
 pub(crate) use details::profile_secrets;
-}
 use details::provider_lines;
-databases! {
+#[cfg(feature = "databases")]
 use details::secret_lines;
-}
 pub(crate) use details::{provider_endpoint, vertex_endpoint};
 use key_shadow::key_shadow_lines;
 #[cfg(test)]
@@ -167,7 +165,7 @@ pub(crate) fn summary(runtime: &RuntimeConfig) -> String {
     report(runtime).lines.join("\n")
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// Actionable next steps. The factual lines above stay; this only adds. A first
 /// run that "ends somewhere" needs doctor to say what to do, not just that
 /// something is missing.
@@ -211,9 +209,8 @@ fn advice_lines(runtime: &RuntimeConfig, selected_unresolved: bool) -> Vec<Strin
     }
     advice
 }
-}
 
-no_databases! {
+#[cfg(not(feature = "databases"))]
 /// Actionable next steps for a build without databases: the factual lines above
 /// stay, and a first run that ends nowhere is told how to get a config.
 fn advice_lines(runtime: &RuntimeConfig, _selected_unresolved: bool) -> Vec<String> {
@@ -227,19 +224,16 @@ fn advice_lines(runtime: &RuntimeConfig, _selected_unresolved: bool) -> Vec<Stri
     }
     advice
 }
-}
 
-databases! {
+#[cfg(feature = "databases")]
 fn can_run_query(runtime: &RuntimeConfig, selected_unresolved: bool) -> bool {
     runtime.resolved.profile.is_some() && !selected_unresolved
 }
-}
 
-no_databases! {
+#[cfg(not(feature = "databases"))]
 /// Without a database there is no connection to fail: the agent runs.
 fn can_run_query(_runtime: &RuntimeConfig, _selected_unresolved: bool) -> bool {
     true
-}
 }
 
 /// Names the security-critical settings the project layer tried to change and

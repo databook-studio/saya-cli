@@ -7,37 +7,51 @@
 //! logs go to stderr.
 
 pub(crate) mod auth_command;
-databases! {
+#[cfg(feature = "databases")]
 mod catalog;
-}
 pub(crate) mod client;
-databases! {
+#[cfg(feature = "databases")]
 mod connect_deadline;
+#[cfg(feature = "databases")]
 mod connector;
+#[cfg(feature = "databases")]
 mod context;
+#[cfg(feature = "databases")]
 mod context_tools;
+#[cfg(feature = "databases")]
 mod line_gate;
-}
 mod list;
 pub(crate) mod oauth;
-databases! {
+#[cfg(feature = "databases")]
 mod policy;
+#[cfg(feature = "databases")]
 mod query_cancellation;
+#[cfg(feature = "databases")]
 mod query_tool;
+#[cfg(feature = "databases")]
 mod replay_cancellation;
+#[cfg(feature = "databases")]
 mod replay_tools;
+#[cfg(feature = "databases")]
 mod schema_tool;
+#[cfg(feature = "databases")]
 mod server;
+#[cfg(feature = "databases")]
 mod tools;
+#[cfg(feature = "databases")]
 mod transport;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 mod mcp_tests;
 
+#[cfg(feature = "databases")]
 use std::path::Path;
 
+#[cfg(feature = "databases")]
 use crate::{cli::GlobalOptions, config};
 
+#[cfg(feature = "databases")]
 /// Run `saya mcp serve` to completion and return the process exit code.
 ///
 /// Config resolution is the same `config::runtime::load` every subcommand
@@ -91,5 +105,4 @@ pub(crate) fn serve(
         .enable_all()
         .build()?
         .block_on(server::run(policy, context))
-}
 }

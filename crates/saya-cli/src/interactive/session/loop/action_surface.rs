@@ -22,7 +22,7 @@ fn handle_setup(ctx: &mut TurnContext) -> Result<TurnOutcome, Box<dyn std::error
     Ok(TurnOutcome::Errored)
 }
 
-databases! {
+#[cfg(feature = "databases")]
 fn handle_schema(
     refresh: bool,
     ctx: &mut TurnContext,
@@ -55,7 +55,6 @@ fn handle_schema(
         TurnOutcome::Errored
     })
 }
-}
 
 fn handle_doctor(ctx: &mut TurnContext) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let ActionParts {
@@ -80,7 +79,7 @@ fn handle_doctor(ctx: &mut TurnContext) -> Result<TurnOutcome, Box<dyn std::erro
     Ok(TurnOutcome::Completed)
 }
 
-databases! {
+#[cfg(feature = "databases")]
 fn handle_sql(
     sql: String,
     ctx: &mut TurnContext,
@@ -108,6 +107,7 @@ fn handle_sql(
     Ok(TurnOutcome::Completed)
 }
 
+#[cfg(feature = "databases")]
 fn handle_contracts(
     request: crate::slash::ContractsRequest,
     ctx: &mut TurnContext,
@@ -139,6 +139,7 @@ fn handle_contracts(
     })
 }
 
+#[cfg(feature = "databases")]
 fn handle_investigation(
     command: crate::cli::InvestigationCommand,
     ctx: &mut TurnContext,
@@ -193,5 +194,4 @@ fn handle_investigation(
     } else {
         TurnOutcome::Errored
     })
-}
 }

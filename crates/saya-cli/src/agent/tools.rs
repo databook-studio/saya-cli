@@ -12,11 +12,10 @@ pub(crate) mod child;
 /// The one clarification ask: its definition and its fixed result, shared by
 /// every surface that advertises it.
 pub(crate) mod clarification;
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/clarification_tool_tests.rs"]
 mod clarification_tool_tests;
-}
 pub(crate) mod coding;
 /// The two consent seams an egressing call passes through — who is asked
 /// ([`consent::Operator`]) and who decides ([`consent::OwnedToolApproval`]) —
@@ -27,9 +26,8 @@ mod executor;
 /// The one rule for a model write that lands in a repository's git directory:
 /// the shapes that name it, and the question such a write is put under.
 pub(crate) mod git_write;
-databases! {
+#[cfg(feature = "databases")]
 mod knowledge;
-}
 /// The one lean, model-facing text and advertised schema for the shared
 /// coding tools.
 pub(crate) mod lean;
@@ -67,7 +65,7 @@ mod write_ask_mode_tests;
 mod write_ask_tests;
 
 pub(crate) use database_tools::DatabaseTools;
-databases! {
+#[cfg(feature = "databases")]
 // Re-exported through `tools` (not the private `database_tools` module) so the
 // agent runtime's learning wiring and tests can reach the observation types.
 // `ToolObservation` is consumed only by tests; the others by `agent::learning`.
@@ -76,15 +74,13 @@ databases! {
 pub(crate) use database_tools::{
     DrainedObservations, ObservationLog, ObservationOutcome, OverrideLog, ToolObservation,
 };
-}
 pub(crate) use narrow::{admits, narrow};
 pub(crate) use write_ask::WriteAsk;
 // The capture hook types: the TUI builds the hook from its stream
 // channel; the runtime attaches it to the tools; the messages and their drain
 // consume what it produces.
-databases! {
+#[cfg(feature = "databases")]
 pub(crate) use database_tools::{AgentCapture, CaptureEvent, CaptureHook, CaptureRefusalReason};
-}
 #[allow(unused_imports)]
 pub(crate) use sql_format::{collapse_whitespace, format_sql};
 #[allow(unused_imports)]
@@ -108,41 +104,44 @@ pub(crate) fn omit_default_flag(value: &mut serde_json::Value, key: &str, defaul
     }
 }
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools_tests.rs"]
 mod tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/knowledge/tests/mod.rs"]
 mod contract_tools_tests;
-}
 
 #[cfg(test)]
 #[path = "tools/format_tests.rs"]
 mod format_tests;
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/observations_tests.rs"]
 mod observations_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/result_shape_tests.rs"]
 mod result_shape_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/column_health_tests.rs"]
 mod column_health_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/join_check_tests.rs"]
 mod join_check_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "tools/tools_allow_drift_tests.rs"]
 mod tools_allow_drift_tests;
-}
 
 #[cfg(test)]
 #[path = "tools/workspace_read_tests.rs"]

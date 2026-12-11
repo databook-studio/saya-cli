@@ -3,17 +3,15 @@
 //! dispatch, because this is the only place that knows the tool name, the SQL,
 //! the target connection, and the result together (spec §3).
 
-databases! {
+#[cfg(feature = "databases")]
 mod data_tools;
-}
 
 use saya_agent::ToolError;
 
 use super::DatabaseTools;
 use super::definitions::validate_arguments;
-databases! {
+#[cfg(feature = "databases")]
 use super::observations::{ObservationOutcome, ToolObservation};
-}
 
 impl DatabaseTools {
     /// Dispatches a read-only agent tool call to its selected connection.

@@ -15,9 +15,8 @@ use std::time::Duration;
 
 use ratatui::text::{Line, Span};
 
-databases! {
+#[cfg(feature = "databases")]
 use super::result;
-}
 use super::transcript::TranscriptFacts;
 use super::turn_rows::{GUTTER, indented, wrapped};
 use super::{

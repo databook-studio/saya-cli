@@ -16,39 +16,38 @@
 //! them off the loop's thread — `/sql` through today's bounded, read-only
 //! worker — and [`super::direct_trust`] holds the workspace trust answer.
 
-databases! {
+#[cfg(feature = "databases")]
 use std::sync::Arc;
 
+#[cfg(feature = "databases")]
 use saya_types::{ExecutionEvidence, QueryResult};
-}
 
 use super::model::Model;
 use super::msg::Cmd;
 use crate::commands::recovery::RecoveryCommand;
-databases! {
+#[cfg(feature = "databases")]
 use crate::front::view::ResultPreview;
-}
 use crate::front::view::{Entry, Error, Notice};
-databases! {
+#[cfg(feature = "databases")]
 use crate::interactive::tui::LastQuery;
+#[cfg(feature = "databases")]
 use crate::slash::ExportRequest;
-}
 use crate::slash::{SlashCommand, parse_slash_command};
 
-databases! {
+#[cfg(feature = "databases")]
 /// What `/export` says with no result to write (`03` §4.1).
 pub(crate) const NOTHING_TO_EXPORT: &str = "Nothing to export yet — run a query first.";
 
+#[cfg(feature = "databases")]
 /// What `/chart` says with no result to chart, in today's words.
 pub(crate) const NOTHING_TO_CHART: &str = "Nothing to chart yet — run a query first.";
-}
 
 /// What the surface says to `/run …`, `/run cancel …` and `/runs` (O5): the
 /// harness run engine is not this surface's, and the pointer names the terminal
 /// command that drives it. The line REPL keeps today's behavior.
 pub(crate) const RUN_MOVED: &str = "/run moved out of chat — use `saya run` in a terminal";
 
-databases! {
+#[cfg(feature = "databases")]
 /// One command the surface reads as its own, already resolved against the
 /// state the surface holds: the run's connection, and the result to write.
 #[derive(Debug, Clone, PartialEq)]
@@ -79,7 +78,6 @@ pub(crate) enum Direct {
         command: crate::cli::InvestigationCommand,
         last_query: Option<LastQuery>,
     },
-}
 }
 
 /// What a direct command handed back.
@@ -180,7 +178,7 @@ pub(crate) fn land(model: &mut Model, outcome: DirectOutcome) {
     model.transcript.current().push(entry);
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// The result `/export` and `/chart` write: the one the cursor holds (T15)
 /// when it holds a result, else the newest result the conversation shows —
 /// with the execution's provenance, when it has one.
@@ -191,6 +189,7 @@ fn target(model: &Model) -> Option<(QueryResult, Option<Arc<ExecutionEvidence>>)
     Some((preview.result.clone(), preview.evidence.clone()))
 }
 
+#[cfg(feature = "databases")]
 /// What `/export` says with no held result: the newest capture's refusal in
 /// its own words when the surface holds one, else that there is nothing yet.
 fn no_result(model: &Model) -> String {
@@ -204,6 +203,7 @@ fn no_result(model: &Model) -> String {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The results the surface shows, the focused one first and then the
 /// conversation's newest first — the order `/export` and `/chart` read.
 fn shown(model: &Model) -> Option<Vec<&ResultPreview>> {
@@ -224,6 +224,7 @@ fn shown(model: &Model) -> Option<Vec<&ResultPreview>> {
     (!previews.is_empty()).then_some(previews)
 }
 
+#[cfg(feature = "databases")]
 /// The last query the conversation shows, as today's `/investigation save`
 /// fill reads it: the SQL it ran and the connection that ran it.
 fn last_query(model: &Model) -> Option<LastQuery> {
@@ -239,5 +240,4 @@ fn last_query(model: &Model) -> Option<LastQuery> {
             }),
             _ => None,
         })
-}
 }

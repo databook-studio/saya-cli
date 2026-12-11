@@ -7,9 +7,8 @@
 use serde_json::Value;
 
 use super::entry_blocks::{Clarification, Command, Edit, Error, Helper, HelperState, Stop};
-databases! {
+#[cfg(feature = "databases")]
 use super::entry_result::ResultPreview;
-}
 
 /// The conversation as its front holds it: one view per turn, oldest first.
 #[derive(Debug, Default, PartialEq)]

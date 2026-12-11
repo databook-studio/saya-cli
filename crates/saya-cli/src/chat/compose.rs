@@ -37,9 +37,8 @@ use saya_types::JobId;
 use super::compose_plugins::{self, PluginSetup};
 use super::workspace_shape::WorkspaceShape;
 use super::{ChatFront, SessionOperator};
-databases! {
+#[cfg(feature = "databases")]
 use crate::agent::tools::CaptureHook;
-}
 use crate::agent::tools::consent::Operator;
 use crate::agent::tools::shell_policy::ModeCell;
 use crate::commands::coding::{

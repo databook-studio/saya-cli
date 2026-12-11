@@ -9,13 +9,11 @@ pub use agent::{FollowUpCommand, StartCommand};
 pub use coding::CodingCommand;
 pub use coding_root::RootMode;
 pub(crate) use job::refusal as job_lane_refusal;
-databases! {
+#[cfg(feature = "databases")]
 mod connection;
-}
 mod foundation;
-databases! {
+#[cfg(feature = "databases")]
 mod investigation;
-}
 mod overrides;
 mod package;
 pub(crate) mod print;
@@ -28,21 +26,20 @@ mod runtime;
 mod value_args;
 
 pub use command::Command;
-databases! {
+#[cfg(feature = "databases")]
 pub use connection::{ConnectionCommand, ContractsCommand};
-}
 pub use foundation::{ConfigCommand, KeyCommand, McpCommand, PreferencesCommand, SessionsCommand};
-databases! {
+#[cfg(feature = "databases")]
 pub use investigation::InvestigationCommand;
-}
 pub use package::PackageCommand;
 pub use retired::RetiredCoding;
 pub use run::RunCommand;
 pub use runtime::{RuntimeCheckAction, RuntimeCommand};
 pub use value_args::DoctorTaskArg;
-databases! {
+#[cfg(feature = "databases")]
 pub use value_args::{ClaimKindArg, ForgetReasonArg, ReviewDecisionArg};
 
+#[cfg(feature = "databases")]
 const AFTER_HELP: &str = "Examples:\n  \
 saya                                   start the interactive REPL\n  \
 saya ask \"count orders per region\"     one-shot question\n  \
@@ -51,23 +48,19 @@ echo \"SELECT 1\" | saya query           piped SQL works too\n  \
 saya query --sql \"SELECT 1\"            bounded read-only SQL\n  \
 saya config doctor                     diagnose setup problems\n  \
 saya completions --shell zsh > completion.zsh\n\nExit codes: 0 ok · 2 usage · 3 connection/config · 4 safety/query · 5 agent · 6 paused · 130 cancelled";
-}
 
-no_databases! {
+#[cfg(not(feature = "databases"))]
 const AFTER_HELP: &str = "Examples:\n  \
 saya                                   start the interactive REPL\n  \
 saya ask \"summarize the notes in this folder\"  one-shot question\n  \
 saya -p \"fix the failing test\"         one-shot headless task\n  \
 saya config doctor                     diagnose setup problems\n  \
 saya completions --shell zsh > completion.zsh\n\nExit codes: 0 ok · 2 usage · 3 config · 4 safety · 5 agent · 6 paused · 130 cancelled";
-}
 
-databases! {
+#[cfg(feature = "databases")]
 const ABOUT: &str = "Database-aware AI for the terminal";
-}
-no_databases! {
+#[cfg(not(feature = "databases"))]
 const ABOUT: &str = "Your everyday AI agent for the terminal";
-}
 
 #[derive(Debug, Clone, Parser)]
 #[command(
@@ -285,12 +278,11 @@ impl ThemeArg {
     }
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// The manual Debug impl: the run command's `--param` values never
 /// ride diagnostics.
 #[path = "cli_debug.rs"]
 mod debug;
-}
 
 #[cfg(test)]
 #[path = "cli_tests.rs"]

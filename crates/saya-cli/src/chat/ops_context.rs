@@ -17,17 +17,15 @@ use saya_agent::PermissionMode;
 
 use crate::agent::tools::shell_policy::ModeCell;
 use crate::chat::ops_status::Section;
-databases! {
+#[cfg(feature = "databases")]
 use crate::cli::InvestigationCommand;
-}
 use crate::cli::PreferencesCommand;
 use crate::commands::recovery::RecoveryCommand;
 use crate::interactive::session::commands::approval_name;
 use crate::interactive::session::lifecycle::notes::NotesCommand;
 use crate::interactive::session::permissions::mode;
-databases! {
+#[cfg(feature = "databases")]
 use crate::slash::ExportRequest;
-}
 use crate::slash::{ModeRequest, PermissionsRequest, RewindRequest};
 
 /// The session's handles, as one operation sees them.

@@ -8,7 +8,7 @@ impl fmt::Display for SlashParseError {
 }
 impl std::error::Error for SlashParseError {}
 
-databases! {
+#[cfg(feature = "databases")]
 /// Which result an `/export` writes: the result the user already inspected
 /// (a snapshot of the latest captured `/sql` success, no query) or a fresh
 /// read (the last query re-run on its original connection).
@@ -20,6 +20,7 @@ pub enum ExportMode {
     Refresh,
 }
 
+#[cfg(feature = "databases")]
 /// Which file one `/export` writes: rows as a data file, or today's Markdown
 /// report. The extension or `--format` selects it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +33,7 @@ pub enum ExportFormat {
     Markdown,
 }
 
+#[cfg(feature = "databases")]
 impl ExportFormat {
     /// The format a `--format` word names; `None` for anything else, so an
     /// unknown word is a usage error rather than a silent default.
@@ -69,6 +71,7 @@ impl ExportFormat {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The parsed arguments of one `/export`: the mode (`None` is the legacy
 /// form, which refreshes), whether an existing destination may be replaced,
 /// how many rows a Markdown report carries, the format stated with
@@ -87,6 +90,7 @@ pub struct ExportRequest {
     pub via_report_alias: bool,
 }
 
+#[cfg(feature = "databases")]
 impl ExportRequest {
     /// The format this request writes: `--format` when stated, else the
     /// destination's extension. `None` names no format at all.
@@ -101,12 +105,12 @@ impl ExportRequest {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The `--rows` cap for `/report`: at most this many rows of the captured
 /// result land in the report's table. The report renderer clamps to the
 /// same bound — one source — so a caller that skips the parser cannot
 /// exceed it either.
 pub(crate) const MAX_REPORT_ROWS: usize = 100;
-}
 
 /// The parsed arguments of one `/permissions`, and which spelling stated it.
 ///

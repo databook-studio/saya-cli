@@ -13,9 +13,8 @@ mod parent;
 pub(crate) mod plan_gate;
 mod readonly;
 mod root_approval;
-databases! {
+#[cfg(feature = "databases")]
 mod root_db_lane;
-}
 mod root_mcp;
 mod root_mcp_search;
 pub(crate) use root_mcp::build_for_helper;
@@ -44,25 +43,24 @@ mod direct_allow_tests;
 #[path = "direct_mcp_search_tests.rs"]
 mod direct_mcp_search_tests;
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_ask_tests.rs"]
 mod direct_ask_tests;
-}
 
 #[cfg(test)]
 #[path = "default_advertisement_tests.rs"]
 mod default_advertisement_tests;
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_db_lane_tests.rs"]
 mod direct_db_lane_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_db_job_tests.rs"]
 mod direct_db_job_tests;
-}
 
 #[cfg(test)]
 #[path = "direct_tests.rs"]

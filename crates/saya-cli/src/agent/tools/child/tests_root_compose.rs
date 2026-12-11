@@ -153,7 +153,7 @@ async fn composition_does_not_require_a_sandbox_provable_root() {
     );
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// The direct root advertises the standard read-only database tools for the
 /// profile its own consent selected, and never a `coding_*` alias.
 #[tokio::test]
@@ -202,7 +202,6 @@ async fn the_root_advertises_the_standard_database_tools() {
         ["bounded_sql_query", "schema_discovery"],
         "the root advertises exactly the standard read-only database tools"
     );
-}
 }
 
 // authored, not executed

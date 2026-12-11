@@ -1,9 +1,8 @@
 use super::{
     ConfigCommand, McpCommand, PackageCommand, PreferencesCommand, RunCommand, SessionsCommand,
 };
-databases! {
+#[cfg(feature = "databases")]
 use super::{ConnectionCommand, ContractsCommand, InvestigationCommand};
-}
 use clap::Subcommand;
 
 #[derive(Debug, Clone, Subcommand)]

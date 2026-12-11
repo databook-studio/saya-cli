@@ -9,9 +9,8 @@ use super::{CodingError, NativeCodingJob};
 use crate::agent::hooks::{HookApprovalGate, HookCaller, HookGate, Hooks};
 use crate::agent::tools::child::plugins::active_plugins;
 use crate::agent::{provider, tools::coding::RootTools};
-databases! {
+#[cfg(feature = "databases")]
 use crate::plugins::database::approval::DbApprovalLane;
-}
 use saya_agent::{AgentMailbox, ApprovalPolicy, ToolExecutor};
 use saya_types::CodingRunFailure;
 use std::sync::{Arc, Mutex};

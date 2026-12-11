@@ -1,9 +1,8 @@
 #[cfg(any(feature = "databases", test))]
 use saya_agent::ToolDefinition;
 use saya_agent::ToolError;
-databases! {
+#[cfg(feature = "databases")]
 use saya_agent::{LocalStateEffect, ToolConcurrency, ToolEffect};
-}
 
 use super::DatabaseTools;
 
@@ -55,7 +54,7 @@ impl DatabaseTools {
     }
 }
 
-databases! {
+#[cfg(feature = "databases")]
 fn connection_prop() -> serde_json::Value {
     serde_json::json!({
         "type": "string",
@@ -63,6 +62,7 @@ fn connection_prop() -> serde_json::Value {
     })
 }
 
+#[cfg(feature = "databases")]
 fn schema_discovery_definition() -> Vec<ToolDefinition> {
     vec![ToolDefinition {
         name: "schema_discovery".into(),
@@ -84,7 +84,6 @@ fn schema_discovery_definition() -> Vec<ToolDefinition> {
         concurrency: ToolConcurrency::Serial,
         completion: None,
     }]
-}
 }
 
 #[cfg(feature = "databases")]

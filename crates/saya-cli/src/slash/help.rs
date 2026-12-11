@@ -41,11 +41,10 @@ pub(crate) fn command_help(name: &str) -> Option<&'static str> {
 include!("help/connection_provider.rs");
 #[cfg(feature = "databases")]
 include!("help/query.rs");
-no_databases! {
+#[cfg(not(feature = "databases"))]
 /// No query commands exist without a database.
 fn command_help_query(_name: &str) -> Option<&'static str> {
     None
-}
 }
 include!("help/session.rs");
 include!("help/jobs.rs");

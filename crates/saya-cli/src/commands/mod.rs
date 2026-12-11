@@ -1,20 +1,22 @@
 pub(crate) mod coding;
 mod config;
-databases! {
+#[cfg(feature = "databases")]
 pub(crate) mod connection;
+#[cfg(feature = "databases")]
 pub(crate) mod connection_schema;
+#[cfg(feature = "databases")]
 mod connection_schema_cache;
+#[cfg(feature = "databases")]
 mod contracts;
+#[cfg(feature = "databases")]
 mod investigation;
-}
 mod output;
 pub(crate) mod package;
 pub(crate) mod preferences;
 mod query;
 pub(crate) mod query_input;
-databases! {
+#[cfg(feature = "databases")]
 mod query_sql;
-}
 pub(crate) mod runtime;
 // Recovery operations: the surface-neutral list/diff/restore over
 // recorded edit checkpoints, plus the `/recovery` command layer the
@@ -22,15 +24,14 @@ pub(crate) mod runtime;
 pub(crate) mod recovery;
 pub(crate) mod run;
 pub(crate) mod saved_sessions;
-databases! {
+#[cfg(feature = "databases")]
 mod state;
-}
 
 use crate::{cli::Command, config::runtime::RuntimeConfig, render::RenderFormat};
 use saya_agent::ApprovalPolicy;
 use saya_store::SqliteStateStore;
 
-databases! {
+#[cfg(feature = "databases")]
 // Re-exported `pub(crate)` so the agent contract tools load the cached schema
 // the same way the CLI read commands do — one schema-lookup convention, not a
 // second one that could disagree on "no cache" vs "empty cache". The write
@@ -39,16 +40,20 @@ databases! {
 // `cached_schema_availability` so a store error or undiscovered profile is
 // `LiveSchemaUnavailable`, not a collapsed empty tree that would read `Stale`.
 pub(crate) use contracts::cached_schema_availability;
+#[cfg(feature = "databases")]
 // Re-exported `pub(crate)` so the agent contract tools reuse the single
 // identity-dropping `RetrievedContract → ContractView` mapping.
 pub(crate) use contracts::contract_view;
+#[cfg(feature = "databases")]
 // Re-exported `pub(crate)` so the agent contract tools (2b-3a) reuse the single
 // all-zero "no schema observed" fingerprint rather than inventing a second one.
 pub(crate) use contracts::unobserved_fingerprint;
+#[cfg(feature = "databases")]
 pub use contracts::{run_contracts, run_contracts_request};
+#[cfg(feature = "databases")]
 pub use investigation::run_investigation;
+#[cfg(feature = "databases")]
 pub use investigation::{Replay, RunOutcome, run_investigation_outcome};
-}
 pub use output::{capture_output_start, capture_output_take, failure_message, result};
 pub use run::run_management;
 

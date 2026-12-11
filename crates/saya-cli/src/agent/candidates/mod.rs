@@ -15,11 +15,12 @@
 //! [`CandidateExecutor`]).
 
 mod live;
-databases! {
+#[cfg(feature = "databases")]
 mod live_vote;
+#[cfg(feature = "databases")]
 mod orchestrate;
+#[cfg(feature = "databases")]
 mod stop;
-}
 
 use super::question_scope::QuestionScope;
 use super::turn_config::{AgentRuntimeError, PromptOverrides};
@@ -32,9 +33,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use self::live::LiveAttemptRunner;
-databases! {
+#[cfg(feature = "databases")]
 use self::orchestrate::orchestrate;
-}
 
 /// Runs one agent attempt and returns its output. Exists so [`orchestrate`] can
 /// be tested against a fake runner without a live provider or database, the way
@@ -114,7 +114,7 @@ pub(crate) async fn run_with_candidates(
     }
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// The vote: `candidates` attempts, each nominating a statement, decided on the
 /// result sets they produce.
 async fn run_vote(
@@ -170,11 +170,12 @@ async fn run_vote(
     .await
 }
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "candidates_tests.rs"]
 mod tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "receipt_tests.rs"]
 mod receipt_tests;
-}

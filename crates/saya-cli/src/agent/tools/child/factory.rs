@@ -12,17 +12,16 @@ use saya_harness::coding::child::{
 };
 use saya_harness::coding::policy::ChildAuthorityView;
 
-databases! {
+#[cfg(feature = "databases")]
 use super::plugins;
-}
 use super::{ChildTools, TrustedCheckoutPair, child_toolset, decider};
 use crate::agent::provider;
 use crate::agent::tools::consent::OwnedToolApproval;
 use crate::agent::tools::shell_policy::ShellTool;
-databases! {
+#[cfg(feature = "databases")]
 use crate::agent::tools::shell_policy::{self, BackgroundOwner};
+#[cfg(feature = "databases")]
 use crate::commands::coding::database::CodingDatabaseTools;
-}
 
 /// Composes one verified, confined child's runtime dependencies from pieces
 /// already prepared by the composition root: a trusted checkout pairing, the

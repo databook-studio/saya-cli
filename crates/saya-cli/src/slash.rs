@@ -1,6 +1,5 @@
-databases! {
+#[cfg(feature = "databases")]
 use crate::cli::InvestigationCommand;
-}
 use crate::cli::PreferencesCommand;
 use crate::commands::recovery::RecoveryCommand;
 use crate::interactive::session::lifecycle::notes::NotesCommand;
@@ -8,14 +7,12 @@ use saya_agent::PermissionMode;
 use std::fmt;
 
 pub(crate) mod catalog;
-databases! {
+#[cfg(feature = "databases")]
 mod contracts;
-}
 mod help;
 pub(crate) mod init;
-databases! {
+#[cfg(feature = "databases")]
 mod investigation;
-}
 mod job;
 mod job_request;
 pub(crate) mod param_redact;
@@ -23,12 +20,11 @@ pub(crate) mod registry;
 pub(crate) mod review;
 pub(crate) mod user_commands;
 
-databases! {
+#[cfg(feature = "databases")]
 // The contract slash request (the one operation plus the note a deprecated
 // spelling states), re-exported so `SlashCommand::Contracts` and
 // `SessionAction::Contracts` name the same type from every layer.
 pub(crate) use contracts::ContractsRequest;
-}
 // The job surface's one operation and the alias that states it: `/job <verb>`
 // and its seven one-release top-level spellings produce the same
 // `JobRequest`, so `SlashCommand::Coding` and `SessionAction::Coding` name one

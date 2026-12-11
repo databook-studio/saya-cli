@@ -1,4 +1,4 @@
-databases! {
+#[cfg(feature = "databases")]
 impl DatabaseTools {
     const MAX_CONCURRENT_FAN_OUT_QUERIES: usize = 4;
 
@@ -118,7 +118,6 @@ impl DatabaseTools {
             context_byte_budget: saya_agent::AgentLimits::default().context_byte_budget,
         }
     }
-}
 }
 
 impl DatabaseTools {

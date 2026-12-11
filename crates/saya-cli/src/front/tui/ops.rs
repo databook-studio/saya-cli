@@ -23,9 +23,8 @@
 //! port with the launch's own options ([`super::reload`]).
 
 pub(crate) use super::ops_deps::OpsDeps;
-databases! {
+#[cfg(feature = "databases")]
 use super::ops_group::connections_words;
-}
 use super::ops_group::{apply, read, roll};
 use super::ops_work::Work;
 use crate::chat::{OpResult, ReadOp, RolloverRequest, SessionOp};

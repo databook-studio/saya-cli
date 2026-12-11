@@ -1,7 +1,7 @@
-databases! {
+#[cfg(feature = "databases")]
 use crate::cli::ConnectionCommand;
+#[cfg(feature = "databases")]
 use crate::demo;
-}
 use crate::{
     cli::{Cli, Command, ConfigCommand, McpCommand},
     commands, config, interactive,
@@ -231,7 +231,7 @@ pub(crate) fn consent_alias_note(options: &crate::cli::GlobalOptions) -> Option<
         .then_some(PERMISSION_MODE_FLAG_NOTE)
 }
 
-no_databases! {
+#[cfg(not(feature = "databases"))]
 /// A connection command names the profile it works on; every other command
 /// takes the global options as stated.
 fn command_options(
@@ -240,9 +240,8 @@ fn command_options(
 ) -> crate::cli::GlobalOptions {
     options.clone()
 }
-}
 
-databases! {
+#[cfg(feature = "databases")]
 fn command_options(
     options: &crate::cli::GlobalOptions,
     command: &Command,
@@ -260,7 +259,6 @@ fn command_options(
         options.profile = profile;
     }
     options
-}
 }
 
 #[cfg(test)]

@@ -160,33 +160,34 @@ mod compose_summary_tests;
 #[path = "learning_provider_fixture.rs"]
 pub(crate) mod learning_provider_fixture;
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "turn_extraction_wait_tests.rs"]
 mod turn_extraction_wait_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "turn_learning_soft_tests.rs"]
 mod turn_learning_soft_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "turn_learning_usage_tests.rs"]
 mod turn_learning_usage_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_token_wallet_tests.rs"]
 mod compose_token_wallet_tests;
-}
 
 #[cfg(all(test, unix))]
 #[path = "compose_preflight_stop_tests.rs"]
 mod compose_preflight_stop_tests;
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_last_sql_tests.rs"]
 mod compose_last_sql_tests;
-}
 
 #[cfg(all(test, unix))]
 #[path = "compose_workspace_root_tests.rs"]
@@ -200,11 +201,10 @@ mod compose_preferences_tests;
 #[path = "compose_tests.rs"]
 mod compose_tests;
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_ask_tests.rs"]
 mod compose_ask_tests;
-}
 
 #[cfg(all(test, unix))]
 #[path = "compose_mode_tests.rs"]
@@ -214,47 +214,52 @@ mod compose_mode_tests;
 #[path = "compose_surface_twin_tests.rs"]
 mod compose_surface_twin_tests;
 
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_catalog_tests.rs"]
 mod compose_catalog_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_recall_fixture.rs"]
 mod compose_recall_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_recall_tests.rs"]
 mod compose_recall_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_sql_tests.rs"]
 mod compose_sql_tests;
-}
 
 // The knowledge-event twins: the old turn body's supplied-knowledge and
 // override pins, on a composed session's own turn.
-databases! {
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_fixture.rs"]
 mod knowledge_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_sinks.rs"]
 mod knowledge_sinks;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_supplied_tests.rs"]
 mod knowledge_supplied_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_outcome_tests.rs"]
 mod knowledge_outcome_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_overridden_tests.rs"]
 mod knowledge_overridden_tests;
-}
 
 #[cfg(all(test, unix))]
 #[path = "compose_origin_tests.rs"]

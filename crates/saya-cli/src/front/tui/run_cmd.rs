@@ -11,9 +11,8 @@ use std::io;
 
 use saya_agent::PermissionMode;
 
-databases! {
+#[cfg(feature = "databases")]
 use super::direct::Direct;
-}
 use super::msg::Cmd;
 use crate::agent::tools::consent::Answer;
 use crate::interactive::tui::TerminalModes;

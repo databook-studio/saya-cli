@@ -11,10 +11,10 @@
 //! operation needs no second rendering to reach this surface.
 
 use super::ops::{Asked, OpsDeps};
-databases! {
+#[cfg(feature = "databases")]
 use super::ops_work_io::captured;
+#[cfg(feature = "databases")]
 use super::ops_work_io::{EXPLAIN_NEEDS_A_STATEMENT, statement};
-}
 use super::ops_work_io::{block_on, section_answer};
 use crate::chat::ops_status::Section;
 

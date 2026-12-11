@@ -12,9 +12,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use saya_agent::PermissionMode;
 
-databases! {
+#[cfg(feature = "databases")]
 use super::direct::Direct;
-}
 use super::direct_run::DirectDeps;
 use super::jobs_open::JobDeps;
 use super::line_surface::SurfaceLine;

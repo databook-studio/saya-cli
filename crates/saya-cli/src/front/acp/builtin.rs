@@ -21,7 +21,7 @@ use crate::interactive::session::commands::SessionAction;
 use crate::interactive::session::line_chat::Said;
 use crate::slash::{self, SlashCommand};
 
-databases! {
+#[cfg(feature = "databases")]
 /// The built-ins that run here, in the order they are announced. `init` and
 /// `review` state a turn; the rest answer in words.
 pub(super) const RUNNING: [&str; 11] = [
@@ -37,14 +37,12 @@ pub(super) const RUNNING: [&str; 11] = [
     "init",
     "review",
 ];
-}
 
-no_databases! {
+#[cfg(not(feature = "databases"))]
 /// The built-ins that run here, in the order they are announced.
 pub(super) const RUNNING: [&str; 10] = [
     "help", "model", "compact", "clear", "mode", "usage", "tasks", "skills", "init", "review",
 ];
-}
 
 /// What a built-in did.
 pub(super) enum Ran {

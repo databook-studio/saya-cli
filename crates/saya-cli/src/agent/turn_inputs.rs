@@ -60,7 +60,7 @@ pub(crate) async fn prepare_turn(
     })
 }
 
-databases! {
+#[cfg(feature = "databases")]
 /// The connections a run opens over: the selected profile plus each included
 /// one that resolves, and the profiles that were skipped with their reasons.
 async fn database_registry(
@@ -120,7 +120,7 @@ async fn database_registry(
     })
 }
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "turn_inputs_tests.rs"]
 mod tests;
-}

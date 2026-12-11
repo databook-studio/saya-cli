@@ -5,11 +5,12 @@
 use super::ops::{Asked, OpsDeps};
 use crate::chat::ops_status::{Note, Section, StatusPanel};
 
-databases! {
+#[cfg(feature = "databases")]
 /// What `/explain` says with no statement to explain.
 pub(super) const EXPLAIN_NEEDS_A_STATEMENT: &str =
     "`/explain` needs a statement: `/explain <sql>` explains the one you name";
 
+#[cfg(feature = "databases")]
 /// One bounded, read-only statement through the shared session path, with what
 /// it printed as the entry.
 pub(super) fn statement(deps: &OpsDeps, sql: String) -> Asked {
@@ -25,7 +26,6 @@ pub(super) fn statement(deps: &OpsDeps, sql: String) -> Asked {
         ),
         |_| true,
     )
-}
 }
 
 /// The panel's one section, plus the alias' note, exactly as `/workspace`
