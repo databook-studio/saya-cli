@@ -43,7 +43,7 @@ futures-util = "0.3"
 gix-ignore = "=0.22.1"
 globset = "=0.4.22"
 regex = "=1.13.2"
-sqlparser = { version = "0.53", features = ["visitor"] }
+sqlparser = { version = "0.64", features = ["visitor"] }
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "mysql", "sqlite", "json", "chrono", "uuid", "bigdecimal"] }
 chrono = { version = "0.4", default-features = false, features = ["serde"] }
 uuid = { version = "1.29.3", features = ["serde"] }
