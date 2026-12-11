@@ -58,7 +58,7 @@ ring = "0.17"
 rsa = { version = "0.9", features = ["pem", "pkcs5"] }
 hmac = "0.12"
 crc32fast = "1"
-sha2 = { version = "0.10", features = ["oid"] }
+sha2 = { version = "0.11", features = ["oid"] }
 unicode-normalization = "0.1.26"
 url = "2"
 terminal-colorsaurus = "1.0.3"
