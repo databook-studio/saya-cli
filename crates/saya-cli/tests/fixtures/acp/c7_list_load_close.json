@@ -1,0 +1,281 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "clientCapabilities": {},
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "configOptions": "<elided>",
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            }
+          ],
+          "currentModeId": "ask"
+        },
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "availableCommands": "<elided>",
+          "sessionUpdate": "available_commands_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "prompt": [
+          {
+            "text": "remember me",
+            "type": "text"
+          }
+        ],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "It sums orders.",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "stopReason": "end_turn"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "session/list",
+      "params": {
+        "cwd": "<folder>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "sessions": [
+          {
+            "cwd": "<folder>",
+            "sessionId": "<session>",
+            "title": "remember me",
+            "updatedAt": "<time>"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "session/close",
+      "params": {
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "result": {}
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "method": "session/load",
+      "params": {
+        "cwd": "<folder>",
+        "mcpServers": [],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "remember me",
+            "type": "text"
+          },
+          "sessionUpdate": "user_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "It sums orders.",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "result": {
+        "configOptions": "<elided>",
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            }
+          ],
+          "currentModeId": "ask"
+        }
+      }
+    }
+  }
+]

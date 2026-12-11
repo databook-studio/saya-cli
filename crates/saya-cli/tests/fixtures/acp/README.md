@@ -1,0 +1,88 @@
+# ACP transcripts
+
+Recorded conversations between a host and `saya acp`, for a host's own CI to
+replay against a pinned `saya` binary. Each file is one scenario; the Rust tests
+in `crates/saya-cli/src/front/acp/` (`core_transcript_tests.rs`,
+`transcript_tests.rs`, `db/transcript_tests.rs`) run the scenario again and
+require these exact frames, so a file cannot drift from the engine.
+`SAYA_RECORD_ACP=1 cargo test` rewrites them after a reviewed protocol change.
+
+## Files
+
+| File | Scenario |
+| --- | --- |
+| `c1_initialize_and_new` | `initialize` (agent capabilities), `session/new`, the available-commands update |
+| `c2_prompt_streaming` | a prompt answered in three streamed text chunks, a `usage_update`, `end_turn` |
+| `c3_tool_call_permission_allow` | a file write put to the host as `session/request_permission`, allowed once, completed |
+| `c4_tool_call_permission_reject` | the same write, rejected: the call ends `failed` |
+| `c5_cancel` | a turn in flight cancelled with `session/cancel`: `stopReason` `cancelled` |
+| `c6_config_options` | `session/set_config_option` for `mode` and `model`, and a refused unknown option |
+| `c7_list_load_close` | `session/list`, `session/close`, then `session/load` of the closed id replays it |
+| `c8_plan` | the model writes its task list: a `plan` update |
+| `e1` to `e4` | the Saya extensions (`_meta.saya`): host connections, context attach, SQL events, insert text |
+
+## Format
+
+A JSON array in the order the frames crossed the wire. Each entry is
+`{"dir": "client" | "agent", "frame": <the JSON-RPC message>}`: `client` is what
+the host sent, `agent` what `saya acp` wrote. Frames are the protocol's own
+JSON (ACP version 1, one message per line on the wire); object keys are sorted,
+so compare parsed JSON, never text.
+
+## Placeholders
+
+| Placeholder | Stands for |
+| --- | --- |
+| `<session>` | the `sessionId` `session/new` returned: it is random per run |
+| `<folder>` | the absolute folder the host passed as `cwd` |
+| `<version>` | the `saya` version (`agentInfo.version`) |
+| `<time>` | a timestamp (`updatedAt` in `session/list`) |
+| `<elided>` | a value the transcript does not pin (below) |
+
+To replay: send your own absolute folder wherever `<folder>` stands in a client frame. Where a client
+frame holds `<session>`, send the id from the agent's `session/new` answer. When
+matching agent frames, take `<session>`, `<folder>` and `<version>` as the
+value you used or were given, accept any value for `<time>` and `<elided>`, and
+require every other value to be equal. Call ids (`call-1`) and server request
+ids (`srv-1`) are deterministic, but a host should treat them as opaque and
+echo them.
+
+## What is elided or normalised
+
+- `configOptions` in answers and `config_option_update`: wholesale `<elided>`
+  in `c1` to `c5`, `c7` and `c8`. In `c6` the `mode` option is kept in full and
+  the `model` option is kept except its list of `options`, which follows the
+  provider's model catalogue; its `currentValue` is the change under test. A
+  scripted provider names the starting model `surface-model`.
+- `availableCommands` in `available_commands_update`: `<elided>` (the built-in
+  commands and the user's own commands vary by build and machine). The update
+  itself always follows the `session/new` answer, once.
+- `usage_update` is dropped from every transcript but `c2`, where the scripted
+  provider reports fixed figures (`used` 10 of a `size` of 128000).
+- `agentCapabilities._meta.saya`: `hostConnections` and `sqlEvents`, which only
+  a build with the `databases` feature offers, are removed from `c1` to `c8`,
+  `e2` and `e4`, so the same file holds for a build without it. `e1` and `e3`
+  are recorded by that build only.
+- A tool call's `toolCallId` is the scripted provider's (`call-1`); the file the
+  write touches is `out.txt` under `<folder>`.
+
+## Replaying a transcript
+
+1. Start `saya acp` (the pinned binary) with a throwaway folder and a provider
+   that gives the answers the scenario assumes (a recorded run used a scripted
+   provider: the same text, tool call, task list or held turn). The agent's
+   words and tool calls come from the model, so a transcript tests a host's
+   handling of the frames, not the model.
+2. Walk the entries in order. For a `client` entry, write the frame (with the
+   placeholders replaced) as one line on stdin. For an `agent` entry, read the
+   next line from stdout and match it as above.
+3. Notifications and server requests (`session/update`, `session/request_permission`)
+   have no `id` of the host's; a response has the id of the request it answers.
+   A request the agent makes (`srv-1`) is answered by the next `client` entry,
+   as `c3` and `c4` show: answer it when you reach it, before the agent goes on.
+4. In `c5`, send `session/cancel` while the prompt is held, then expect the
+   prompt's answer, `stopReason` `cancelled`. In `c7`, the replayed turns of
+   `session/load` arrive as `user_message_chunk` and `agent_message_chunk`
+   updates before its answer.
+5. The agent's frames after the last entry are not recorded; close stdin to end
+   the process.

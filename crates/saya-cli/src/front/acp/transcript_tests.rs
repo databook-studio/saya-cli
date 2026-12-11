@@ -18,9 +18,29 @@ fn fixture_path(name: &str) -> PathBuf {
         .join(format!("{name}.json"))
 }
 
+/// What a transcript keeps that the extension transcripts leave out.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Keep {
+    /// The token-usage updates: only a scripted provider reports figures that
+    /// do not move.
+    pub(super) usage: bool,
+    /// The chosen values of the config options: only the model's list of
+    /// choices, which follows the catalogue, is elided.
+    pub(super) choices: bool,
+}
+
 /// The client's log with this run's own values replaced by placeholders, and the
 /// updates whose figures depend on the provider's accounting left out.
 pub(super) fn normalised(client: &Client, session: &str, folder: &std::path::Path) -> Value {
+    normalised_keeping(client, session, folder, Keep::default())
+}
+
+pub(super) fn normalised_keeping(
+    client: &Client,
+    session: &str,
+    folder: &std::path::Path,
+    keep: Keep,
+) -> Value {
     let text = Value::Array(client.log.clone())
         .to_string()
         .replace(session, "<session>")
@@ -30,20 +50,38 @@ pub(super) fn normalised(client: &Client, session: &str, folder: &std::path::Pat
     Value::Array(
         frames
             .into_iter()
-            .filter(|entry| entry["frame"]["params"]["update"]["sessionUpdate"] != "usage_update")
-            .map(elide)
+            .filter(|entry| {
+                keep.usage || entry["frame"]["params"]["update"]["sessionUpdate"] != "usage_update"
+            })
+            .map(|entry| elide(entry, keep))
             .collect(),
     )
 }
 
+/// The config options with the model's choices (the catalogue) elided.
+fn elide_choices(options: &mut Value) {
+    for option in options.as_array_mut().into_iter().flatten() {
+        if option["id"] == "model" {
+            option["options"] = json!("<elided>");
+        }
+    }
+}
+
 /// The parts of a frame that follow the model catalogue and the user's own
 /// commands, which a transcript of the extensions does not pin.
-fn elide(mut entry: Value) -> Value {
-    if let Some(options) = entry["frame"]
-        .get_mut("result")
-        .and_then(|result| result.get_mut("configOptions"))
-    {
-        *options = json!("<elided>");
+fn elide(mut entry: Value, keep: Keep) -> Value {
+    let frame = &mut entry["frame"];
+    let path = if frame.pointer("/result/configOptions").is_some() {
+        "/result/configOptions"
+    } else {
+        "/params/update/configOptions"
+    };
+    if let Some(options) = frame.pointer_mut(path) {
+        if keep.choices {
+            elide_choices(options);
+        } else {
+            *options = json!("<elided>");
+        }
     }
     if let Some(update) = entry["frame"].pointer_mut("/params/update")
         && update["sessionUpdate"] == "available_commands_update"
@@ -57,7 +95,7 @@ fn elide(mut entry: Value) -> Value {
 /// transcripts pin the extensions every build has, so the same fixture serves a
 /// build without the `databases` feature (the database transcripts are
 /// recorded by the tests in `db/`, which only that build has).
-fn without_database_capabilities(mut transcript: Value) -> Value {
+pub(super) fn without_database_capabilities(mut transcript: Value) -> Value {
     for entry in transcript.as_array_mut().into_iter().flatten() {
         if let Some(saya) = entry["frame"].pointer_mut("/result/agentCapabilities/_meta/saya")
             && let Some(saya) = saya.as_object_mut()
