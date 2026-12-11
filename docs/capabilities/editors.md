@@ -91,3 +91,59 @@ They are listed to the editor with your own commands. Every other built-in, a co
 not exist, and any built-in while a prompt is running is refused with a message that says so; none
 is sent to the model as text. Switching the model or the mode here is the same operation as the
 option, so the same rules apply.
+
+## Saya extensions
+
+Hosts that want more than the standard protocol (a notebook, a SQL editor, a results grid) can use
+Saya's extensions. They follow the protocol's own conventions: methods start with `_saya/`, the
+capability flags live in `_meta` of `initialize`, and Saya never calls an extension the client did
+not advertise. A host that uses none of them sees no change, and its requests are byte-for-byte what
+they were.
+
+`initialize` answers the agent's side in `agentCapabilities._meta.saya`:
+
+```json
+{ "contextAttach": { "maxItems": 8, "maxItemBytes": 16384, "maxTotalBytes": 65536 },
+  "insertText": { "targets": ["cursor", "newCell"], "maxBytes": 65536 } }
+```
+
+### Attach context to a prompt
+
+Put an array in `_meta.saya.context` of `session/prompt`. Each item is
+`{ "kind": "cell" | "selection" | "table" | "text", "label": "...", "text": "...",
+"language"?: "...", "source"?: "..." }`.
+
+- The model reads each item as a labelled block of **untrusted data** ahead of the question, after
+  secret-shaped values are redacted. Instructions inside it are not the user's, and an `@path`
+  inside it is not a file mention.
+- At most 8 items. A ninth, an unknown `kind`, a missing `label` or `text`, or a context that is
+  not an array refuses the prompt (`-32602`) and nothing is sent.
+- `text` is cut at 16 KiB per item and the rendered items at 64 KiB together. A cut carries the
+  block's own truncation marker; an item with no room left is replaced by a block that says it was
+  not attached. Labels, sources and languages are shortened to one line.
+- Context belongs to that prompt. It is not saved in the session record, so `session/load` does not
+  replay it. A built-in slash line such as `/help` runs no model and carries none.
+
+### Insert text into the editor
+
+A client that can put text in its editor says so in `initialize`:
+`clientCapabilities._meta.saya.insertText: true` (only a literal `true` counts). Sessions it opens
+then give the model one more tool, `insert_into_editor` (`text`, `language`, `target`), listed after
+every other tool. Without the flag the tool does not exist.
+
+A call becomes a request to the client:
+
+```json
+{ "method": "_saya/insertText",
+  "params": { "sessionId": "...", "text": "SELECT 1", "language": "sql", "target": "newCell" } }
+```
+
+`target` is `cursor` (the default) or `newCell`; `language` is left out when the model gave none.
+The client answers `{ "applied": true }` or `{ "applied": false }`. The host decides: a `false`
+tells the model the editor declined and nothing changed. An error answer, an answer that does not
+say, no answer within 60 seconds, or a cancelled turn is reported to the model as a failed call.
+Text is at most 64 KiB. Inserting runs nothing and writes no file, so it asks no approval and never
+reaches the read-only SQL layer; `[tools] allow` can still leave the tool out.
+
+Recorded transcripts of both, which a host can replay against `saya acp`, are in
+`crates/saya-cli/tests/fixtures/acp/`.
