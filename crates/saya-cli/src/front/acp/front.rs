@@ -13,6 +13,7 @@ use super::permission;
 use super::plan;
 use super::schema::Offers;
 use super::tool_report::Calls;
+use super::turn_usage::TurnUsage;
 use super::updates::{Chunks, Kind};
 use crate::agent::tools::consent::Answer;
 use crate::chat::{ChatEvent, ChatFront, ChatOutcome, EditorHost, Question};
@@ -35,6 +36,8 @@ pub(super) struct Sink {
     /// The model's context window in tokens; zero when it is not known, and
     /// then no usage update is sent.
     window: AtomicU64,
+    /// What this prompt's answering calls reported so far.
+    usage: Mutex<TurnUsage>,
 }
 
 impl Sink {
@@ -74,6 +77,10 @@ impl AgentEventSink for Sink {
                 call: UsageCall::Answer,
                 usage,
             } => {
+                self.usage
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .add(&usage);
                 let size = self.window.load(Ordering::Relaxed);
                 if size > 0 {
                     self.chunks
@@ -165,6 +172,7 @@ impl AcpFront {
             answer: Mutex::default(),
             tasks: Mutex::new(None),
             window: AtomicU64::new(0),
+            usage: Mutex::default(),
         });
         let sql = offers
             .sql_events
@@ -205,6 +213,24 @@ impl AcpFront {
     /// The editor cancelled: any question waiting on it is answered no.
     pub(super) fn cancel_questions(&self) {
         self.cancel.send_modify(|generation| *generation += 1);
+    }
+
+    /// Starts counting a prompt's usage afresh.
+    pub(super) fn reset_usage(&self) {
+        *self
+            .sink
+            .usage
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = TurnUsage::default();
+    }
+
+    /// The `_meta` the prompt's result carries, when its calls reported usage.
+    pub(super) fn usage_meta(&self) -> Option<serde_json::Value> {
+        self.sink
+            .usage
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .meta()
     }
 
     /// The answer the turn said, taken once.

@@ -58,7 +58,26 @@ pub(super) fn normalised_keeping(
                 (keep.usage || kind != "usage_update")
                     && (keep.title || kind != "session_info_update")
             })
-            .map(|entry| elide(entry, keep))
+            .map(|mut entry| {
+                if !keep.usage
+                    && let Some(meta) = entry["frame"].pointer_mut("/result/_meta/saya")
+                    && let Some(meta) = meta.as_object_mut()
+                {
+                    meta.remove("turnUsage");
+                }
+                if let Some(result) = entry["frame"]
+                    .pointer_mut("/result")
+                    .and_then(Value::as_object_mut)
+                    && result
+                        .get("_meta")
+                        .and_then(|meta| meta.get("saya"))
+                        .and_then(Value::as_object)
+                        .is_some_and(|saya| saya.is_empty())
+                {
+                    result.remove("_meta");
+                }
+                elide(entry, keep)
+            })
             .collect(),
     )
 }

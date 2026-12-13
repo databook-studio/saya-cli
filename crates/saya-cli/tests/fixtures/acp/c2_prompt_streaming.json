@@ -202,6 +202,14 @@
       "id": 3,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "turnUsage": {
+              "inputTokens": 10,
+              "outputTokens": 5
+            }
+          }
+        },
         "stopReason": "end_turn"
       }
     }

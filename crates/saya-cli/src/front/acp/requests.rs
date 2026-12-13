@@ -145,7 +145,13 @@ impl Server {
             let result = session.prompt(composed, review).await;
             session.busy.set(false);
             let frame = match result {
-                Ok(reason) => wire::response(&id, json!({ "stopReason": reason })),
+                Ok(reason) => {
+                    let mut result = json!({ "stopReason": reason });
+                    if let Some(meta) = session.front.usage_meta() {
+                        result["_meta"] = meta;
+                    }
+                    wire::response(&id, result)
+                }
                 Err(message) => wire::error(&id, INTERNAL_ERROR, &message),
             };
             server.out.send(frame).await;

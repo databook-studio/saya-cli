@@ -80,6 +80,7 @@ impl Session {
         } else {
             format!("{context}\n\n{text}")
         };
+        self.front.reset_usage();
         let admission = chat.send(sent).await;
         let outcome = self.front.take_outcome();
         let answer = self.front.take_answer();

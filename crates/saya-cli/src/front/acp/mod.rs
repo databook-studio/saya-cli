@@ -164,6 +164,7 @@ mod session_open;
 mod session_ops;
 mod tool_kind;
 mod tool_report;
+mod turn_usage;
 mod updates;
 mod wire;
 

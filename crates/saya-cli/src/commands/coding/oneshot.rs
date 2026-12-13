@@ -9,10 +9,7 @@ use saya_agent::{AgentOutput, ApprovalPolicy, CancellationToken};
 use saya_types::JobId;
 use serde_json::{Value, json};
 use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::{Arc, Mutex, PoisonError},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -177,18 +174,16 @@ pub fn launch_write_scope(policy: ApprovalPolicy, stated: &[String]) -> Vec<Stri
 /// a process: a burst of ids runs a few milliseconds ahead of the clock rather
 /// than colliding, and ids still sort by creation.
 pub fn generate_job_id() -> JobId {
-    static LAST: AtomicU64 = AtomicU64::new(0);
+    static LAST: Mutex<u64> = Mutex::new(0);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| {
             u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
         });
-    let previous = LAST
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |last| {
-            Some(now.max(last.saturating_add(1)))
-        })
-        .unwrap_or_default();
-    let millis = now.max(previous.saturating_add(1));
+    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    let millis = now.max(last.saturating_add(1));
+    *last = millis;
+    drop(last);
     JobId::parse(&format!("p{millis}-{}", std::process::id()))
         .expect("the generated job id is well formed")
 }
