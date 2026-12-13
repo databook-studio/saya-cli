@@ -58,6 +58,12 @@ impl Rig {
         }
     }
 
+    /// A file in the rig's config home: what the user's own `config.toml` or
+    /// `connections.toml` would hold.
+    pub(super) fn write_config(&self, name: &str, text: &str) {
+        fs::write(self.config_home.join(name), text).expect("the rig config file writes");
+    }
+
     /// Settings whose runtime talks to the scripted provider, with job records
     /// under `coding` in the rig's root.
     pub(super) fn settings(&self, coding: &str) -> Settings {

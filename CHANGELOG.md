@@ -55,6 +55,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- **A build without database support no longer fails on a connection profile.** With
+  `--no-default-features`, a `default_profile` in `config.toml`, `--profile`, `SAYA_PROFILE`
+  or the `SAYA_DB_*` environment used to make every session (`saya acp`, the interactive
+  and one-shot paths) fail with "connection profile ... was not found". Such a build now
+  ignores every way of naming a profile. The default build is unchanged.
 - **A declined permission request is no longer reported as a child-authority refusal.** When an
   editor rejected (or cancelled, or dropped) a write's `session/request_permission`, the call's
   failed update and the tool result the model read said "the child authority does not grant this

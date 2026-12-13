@@ -127,7 +127,7 @@ fn load_with_provider(
     options: &GlobalOptions,
     cwd: &Path,
     user_dir: &Path,
-    process: BTreeMap<String, String>,
+    mut process: BTreeMap<String, String>,
     prompted: Option<&'static saya_config::ProviderKey>,
 ) -> Result<RuntimeConfig, RuntimeError> {
     // Anchor discovery at load time. Later application composition may use a
@@ -147,13 +147,13 @@ fn load_with_provider(
     // lexical absolute path too, without introducing an existence requirement.
     let source_cwd = absolute_cwd.canonicalize().unwrap_or(absolute_cwd);
     let paths = Paths::discover(&source_cwd, user_dir);
-    let user = super::sources::read_config(&paths.user_config)?;
+    let mut user = super::sources::read_config(&paths.user_config)?;
     let selected_config = options
         .config
         .as_ref()
         .or_else(|| paths.project_config.as_ref().filter(|path| path.exists()))
         .or_else(|| paths.user_config.as_ref().filter(|path| path.exists()));
-    let project = match options.config.as_ref() {
+    let mut project = match options.config.as_ref() {
         Some(path) => Some(super::sources::read_required_config(path)?),
         None => super::sources::read_config(&paths.project_config)?,
     };
@@ -161,26 +161,11 @@ fn load_with_provider(
         .connections
         .as_ref()
         .map(|path| source_cwd.join(path));
-    // This build has no database, so it reads no connections file: a file left
-    // by another build is ignored, never parsed, and names nothing here.
-    #[cfg(feature = "databases")]
-    let selected_connections = explicit_connections
-        .as_ref()
-        .or_else(|| {
-            paths
-                .project_connections
-                .as_ref()
-                .filter(|path| path.exists())
-        })
-        .or_else(|| paths.user_connections.as_ref().filter(|path| path.exists()));
-    #[cfg(not(feature = "databases"))]
-    let selected_connections: Option<&PathBuf> = {
-        let _ = &explicit_connections;
-        None
-    };
+    let selected_connections =
+        super::profile_scope::connections_path(&paths, explicit_connections.as_ref());
     let connections =
         super::sources::read_connections(selected_connections, options.connections.is_some())?;
-    let env_file = match options.env_file.as_ref() {
+    let mut env_file = match options.env_file.as_ref() {
         Some(path) => super::sources::read_env_file(path)?,
         None => BTreeMap::new(),
     };
@@ -201,13 +186,19 @@ fn load_with_provider(
         .as_deref()
         .map(saya_config::ProviderName::parse_checked)
         .transpose()?;
+    let mut cli_profile = options.profile.clone();
+    super::profile_scope::ignore_in_this_build(
+        [&mut user, &mut project],
+        &mut cli_profile,
+        [&mut process, &mut env_file],
+    );
     let input = ResolutionInput::new(connections.clone())
         .with_user(user.unwrap_or_default())
         .with_project(project.unwrap_or_default())
         .with_env_file(env_file)
         .with_process_env(process)
         .with_cli(CliOverrides {
-            profile: options.profile.clone(),
+            profile: cli_profile,
             provider,
             prompted_provider: prompted,
             model: options.model.clone(),
