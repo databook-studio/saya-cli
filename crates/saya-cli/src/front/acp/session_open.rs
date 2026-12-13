@@ -138,5 +138,6 @@ pub(super) async fn open(
         connections,
         commands,
         busy: Cell::new(false),
+        titled: Cell::new(false),
     })
 }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
-use super::front::Sink;
+use super::sink::Sink;
 use crate::chat::db::SqlEvents;
 use crate::interactive::session::line_chat::LineSession;
 

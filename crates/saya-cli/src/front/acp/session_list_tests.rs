@@ -119,3 +119,35 @@ async fn the_listing_is_the_newest_fifty() {
     let sessions = answer["result"]["sessions"].as_array().expect("an array");
     assert_eq!(sessions.len(), 50, "{answer}");
 }
+
+#[tokio::test]
+async fn a_session_that_only_ran_a_built_in_is_listed_with_its_folder_and_time() {
+    let rig = Rig::new("list-slash-only", vec![]);
+    let (_, (id, answer)) = run(rig.settings("coding"), async |client| {
+        let id = new_session(client, &rig).await;
+        client.call("session/prompt", prompt(&id, "/help")).await;
+        let answer = client
+            .call("session/list", json!({"cwd": rig.folder}))
+            .await;
+        (id, answer)
+    })
+    .await;
+    let sessions = answer["result"]["sessions"].as_array().expect("an array");
+    assert_eq!(sessions.len(), 1, "{answer}");
+    assert_eq!(sessions[0]["sessionId"], id);
+    assert_eq!(sessions[0]["cwd"], rig.folder.display().to_string());
+    assert!(sessions[0]["updatedAt"].is_string(), "{answer}");
+}
+
+#[tokio::test]
+async fn a_session_that_ran_nothing_is_not_listed() {
+    let rig = Rig::new("list-idle", vec![]);
+    let (_, answer) = run(rig.settings("coding"), async |client| {
+        new_session(client, &rig).await;
+        client
+            .call("session/list", json!({"cwd": rig.folder}))
+            .await
+    })
+    .await;
+    assert_eq!(answer["result"]["sessions"], json!([]), "{answer}");
+}

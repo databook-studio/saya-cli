@@ -20,6 +20,7 @@ require these exact frames, so a file cannot drift from the engine.
 | `c7_list_load_close` | `session/list`, `session/close`, then `session/load` of the closed id replays it |
 | `c8_plan` | the model writes its task list: a `plan` update |
 | `e1` to `e4` | the Saya extensions (`_meta.saya`): host connections, context attach, SQL events, insert text |
+| `e5_session_details` | the session title update, `turnUsage` on the prompt result, `_saya/sessionDetails` |
 
 ## Format
 
@@ -86,3 +87,7 @@ echo them.
    updates before its answer.
 5. The agent's frames after the last entry are not recorded; close stdin to end
    the process.
+
+The title update, `turnUsage` and the `sessionDetails` capability are left out of every
+transcript except `c1` (the capability) and `e5` (all three), so the others stay about their own
+scenario. A host's replay should expect them in a real session.

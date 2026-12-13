@@ -15,7 +15,7 @@ use serde_json::json;
 use super::sql_wire;
 use crate::agent::tools::{SqlEvent, SqlStatus};
 use crate::chat::db::SqlEvents;
-use crate::front::acp::front::Sink;
+use crate::front::acp::sink::Sink;
 use crate::front::acp::tool_report::Calls;
 
 impl Calls {

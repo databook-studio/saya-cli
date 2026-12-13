@@ -48,7 +48,11 @@ async fn initialize_and_new_transcript_is_stable() {
     let rig = Rig::new("tr-c1", vec![]);
     let (_, transcript) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
-        normalised(client, &id, &rig.folder)
+        let keep = Keep {
+            details: true,
+            ..Keep::default()
+        };
+        normalised_keeping(client, &id, &rig.folder, keep)
     })
     .await;
     check("c1_initialize_and_new", &stable(transcript));

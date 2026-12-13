@@ -61,6 +61,7 @@ impl Server {
             "session/set_mode" => return self.set_mode(id, &params),
             "session/list" => return self.list_sessions(id, &params),
             "session/close" => return self.close_session(id, &params),
+            "_saya/sessionDetails" => return Some(self.session_details(id, &params)),
             "session/set_config_option" => return self.set_config_option(id, &params),
             _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
         };
@@ -118,7 +119,7 @@ impl Server {
             ));
         }
         if let Some(line) = prompt.slash {
-            self.builtin(id, session, line);
+            self.builtin(id, session, line, prompt.attachments_dropped);
             return None;
         }
         match session.compose(prompt) {
@@ -145,7 +146,13 @@ impl Server {
             let result = session.prompt(composed, review).await;
             session.busy.set(false);
             let frame = match result {
-                Ok(reason) => wire::response(&id, json!({ "stopReason": reason })),
+                Ok(reason) => {
+                    let mut result = json!({ "stopReason": reason });
+                    if let Some(meta) = session.front.usage_meta() {
+                        result["_meta"] = meta;
+                    }
+                    wire::response(&id, result)
+                }
                 Err(message) => wire::error(&id, INTERNAL_ERROR, &message),
             };
             server.out.send(frame).await;

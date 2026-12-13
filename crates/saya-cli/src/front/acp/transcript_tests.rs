@@ -24,6 +24,11 @@ pub(super) struct Keep {
     /// The token-usage updates: only a scripted provider reports figures that
     /// do not move.
     pub(super) usage: bool,
+    /// The `session_info_update` that names a session after its first answer:
+    /// one transcript (`e5`) pins it, so the others stay about their own scenario.
+    pub(super) title: bool,
+    /// The `sessionDetails` capability in `initialize`: `c1` and `e5` pin it.
+    pub(super) details: bool,
     /// The chosen values of the config options: only the model's list of
     /// choices, which follows the catalogue, is elided.
     pub(super) choices: bool,
@@ -51,9 +56,37 @@ pub(super) fn normalised_keeping(
         frames
             .into_iter()
             .filter(|entry| {
-                keep.usage || entry["frame"]["params"]["update"]["sessionUpdate"] != "usage_update"
+                let kind = &entry["frame"]["params"]["update"]["sessionUpdate"];
+                (keep.usage || kind != "usage_update")
+                    && (keep.title || kind != "session_info_update")
             })
-            .map(|entry| elide(entry, keep))
+            .map(|mut entry| {
+                if !keep.details
+                    && let Some(saya) =
+                        entry["frame"].pointer_mut("/result/agentCapabilities/_meta/saya")
+                    && let Some(saya) = saya.as_object_mut()
+                {
+                    saya.remove("sessionDetails");
+                }
+                if !keep.usage
+                    && let Some(meta) = entry["frame"].pointer_mut("/result/_meta/saya")
+                    && let Some(meta) = meta.as_object_mut()
+                {
+                    meta.remove("turnUsage");
+                }
+                if let Some(result) = entry["frame"]
+                    .pointer_mut("/result")
+                    .and_then(Value::as_object_mut)
+                    && result
+                        .get("_meta")
+                        .and_then(|meta| meta.get("saya"))
+                        .and_then(Value::as_object)
+                        .is_some_and(|saya| saya.is_empty())
+                {
+                    result.remove("_meta");
+                }
+                elide(entry, keep)
+            })
             .collect(),
     )
 }
@@ -183,4 +216,35 @@ async fn insert_text_transcript_is_stable() {
     })
     .await;
     check("e4_insert_text", &without_database_capabilities(transcript));
+}
+
+#[tokio::test]
+async fn session_details_transcript_is_stable() {
+    let rig = Rig::new("tr-details", vec![Reply::Text("fine")]);
+    std::fs::write(rig.folder.join("AGENTS.md"), "Be brief.\n").unwrap();
+    let skill = rig.folder.join(".saya/skills/tidy");
+    std::fs::create_dir_all(&skill).unwrap();
+    let text = "---\nname: tidy\ndescription: Tidies a parser\n---\nBody.\n";
+    std::fs::write(skill.join("SKILL.md"), text).unwrap();
+    let (_, transcript) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig, json!({})).await;
+        let params =
+            json!({"sessionId": id, "prompt": [{"type": "text", "text": "tidy the parser"}]});
+        client.call("session/prompt", params).await;
+        client
+            .call("_saya/sessionDetails", json!({"sessionId": id}))
+            .await;
+        let keep = Keep {
+            usage: true,
+            title: true,
+            details: true,
+            ..Keep::default()
+        };
+        normalised_keeping(client, &id, &rig.folder, keep)
+    })
+    .await;
+    check(
+        "e5_session_details",
+        &without_database_capabilities(transcript),
+    );
 }

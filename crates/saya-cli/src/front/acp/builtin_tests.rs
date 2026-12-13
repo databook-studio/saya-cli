@@ -234,3 +234,26 @@ async fn usage_reads_the_sessions_own_figures() {
     .await;
     assert!(text.to_lowercase().contains("token"), "{text}");
 }
+
+#[tokio::test]
+async fn a_built_in_with_a_link_says_the_attachment_was_not_used() {
+    let rig = Rig::new("slash-attach", vec![]);
+    std::fs::write(rig.folder.join("notes.txt"), "x").unwrap();
+    let link = json!({"type": "resource_link", "name": "notes",
+        "uri": format!("file://{}", rig.folder.join("notes.txt").display())});
+    let (_, (answer, text)) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig).await;
+        let from = client.notes.len();
+        let params = json!({"sessionId": id, "prompt": [{"type": "text", "text": "/help"}, link]});
+        let answer = client.call("session/prompt", params).await;
+        (answer, said(&client.notes, from))
+    })
+    .await;
+    assert_eq!(answer["result"]["stopReason"], "end_turn", "{answer}");
+    assert!(
+        text.contains("attachment") && text.contains("not used"),
+        "{text}"
+    );
+    assert!(text.contains("/model"), "the built-in still ran: {text}");
+    assert_eq!(rig.provider.arrived(), 0);
+}

@@ -59,4 +59,17 @@ impl Session {
             );
         }
     }
+
+    /// After a built-in answered in words: the session is written, so a
+    /// session that only ever ran commands still appears in `session/list`.
+    pub(super) async fn keep_record(&self) {
+        let link = self.line.borrow().run_link();
+        let kept = self.record.borrow_mut().keep(link).await;
+        if let Err(error) = kept {
+            eprintln!(
+                "saya acp: the session record was not saved: {}",
+                one_line(&error)
+            );
+        }
+    }
 }

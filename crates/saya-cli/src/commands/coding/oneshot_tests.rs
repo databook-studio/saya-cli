@@ -69,6 +69,16 @@ fn plan_mode_is_refused() {
 }
 
 #[test]
+fn generated_job_ids_are_unique_within_a_process() {
+    let ids: Vec<String> = (0..2000).map(|_| generate_job_id().to_string()).collect();
+    let mut sorted = ids.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), ids.len(), "two ids collided");
+    assert!(ids.windows(2).all(|pair| pair[0] < pair[1]));
+}
+
+#[test]
 fn generated_job_ids_parse_and_sort_by_time() {
     let first = generate_job_id();
     assert!(first.as_str().starts_with('p'), "{first}");

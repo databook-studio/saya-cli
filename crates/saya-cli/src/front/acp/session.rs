@@ -43,6 +43,8 @@ pub(super) struct Session {
     pub(super) commands: UserCommands,
     /// A prompt is running: the next one is refused rather than queued.
     pub(super) busy: Cell<bool>,
+    /// The title was sent to the host: it is sent once.
+    pub(super) titled: Cell<bool>,
 }
 
 /// A prompt composed for the run: what the user said (mentions read, notes
@@ -78,6 +80,7 @@ impl Session {
         } else {
             format!("{context}\n\n{text}")
         };
+        self.front.reset_usage();
         let admission = chat.send(sent).await;
         let outcome = self.front.take_outcome();
         let answer = self.front.take_answer();
@@ -92,6 +95,7 @@ impl Session {
             return Err("the turn ended without an outcome".to_owned());
         };
         self.cross_boundary(&text, &outcome, &answer).await;
+        self.send_title().await;
         match stop_of(&outcome) {
             Stop::Reason(reason, said) => {
                 if let Some(said) = said {
@@ -136,6 +140,20 @@ impl Session {
                     one_line(&error)
                 );
             }
+        }
+    }
+
+    /// Tells the host the session's title once it has one: the words
+    /// `session/list` shows, derived from the first question (no model call).
+    async fn send_title(&self) {
+        if self.titled.get() {
+            return;
+        }
+        let title = super::record::title(&self.record.borrow().state.turns);
+        if let Some(title) = title {
+            self.titled.set(true);
+            let update = json!({"sessionUpdate": "session_info_update", "title": title});
+            self.chunks().send(update).await;
         }
     }
 

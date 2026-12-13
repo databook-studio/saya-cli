@@ -87,6 +87,9 @@ run in the editor, answering as a message and ending the prompt without a reques
 | `/tasks`, `/skills`, `/connections` | The task list, the loaded skills, the configured connections |
 | `/init`, `/review` | Run as an ordinary turn (`/review` read-only) |
 
+A built-in sent together with resource links, buffers or images still runs, and the answer begins by
+saying the attachments were not used. A command of your own carries them into its turn.
+
 They are listed to the editor with your own commands. Every other built-in, a command that does
 not exist, and any built-in while a prompt is running is refused with a message that says so; none
 is sent to the model as text. Switching the model or the mode here is the same operation as the
@@ -107,11 +110,51 @@ they were.
   "insertText": { "targets": ["cursor", "newCell"], "maxBytes": 65536 },
   "hostConnections": { "maxConnections": 16,
     "kinds": ["postgresql", "mysql", "sqlite", "snowflake", "clickhouse", "bigquery"] },
-  "sqlEvents": { "maxRows": 50, "maxBytes": 262144 } }
+  "sqlEvents": { "maxRows": 50, "maxBytes": 262144 },
+  "sessionDetails": { "maxInstructionFiles": 64, "maxSkills": 256, "maxDescriptionChars": 200 } }
 ```
 
 `hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
 and a build made with `--no-default-features` neither advertises nor reads them.
+
+### Session titles, turn usage and session details
+
+Three things a host shows next to a conversation. None reaches the model.
+
+The session's title is sent once, after its first answered prompt, as the standard
+`session_info_update` (the same words `session/list` shows: the first question, one redacted line,
+at most 80 characters):
+
+```json
+{ "sessionUpdate": "session_info_update", "title": "tidy the parser" }
+```
+
+The `session/prompt` result carries what the provider reported for that prompt's answering calls,
+summed. It is absent when the provider reported nothing, and `cost` (US dollars) only when it
+reported one:
+
+```json
+{ "stopReason": "end_turn",
+  "_meta": { "saya": { "turnUsage": { "inputTokens": 10, "outputTokens": 5,
+    "cost": { "amount": 0.0021, "currency": "USD" } } } } }
+```
+
+`_saya/sessionDetails {sessionId}` answers what the open session loaded. An unknown id is `-32002`,
+a missing one `-32602`:
+
+```json
+{ "instructionFiles": [{ "path": "AGENTS.md", "bytes": 10 }],
+  "skills": [{ "name": "tidy", "description": "Tidies a parser" }],
+  "context": { "windowTokens": 128000, "usedTokens": 10,
+    "parts": [{ "kind": "instructions", "tokens": 3, "estimated": true }] },
+  "memory": { "enabled": false, "mode": "off" } }
+```
+
+`usedTokens` is the last input size the provider reported and is absent until one has; `context` is
+`null` when the model's window is not known. `parts` are rough estimates (four bytes to a token) of
+`instructions`, `skills` and `messages`, each labelled `estimated: true`; a part with nothing in it
+is left out, and the system prompt, tools and memory are not itemised because the engine does not
+measure them. Lists are cut at 64 files and 256 skills, and descriptions at 200 characters.
 
 ### Attach context to a prompt
 

@@ -97,7 +97,13 @@ pub(crate) mod protocol {
     //! protocol's extensibility rules; see `docs/capabilities/editors.md`):
     //!
     //! - `agentCapabilities._meta.saya`: `contextAttach {maxItems,
-    //!   maxItemBytes, maxTotalBytes}` and `insertText {targets, maxBytes}`.
+    //!   maxItemBytes, maxTotalBytes}`, `insertText {targets, maxBytes}` and
+    //!   `sessionDetails {maxInstructionFiles, maxSkills, maxDescriptionChars}`.
+    //! - `session_info_update {title}`, once, after a session's first answered
+    //!   prompt; the `session/prompt` result's `_meta.saya.turnUsage
+    //!   {inputTokens, outputTokens, cost?}`, absent when nothing was reported
+    //!   (`turn_usage.rs`); and `_saya/sessionDetails {sessionId}` answering
+    //!   `{instructionFiles, skills, context, memory}` (`details.rs`).
     //! - `session/prompt` `_meta.saya.context`: `[{kind, label, text,
     //!   language?, source?}]`, bounded, rendered as untrusted blocks, never
     //!   recorded (`context.rs`).
@@ -145,6 +151,7 @@ mod context;
 #[cfg_attr(feature = "databases", path = "db/mod.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 mod db;
+mod details;
 mod editor;
 mod ending;
 mod front;
@@ -162,8 +169,10 @@ mod server;
 mod session;
 mod session_open;
 mod session_ops;
+mod sink;
 mod tool_kind;
 mod tool_report;
+mod turn_usage;
 mod updates;
 mod wire;
 
@@ -192,6 +201,14 @@ mod session_content_tests;
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod session_tests;
+
+#[cfg(test)]
+#[path = "details_tests.rs"]
+mod details_tests;
+
+#[cfg(test)]
+#[path = "session_title_tests.rs"]
+mod session_title_tests;
 
 #[cfg(test)]
 #[path = "session_tool_tests.rs"]
