@@ -23,25 +23,33 @@
 //!
 //! [`OUTPUT_CAP_BYTES`]: crate::runner::OUTPUT_CAP_BYTES
 
+mod history;
+mod listing;
 mod run;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 
 use saya_agent::CancellationToken;
 
-use crate::runner::{error::RunnerError, output::OutputRing, spawn::SpawnedBackground};
+use crate::runner::{error::RunnerError, spawn::SpawnedBackground, unread::Unread};
 
 use super::WorkspaceShell;
 use super::call::ShellCall;
 use super::detach::DetachedBackground;
 use super::spawn;
 
+pub use history::HISTORY_CAP_BYTES;
+pub(crate) use history::{History, HistorySlot};
 use run::BackgroundRun;
-pub use run::{ReadReport, RunStatus};
+pub use run::{MAX_COMMAND_CHARS, ReadReport, RunOutput, RunStatus, RunView};
+
+/// How many ended runs a registry keeps listed (with their output) after the
+/// model's read released them: what a surface shows as recent.
+pub const MAX_RECENT_RUNS: usize = 8;
 
 /// The most background runs one shell may hold at once. Four is enough for the
 /// work this exists for — an install, a watch, a server — and small enough
@@ -65,17 +73,16 @@ impl WorkspaceShell {
     pub async fn start_background(&self, call: ShellCall) -> Result<u64, RunnerError> {
         let sandboxed = self.resolve_lane(&call)?;
         let (validated, cwd) = self.validated_call(&call)?;
-        let unread = spawn::unread_rings(self.capture_cap);
+        let unread = Unread::new(self.capture_cap);
         let spawned = spawn::spawn_background(
             self.exec_target(sandboxed),
             &validated,
             &cwd,
-            Arc::clone(&unread.0),
-            Arc::clone(&unread.1),
+            &unread,
             self.capture_cap,
         )?;
         self.background
-            .start(spawned, unread, self.background_watch())
+            .start(spawned, unread, validated.command, self.background_watch())
     }
 
     /// Reads a run this shell started, waiting up to `wait` for it to end.
@@ -145,6 +152,10 @@ impl WorkspaceShell {
 struct Registry {
     next_id: u64,
     runs: HashMap<u64, Arc<BackgroundRun>>,
+    /// Runs a read or a kill released, oldest first, at most
+    /// [`MAX_RECENT_RUNS`]: still listed and readable by a surface, and no
+    /// longer counted against the cap.
+    recent: VecDeque<Arc<BackgroundRun>>,
 }
 
 /// The live background runs of one shell: bounded, reachable by id, and gone
@@ -169,6 +180,7 @@ impl BackgroundRuns {
                 // answer, and an id is always an id.
                 next_id: 1,
                 runs: HashMap::new(),
+                recent: VecDeque::new(),
             }),
         }
     }
@@ -191,19 +203,27 @@ impl BackgroundRuns {
     pub(super) fn start(
         &self,
         spawned: SpawnedBackground,
-        unread: (Arc<OutputRing>, Arc<OutputRing>),
+        unread: Unread,
+        command: String,
         cancellation: &CancellationToken,
     ) -> Result<u64, RunnerError> {
         let (id, run) = {
             let mut registry = self.lock();
             if registry.runs.len() >= self.cap {
                 drop(registry);
-                BackgroundRun::new(0, spawned, unread, Instant::now()).terminate(RunStatus::Killed);
+                BackgroundRun::new(0, spawned, unread, command, Instant::now())
+                    .terminate(RunStatus::Killed);
                 return Err(RunnerError::BackgroundLimitReached { limit: self.cap });
             }
             let id = registry.next_id;
             registry.next_id += 1;
-            let run = Arc::new(BackgroundRun::new(id, spawned, unread, Instant::now()));
+            let run = Arc::new(BackgroundRun::new(
+                id,
+                spawned,
+                unread,
+                command,
+                Instant::now(),
+            ));
             registry.runs.insert(id, Arc::clone(&run));
             (id, run)
         };
@@ -227,13 +247,16 @@ impl BackgroundRuns {
             return Err(Box::new(detached));
         }
         let elapsed = detached.elapsed();
-        let (spawned, unread) = detached.into_parts();
+        let (spawned, unread, command) = detached.into_parts();
+        // What the foreground wait already read is the history's first bytes;
+        // every block from here on is fed to it with the ring's own write.
+        unread.attach(Arc::new(History::new(Arc::clone(&spawned.secrets))));
         let id = registry.next_id;
         registry.next_id += 1;
         let started = Instant::now()
             .checked_sub(elapsed)
             .unwrap_or_else(Instant::now);
-        let run = Arc::new(BackgroundRun::new(id, spawned, unread, started));
+        let run = Arc::new(BackgroundRun::new(id, spawned, unread, command, started));
         registry.runs.insert(id, Arc::clone(&run));
         drop(registry);
         self.watch(run, cancellation);
@@ -323,10 +346,6 @@ impl BackgroundRuns {
             .get(&id)
             .cloned()
             .ok_or(RunnerError::BackgroundUnknown { id })
-    }
-
-    fn release(&self, id: u64) {
-        self.lock().runs.remove(&id);
     }
 
     /// The run's cancellation watcher: the job's token firing kills this run's

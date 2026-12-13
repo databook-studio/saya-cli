@@ -15,6 +15,7 @@ pub mod output;
 pub mod sandbox;
 pub mod shell;
 pub(crate) mod spawn;
+pub(crate) mod unread;
 
 #[cfg(all(test, unix))]
 #[path = "shell_tests.rs"]
@@ -27,7 +28,8 @@ pub use output::{
     elision_marker,
 };
 pub use shell::{
-    BackgroundRuns, HostPolicy, MAX_BACKGROUND_RUNS, MAX_TOOLCHAIN_DIRS, ReadReport, RunStatus,
-    SHELL_PATH, ShellCall, ShellOutcome, WorkspaceShell, path_with_toolchain, toolchain_dirs,
+    BackgroundRuns, HISTORY_CAP_BYTES, HostPolicy, MAX_BACKGROUND_RUNS, MAX_COMMAND_CHARS,
+    MAX_RECENT_RUNS, MAX_TOOLCHAIN_DIRS, ReadReport, RunOutput, RunStatus, RunView, SHELL_PATH,
+    ShellCall, ShellOutcome, WorkspaceShell, path_with_toolchain, toolchain_dirs,
     toolchain_dirs_for_process,
 };

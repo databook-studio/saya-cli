@@ -21,12 +21,13 @@ use std::{
 use saya_agent::CancellationToken;
 
 use crate::{
-    proc::{self, OutputSinks, Pipes, Settled, WaitEnd},
+    proc::{self, Pipes, Settled, WaitEnd},
     runner::{
         RunnerError,
         env::StaticCredentialSource,
-        output::{OutputRing, ProgramOutcome},
-        spawn::{self, ChildEnv, ExecTarget, PUMP_JOIN_DEADLINE, SpawnedBackground, UnreadSink},
+        output::ProgramOutcome,
+        spawn::{self, ChildEnv, ExecTarget, PUMP_JOIN_DEADLINE, SpawnedBackground},
+        unread::Unread,
     },
 };
 
@@ -48,7 +49,9 @@ pub(super) enum ShellRun {
 pub(super) struct DetachedBackground {
     program: String,
     spawned: SpawnedBackground,
-    unread: (Arc<OutputRing>, Arc<OutputRing>),
+    unread: Unread,
+    /// The command the call ran, as the call stated it.
+    command: String,
     elapsed: Duration,
 }
 
@@ -89,10 +92,10 @@ impl DetachedBackground {
         self.elapsed
     }
 
-    /// The child, its pumps and the unread rings the background run takes
-    /// over.
-    pub(super) fn into_parts(self) -> (SpawnedBackground, (Arc<OutputRing>, Arc<OutputRing>)) {
-        (self.spawned, self.unread)
+    /// The child, its pumps, the unread rings and the command the background
+    /// run takes over.
+    pub(super) fn into_parts(self) -> (SpawnedBackground, Unread, String) {
+        (self.spawned, self.unread, self.command)
     }
 }
 
@@ -103,7 +106,7 @@ pub(super) async fn run(
     call: ValidatedCall,
     cwd: &Path,
     cancellation: &CancellationToken,
-    unread: (Arc<OutputRing>, Arc<OutputRing>),
+    unread: Unread,
     capture_cap: usize,
 ) -> Result<ShellRun, RunnerError> {
     let source = StaticCredentialSource::new(Vec::<(String, String)>::new());
@@ -118,10 +121,7 @@ pub(super) async fn run(
     crate::proc::contain(&child);
     let pgid = child.id();
     spawn::write_input(&mut child, call.stdin.as_deref());
-    let sinks = OutputSinks {
-        stdout: Some(Arc::new(UnreadSink(Arc::clone(&unread.0)))),
-        stderr: Some(Arc::new(UnreadSink(Arc::clone(&unread.1)))),
-    };
+    let sinks = unread.sinks();
     let pipes = match Pipes::take_with_sinks(
         &mut child.stdout,
         &mut child.stderr,
@@ -175,6 +175,7 @@ pub(super) async fn run(
         if tokio::time::Instant::now() >= deadline {
             return Ok(ShellRun::Detached(DetachedBackground {
                 program: call.program,
+                command: call.command,
                 spawned: SpawnedBackground {
                     child,
                     pipes,

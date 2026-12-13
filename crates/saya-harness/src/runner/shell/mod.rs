@@ -85,7 +85,11 @@ mod validate;
 #[path = "command_tests.rs"]
 mod command_tests;
 
-pub use background::{BackgroundRuns, MAX_BACKGROUND_RUNS, ReadReport, RunStatus};
+pub use background::{
+    BackgroundRuns, HISTORY_CAP_BYTES, MAX_BACKGROUND_RUNS, MAX_COMMAND_CHARS, MAX_RECENT_RUNS,
+    ReadReport, RunOutput, RunStatus, RunView,
+};
+pub(crate) use background::{History, HistorySlot};
 pub use call::{ShellCall, ShellOutcome};
 pub use host::HostPolicy;
 pub use program::{SHELL_PATH, SHELL_PROGRAM};
@@ -280,7 +284,7 @@ impl WorkspaceShell {
             return Ok(finished(outcome, sandboxed));
         }
         let timeout = validated.timeout;
-        let unread = spawn::unread_rings(self.capture_cap);
+        let unread = crate::runner::unread::Unread::new(self.capture_cap);
         match detach::run(
             self.exec_target(sandboxed),
             validated,
