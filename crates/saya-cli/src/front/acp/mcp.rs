@@ -81,6 +81,13 @@ impl Server {
         if !known {
             return invalid("no MCP server with that name is available to this session");
         }
+        // Kept on the session, so a run it rolls over to starts the same way.
+        let mut off = session.mcp_off.borrow_mut();
+        if enabled {
+            off.remove(name);
+        } else {
+            off.insert(name.to_owned());
+        }
         Some(wire::response(id, json!({ "enabled": enabled })))
     }
 }

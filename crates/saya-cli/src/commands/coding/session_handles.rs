@@ -1,18 +1,25 @@
 //! Handles a surface reads from the run's composed toolset: the MCP client the
-//! root started.
+//! root started and the registry holding the root shell's background runs.
 //!
 //! The toolset is composed inside the run and not reachable from outside it, so
 //! its composition states these once and a surface (the editor protocol's
-//! engine-state methods) reads them back.
+//! engine-state methods) reads them back. The registry is held weakly: a
+//! surface looking at a run's processes must never keep them alive past the
+//! run, which ends them when its tools go.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
+use saya_harness::runner::BackgroundRuns;
+
+use super::HelperObserver;
 use crate::mcp::client::McpTools;
 
 /// What the run's composition stated, and a surface may read.
 #[derive(Default)]
 pub(crate) struct SessionHandles {
     mcp: Mutex<Option<Arc<McpTools>>>,
+    runs: Mutex<Option<Weak<BackgroundRuns>>>,
+    observer: Mutex<Option<Arc<dyn HelperObserver>>>,
 }
 
 impl SessionHandles {
@@ -27,5 +34,32 @@ impl SessionHandles {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    /// Installs the surface's view of the helpers this run starts.
+    pub(crate) fn set_observer(&self, observer: Arc<dyn HelperObserver>) {
+        *self.observer.lock().unwrap_or_else(PoisonError::into_inner) = Some(observer);
+    }
+
+    /// The surface's view of helpers, when it installed one.
+    pub(crate) fn observer(&self) -> Option<Arc<dyn HelperObserver>> {
+        self.observer
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// States the registry of the root shell's background runs.
+    pub(crate) fn note_runs(&self, runs: &Arc<BackgroundRuns>) {
+        *self.runs.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::downgrade(runs));
+    }
+
+    /// The root shell's background runs, while the shell lives.
+    pub(crate) fn runs(&self) -> Option<Arc<BackgroundRuns>> {
+        self.runs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .and_then(Weak::upgrade)
     }
 }

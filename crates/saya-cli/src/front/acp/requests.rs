@@ -65,6 +65,9 @@ impl Server {
             "_saya/rewind" => return self.rewind(id, &params),
             "_saya/sessionDetails" => return self.session_details(id, &params),
             "_saya/memory/forget" => return self.forget_memory(id, &params),
+            "_saya/jobs/list" => return self.list_jobs(id, &params),
+            "_saya/jobs/output" => return self.job_output(id, &params),
+            "_saya/jobs/stop" => return self.stop_job(id, &params),
             "_saya/mcp/setEnabled" => return self.set_mcp_enabled(id, &params),
             "_saya/grants/list" => return self.list_grants(id, &params),
             "_saya/grants/remove" => return self.remove_grant(id, &params),
@@ -81,6 +84,14 @@ impl Server {
             return Err(wire::error(id, INVALID_PARAMS, "sessionId is required"));
         };
         let found = self.sessions.borrow().get(name).cloned();
+        if found.is_none()
+            && let Some(parent) = self.children.borrow().get(name)
+        {
+            let words = format!(
+                "this is a child session, which is read-only: send prompts to its parent session {parent}"
+            );
+            return Err(wire::error(id, INVALID_PARAMS, &words));
+        }
         found.ok_or_else(|| wire::error(id, RESOURCE_NOT_FOUND, "session not found"))
     }
 

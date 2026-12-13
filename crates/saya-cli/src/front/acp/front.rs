@@ -60,6 +60,7 @@ impl AcpFront {
             window: AtomicU64::new(0),
             usage: Mutex::default(),
             measured: AtomicU64::new(0),
+            children: std::sync::OnceLock::new(),
         });
         let sql = offers
             .sql_events
@@ -75,6 +76,19 @@ impl AcpFront {
             cancel: tokio::sync::watch::channel(0).0,
             sink,
             ended: Mutex::new(None),
+        }
+    }
+
+    /// States the session's children, so a helper the model starts is
+    /// announced as a session of its own.
+    pub(super) fn set_children(&self, children: Arc<super::children::Children>) {
+        let _ = self.sink.children.set(children);
+    }
+
+    /// The turn ended: a helper still open ended with it.
+    pub(super) async fn end_children(&self, cancelled: bool) {
+        if let Some(children) = self.sink.children.get() {
+            children.end_turn(cancelled).await;
         }
     }
 

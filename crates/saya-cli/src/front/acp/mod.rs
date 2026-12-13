@@ -123,6 +123,14 @@ pub(crate) mod protocol {
     //! - `_saya/grants/list {sessionId}` and `_saya/grants/remove {sessionId, id}`:
     //!   the session's and the folder's "always allow" rules; a grant is only
     //!   ever narrowed from here (`grants.rs`).
+    //! - `_saya/childSession` notifications (`sessionId`, `parentSessionId`,
+    //!   `childSessionId`, `title`, `status`, `summary?`): a helper as a
+    //!   read-only child session, loadable with `session/load` and marked in
+    //!   `session/list` by `_meta.saya.parentSessionId` (`children.rs`,
+    //!   `child_load.rs`).
+    //! - `_saya/jobs/list {sessionId}`, `_saya/jobs/output {jobId, offset?, limit?}`
+    //!   and `_saya/jobs/stop {jobId}`: the root shell's background commands
+    //!   (`jobs.rs`).
     //! - `sessionDetails.mcpServers [{name, status, tools, error?}]` and
     //!   `_saya/mcp/setEnabled {sessionId, name, enabled}`: the configured MCP
     //!   servers and a per-session switch (`mcp.rs`).
@@ -169,6 +177,8 @@ pub(crate) mod protocol {
 
 mod asker;
 mod builtin;
+mod child_load;
+mod children;
 mod content;
 mod context;
 #[cfg_attr(feature = "databases", path = "db/mod.rs")]
@@ -180,6 +190,7 @@ mod ending;
 mod fork;
 mod front;
 mod grants;
+mod jobs;
 mod launch;
 mod mcp;
 mod messages;
@@ -294,6 +305,14 @@ mod plan_approval_tests;
 #[cfg(test)]
 #[path = "d1_transcript_tests.rs"]
 mod d1_transcript_tests;
+
+#[cfg(test)]
+#[path = "children_tests.rs"]
+mod children_tests;
+
+#[cfg(test)]
+#[path = "jobs_tests.rs"]
+mod jobs_tests;
 
 #[cfg(test)]
 #[path = "mcp_tests.rs"]

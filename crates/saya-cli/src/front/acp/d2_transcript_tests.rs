@@ -114,3 +114,100 @@ async fn mcp_transcript_is_stable() {
     .await;
     check("d2_mcp", &transcript);
 }
+
+#[tokio::test]
+async fn jobs_transcript_is_stable() {
+    let rig = Rig::new(
+        "d2-jobs",
+        vec![
+            Reply::Call {
+                name: "shell",
+                arguments: json!({"command": "echo job-output; exit 3", "run_in_background": true}),
+            },
+            Reply::Text("started it"),
+        ],
+    );
+    let (_, transcript) = run(rig.settings("coding"), async |client| {
+        client.policy.push_back(Perm::Select("allow_once"));
+        let id = open(client, &rig, json!({})).await;
+        client.call("session/prompt", say(&id, "run it")).await;
+        let listed = client
+            .call("_saya/jobs/list", json!({"sessionId": id}))
+            .await;
+        let job = listed["result"]["jobs"][0]["id"].clone();
+        client
+            .call("_saya/jobs/output", json!({"jobId": job, "offset": 0}))
+            .await;
+        client.call("_saya/jobs/stop", json!({"jobId": job})).await;
+        let mut transcript = recorded(client, &id, &rig, &[]);
+        // The time a job started, and what a host's shell prints around the
+        // command (and so how many bytes that is), are not the engine's.
+        for entry in transcript.as_array_mut().unwrap() {
+            let frame = &mut entry["frame"];
+            for row in frame
+                .pointer_mut("/result/jobs")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+            {
+                row["startedAt"] = json!("<time>");
+            }
+            if frame.pointer("/result/totalBytes").is_some() {
+                for key in ["text", "offset", "nextOffset", "totalBytes"] {
+                    frame["result"][key] = json!("<elided>");
+                }
+            }
+        }
+        transcript
+    })
+    .await;
+    check("d2_jobs", &transcript);
+}
+
+#[tokio::test]
+async fn child_session_transcript_is_stable() {
+    let rig = Rig::new(
+        "d2-child",
+        vec![
+            Reply::Call {
+                name: "helpers",
+                arguments: json!({
+                    "description": "look around",
+                    "prompt": "find the tracked file in this folder",
+                    "subagent_type": "explore",
+                }),
+            },
+            Reply::Call {
+                name: "glob",
+                arguments: json!({"pattern": "*"}),
+            },
+            Reply::Text("the helper found nothing tracked"),
+            Reply::Text("root done"),
+        ],
+    );
+    let (_, transcript) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig, json!({})).await;
+        let ask = "use a helper to find where the tracked file is";
+        client.call("session/prompt", say(&id, ask)).await;
+        let child = client
+            .notes
+            .iter()
+            .find(|note| note["method"] == "_saya/childSession")
+            .map(|note| {
+                note["params"]["childSessionId"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .expect("a helper was announced");
+        let load = json!({"sessionId": child, "cwd": rig.folder, "mcpServers": []});
+        client.call("session/load", load).await;
+        client.call("session/prompt", say(&child, "hello")).await;
+        client
+            .call("session/close", json!({"sessionId": child}))
+            .await;
+        recorded(client, &id, &rig, &[(&child, "<child>")])
+    })
+    .await;
+    check("d2_child", &transcript);
+}

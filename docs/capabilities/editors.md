@@ -116,6 +116,8 @@ they were.
   "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
   "forkSession": { "messageIds": "msg-<n>" },
   "rewind": { "scopes": ["conversation", "files", "both"] },
+  "childSessions": { "maxChildren": 64 },
+  "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
   "mcp": { "maxServers": 32, "maxErrorChars": 200 } }
 ```
@@ -290,6 +292,71 @@ sessions" }` for a folder rule (a session already running keeps the rules it loa
 `removed` is `false` when there was none. This is the only change a host can make: a grant is never
 created or widened here, and an id that is not `session:` or `folder:` with an offerable prefix is
 `-32602`.
+
+### Child sessions
+
+When the model starts a helper (the `helpers` tool), the helper is a session of its own under the one
+that started it, for a host to nest beneath it. The parent announces each one with a notification:
+
+```json
+{ "method": "_saya/childSession",
+  "params": { "sessionId": "<parent>", "parentSessionId": "<parent>",
+              "childSessionId": "<child>", "title": "look around",
+              "status": "running" } }
+```
+
+`status` is `running`, then `done`, `failed` or `cancelled`, the last three with a `summary` (what the
+helper reported, one line cut at 1000 characters). `title` is the helper's description, at most 80
+characters. A turn that ends while a helper is still open ends it: `cancelled` when the host
+cancelled the turn, `failed` otherwise; cancelling the parent's turn stops the helper itself. At most
+64 children are made per session; past that helpers still run and are not announced.
+
+A child's transcript is one turn, the assignment the model gave and the helper's report, saved when
+the helper starts (so it can be read while it works) and again when it ends. A helper's own tool
+calls are not part of it. `session/load` of a child id replays that turn and answers a result with
+`_meta.saya: { "readOnly": true, "parentSessionId": "<parent>" }`; the session has no run, so
+`session/prompt`, `session/set_mode` and the other requests that act on a session are `-32602` and
+say so, naming the parent, and `session/close` forgets it. `session/list` marks a child row with
+`_meta.saya.parentSessionId`; every other row has no `_meta`. The record is kept like any session's
+(`saya --resume` lists it, read-only).
+
+### Jobs
+
+A job is a command the model started in the background (`shell` with `run_in_background`, or a
+foreground command that outlived its timeout). A host lists them, reads their output and stops them;
+none of it takes anything from the model's own `shell_output`.
+
+`_saya/jobs/list {sessionId}` answers the running jobs and the last eight that ended, newest first
+(at most 12; a session that started none answers `[]`):
+
+```json
+{ "jobs": [ { "id": "<sessionId>:2", "command": "npm run dev", "status": "running",
+              "startedAt": "2026-12-13T09:41:02Z" },
+            { "id": "<sessionId>:1", "command": "make test", "status": "exited", "exitCode": 2,
+              "startedAt": "2026-12-13T09:40:11Z" } ] }
+```
+
+`status` is `running`, `exited` (with `exitCode` unless a signal ended it), `killed` (stopped by a
+host or by the model) or `cancelled` (the session ended it). `command` is the first line, redacted,
+at most 200 characters. A job id names its session, so the two requests below carry no session.
+
+`_saya/jobs/output {jobId, offset?, limit?}` reads what the job wrote, stdout and stderr together in
+the order lines arrived:
+
+```json
+{ "text": "...", "offset": 0, "nextOffset": 812, "totalBytes": 812, "droppedBytes": 0,
+  "status": "exited", "exitCode": 2 }
+```
+
+Offsets count bytes of the output the job wrote and stay valid: read again from `nextOffset` for what
+is new (an empty `text` with the same `nextOffset` means nothing yet). `limit` is 1 to 65536 (the
+default). The engine keeps the last 256 KiB of a job's output; an `offset` before the kept part
+starts at the kept part and `droppedBytes` says how many requested bytes were gone. A window ends on
+a line when one fits, and the text is redacted before it leaves; the unfinished last line of a
+running job is shown once its newline arrives or the job ends. `_saya/jobs/stop {jobId}` kills the
+job as the model's `shell_kill` would and answers `{ "status": "killed" }` (or the status it had
+already reached). A job id that is malformed or names no job is `-32602`; one naming a session that
+is not open is `-32002`. Every job ends with its session.
 
 ### MCP servers
 

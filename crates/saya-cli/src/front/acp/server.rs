@@ -116,6 +116,7 @@ where
         out,
         settings: Arc::new(settings),
         sessions: RefCell::default(),
+        children: RefCell::default(),
         opening: Cell::new(0),
         offers: Cell::new(Offers::default()),
         tasks: RefCell::default(),
@@ -181,6 +182,9 @@ pub(super) struct Server {
     pub(super) peer: Arc<Peer>,
     pub(super) settings: Arc<Settings>,
     pub(super) sessions: RefCell<HashMap<String, Rc<Session>>>,
+    /// The child sessions a host loaded for reading, by id, with the parent
+    /// each belongs to. They have no run: nothing can be prompted in them.
+    pub(super) children: RefCell<HashMap<String, String>>,
     /// Sessions being composed: counted against the limit before they exist.
     pub(super) opening: Cell<usize>,
     /// The extensions the client opted in to

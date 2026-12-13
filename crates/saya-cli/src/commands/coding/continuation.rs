@@ -214,7 +214,7 @@ impl CodingApplication {
             root_checkout_seed: std::sync::Mutex::new(None),
             background: super::background::BackgroundHelpers::new(&self.runtime.resolved.agents),
             executes_in: std::sync::OnceLock::new(),
-            handles: super::session_handles::SessionHandles::default(),
+            handles: Arc::default(),
             check: std::sync::OnceLock::new(),
             check_root: std::sync::OnceLock::new(),
             operation: tokio::sync::Mutex::new(()),

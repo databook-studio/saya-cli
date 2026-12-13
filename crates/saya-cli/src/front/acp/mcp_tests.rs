@@ -190,6 +190,28 @@ async fn the_switch_is_one_sessions_and_writes_no_file() {
 }
 
 #[tokio::test]
+async fn a_run_the_session_rolls_over_to_keeps_the_switch() {
+    let rig = Rig::new("mcp-rollover", vec![Reply::Text("one")]);
+    configure(&rig);
+    let (_, (after, offers)) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig).await;
+        enable(client, &id, "alpha", false).await;
+        // A model change restates the run: a new run, composed afresh.
+        let params = json!({"sessionId": id, "configId": "model", "value": "gpt-5"});
+        client.call("session/set_config_option", params).await;
+        let after = servers(client, &id).await;
+        client.call("session/prompt", say(&id)).await;
+        (after, rig.provider.bodies())
+    })
+    .await;
+    assert_eq!(after[0]["status"], "disabled", "{after}");
+    assert!(
+        !offers[0].contains("mcp__alpha__echo"),
+        "the new run offers no tool of it"
+    );
+}
+
+#[tokio::test]
 async fn bad_requests_are_refused() {
     let rig = Rig::new("mcp-bad", vec![]);
     configure(&rig);

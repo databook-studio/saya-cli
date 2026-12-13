@@ -7,6 +7,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Helpers as child sessions (`saya acp`).** A helper the model starts is announced to the host with
+  `_saya/childSession` (running, then done, failed or cancelled, with a one-line summary) and has a
+  read-only session of its own: `session/load` replays its assignment and report, `session/list`
+  marks it with `_meta.saya.parentSessionId`, and a prompt to it is refused in words. Cancelling the
+  parent's turn cancels its helpers. Advertised as `agentCapabilities._meta.saya.childSessions`.
+- **Jobs over the editor protocol (`saya acp`).** `_saya/jobs/list` shows the commands a session's
+  model started in the background (running ones and the last eight that ended, with exit codes),
+  `_saya/jobs/output` reads what a job wrote from an offset (stdout and stderr together, redacted,
+  the last 256 KiB kept, 64 KiB per answer) without taking it from the model, and
+  `_saya/jobs/stop` stops one. Advertised as `agentCapabilities._meta.saya.jobs`.
 - **MCP servers in the session details (`saya acp`).** `_saya/sessionDetails` lists each configured
   MCP server with `connected`, `failed` or `disabled`, its tool count and, for a failure, one
   redacted line; never its command, arguments or any value it was handed. `_saya/mcp/setEnabled`

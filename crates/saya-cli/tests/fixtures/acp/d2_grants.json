@@ -24,6 +24,9 @@
                 "maxOptions": 6,
                 "maxQuestionChars": 1000
               },
+              "childSessions": {
+                "maxChildren": 64
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,
@@ -41,6 +44,11 @@
                   "cursor",
                   "newCell"
                 ]
+              },
+              "jobs": {
+                "maxCommandChars": 200,
+                "maxJobs": 12,
+                "maxOutputBytes": 65536
               },
               "mcp": {
                 "maxErrorChars": 200,

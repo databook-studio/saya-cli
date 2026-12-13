@@ -68,6 +68,10 @@ pub(super) struct Client {
     /// What the next questions are answered with; an empty queue is cancelled.
     pub(super) answers: std::collections::VecDeque<Ask>,
     next_id: u64,
+    /// Requests begun with [`Client::begin`] and not yet finished: a response
+    /// to one of them that arrives while another call waits is kept, in order.
+    pending: Vec<u64>,
+    parked: Vec<Value>,
 }
 
 impl Client {
@@ -181,9 +185,59 @@ impl Client {
         let id = self.next_id;
         self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
             .await;
-        let answer = self.answer().await;
-        assert_eq!(answer["id"], id, "answered a different request: {answer}");
-        answer
+        loop {
+            let answer = self.answer().await;
+            if answer["id"] == id {
+                return answer;
+            }
+            let other = answer["id"].as_u64();
+            assert!(
+                other.is_some_and(|other| self.pending.contains(&other)),
+                "answered a different request: {answer}"
+            );
+            self.parked.push(answer);
+        }
+    }
+
+    /// Sends a request and returns its id without waiting for the answer: for
+    /// a prompt that keeps running while the script makes other requests.
+    pub(super) async fn begin(&mut self, method: &str, params: Value) -> u64 {
+        self.next_id += 1;
+        let id = self.next_id;
+        self.pending.push(id);
+        self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
+            .await;
+        id
+    }
+
+    /// Reads one frame the server sent unasked: a notification is kept, a
+    /// request of the server's is answered, a response to a request begun with
+    /// [`Client::begin`] is parked.
+    pub(super) async fn pump(&mut self) {
+        let frame = self.frame().await.expect("the server closed early");
+        if frame.get("method").is_some() && frame.get("id").is_some() {
+            self.answer_server_request(&frame).await;
+        } else if frame.get("method").is_some() {
+            self.notes.push(frame);
+        } else {
+            self.parked.push(frame);
+        }
+    }
+
+    /// The answer to a request begun with [`Client::begin`].
+    pub(super) async fn finish(&mut self, id: u64) -> Value {
+        let found = loop {
+            if let Some(at) = self.parked.iter().position(|frame| frame["id"] == id) {
+                break self.parked.remove(at);
+            }
+            let answer = self.answer().await;
+            if answer["id"] == id {
+                break answer;
+            }
+            self.parked.push(answer);
+        };
+        self.pending.retain(|pending| *pending != id);
+        found
     }
 
     pub(super) async fn notify(&mut self, method: &str, params: Value) {
@@ -253,6 +307,8 @@ pub(super) async fn run<T>(
         questions: Vec::new(),
         answers: Default::default(),
         next_id: 0,
+        pending: Vec::new(),
+        parked: Vec::new(),
     };
     let server = serve(server_in, server_out, settings);
     let script = async move {

@@ -73,6 +73,9 @@ impl Server {
                         {
                             info["title"] = json!(title);
                         }
+                        if let Some(parent) = record.as_ref().and_then(super::children::parent_of) {
+                            info["_meta"] = json!({"saya": {"parentSessionId": parent}});
+                        }
                         if let Some(updated) = stamp(row.modified_unix_ms) {
                             info["updatedAt"] = json!(updated);
                         }
@@ -92,6 +95,12 @@ impl Server {
     /// does not stop within the wait answers an error instead: the session
     /// stays open, listed and locked, and the close can be asked again.
     pub(super) fn close_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+        // A child loaded for reading has no run: closing it forgets it.
+        if let Some(name) = params.get("sessionId").and_then(Value::as_str)
+            && self.children.borrow_mut().remove(name).is_some()
+        {
+            return Some(wire::response(id, json!({})));
+        }
         let session = match self.session_of(id, params) {
             Ok(session) => session,
             Err(frame) => return Some(frame),
