@@ -50,6 +50,7 @@ pub(in crate::chat) async fn run_plugins(
         budget,
         skills,
         editor,
+        asker,
         sql_events,
     } = setup;
     let runtime = job.runtime_config();
@@ -144,6 +145,8 @@ pub(in crate::chat) async fn run_plugins(
     // The editor plugin is last: its one tool is appended after every other,
     // and a front with no editor registers nothing.
     plugins.extend(crate::plugins::editor::plugin(editor));
+    // The ask plugin follows it, for the same reason.
+    plugins.extend(crate::plugins::ask_user::plugin(asker));
     // The chat's plugins declare their own names only, and the core root's names
     // are composed after this point by the run itself; the database plugin
     // filters the core's workspace names out of its own definitions, so no core

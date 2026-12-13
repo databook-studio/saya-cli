@@ -32,6 +32,8 @@ pub(crate) struct PromptOverrides {
     /// an explicit clear distinct from an unset one-shot override.
     pub(crate) endpoint: Option<String>,
     pub(crate) endpoint_bound: bool,
+    /// The reasoning effort the session chose, over the configured one.
+    pub(crate) reasoning_effort: Option<saya_config::ReasoningEffort>,
 }
 
 /// Whether result rows may reach the provider when no endpoint URL is known.
@@ -108,6 +110,9 @@ pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> Re
     }
     if let Some(value) = overrides.allow_data_sharing {
         ai.allow_data_sharing = value;
+    }
+    if let Some(effort) = overrides.reasoning_effort {
+        ai.reasoning_effort = Some(effort);
     }
     // The small model is a name on the configured endpoint: off that endpoint
     // side work falls back to the main model.

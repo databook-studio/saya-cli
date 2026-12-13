@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use saya_agent::AgentEventSink;
 
+use super::asker::AcpAsker;
 use super::editor::AcpEditor;
 use super::peer::Peer;
 use super::permission;
@@ -15,7 +16,7 @@ use super::sink::Sink;
 use super::turn_usage::TurnUsage;
 use super::updates::Chunks;
 use crate::agent::tools::consent::Answer;
-use crate::chat::{ChatEvent, ChatFront, ChatOutcome, EditorHost, Question};
+use crate::chat::{AskHost, ChatEvent, ChatFront, ChatOutcome, EditorHost, Question};
 use crate::interactive::session::tasks::SessionTasks;
 
 /// One session's front.
@@ -28,6 +29,8 @@ pub(super) struct AcpFront {
     cancel: tokio::sync::watch::Sender<u64>,
     /// The client's editor, when it advertised it can insert text.
     editor: Option<Arc<dyn EditorHost>>,
+    /// The person the client can put a question to, when it advertised it.
+    asker: Option<Arc<dyn AskHost>>,
     /// The host's hook for structured SQL events, when it asked for them.
     sql: Option<crate::chat::db::SqlEvents>,
     /// The connections the run could not open, as it told them.
@@ -45,6 +48,9 @@ impl AcpFront {
         let editor = offers
             .inserts
             .then(|| Arc::new(AcpEditor::new(Arc::clone(&peer), session)) as Arc<dyn EditorHost>);
+        let asker = offers
+            .asks
+            .then(|| Arc::new(AcpAsker::new(Arc::clone(&peer), session)) as Arc<dyn AskHost>);
         let sink = Arc::new(Sink {
             chunks,
             thinking,
@@ -61,6 +67,7 @@ impl AcpFront {
             .flatten();
         Self {
             editor,
+            asker,
             sql,
             skipped: Mutex::default(),
             peer,
@@ -187,6 +194,10 @@ impl ChatFront for AcpFront {
 
     fn editor(&self) -> Option<Arc<dyn EditorHost>> {
         self.editor.clone()
+    }
+
+    fn asker(&self) -> Option<Arc<dyn AskHost>> {
+        self.asker.clone()
     }
 
     fn sql_events(&self) -> Option<crate::chat::db::SqlEvents> {

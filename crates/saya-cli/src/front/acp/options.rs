@@ -34,6 +34,36 @@ fn catalogue(session: &Session) -> Vec<String> {
     list.entries.into_iter().map(|entry| entry.value).collect()
 }
 
+/// The efforts a session may choose, in the order they are offered. `minimal`
+/// is not a setting (see `saya_config::ReasoningEffort`).
+const EFFORTS: [saya_config::ReasoningEffort; 4] = [
+    saya_config::ReasoningEffort::Adaptive,
+    saya_config::ReasoningEffort::Low,
+    saya_config::ReasoningEffort::Medium,
+    saya_config::ReasoningEffort::High,
+];
+
+fn effort_named(name: &str) -> Option<saya_config::ReasoningEffort> {
+    EFFORTS.into_iter().find(|effort| effort.as_str() == name)
+}
+
+/// Whether the catalogue says the model exposes a reasoning-effort control.
+fn supports_effort(model: &str) -> bool {
+    saya_config::model_info(model).is_some_and(|info| info.reasoning_effort == Some(true))
+}
+
+/// The effort in force: the session's own choice, else the configured one.
+fn current_effort(session: &Session) -> &'static str {
+    session
+        .record
+        .borrow()
+        .state
+        .reasoning_effort
+        .or(session.runtime.resolved.ai.reasoning_effort)
+        .unwrap_or(saya_config::ReasoningEffort::Adaptive)
+        .as_str()
+}
+
 /// Every option the session offers, with the value in force.
 pub(super) fn config_options(session: &Session) -> Value {
     let current = session.record.borrow().state.model.clone();
@@ -52,12 +82,21 @@ pub(super) fn config_options(session: &Session) -> Value {
         .flatten()
         .map(|row| json!({"value": row["id"], "name": row["name"]}))
         .collect();
-    json!([
-        {"id": "mode", "name": "Mode", "category": "mode", "type": "select",
-         "currentValue": session.mode_id(), "options": mode},
-        {"id": "model", "name": "Model", "category": "model", "type": "select",
-         "currentValue": current, "options": model},
-    ])
+    let mut options = vec![
+        json!({"id": "mode", "name": "Mode", "category": "mode", "type": "select",
+         "currentValue": session.mode_id(), "options": mode}),
+        json!({"id": "model", "name": "Model", "category": "model", "type": "select",
+         "currentValue": current, "options": model}),
+    ];
+    if supports_effort(&current) {
+        let efforts: Vec<Value> = EFFORTS
+            .iter()
+            .map(|effort| json!({"value": effort.as_str(), "name": effort.as_str()}))
+            .collect();
+        options.push(json!({"id": "effort", "name": "Effort", "category": "thought_level",
+            "type": "select", "currentValue": current_effort(session), "options": efforts}));
+    }
+    Value::Array(options)
 }
 
 impl Session {
@@ -91,6 +130,22 @@ impl Session {
     }
 }
 
+impl Session {
+    /// States a reasoning effort on the session: only for a model that exposes
+    /// the control, and the run is restated on it like a model change.
+    pub(super) async fn set_effort(&self, value: &str) -> Result<(), String> {
+        let model = self.record.borrow().state.model.clone();
+        if !supports_effort(&model) {
+            return Err(format!("config option `effort` is not offered for model `{model}`"));
+        }
+        let effort = effort_named(value)
+            .ok_or_else(|| format!("effort `{value}` is not offered: adaptive, low, medium or high"))?;
+        self.record.borrow_mut().state.reasoning_effort = Some(effort);
+        let overrides = self.record.borrow().state.prompt_overrides();
+        self.restate(overrides).await
+    }
+}
+
 impl Server {
     /// `session/set_config_option`: the mode or the model, and nothing else.
     pub(super) fn set_config_option(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
@@ -102,7 +157,7 @@ impl Server {
         let Some(option) = params.get("configId").and_then(Value::as_str) else {
             return invalid("configId is required".to_owned());
         };
-        if !matches!(option, "mode" | "model") {
+        if !matches!(option, "mode" | "model" | "effort") {
             let shown: String = option.chars().take(64).collect();
             return invalid(format!("config option `{shown}` is not supported"));
         }
@@ -138,8 +193,13 @@ impl Server {
             ));
         }
         let (server, id) = (Rc::clone(self), id.clone());
+        let effort = option == "effort";
         self.tasks.borrow_mut().spawn_local(async move {
-            let stated = session.set_model(&value).await;
+            let stated = if effort {
+                session.set_effort(&value).await
+            } else {
+                session.set_model(&value).await.map(drop)
+            };
             session.busy.set(false);
             let frame = match stated {
                 Ok(_) => {

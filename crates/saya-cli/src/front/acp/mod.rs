@@ -107,6 +107,11 @@ pub(crate) mod protocol {
     //! - `session/prompt` `_meta.saya.context`: `[{kind, label, text,
     //!   language?, source?}]`, bounded, rendered as untrusted blocks, never
     //!   recorded (`context.rs`).
+    //! - `agentCapabilities._meta.saya.askUser {maxQuestionChars, maxOptions}`;
+    //!   `clientCapabilities._meta.saya.askUser: true` lets the agent send
+    //!   `_saya/askUser {sessionId, question, options [{label, description}],
+    //!   allowFreeText}` and read `{answer}` or `{cancelled: true}`; the model's
+    //!   tool `ask_user` exists only then (`asker.rs`).
     //! - `clientCapabilities._meta.saya.insertText: true` lets the agent send
     //!   `_saya/insertText {sessionId, text, language?, target?}` and read
     //!   `{applied}`; the model's tool `insert_into_editor` exists only then
@@ -145,6 +150,7 @@ pub(crate) mod protocol {
     //! in usage updates, `plan_update` and markdown plans.
 }
 
+mod asker;
 mod builtin;
 mod content;
 mod context;
@@ -245,6 +251,18 @@ mod builtin_tests;
 #[cfg(test)]
 #[path = "config_option_tests.rs"]
 mod config_option_tests;
+
+#[cfg(test)]
+#[path = "ask_user_tests.rs"]
+mod ask_user_tests;
+
+#[cfg(test)]
+#[path = "memory_tests.rs"]
+mod memory_tests;
+
+#[cfg(test)]
+#[path = "effort_tests.rs"]
+mod effort_tests;
 
 #[cfg(test)]
 #[path = "plan_usage_tests.rs"]

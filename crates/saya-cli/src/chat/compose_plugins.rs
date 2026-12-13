@@ -56,6 +56,9 @@ pub(super) struct PluginSetup {
     /// The editor the session's front can ask to insert text, when its host
     /// has one: a session with none registers no editor plugin.
     pub(super) editor: Option<Arc<dyn super::EditorHost>>,
+    /// The user the session's front can ask in words, when its host has one:
+    /// a session with none registers no ask plugin.
+    pub(super) asker: Option<Arc<dyn super::AskHost>>,
     /// The host's hook for structured SQL events, when its front asked for
     /// them: a session with none builds no event.
     pub(super) sql_events: Option<super::db::SqlEvents>,
@@ -74,6 +77,8 @@ pub(super) async fn run_plugins(
         // The editor plugin is last: its one tool is appended after every other,
         // and a front with no editor registers nothing.
         .chain(crate::plugins::editor::plugin(setup.editor))
+        // The ask plugin is after the editor's: a later tool is appended, never inserted.
+        .chain(crate::plugins::ask_user::plugin(setup.asker))
         .collect::<Vec<_>>();
     let registry = saya_agent::PluginRegistry::new(plugins, &[]).map_err(CodingError::owner)?;
     Ok(RunPlugins {

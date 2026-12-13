@@ -6,6 +6,7 @@
 //! and routes its names through it; the chat surface still assembles the same
 //! tools itself, and its wiring through a registry comes later.
 
+pub(crate) mod ask_user;
 #[cfg(feature = "databases")]
 pub(crate) mod database;
 // Without databases the plugin is absent; what a run carries for it is one

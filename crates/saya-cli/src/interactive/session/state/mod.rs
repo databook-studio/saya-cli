@@ -32,6 +32,10 @@ pub struct SessionState {
     #[serde(default)]
     pub provider_endpoint_bound: bool,
     pub allow_data_sharing: bool,
+    /// The reasoning effort a host chose for this session, over the
+    /// configured one. Runtime-only: a resumed session starts on the config.
+    #[serde(skip)]
+    pub(crate) reasoning_effort: Option<saya_config::ReasoningEffort>,
     pub approval_mode: String,
     /// The session's task posture (`AgentMode::as_str` spelling), beside
     /// `approval_mode`: `build` does the work, `plan` investigates read-only.

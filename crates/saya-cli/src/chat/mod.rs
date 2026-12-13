@@ -16,6 +16,7 @@ mod compose_plugins;
 #[cfg_attr(feature = "databases", path = "db.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 pub(crate) mod db;
+pub(crate) mod ask;
 pub(crate) mod editor;
 mod event;
 mod front;
@@ -61,6 +62,7 @@ mod workspace_summary;
 pub(crate) use compact::{Compacted, Compaction};
 #[allow(unused_imports)]
 pub(crate) use compose::{RunComposition, SessionRun};
+pub(crate) use ask::AskHost;
 pub(crate) use editor::EditorHost;
 #[allow(unused_imports)]
 pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Checkout, Question};
