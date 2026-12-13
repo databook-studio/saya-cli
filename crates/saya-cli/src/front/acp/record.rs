@@ -161,6 +161,13 @@ impl Record {
         Ok(())
     }
 
+    /// Keeps the session on disk even though no turn answered: a session that
+    /// ran a built-in command is listed, with its folder and time.
+    pub(super) async fn keep(&mut self, link: Option<RunLink>) -> Result<(), String> {
+        self.saved = true;
+        self.persist(link).await
+    }
+
     /// Writes the state a command changed outside a turn, when a record of the
     /// session exists to be kept current. The compaction it may have stated is
     /// applied first.

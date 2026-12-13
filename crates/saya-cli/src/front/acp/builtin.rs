@@ -163,6 +163,7 @@ impl Server {
                     session.chunks().send(update).await;
                     session.chunks().flush().await;
                     session.announce_changes(mode, &model).await;
+                    session.keep_record().await;
                     session.busy.set(false);
                     server
                         .out
