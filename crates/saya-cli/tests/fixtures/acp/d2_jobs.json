@@ -377,11 +377,11 @@
       "result": {
         "droppedBytes": 0,
         "exitCode": 3,
-        "nextOffset": "<elided>",
-        "offset": "<elided>",
+        "nextOffset": 11,
+        "offset": 0,
         "status": "exited",
-        "text": "<elided>",
-        "totalBytes": "<elided>"
+        "text": "job-output\n",
+        "totalBytes": 11
       }
     }
   },

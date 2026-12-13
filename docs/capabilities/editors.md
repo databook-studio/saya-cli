@@ -378,6 +378,12 @@ connected once, when the session opens, and is not retried.
 one session only: a disabled server's tools are left out of the next request and are refused if the
 model names one anyway. It writes no configuration file and touches no other session, and enabling a
 server that failed does not reconnect it. A name that is not a configured server is `-32602`.
+A disabled server is also left out of `mcp_search` results.
+
+A call to an MCP tool is put to the editor as `session/request_permission`, like any other call
+that needs approval: the title is the tool and its arguments, and the options are allow once,
+allow for this session (per tool) and reject. A saved "allow for this session" answer is listed
+by `_saya/grants/list` as `mcp:<tool>`.
 
 ### Host-provided connections
 

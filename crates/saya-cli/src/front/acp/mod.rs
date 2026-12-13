@@ -325,6 +325,9 @@ mod grants_tests;
 #[cfg(test)]
 #[path = "d2_transcript_tests.rs"]
 mod d2_transcript_tests;
+#[cfg(test)]
+#[path = "f1_transcript_tests.rs"]
+mod f1_transcript_tests;
 
 #[cfg(test)]
 #[path = "memory_tests.rs"]

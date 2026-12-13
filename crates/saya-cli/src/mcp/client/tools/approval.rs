@@ -21,7 +21,7 @@ use saya_agent::{
     ApprovalDecider, ApprovalPolicy, LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect,
     ToolError, ToolExecutionContext, ToolExecutor,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::Consent;
 use super::McpTools;
@@ -80,8 +80,18 @@ impl ApprovalDecider for McpTools {
                     let prompt = Prompt::new(
                         Arc::clone(operator),
                         line(&self.caller, server.name(), &entry.tool),
-                    );
-                    prompt.ask(arguments).await
+                    )
+                    .with_grants(operator.grants());
+                    if prompt.granted(&format!("mcp:{}", tool.name)) {
+                        return true;
+                    }
+                    let call = json!({
+                        crate::chat::MCP_CALL: {
+                            "tool": tool.name,
+                            "arguments": arguments,
+                        }
+                    });
+                    prompt.ask(&call).await
                 }
                 Consent::Absent => false,
             },

@@ -72,8 +72,7 @@ echo them.
   `e2` and `e4`, so the same file holds for a build without it. `e1` and `e3`
   are recorded by that build only.
 - In `d2_mcp`, a failed server's `error` is `<elided>` (the operating system's own words). In
-  `d2_jobs`, a job's `startedAt` is `<time>`, and the output's `text` and byte offsets are
-  `<elided>`: a host's shell may print a line of its own around the command.
+  `d2_jobs`, a job's `startedAt` is `<time>`; the output is pinned in full.
 - A tool call's `toolCallId` is the scripted provider's (`call-1`); the file the
   write touches is `out.txt` under `<folder>`.
 

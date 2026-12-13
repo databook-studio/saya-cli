@@ -13,6 +13,8 @@
 //! composed and nothing re-reads it, so a tool loaded mid-run could never be
 //! called there.
 
+use std::sync::Arc;
+
 use saya_agent::{ToolDefinition, ToolError};
 
 use super::direct_tools::DirectCodingTools;
@@ -35,7 +37,7 @@ impl DirectCodingTools {
             .map(|definition| (definition.name.clone(), definition.description.clone()))
             .collect();
         if family.len() > mcp.search_threshold() {
-            self.mcp_search = Some(McpSearch::new(family));
+            self.mcp_search = Some(McpSearch::new(family).gated_by(Arc::clone(mcp)));
         }
     }
 

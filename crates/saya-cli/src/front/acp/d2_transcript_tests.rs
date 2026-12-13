@@ -140,22 +140,13 @@ async fn jobs_transcript_is_stable() {
             .await;
         client.call("_saya/jobs/stop", json!({"jobId": job})).await;
         let mut transcript = recorded(client, &id, &rig, &[]);
-        // The time a job started, and what a host's shell prints around the
-        // command (and so how many bytes that is), are not the engine's.
+        // The time a job started is the clock's, not the engine's.
         for entry in transcript.as_array_mut().unwrap() {
-            let frame = &mut entry["frame"];
-            for row in frame
+            let jobs = entry["frame"]
                 .pointer_mut("/result/jobs")
-                .and_then(Value::as_array_mut)
-                .into_iter()
-                .flatten()
-            {
+                .and_then(Value::as_array_mut);
+            for row in jobs.into_iter().flatten() {
                 row["startedAt"] = json!("<time>");
-            }
-            if frame.pointer("/result/totalBytes").is_some() {
-                for key in ["text", "offset", "nextOffset", "totalBytes"] {
-                    frame["result"][key] = json!("<elided>");
-                }
             }
         }
         transcript
