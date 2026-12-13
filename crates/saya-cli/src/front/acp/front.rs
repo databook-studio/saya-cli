@@ -38,6 +38,9 @@ pub(super) struct Sink {
     window: AtomicU64,
     /// What this prompt's answering calls reported so far.
     usage: Mutex<TurnUsage>,
+    /// The input tokens of the last answering call the provider reported:
+    /// what the context was measured at. Zero until one reported.
+    measured: AtomicU64,
 }
 
 impl Sink {
@@ -81,6 +84,7 @@ impl AgentEventSink for Sink {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .add(&usage);
+                self.measured.store(usage.input_tokens, Ordering::Relaxed);
                 let size = self.window.load(Ordering::Relaxed);
                 if size > 0 {
                     self.chunks
@@ -173,6 +177,7 @@ impl AcpFront {
             tasks: Mutex::new(None),
             window: AtomicU64::new(0),
             usage: Mutex::default(),
+            measured: AtomicU64::new(0),
         });
         let sql = offers
             .sql_events
@@ -213,6 +218,14 @@ impl AcpFront {
     /// The editor cancelled: any question waiting on it is answered no.
     pub(super) fn cancel_questions(&self) {
         self.cancel.send_modify(|generation| *generation += 1);
+    }
+
+    /// The input tokens the provider last reported, when it has.
+    pub(super) fn measured_input(&self) -> Option<u64> {
+        match self.sink.measured.load(Ordering::Relaxed) {
+            0 => None,
+            tokens => Some(tokens),
+        }
     }
 
     /// Starts counting a prompt's usage afresh.

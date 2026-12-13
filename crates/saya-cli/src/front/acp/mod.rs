@@ -145,6 +145,7 @@ mod context;
 #[cfg_attr(feature = "databases", path = "db/mod.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 mod db;
+mod details;
 mod editor;
 mod ending;
 mod front;
@@ -193,6 +194,10 @@ mod session_content_tests;
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod session_tests;
+
+#[cfg(test)]
+#[path = "details_tests.rs"]
+mod details_tests;
 
 #[cfg(test)]
 #[path = "session_title_tests.rs"]

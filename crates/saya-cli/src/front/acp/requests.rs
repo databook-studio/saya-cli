@@ -61,6 +61,7 @@ impl Server {
             "session/set_mode" => return self.set_mode(id, &params),
             "session/list" => return self.list_sessions(id, &params),
             "session/close" => return self.close_session(id, &params),
+            "_saya/sessionDetails" => return Some(self.session_details(id, &params)),
             "session/set_config_option" => return self.set_config_option(id, &params),
             _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
         };

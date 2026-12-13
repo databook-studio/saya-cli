@@ -56,6 +56,11 @@ fn saya_capabilities() -> Value {
             "maxItemBytes": super::context::MAX_ITEM_BYTES,
             "maxTotalBytes": super::context::MAX_TOTAL_BYTES,
         },
+        "sessionDetails": {
+            "maxInstructionFiles": super::details::MAX_INSTRUCTION_FILES,
+            "maxSkills": super::details::MAX_SKILLS,
+            "maxDescriptionChars": super::details::MAX_DESCRIPTION_CHARS,
+        },
         "insertText": {
             "targets": crate::plugins::editor::TARGETS,
             "maxBytes": crate::plugins::editor::MAX_TEXT_BYTES,
