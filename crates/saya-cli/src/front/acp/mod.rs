@@ -194,6 +194,10 @@ mod session_content_tests;
 mod session_tests;
 
 #[cfg(test)]
+#[path = "session_title_tests.rs"]
+mod session_title_tests;
+
+#[cfg(test)]
 #[path = "session_tool_tests.rs"]
 mod session_tool_tests;
 

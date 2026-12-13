@@ -24,6 +24,9 @@ pub(super) struct Keep {
     /// The token-usage updates: only a scripted provider reports figures that
     /// do not move.
     pub(super) usage: bool,
+    /// The `session_info_update` that names a session after its first answer:
+    /// one transcript (`e5`) pins it, so the others stay about their own scenario.
+    pub(super) title: bool,
     /// The chosen values of the config options: only the model's list of
     /// choices, which follows the catalogue, is elided.
     pub(super) choices: bool,
@@ -51,7 +54,9 @@ pub(super) fn normalised_keeping(
         frames
             .into_iter()
             .filter(|entry| {
-                keep.usage || entry["frame"]["params"]["update"]["sessionUpdate"] != "usage_update"
+                let kind = &entry["frame"]["params"]["update"]["sessionUpdate"];
+                (keep.usage || kind != "usage_update")
+                    && (keep.title || kind != "session_info_update")
             })
             .map(|entry| elide(entry, keep))
             .collect(),

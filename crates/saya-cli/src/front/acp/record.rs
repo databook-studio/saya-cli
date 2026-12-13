@@ -18,6 +18,18 @@ use crate::interactive::session::state::SessionState;
 const MAX_REPLAY_TURNS: usize = 20;
 const MAX_REPLAY_BYTES: usize = 8 * 1024;
 
+/// The longest title, in characters.
+const TITLE_CHARS: usize = 80;
+
+/// A session's title: its first question, one redacted line. The one naming
+/// `session/list` and the `session_info_update` share.
+pub(super) fn title(turns: &[RedactedTurn]) -> Option<String> {
+    let first = turns.first()?;
+    let line = super::updates::one_line(&first.user);
+    let line: String = line.chars().take(TITLE_CHARS).collect();
+    (!line.is_empty()).then_some(line)
+}
+
 pub(super) struct Record {
     store: FsSessionStore,
     pub(super) state: SessionState,

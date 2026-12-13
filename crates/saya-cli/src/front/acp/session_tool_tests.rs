@@ -54,11 +54,17 @@ async fn a_tool_the_model_calls_is_reported_before_the_answer() {
     assert_eq!(calls[0]["kind"], "read");
     assert!(calls[0]["title"].as_str().unwrap().contains("missing.txt"));
     assert_eq!(settled[0]["toolCallId"], calls[0]["toolCallId"]);
-    // A usage update may follow the last round; the answer is the last content.
+    // A usage update may follow the last round, and the session's title the
+    // answer; the answer is the last content.
     let last = updates
         .iter()
         .rev()
-        .find(|update| update["sessionUpdate"] != "usage_update")
+        .find(|update| {
+            !matches!(
+                update["sessionUpdate"].as_str(),
+                Some("usage_update" | "session_info_update")
+            )
+        })
         .unwrap();
     assert_eq!(last["sessionUpdate"], "agent_message_chunk");
     assert_eq!(last["content"]["text"], "all done");

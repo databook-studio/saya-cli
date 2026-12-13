@@ -13,6 +13,7 @@ use std::time::Duration;
 use saya_store::{FsSessionStore, SessionStore};
 use serde_json::{Value, json};
 
+use super::record::title;
 use super::server::Server;
 use super::updates::one_line;
 use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS};
@@ -21,8 +22,6 @@ use crate::commands::saved_sessions::list_sessions;
 /// The most sessions one listing returns, newest first. There is no next page:
 /// older sessions are `saya --resume`'s to list.
 const LISTED: usize = 50;
-/// The longest title, in characters.
-const TITLE_CHARS: usize = 80;
 
 /// A folder as comparisons see it: resolved when it exists.
 fn resolved(path: &str) -> PathBuf {
@@ -33,14 +32,6 @@ fn stamp(modified_unix_ms: u128) -> Option<String> {
     let millis = i64::try_from(modified_unix_ms).ok()?;
     let moment = chrono::DateTime::from_timestamp_millis(millis)?;
     Some(moment.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
-}
-
-/// A session's title: its first question, one redacted line.
-fn title(record: &saya_store::RedactedSession) -> Option<String> {
-    let first = record.turns.first()?;
-    let line = one_line(&first.user);
-    let line: String = line.chars().take(TITLE_CHARS).collect();
-    (!line.is_empty()).then_some(line)
 }
 
 impl Server {
@@ -78,7 +69,8 @@ impl Server {
                             "sessionId": row.id,
                             "cwd": row.folder.clone().unwrap_or_default(),
                         });
-                        if let Some(title) = record.as_ref().and_then(title) {
+                        if let Some(title) = record.as_ref().and_then(|record| title(&record.turns))
+                        {
                             info["title"] = json!(title);
                         }
                         if let Some(updated) = stamp(row.modified_unix_ms) {
