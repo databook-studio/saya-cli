@@ -32,6 +32,9 @@ pub(super) struct Keep {
     /// The chosen values of the config options: only the model's list of
     /// choices, which follows the catalogue, is elided.
     pub(super) choices: bool,
+    /// The round-3 extensions: their capabilities and the message ids the
+    /// replies and replayed messages carry. The `d1_*` transcripts pin them.
+    pub(super) extensions: bool,
 }
 
 /// The client's log with this run's own values replaced by placeholders, and the
@@ -67,6 +70,41 @@ pub(super) fn normalised_keeping(
                     && let Some(saya) = saya.as_object_mut()
                 {
                     saya.remove("sessionDetails");
+                }
+                if !keep.extensions {
+                    if let Some(saya) =
+                        entry["frame"].pointer_mut("/result/agentCapabilities/_meta/saya")
+                        && let Some(saya) = saya.as_object_mut()
+                    {
+                        for key in ["askUser", "forkSession", "rewind"] {
+                            saya.remove(key);
+                        }
+                    }
+                    if let Some(meta) = entry["frame"].pointer_mut("/result/_meta/saya")
+                        && let Some(meta) = meta.as_object_mut()
+                    {
+                        meta.remove("messageId");
+                    }
+                    if let Some(meta) = entry["frame"].pointer_mut("/params/update/_meta/saya")
+                        && let Some(meta) = meta.as_object_mut()
+                    {
+                        meta.remove("messageId");
+                    }
+                    for pointer in ["/params/update/_meta/saya", "/params/update/_meta"] {
+                        let empty = entry["frame"]
+                            .pointer(pointer)
+                            .and_then(Value::as_object)
+                            .is_some_and(serde_json::Map::is_empty);
+                        if empty {
+                            let (parent, key) = pointer.rsplit_once('/').unwrap();
+                            if let Some(parent) = entry["frame"]
+                                .pointer_mut(parent)
+                                .and_then(Value::as_object_mut)
+                            {
+                                parent.remove(key);
+                            }
+                        }
+                    }
                 }
                 if !keep.usage
                     && let Some(meta) = entry["frame"].pointer_mut("/result/_meta/saya")

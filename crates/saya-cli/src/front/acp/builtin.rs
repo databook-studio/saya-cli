@@ -61,7 +61,7 @@ fn terminal(name: &str) -> Ran {
 pub(super) fn announced(name: &str) -> Value {
     // The shared description lists six modes; three are offered here.
     let description = if name == "mode" {
-        "Set the session's mode: ask, accept-edits or read-only"
+        "Set the session's mode: ask, accept-edits, read-only or plan"
     } else {
         slash::catalog::all()
             .find(|spec| spec.name == name)
@@ -249,12 +249,11 @@ impl Session {
         };
         if !modes::offered(next) {
             return format!(
-                "mode {} is not offered over the editor protocol: ask, accept-edits or read-only.",
+                "mode {} is not offered over the editor protocol: ask, accept-edits, read-only or plan.",
                 crate::interactive::session::permissions::mode::name(next)
             );
         }
-        let stated = context.state_mode(next);
-        self.want.set(modes::id_of(self.mode.borrow().get()));
+        let stated = self.state_mode(next);
         match crate::interactive::session::permissions::mode::with_alias_note(stated, request) {
             Ok(words) | Err(words) => words,
         }

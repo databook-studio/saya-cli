@@ -45,7 +45,7 @@ async fn a_new_session_offers_the_mode_and_the_model_as_config_options() {
         .iter()
         .map(|row| row["value"].as_str().unwrap())
         .collect();
-    assert_eq!(values, ["ask", "accept-edits", "read-only"]);
+    assert_eq!(values, ["ask", "accept-edits", "read-only", "plan"]);
     let model = option(options, "model");
     assert_eq!(model["category"], "model");
     assert_eq!(model["currentValue"], MODEL);
@@ -93,7 +93,7 @@ async fn bypass_and_unoffered_values_are_invalid_params() {
         let mut answers = Vec::new();
         for (config, value) in [
             ("mode", "bypass"),
-            ("mode", "plan"),
+            ("mode", "never"),
             ("model", "no-such-model-anywhere"),
         ] {
             let params = json!({"sessionId": id, "configId": config, "value": value});

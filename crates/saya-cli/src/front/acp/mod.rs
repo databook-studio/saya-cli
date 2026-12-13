@@ -180,6 +180,7 @@ mod modes;
 mod opening;
 mod options;
 mod peer;
+mod plan_approval;
 mod permission;
 mod plan;
 mod record;
@@ -277,6 +278,14 @@ mod fork_tests;
 #[cfg(test)]
 #[path = "rewind_tests.rs"]
 mod rewind_tests;
+
+#[cfg(test)]
+#[path = "plan_approval_tests.rs"]
+mod plan_approval_tests;
+
+#[cfg(test)]
+#[path = "d1_transcript_tests.rs"]
+mod d1_transcript_tests;
 
 #[cfg(test)]
 #[path = "memory_tests.rs"]

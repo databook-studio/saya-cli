@@ -144,6 +144,10 @@
             {
               "id": "read-only",
               "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
             }
           ],
           "currentModeId": "ask"

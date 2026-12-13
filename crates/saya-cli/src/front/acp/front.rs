@@ -23,10 +23,10 @@ use crate::interactive::session::tasks::SessionTasks;
 pub(super) struct AcpFront {
     sink: Arc<Sink>,
     ended: Mutex<Option<ChatOutcome>>,
-    peer: Arc<Peer>,
-    session: String,
+    pub(super) peer: Arc<Peer>,
+    pub(super) session: String,
     /// Fired when the editor cancels: a question waiting on it is a no.
-    cancel: tokio::sync::watch::Sender<u64>,
+    pub(super) cancel: tokio::sync::watch::Sender<u64>,
     /// The client's editor, when it advertised it can insert text.
     editor: Option<Arc<dyn EditorHost>>,
     /// The person the client can put a question to, when it advertised it.

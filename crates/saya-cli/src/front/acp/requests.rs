@@ -149,6 +149,10 @@ impl Server {
             let before = session.record.borrow().state.turns.len();
             let result = session.prompt(composed, review).await;
             let after = session.record.borrow().state.turns.len();
+            match &result {
+                Ok("end_turn") => session.offer_plan().await,
+                _ => drop(session.plan.borrow_mut().take()),
+            }
             session.busy.set(false);
             let frame = match result {
                 Ok(reason) => {

@@ -111,7 +111,11 @@ they were.
   "hostConnections": { "maxConnections": 16,
     "kinds": ["postgresql", "mysql", "sqlite", "snowflake", "clickhouse", "bigquery"] },
   "sqlEvents": { "maxRows": 50, "maxBytes": 262144 },
-  "sessionDetails": { "maxInstructionFiles": 64, "maxSkills": 256, "maxDescriptionChars": 200 } }
+  "sessionDetails": { "maxInstructionFiles": 64, "maxSkills": 256, "maxDescriptionChars": 200,
+    "maxMemoryItems": 50, "maxMemoryTextChars": 200 },
+  "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
+  "forkSession": { "messageIds": "msg-<n>" },
+  "rewind": { "scopes": ["conversation", "files", "both"] } }
 ```
 
 `hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
@@ -147,8 +151,14 @@ a missing one `-32602`:
   "skills": [{ "name": "tidy", "description": "Tidies a parser" }],
   "context": { "windowTokens": 128000, "usedTokens": 10,
     "parts": [{ "kind": "instructions", "tokens": 3, "estimated": true }] },
-  "memory": { "enabled": false, "mode": "off" } }
+  "memory": { "enabled": false, "mode": "off",
+    "items": [{ "id": "pp-1a2b...", "text": "Prefer tabs." }] } }
 ```
+
+`memory.items` lists the folder's project preferences (the ones `/preferences` manages), oldest
+first, at most 50, each text one line cut at 200 characters. `_saya/memory/forget {sessionId, id}`
+withdraws one and answers `{ "forgotten": true }`, or `false` when there was none; an id that is not
+a preference id is `-32602`.
 
 `usedTokens` is the last input size the provider reported and is absent until one has; `context` is
 `null` when the model's window is not known. `parts` are rough estimates (four bytes to a token) of
@@ -193,6 +203,69 @@ tells the model the editor declined and nothing changed. An error answer, an ans
 say, no answer within 60 seconds, or a cancelled turn is reported to the model as a failed call.
 The tool call the host shows settles with the real outcome: completed ("inserted into the editor") when applied, failed ("the editor declined to insert the text") when declined, failed with the reason on an error. Text is at most 64 KiB. Inserting runs nothing and writes no file, so it asks no approval and never
 reaches the read-only SQL layer; `[tools] allow` can still leave the tool out.
+
+### Ask the user
+
+A client that can show a question says so: `clientCapabilities._meta.saya.askUser: true`. Sessions
+it opens then give the model one more tool, `ask_user`, listed after every other tool (after
+`insert_into_editor` when both are offered). A call becomes a request to the client:
+
+```json
+{ "method": "_saya/askUser",
+  "params": { "sessionId": "...", "question": "Which color?",
+    "options": [{ "label": "Blue", "description": "calm" }], "allowFreeText": true } }
+```
+
+The question is at most 1000 characters and there are at most six options; a call over either bound
+fails before anything is sent. The client answers `{ "answer": "Blue" }` (a label or the person's own
+words) or `{ "cancelled": true }`; the model reads the words, or that the user cancelled. An error
+answer or a malformed one is a failed call, a question left unanswered for 15 minutes times out, and
+cancelling the turn cancels the wait. Asking runs nothing and grants nothing.
+
+### Plan mode and plan approval
+
+`plan` is a fourth mode, listed after `ask`, `accept-edits` and `read-only` (`session/set_mode`, the
+`mode` option and `/mode plan` all take it). The run is read-only while it is on. When a turn ends
+in plan mode, its answer is the plan, and the host receives it as a `session/request_permission`
+whose tool call is titled "Approve plan" (kind `switch_mode`) with two options, `approve_plan`
+("Approve plan") and `keep_planning` ("Keep planning"). Approving leaves plan mode for the mode the
+session came from (a `current_mode_update` and a `config_option_update` follow); keeping it, a cancel,
+an error or any other answer stays in plan mode. Saya's plan mode has no separate "plan finished"
+signal, so the handoff is the end of a turn.
+
+### Reasoning effort
+
+For a model the catalogue says exposes a reasoning-effort control (the OpenAI reasoning models
+today), a session offers a fourth config option, `effort` (category `thought_level`), with the values
+`adaptive`, `low`, `medium` and `high`, starting at the configured `[ai] reasoning_effort`.
+`session/set_config_option` changes it for that session and the next request carries it. For any
+other model the option is absent and setting it is `-32602`.
+
+### Message ids, fork and rewind
+
+A turn (a question and its answer) is named `msg-<n>`, `n` counting the session's recorded turns from
+one. An answered `session/prompt` states the id of the turn it recorded in `_meta.saya.messageId`,
+and the messages a `session/load` replays carry theirs in each update's `_meta.saya.messageId`.
+
+`_saya/forkSession {sessionId, messageId?}` answers `{ "sessionId": "<new>", "configOptions": [...] }`:
+a new session in the same folder holding the conversation up to and including that message (all of
+it without one), opened like a loaded session. The original is untouched. An id naming no turn is
+`-32602`, a running prompt is `-32001`, and the open-session limit applies.
+
+`_saya/rewind {sessionId, messageId, scope, dryRun}` puts the session back to the end of a message.
+`scope` is `conversation` (the later turns are dropped and the run reopens on what is left, the same
+session id), `files` (restored through the run's own checkpoints, the operation `/rewind` runs) or
+`both` (files first; the conversation is cut only if they went back). It answers:
+
+```json
+{ "dryRun": true, "turnsRemoved": 1, "files": ["out.txt"], "skipped": [] }
+```
+
+A dry run changes nothing: `turnsRemoved` is what would be dropped and `files` are the files a later
+turn edited, which restoring may change. A real run lists the files it wrote back, and `skipped` the
+files left alone because something else changed them since. A run keeps checkpoints of its own
+turns only, so a message from before the current run (the session was loaded, or its run rolled over)
+has no checkpoint: the files scope is then refused in words. A running prompt is `-32001`.
 
 ### Host-provided connections
 
