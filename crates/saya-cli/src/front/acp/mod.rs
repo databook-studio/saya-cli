@@ -169,6 +169,7 @@ mod server;
 mod session;
 mod session_open;
 mod session_ops;
+mod sink;
 mod tool_kind;
 mod tool_report;
 mod turn_usage;

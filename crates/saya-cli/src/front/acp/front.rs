@@ -5,142 +5,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
-use saya_agent::{AgentEvent, AgentEventSink, UsageCall};
+use saya_agent::AgentEventSink;
 
 use super::editor::AcpEditor;
 use super::peer::Peer;
 use super::permission;
-use super::plan;
 use super::schema::Offers;
-use super::tool_report::Calls;
+use super::sink::Sink;
 use super::turn_usage::TurnUsage;
-use super::updates::{Chunks, Kind};
+use super::updates::Chunks;
 use crate::agent::tools::consent::Answer;
 use crate::chat::{ChatEvent, ChatFront, ChatOutcome, EditorHost, Question};
 use crate::interactive::session::tasks::SessionTasks;
-
-/// The one line sent when a stream was cut and the answer starts over: the
-/// protocol has no way to retract text already sent.
-const RETRYING: &str = "retrying after a stream interruption\n";
-
-/// What the engine's stream is turned into.
-pub(super) struct Sink {
-    chunks: Chunks,
-    /// `[ui] show_thinking`: reasoning is shown only when the user asked for it.
-    thinking: bool,
-    calls: Mutex<Calls>,
-    /// The words of the turn's answer so far: what its record keeps.
-    answer: Mutex<String>,
-    /// The session's task list: read when the model writes it, for a plan update.
-    tasks: Mutex<Option<SessionTasks>>,
-    /// The model's context window in tokens; zero when it is not known, and
-    /// then no usage update is sent.
-    window: AtomicU64,
-    /// What this prompt's answering calls reported so far.
-    usage: Mutex<TurnUsage>,
-    /// The input tokens of the last answering call the provider reported:
-    /// what the context was measured at. Zero until one reported.
-    measured: AtomicU64,
-}
-
-impl Sink {
-    pub(super) fn calls(&self) -> std::sync::MutexGuard<'_, Calls> {
-        self.calls.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub(super) fn chunks(&self) -> &Chunks {
-        &self.chunks
-    }
-}
-
-#[async_trait]
-impl AgentEventSink for Sink {
-    async fn emit(&self, event: AgentEvent) {
-        match event {
-            AgentEvent::AssistantText { text } => {
-                self.answer
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .push_str(&text);
-                self.chunks.push(Kind::Message, &text).await;
-            }
-            AgentEvent::ReasoningText { text } if self.thinking => {
-                self.chunks.push(Kind::Thought, &text).await;
-            }
-            AgentEvent::TurnReset => {
-                // The retried stream says the whole answer again.
-                self.answer
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clear();
-                self.chunks.push(Kind::Thought, RETRYING).await;
-            }
-            AgentEvent::TurnStarted => self.calls().new_turn(),
-            AgentEvent::Usage {
-                call: UsageCall::Answer,
-                usage,
-            } => {
-                self.usage
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .add(&usage);
-                self.measured.store(usage.input_tokens, Ordering::Relaxed);
-                let size = self.window.load(Ordering::Relaxed);
-                if size > 0 {
-                    self.chunks
-                        .send(plan::usage(usage.input_tokens, size))
-                        .await;
-                }
-            }
-            AgentEvent::ToolCompleted {
-                name, caller: None, ..
-            } if name == "checklist" => {
-                let list = self
-                    .tasks
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .as_ref()
-                    .map(SessionTasks::current);
-                if let Some(list) = list {
-                    self.chunks.send(plan::plan(&list)).await;
-                }
-            }
-            // A helper's own calls are the helper's: only the root's are reported.
-            AgentEvent::ToolRequested {
-                name,
-                arguments,
-                caller: None,
-                ..
-            } => {
-                let call = self.calls().requested(&name, &arguments);
-                self.chunks.send(call).await;
-            }
-            AgentEvent::ToolCompleted {
-                name,
-                summary,
-                output,
-                caller: None,
-            } => {
-                let update = self.calls().completed(&name, &summary, output.as_deref());
-                if let Some(update) = update {
-                    self.chunks.send(update).await;
-                }
-            }
-            AgentEvent::ToolDenied {
-                name,
-                reason,
-                caller: None,
-                ..
-            } => {
-                let update = self.calls().denied(&name, &reason);
-                if let Some(update) = update {
-                    self.chunks.send(update).await;
-                }
-            }
-            _ => {}
-        }
-    }
-}
 
 /// One session's front.
 pub(super) struct AcpFront {
