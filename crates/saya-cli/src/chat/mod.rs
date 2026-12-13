@@ -73,7 +73,7 @@ pub(crate) use headless::run_task as run_headless_task;
 #[allow(unused_imports)]
 pub(crate) use link::{Resume, RunFacts, after_prepare, decide};
 #[allow(unused_imports)]
-pub(crate) use operator::SessionOperator;
+pub(crate) use operator::{MCP_CALL, SessionOperator};
 #[allow(unused_imports)]
 pub(crate) use ops::{ChatOps, Fate, Op, OpResult};
 #[allow(unused_imports)]

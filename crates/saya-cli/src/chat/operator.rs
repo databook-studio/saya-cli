@@ -122,7 +122,8 @@ impl SessionOperator {
             id: self.next_id.fetch_add(1, Ordering::Relaxed) + 1,
             caller: caller.to_owned(),
             facts,
-            grant: crate::grant_token::shell_token_for_host_route(arguments),
+            grant: mcp_grant(arguments)
+                .or_else(|| crate::grant_token::shell_token_for_host_route(arguments)),
             always: self.always.get().and_then(|always| always.offer(arguments)),
             // The change the call makes, from its own bytes: the panel paints
             // it under the path, so the operator answers for what they read.
@@ -192,6 +193,17 @@ impl Operator for SessionOperator {
     }
 }
 
+/// The key under which an MCP lane wraps a call it puts to the operator: its
+/// own arguments could carry any key (`command`, `path`) a built-in tool's
+/// facts and grants are read from, so they are never offered bare.
+pub(crate) const MCP_CALL: &str = "mcp_call";
+
+/// The "yes for this session" token of an MCP call: the tool, by exposed name.
+fn mcp_grant(arguments: &Value) -> Option<String> {
+    let tool = arguments.get(MCP_CALL)?.get("tool")?.as_str()?;
+    Some(format!("mcp:{tool}"))
+}
+
 /// The facts body the operator reads before answering: the call's own target —
 /// a shell's command and working directory, a query and the connection it runs
 /// on, a plan, a path, or a URL — sanitised and bounded, in the shapes every
@@ -199,6 +211,21 @@ impl Operator for SessionOperator {
 /// this operator can show in full: refusing is the safe answer, and the model is
 /// free to send a shorter one.
 fn facts(arguments: &Value) -> Option<String> {
+    if let Some(call) = arguments.get(MCP_CALL) {
+        // A server's tool takes whatever arguments it declares, so the call
+        // is shown as the compact JSON the server will receive.
+        let shown = call
+            .get("arguments")
+            .map_or_else(String::new, Value::to_string);
+        if shown.chars().count() > MAX_FACTS_CHARS {
+            return None;
+        }
+        return Some(format!(
+            "{} with {}",
+            sanitise_prompt_text(call.get("tool").and_then(Value::as_str)?),
+            sanitise_prompt_text(&saya_types::redact(&shown))
+        ));
+    }
     if let Some(command) = arguments.get("command").and_then(Value::as_str) {
         let workdir = arguments
             .get("workdir")
