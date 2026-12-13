@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 
 use super::fixture::Rig;
-use super::test_client::{Client, Perm, run};
+use super::test_client::{Client, run};
 use crate::commands::coding::parent_turn_provider::Reply;
 
 /// A user config with one working server (`alpha`, three tools) and one whose
@@ -254,48 +254,4 @@ async fn the_capability_is_advertised() {
     let caps = &answer["result"]["agentCapabilities"]["_meta"]["saya"]["mcp"];
     assert_eq!(caps["maxServers"], 32, "{answer}");
     assert_eq!(caps["maxErrorChars"], 200, "{answer}");
-}
-
-fn echo_call() -> Reply {
-    Reply::Call {
-        name: "mcp__alpha__echo",
-        arguments: json!({"text": "hello"}),
-    }
-}
-
-#[tokio::test]
-async fn an_mcp_call_is_put_to_the_client_and_runs_when_allowed() {
-    let rig = Rig::new("mcp-allow", vec![echo_call(), Reply::Text("done")]);
-    configure(&rig);
-    let (_, (asked, failed)) = run(rig.settings("coding"), async |client| {
-        let id = open(client, &rig).await;
-        client.policy.push_back(Perm::Select("allow_once"));
-        client.call("session/prompt", say(&id)).await;
-        (client.asked.clone(), failure(client))
-    })
-    .await;
-    assert_eq!(asked.len(), 1, "one permission request: {asked:?}");
-    let ids: Vec<&Value> = asked[0]["params"]["options"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|option| &option["optionId"])
-        .collect();
-    assert_eq!(ids, ["allow_once", "allow_always", "reject_once"]);
-    assert_eq!(failed, None, "the approved call ran");
-}
-
-#[tokio::test]
-async fn a_rejected_mcp_call_is_declined_after_asking() {
-    let rig = Rig::new("mcp-reject", vec![echo_call(), Reply::Text("done")]);
-    configure(&rig);
-    let (_, (asked, failed)) = run(rig.settings("coding"), async |client| {
-        let id = open(client, &rig).await;
-        client.policy.push_back(Perm::Select("reject_once"));
-        client.call("session/prompt", say(&id)).await;
-        (client.asked.len(), failure(client))
-    })
-    .await;
-    assert_eq!(asked, 1);
-    assert!(failed.is_some_and(|text| text.contains("approval")));
 }

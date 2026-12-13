@@ -93,3 +93,52 @@ async fn allowing_an_mcp_tool_for_the_session_is_not_asked_again() {
     .await;
     assert_eq!(asked, 1, "the saved grant answers the second call");
 }
+
+#[tokio::test]
+async fn an_mcp_call_is_put_to_the_client_and_runs_when_allowed() {
+    let rig = Rig::new("mcp-allow", vec![echo(), Reply::Text("done")]);
+    configure(&rig);
+    let (_, (asked, failed)) = run(rig.settings("coding"), async |client| {
+        let id = session(client, &rig).await;
+        client.policy.push_back(Perm::Select("allow_once"));
+        client.call("session/prompt", say(&id)).await;
+        (client.asked.clone(), failure(client))
+    })
+    .await;
+    assert_eq!(asked.len(), 1, "one permission request: {asked:?}");
+    let ids: Vec<&Value> = asked[0]["params"]["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|option| &option["optionId"])
+        .collect();
+    assert_eq!(ids, ["allow_once", "allow_always", "reject_once"]);
+    assert_eq!(failed, None, "the approved call ran");
+}
+
+#[tokio::test]
+async fn a_rejected_mcp_call_is_declined_after_asking() {
+    let rig = Rig::new("mcp-reject", vec![echo(), Reply::Text("done")]);
+    configure(&rig);
+    let (_, (asked, failed)) = run(rig.settings("coding"), async |client| {
+        let id = session(client, &rig).await;
+        client.policy.push_back(Perm::Select("reject_once"));
+        client.call("session/prompt", say(&id)).await;
+        (client.asked.len(), failure(client))
+    })
+    .await;
+    assert_eq!(asked, 1);
+    assert!(failed.is_some_and(|text| text.contains("approval")));
+}
+
+/// The text of the first failed tool update a prompt produced.
+fn failure(client: &Client) -> Option<String> {
+    client
+        .notes
+        .iter()
+        .map(|note| &note["params"]["update"])
+        .find(|update| {
+            update["sessionUpdate"] == "tool_call_update" && update["status"] == "failed"
+        })
+        .map(|update| update["content"][0]["content"]["text"].to_string())
+}
