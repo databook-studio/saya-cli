@@ -118,7 +118,7 @@ impl Server {
             ));
         }
         if let Some(line) = prompt.slash {
-            self.builtin(id, session, line);
+            self.builtin(id, session, line, prompt.attachments_dropped);
             return None;
         }
         match session.compose(prompt) {

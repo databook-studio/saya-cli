@@ -41,6 +41,11 @@ pub(super) enum Ran {
     Turn { prompt: String, review: bool },
 }
 
+/// What a built-in says first when the prompt carried attachments: they ride
+/// only a turn, and a built-in is not one.
+const DROPPED: &str = "Note: the attachments sent with this command were not used: \
+    a built-in command takes no attachments. Send them with a message instead.";
+
 fn said(text: impl Into<String>) -> Ran {
     Ran::Said(text.into())
 }
@@ -147,7 +152,13 @@ impl Server {
     /// Runs a built-in slash line on `session`, which the caller holds busy.
     /// What it says arrives as a message and the prompt ends its turn; a
     /// built-in that states a turn (`/init`, `/review`) runs it as any prompt.
-    pub(super) fn builtin(self: &Rc<Self>, id: &Value, session: Rc<Session>, line: String) {
+    pub(super) fn builtin(
+        self: &Rc<Self>,
+        id: &Value,
+        session: Rc<Session>,
+        line: String,
+        dropped: bool,
+    ) {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             let (mode, model) = (
@@ -155,7 +166,10 @@ impl Server {
                 session.record.borrow().state.model.clone(),
             );
             match run(&session, &line).await {
-                Ran::Said(words) => {
+                Ran::Said(mut words) => {
+                    if dropped {
+                        words = format!("{DROPPED}\n\n{words}");
+                    }
                     let update = json!({
                         "sessionUpdate": "agent_message_chunk",
                         "content": {"type": "text", "text": words},
@@ -176,6 +190,7 @@ impl Server {
                         images: Vec::new(),
                         context: String::new(),
                         slash: None,
+                        attachments_dropped: false,
                     }) {
                         Ok(composed) => server.turn(&id, session, composed, review),
                         Err(message) => {
