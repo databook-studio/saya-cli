@@ -44,6 +44,7 @@ so compare parsed JSON, never text.
 | `<folder>` | the absolute folder the host passed as `cwd` |
 | `<version>` | the `saya` version (`agentInfo.version`) |
 | `<time>` | a timestamp (`updatedAt` in `session/list`) |
+| `<child>` | the id of a child session (`d2_child`): a helper's session, random per run |
 | `<elided>` | a value the transcript does not pin (below) |
 
 To replay: send your own absolute folder wherever `<folder>` stands in a client frame. Where a client
@@ -70,6 +71,9 @@ echo them.
   a build with the `databases` feature offers, are removed from `c1` to `c8`,
   `e2` and `e4`, so the same file holds for a build without it. `e1` and `e3`
   are recorded by that build only.
+- In `d2_mcp`, a failed server's `error` is `<elided>` (the operating system's own words). In
+  `d2_jobs`, a job's `startedAt` is `<time>`, and the output's `text` and byte offsets are
+  `<elided>`: a host's shell may print a line of its own around the command.
 - A tool call's `toolCallId` is the scripted provider's (`call-1`); the file the
   write touches is `out.txt` under `<folder>`.
 
@@ -93,6 +97,9 @@ echo them.
    updates before its answer.
 5. The agent's frames after the last entry are not recorded; close stdin to end
    the process.
+
+The `d2_*` files also pin the round-3 engine-state capabilities (`childSessions`, `jobs`, `grants`,
+`mcp`) and `sessionDetails.mcpServers`; every other transcript leaves them out.
 
 The title update, `turnUsage` and the `sessionDetails` capability are left out of every
 transcript except `c1` (the capability) and `e5` (all three), so the others stay about their own
