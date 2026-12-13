@@ -96,6 +96,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- **MCP tool calls ask the editor (`saya acp`).** A call to an MCP tool used to be refused as
+  "approval was not granted" without any request reaching the editor. It is now put to the editor as
+  `session/request_permission`, with allow once, allow for this session and reject.
+- **A switched-off MCP server is not found by `mcp_search`.** Its tools are neither listed nor
+  loaded while the server is off for the session.
+- **No stray shell line in macOS job output.** The sandboxed shell no longer writes
+  `Error opening /private/var/select/sh` into a job's output; the sandbox allows reading that one
+  link, and nothing more.
 - **Two sessions opened in the same millisecond no longer collide.** Session and job ids are
   `p<milliseconds>-<pid>`; the millisecond now never repeats within a process, so a second
   `session/new` is not refused as "already running". The format and the time order are unchanged.

@@ -89,3 +89,21 @@ fn writes_outside_are_denied_inside_succeed() {
         "the written directory must exist afterwards, unsandboxed"
     );
 }
+
+/// `/bin/sh` on macOS is a dispatcher that follows `/private/var/select/sh`;
+/// when the sandbox denies that read it prints `Error opening` into the
+/// job's own output. A sandboxed `sh -c` must run clean.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_sandboxed_shell_prints_nothing_of_its_own() {
+    let (_root, provision) = proven_spawn("shell-quiet", vec![]);
+    let spawn = provision.spawn().expect("proven");
+    let output = bounded(
+        spawn
+            .command(Path::new("/bin/sh"))
+            .args(["-c", "echo job-output"]),
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "job-output\n");
+    assert!(stderr.is_empty(), "the shell wrote: {stderr}");
+}
