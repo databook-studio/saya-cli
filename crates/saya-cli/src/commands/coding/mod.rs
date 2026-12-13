@@ -27,6 +27,7 @@ mod background_writer_operator;
 mod check_slot;
 mod execution_root;
 mod root_stamp;
+mod session_handles;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
 mod child_composition;

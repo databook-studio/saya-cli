@@ -42,6 +42,10 @@
                   "newCell"
                 ]
               },
+              "mcp": {
+                "maxErrorChars": 200,
+                "maxServers": 32
+              },
               "rewind": {
                 "scopes": [
                   "conversation",

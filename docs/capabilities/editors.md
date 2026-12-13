@@ -116,7 +116,8 @@ they were.
   "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
   "forkSession": { "messageIds": "msg-<n>" },
   "rewind": { "scopes": ["conversation", "files", "both"] },
-  "grants": { "maxGrants": 192 } }
+  "grants": { "maxGrants": 192 },
+  "mcp": { "maxServers": 32, "maxErrorChars": 200 } }
 ```
 
 `hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
@@ -289,6 +290,27 @@ sessions" }` for a folder rule (a session already running keeps the rules it loa
 `removed` is `false` when there was none. This is the only change a host can make: a grant is never
 created or widened here, and an id that is not `session:` or `folder:` with an offerable prefix is
 `-32602`.
+
+### MCP servers
+
+`_saya/sessionDetails` also answers `mcpServers`, the servers configured in `[mcp_servers]`, in
+configuration order (at most 32):
+
+```json
+"mcpServers": [
+  { "name": "docs", "status": "connected", "tools": 3 },
+  { "name": "old", "status": "failed", "tools": 0, "error": "could not start ..." } ]
+```
+
+`status` is `connected`, `failed` (with `error`, one redacted line cut at 200 characters) or
+`disabled`; `tools` is how many the server offers this session. A status never carries a server's
+command, arguments, URL or any value it was handed. `[]` means none is configured. A server is
+connected once, when the session opens, and is not retried.
+
+`_saya/mcp/setEnabled {sessionId, name, enabled}` answers `{ "enabled": <state> }` and changes that
+one session only: a disabled server's tools are left out of the next request and are refused if the
+model names one anyway. It writes no configuration file and touches no other session, and enabling a
+server that failed does not reconnect it. A name that is not a configured server is `-32602`.
 
 ### Host-provided connections
 

@@ -46,6 +46,9 @@ use approval::definition;
 
 mod approval;
 mod call;
+mod status;
+
+pub(crate) use status::{MAX_ERROR_CHARS, ServerState, ServerStatus};
 
 /// The refusal a call earns under `ask` when no operator is present to answer
 /// it. The flag that reaches an MCP server from such a driver is named, so the
@@ -103,6 +106,13 @@ pub(crate) struct McpTools {
     /// server that is unusable must not look like a server with nothing to
     /// offer.
     reports: Arc<Vec<String>>,
+    /// How each configured server stands, in configuration order: what a host
+    /// lists. Kept beside the free-form `reports` so a status is never parsed
+    /// back out of a sentence.
+    outcomes: Arc<Vec<status::Outcome>>,
+    /// The servers this session switched off (`status::set_enabled`): their
+    /// tools are neither advertised nor served. Per session, never persisted.
+    disabled: Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     policy: ApprovalPolicy,
     consent: Consent,
     caller: Caller,
@@ -132,17 +142,19 @@ impl McpTools {
             return None;
         }
         let mut reports = Vec::new();
+        let mut outcomes = Vec::new();
         let mut connected: Vec<Arc<McpServer>> = Vec::new();
         let deadline = Instant::now() + MAX_CONNECT_TOTAL;
         for server in &servers.servers {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                reports.push(format!(
-                    "mcp server {:?}: the {}-second limit for starting configured servers \
-                     passed before this one was tried",
-                    server.name(),
+                let reason = format!(
+                    "the {}-second limit for starting configured servers passed before this \
+                     one was tried",
                     MAX_CONNECT_TOTAL.as_secs()
-                ));
+                );
+                reports.push(format!("mcp server {:?}: {reason}", server.name()));
+                outcomes.push(status::Outcome::failed(server.name(), &reason));
                 continue;
             }
             match super::launch::connect(server, resolver) {
@@ -153,14 +165,23 @@ impl McpTools {
                             .iter()
                             .map(|reason| format!("mcp server {:?}: {reason}", started.name())),
                     );
+                    outcomes.push(status::Outcome::connected(
+                        started.name(),
+                        started.tools().len(),
+                    ));
                     connected.push(Arc::new(started));
                 }
-                Err(reason) => reports.push(reason),
+                Err(reason) => {
+                    outcomes.push(status::Outcome::failed(server.name(), &reason));
+                    reports.push(reason);
+                }
             }
         }
         Some(Arc::new(Self {
             servers: Arc::new(connected),
             reports: Arc::new(reports),
+            outcomes: Arc::new(outcomes),
+            disabled: Arc::default(),
             policy,
             consent: operator.map_or(Consent::Absent, Consent::Operator),
             caller: caller.clone(),

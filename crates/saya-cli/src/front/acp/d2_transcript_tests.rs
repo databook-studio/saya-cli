@@ -78,3 +78,39 @@ async fn grants_transcript_is_stable() {
     .await;
     check("d2_grants", &transcript);
 }
+
+#[tokio::test]
+async fn mcp_transcript_is_stable() {
+    let rig = Rig::new("d2-mcp", vec![]);
+    let binary = crate::mcp::client::fixture::server_binary("acp mcp transcript");
+    rig.write_config(
+        "config.toml",
+        &format!(
+            "[mcp_servers.alpha]\ncommand = '{}'\nstartup_timeout_ms = 20000\n\
+             call_timeout_ms = 20000\n\n[mcp_servers.broken]\ncommand = '/no/such/server'\n\
+             startup_timeout_ms = 20000\ncall_timeout_ms = 20000\n",
+            binary.display()
+        ),
+    );
+    let (_, transcript) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig, json!({})).await;
+        let details = || json!({"sessionId": id});
+        client.call("_saya/sessionDetails", details()).await;
+        let off = json!({"sessionId": id, "name": "alpha", "enabled": false});
+        client.call("_saya/mcp/setEnabled", off).await;
+        client.call("_saya/sessionDetails", details()).await;
+        let mut transcript = recorded(client, &id, &rig, &[]);
+        // The reason a server failed is the operating system's own words.
+        for entry in transcript.as_array_mut().unwrap() {
+            let rows = entry["frame"].pointer_mut("/result/mcpServers");
+            for row in rows.and_then(Value::as_array_mut).into_iter().flatten() {
+                if row.get("error").is_some() {
+                    row["error"] = json!("<elided>");
+                }
+            }
+        }
+        transcript
+    })
+    .await;
+    check("d2_mcp", &transcript);
+}

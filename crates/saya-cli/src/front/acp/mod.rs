@@ -123,6 +123,9 @@ pub(crate) mod protocol {
     //! - `_saya/grants/list {sessionId}` and `_saya/grants/remove {sessionId, id}`:
     //!   the session's and the folder's "always allow" rules; a grant is only
     //!   ever narrowed from here (`grants.rs`).
+    //! - `sessionDetails.mcpServers [{name, status, tools, error?}]` and
+    //!   `_saya/mcp/setEnabled {sessionId, name, enabled}`: the configured MCP
+    //!   servers and a per-session switch (`mcp.rs`).
     //! - `sessionDetails.memory.items [{id, text}]` and `_saya/memory/forget
     //!   {sessionId, id}` answering `{forgotten}`: the folder's project
     //!   preferences (`details.rs`).
@@ -178,6 +181,7 @@ mod fork;
 mod front;
 mod grants;
 mod launch;
+mod mcp;
 mod messages;
 mod modes;
 mod opening;
@@ -290,6 +294,10 @@ mod plan_approval_tests;
 #[cfg(test)]
 #[path = "d1_transcript_tests.rs"]
 mod d1_transcript_tests;
+
+#[cfg(test)]
+#[path = "mcp_tests.rs"]
+mod mcp_tests;
 
 #[cfg(test)]
 #[path = "grants_tests.rs"]

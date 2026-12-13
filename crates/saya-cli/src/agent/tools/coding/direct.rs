@@ -163,6 +163,7 @@ impl RootTools {
         // and the configuration names none.
         job.lifecycle().enter("mcp");
         let mcp = super::root_mcp::build(job).await;
+        job.handles().note_mcp(mcp.as_ref());
         job.lifecycle().enter("toolset");
         // The root's plan gate: present only for a job started plan-first, and
         // then closed until the operator answers a submitted plan. A job

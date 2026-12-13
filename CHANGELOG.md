@@ -7,6 +7,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **MCP servers in the session details (`saya acp`).** `_saya/sessionDetails` lists each configured
+  MCP server with `connected`, `failed` or `disabled`, its tool count and, for a failure, one
+  redacted line; never its command, arguments or any value it was handed. `_saya/mcp/setEnabled`
+  switches a server off or on for that one session: its tools leave the next request and are
+  refused if called, and no configuration file is written. Advertised as
+  `agentCapabilities._meta.saya.mcp`.
 - **Permission rules (`saya acp`).** `_saya/grants/list` shows the session's "allow for this
   session" answers and the folder's saved "always allow" rules, as `/permissions` does, and
   `_saya/grants/remove` withdraws one by id. A grant is only ever narrowed from here, never
