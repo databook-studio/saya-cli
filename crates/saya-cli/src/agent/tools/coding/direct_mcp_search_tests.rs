@@ -221,3 +221,29 @@ async fn a_root_without_servers_has_no_search_tool() {
     }
     assert!(!names(&root).contains(&"mcp_search".to_owned()));
 }
+
+/// A server the host switched off for the session is not discoverable: the
+/// search returns none of its tools and loads none, and switching it back on
+/// makes it found again.
+#[tokio::test]
+async fn a_switched_off_server_is_not_found_by_the_search() {
+    let case = fixture::Fixture::new("mcp-search-off", &["tracked.txt"]).await;
+    let mcp = lane("mcp-search-off", Some(0), ApprovalPolicy::Bypass, None);
+    let mut root = working_checkout_root_with(&case, None, Some(Arc::clone(&mcp))).await;
+    if let RootTools::WorkingCheckout(direct) = &mut root {
+        direct.attach_mcp_search();
+    }
+    assert!(mcp.set_enabled("fixture", false));
+    let found = root
+        .execute("mcp_search", json!({"query": "echo"}))
+        .await
+        .unwrap();
+    assert!(found["matches"].as_array().unwrap().is_empty(), "{found}");
+    assert!(!names(&root).contains(&"mcp__fixture__echo".to_owned()));
+    assert!(mcp.set_enabled("fixture", true));
+    let found = root
+        .execute("mcp_search", json!({"query": "echo"}))
+        .await
+        .unwrap();
+    assert_eq!(found["matches"][0]["name"], "mcp__fixture__echo", "{found}");
+}
