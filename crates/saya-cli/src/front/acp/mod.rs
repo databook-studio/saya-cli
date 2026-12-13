@@ -97,7 +97,13 @@ pub(crate) mod protocol {
     //! protocol's extensibility rules; see `docs/capabilities/editors.md`):
     //!
     //! - `agentCapabilities._meta.saya`: `contextAttach {maxItems,
-    //!   maxItemBytes, maxTotalBytes}` and `insertText {targets, maxBytes}`.
+    //!   maxItemBytes, maxTotalBytes}`, `insertText {targets, maxBytes}` and
+    //!   `sessionDetails {maxInstructionFiles, maxSkills, maxDescriptionChars}`.
+    //! - `session_info_update {title}`, once, after a session's first answered
+    //!   prompt; the `session/prompt` result's `_meta.saya.turnUsage
+    //!   {inputTokens, outputTokens, cost?}`, absent when nothing was reported
+    //!   (`turn_usage.rs`); and `_saya/sessionDetails {sessionId}` answering
+    //!   `{instructionFiles, skills, context, memory}` (`details.rs`).
     //! - `session/prompt` `_meta.saya.context`: `[{kind, label, text,
     //!   language?, source?}]`, bounded, rendered as untrusted blocks, never
     //!   recorded (`context.rs`).

@@ -46,6 +46,17 @@ All notable changes to SAYA CLI are recorded here. This project follows
   copy was cut or redacted, while SQL text and errors are redacted and the model's view and the
   data-sharing gate are unchanged. Without the flag no frame changes. Advertised in
   `agentCapabilities._meta.saya.sqlEvents`. Only in the default build.
+- **Session titles, per-turn usage and session details for hosts (`saya acp`).** After a
+  session's first answered prompt the agent sends a `session_info_update` with the
+  session's `title` (the first question, one redacted line, the words `session/list` already
+  shows; no model call). The `session/prompt` result carries
+  `_meta.saya.turnUsage {inputTokens, outputTokens, cost?}`, the sum of what the provider
+  reported for that prompt's answering calls, and none when it reported nothing. The new
+  request `_saya/sessionDetails {sessionId}` answers the instruction files the session loaded
+  (`path`, `bytes`), its skills (`name`, `description`), the context window with the last
+  measured input tokens and labelled estimates, and the memory mode, bounded to 64 files, 256
+  skills and 200-character descriptions. Advertised in
+  `agentCapabilities._meta.saya.sessionDetails`. Nothing reaches the model.
 - **A `databases` cargo feature, on by default.** `saya-cli` can now be built without database
   support: `cargo build -p saya-cli --no-default-features` links no connector and no database
   driver, offers no database tools, commands, slash commands, setup steps or doctor sections, and
@@ -55,6 +66,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- **Two sessions opened in the same millisecond no longer collide.** Session and job ids are
+  `p<milliseconds>-<pid>`; the millisecond now never repeats within a process, so a second
+  `session/new` is not refused as "already running". The format and the time order are unchanged.
+- **A session that only ran a built-in command is listed.** `session/list` now shows a session
+  that answered only slash built-ins, with its folder and time; a session that ran nothing
+  still leaves no record.
+- **A built-in command sent with attachments says they were not used.** A prompt that is a
+  built-in (`/help`, `/usage`, ...) plus resource links, buffers or images used to drop the
+  attachments silently; the answer now says so first. A command of your own still carries them
+  into its turn.
 - **A build without database support no longer fails on a connection profile.** With
   `--no-default-features`, a `default_profile` in `config.toml`, `--profile`, `SAYA_PROFILE`
   or the `SAYA_DB_*` environment used to make every session (`saya acp`, the interactive
