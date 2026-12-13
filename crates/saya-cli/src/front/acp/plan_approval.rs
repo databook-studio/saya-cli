@@ -18,7 +18,10 @@ const MAX_PLAN_CHARS: usize = 8_000;
 
 /// The request's params for `plan`.
 fn request(session: &str, plan: &str) -> Value {
-    let text: String = saya_types::redact(plan).chars().take(MAX_PLAN_CHARS).collect();
+    let text: String = saya_types::redact(plan)
+        .chars()
+        .take(MAX_PLAN_CHARS)
+        .collect();
     json!({
         "sessionId": session,
         "toolCall": {
@@ -64,10 +67,14 @@ impl Session {
             return;
         }
         if let Err(message) = self.set_mode(back) {
-            eprintln!("saya acp: the plan was approved but the mode did not change: {}", one_line(&message));
+            eprintln!(
+                "saya acp: the plan was approved but the mode did not change: {}",
+                one_line(&message)
+            );
             return;
         }
-        let update = json!({"sessionUpdate": "current_mode_update", "currentModeId": self.mode_id()});
+        let update =
+            json!({"sessionUpdate": "current_mode_update", "currentModeId": self.mode_id()});
         self.chunks().send(update).await;
         let options = super::options::config_options(self);
         let update = json!({"sessionUpdate": "config_option_update", "configOptions": options});

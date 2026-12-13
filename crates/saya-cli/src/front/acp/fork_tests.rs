@@ -59,12 +59,19 @@ async fn a_fork_holds_the_conversation_up_to_the_message_and_the_original_is_unt
         let first = ask(client, &id, "question one").await;
         ask(client, &id, "question two").await;
         let forked = client
-            .call("_saya/forkSession", json!({"sessionId": id, "messageId": first}))
+            .call(
+                "_saya/forkSession",
+                json!({"sessionId": id, "messageId": first}),
+            )
             .await;
         let new = forked["result"]["sessionId"].as_str().unwrap().to_owned();
         assert_ne!(new, id);
-        client.call("session/prompt", say(&new, "question three")).await;
-        client.call("session/prompt", say(&id, "question four")).await;
+        client
+            .call("session/prompt", say(&new, "question three"))
+            .await;
+        client
+            .call("session/prompt", say(&id, "question four"))
+            .await;
         (forked, id)
     })
     .await;
@@ -93,7 +100,9 @@ async fn without_a_message_the_whole_conversation_is_forked_in_the_same_folder()
             .call("_saya/forkSession", json!({"sessionId": id}))
             .await;
         let new = forked["result"]["sessionId"].as_str().unwrap().to_owned();
-        client.call("session/prompt", say(&new, "question three")).await;
+        client
+            .call("session/prompt", say(&new, "question three"))
+            .await;
         let listed = client
             .call("session/list", json!({"cwd": rig.folder}))
             .await;
@@ -132,7 +141,11 @@ async fn bad_requests_are_refused() {
         .iter()
         .map(|a| a["error"]["code"].as_i64().unwrap_or_default())
         .collect();
-    assert_eq!(codes, [-32602, -32602, -32602, -32002, -32602], "{answers:?}");
+    assert_eq!(
+        codes,
+        [-32602, -32602, -32602, -32002, -32602],
+        "{answers:?}"
+    );
 }
 
 #[tokio::test]
@@ -142,7 +155,9 @@ async fn a_fork_is_refused_while_the_session_is_busy() {
     let (_, answer) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
         client
-            .send(json!({"jsonrpc":"2.0","id":80,"method":"session/prompt","params":say(&id, "go")}))
+            .send(
+                json!({"jsonrpc":"2.0","id":80,"method":"session/prompt","params":say(&id, "go")}),
+            )
             .await;
         while rig.provider.arrived() == 0 {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;

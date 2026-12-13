@@ -27,7 +27,13 @@ async fn ask(client: &mut Client, session: &str, text: &str) -> String {
         .to_owned()
 }
 
-async fn rewind(client: &mut Client, session: &str, message: &str, scope: &str, dry: bool) -> Value {
+async fn rewind(
+    client: &mut Client,
+    session: &str,
+    message: &str,
+    scope: &str,
+    dry: bool,
+) -> Value {
     let params = json!({
         "sessionId": session, "messageId": message, "scope": scope, "dryRun": dry
     });
@@ -36,9 +42,15 @@ async fn rewind(client: &mut Client, session: &str, message: &str, scope: &str, 
 
 fn writes() -> Vec<Reply> {
     vec![
-        Reply::Write { path: "out.txt", content: "one" },
+        Reply::Write {
+            path: "out.txt",
+            content: "one",
+        },
         Reply::Text("wrote one"),
-        Reply::Write { path: "out.txt", content: "two" },
+        Reply::Write {
+            path: "out.txt",
+            content: "two",
+        },
         Reply::Text("wrote two"),
         Reply::Text("after the rewind"),
     ]
@@ -162,7 +174,11 @@ async fn bad_requests_are_refused() {
         .iter()
         .map(|a| a["error"]["code"].as_i64().unwrap_or_default())
         .collect();
-    assert_eq!(codes, [-32602, -32602, -32602, -32602, -32002], "{answers:?}");
+    assert_eq!(
+        codes,
+        [-32602, -32602, -32602, -32602, -32002],
+        "{answers:?}"
+    );
 }
 
 #[tokio::test]
@@ -172,7 +188,9 @@ async fn a_rewind_is_refused_while_the_session_is_busy() {
     let (_, answer) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
         client
-            .send(json!({"jsonrpc":"2.0","id":81,"method":"session/prompt","params":say(&id, "go")}))
+            .send(
+                json!({"jsonrpc":"2.0","id":81,"method":"session/prompt","params":say(&id, "go")}),
+            )
             .await;
         while rig.provider.arrived() == 0 {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;

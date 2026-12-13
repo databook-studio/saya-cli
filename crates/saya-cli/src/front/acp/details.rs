@@ -10,8 +10,8 @@ use super::server::Server;
 use super::session::Session;
 use super::updates::one_line;
 use super::wire::{self, INTERNAL_ERROR, INVALID_PARAMS};
-use saya_store::ProjectPreferenceStore;
 use crate::agent::context::sources::{MAX_INSTRUCTION_REQUEST_BYTES, project_instructions};
+use saya_store::ProjectPreferenceStore;
 
 /// The most instruction files, skills and description characters one answer carries.
 pub(super) const MAX_INSTRUCTION_FILES: usize = 64;
@@ -55,7 +55,11 @@ impl Server {
             return Some(wire::error(id, INVALID_PARAMS, "id is required"));
         };
         if saya_types::PreferenceId::parse(item).is_err() {
-            return Some(wire::error(id, INVALID_PARAMS, "id is not a memory item id"));
+            return Some(wire::error(
+                id,
+                INVALID_PARAMS,
+                "id is not a memory item id",
+            ));
         }
         let (server, id, item) = (Rc::clone(self), id.clone(), item.to_owned());
         self.tasks.borrow_mut().spawn_local(async move {
@@ -94,7 +98,10 @@ async fn memory_items(store: &saya_store::SqliteStateStore, cwd: &std::path::Pat
     let Some(worktree) = worktree(cwd) else {
         return Vec::new();
     };
-    let listed = store.list_project_preferences(&worktree).await.unwrap_or_default();
+    let listed = store
+        .list_project_preferences(&worktree)
+        .await
+        .unwrap_or_default();
     listed
         .iter()
         .take(MAX_MEMORY_ITEMS)

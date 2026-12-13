@@ -22,7 +22,10 @@ fn say(session: &str, text: &str) -> Value {
 
 async fn set_mode(client: &mut Client, session: &str, mode: &str) -> Value {
     client
-        .call("session/set_mode", json!({"sessionId": session, "modeId": mode}))
+        .call(
+            "session/set_mode",
+            json!({"sessionId": session, "modeId": mode}),
+        )
         .await
 }
 
@@ -43,11 +46,11 @@ async fn current_mode(client: &mut Client, session: &str) -> String {
             json!({"sessionId": session, "configId": "mode", "value": "plan"}),
         )
         .await;
-    let options = answer["result"]["configOptions"].as_array().unwrap().clone();
-    options
-        .iter()
-        .find(|o| o["id"] == "mode")
-        .unwrap()["currentValue"]
+    let options = answer["result"]["configOptions"]
+        .as_array()
+        .unwrap()
+        .clone();
+    options.iter().find(|o| o["id"] == "mode").unwrap()["currentValue"]
         .as_str()
         .unwrap()
         .to_owned()
@@ -80,13 +83,18 @@ async fn plan_is_an_offered_mode_after_the_others() {
 
 #[tokio::test]
 async fn approving_the_plan_leaves_plan_mode_for_the_mode_before_it() {
-    let rig = Rig::new("plan-approve", vec![Reply::Text("1. add the table\n2. migrate")]);
+    let rig = Rig::new(
+        "plan-approve",
+        vec![Reply::Text("1. add the table\n2. migrate")],
+    );
     let (_, (asked, updates, mode)) = run(rig.settings("coding"), async |client| {
         client.policy.push_back(Perm::Select("approve_plan"));
         let id = open(client, &rig).await;
         set_mode(client, &id, "accept-edits").await;
         set_mode(client, &id, "plan").await;
-        let answer = client.call("session/prompt", say(&id, "plan the change")).await;
+        let answer = client
+            .call("session/prompt", say(&id, "plan the change"))
+            .await;
         assert_eq!(answer["result"]["stopReason"], "end_turn", "{answer}");
         client.notes_until(client.notes.len()).await;
         let mode = mode_from_last_update(client);
@@ -111,9 +119,16 @@ async fn approving_the_plan_leaves_plan_mode_for_the_mode_before_it() {
         .collect();
     assert_eq!(
         options,
-        [("approve_plan", "Approve plan"), ("keep_planning", "Keep planning")]
+        [
+            ("approve_plan", "Approve plan"),
+            ("keep_planning", "Keep planning")
+        ]
     );
-    assert_eq!(updates.last().map(String::as_str), Some("accept-edits"), "{updates:?}");
+    assert_eq!(
+        updates.last().map(String::as_str),
+        Some("accept-edits"),
+        "{updates:?}"
+    );
     assert_eq!(mode, "accept-edits");
 }
 
@@ -161,7 +176,10 @@ async fn plan_mode_is_read_only_so_a_write_is_refused() {
     let rig = Rig::new(
         "plan-readonly",
         vec![
-            Reply::Write { path: "out.txt", content: "x" },
+            Reply::Write {
+                path: "out.txt",
+                content: "x",
+            },
             Reply::Text("could not write"),
         ],
     );

@@ -140,14 +140,21 @@ async fn a_model_call_becomes_one_request_and_the_answer_reaches_the_model() {
             {"label": "Red", "description": ""}
         ])
     );
-    assert!(params["sessionId"].as_str().is_some_and(|id| !id.is_empty()));
+    assert!(
+        params["sessionId"]
+            .as_str()
+            .is_some_and(|id| !id.is_empty())
+    );
     assert!(bodies[1].contains("Blue"), "{}", bodies[1]);
 }
 
 #[tokio::test]
 async fn options_are_optional_and_free_text_is_allowed_by_default() {
-    let (questions, bodies) =
-        called(vec![Ask::Answer("the green one")], json!({"question": "Which?"})).await;
+    let (questions, bodies) = called(
+        vec![Ask::Answer("the green one")],
+        json!({"question": "Which?"}),
+    )
+    .await;
     let params = &questions[0]["params"];
     assert_eq!(params["options"], json!([]));
     assert_eq!(params["allowFreeText"], true);
@@ -222,7 +229,9 @@ async fn cancelling_the_turn_cancels_the_question() {
         client.answers.push_back(Ask::Hold);
         let id = open(client, &rig, Some(flag())).await;
         client
-            .send(json!({"jsonrpc":"2.0","id":90,"method":"session/prompt","params":say(&id, "go")}))
+            .send(
+                json!({"jsonrpc":"2.0","id":90,"method":"session/prompt","params":say(&id, "go")}),
+            )
             .await;
         while client.questions.is_empty() {
             let frame = client.frame().await.expect("the server is there");

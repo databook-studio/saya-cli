@@ -72,7 +72,11 @@ async fn a_dismissal_reads_cancelled_and_a_fault_is_a_failure() {
     let error = call(&host(Reply::Fault("no window")), json!({"question": "Q?"}))
         .await
         .unwrap_err();
-    assert!(error.to_string().contains("could not ask the user: no window"));
+    assert!(
+        error
+            .to_string()
+            .contains("could not ask the user: no window")
+    );
 }
 
 #[tokio::test]
@@ -102,12 +106,19 @@ async fn a_long_answer_is_cut_on_a_character_boundary() {
 
 #[tokio::test(start_paused = true)]
 async fn an_unanswered_question_times_out() {
-    let tool = AskTool::waiting(host(Reply::Never) as Arc<dyn AskHost>, Duration::from_secs(5));
+    let tool = AskTool::waiting(
+        host(Reply::Never) as Arc<dyn AskHost>,
+        Duration::from_secs(5),
+    );
     let error = tool
         .execute(NAME, json!({"question": "Q?"}))
         .await
         .unwrap_err();
-    assert!(error.to_string().contains("did not answer within 5 seconds"));
+    assert!(
+        error
+            .to_string()
+            .contains("did not answer within 5 seconds")
+    );
 }
 
 #[test]

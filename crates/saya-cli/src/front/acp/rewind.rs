@@ -139,10 +139,7 @@ impl Server {
     /// it, under the same id, keeping the mode and the effort in force.
     async fn cut(self: &Rc<Self>, old: &Rc<Session>, upto: usize) -> Result<(), String> {
         let record = old.record.borrow().forked(&old.id, upto);
-        let (mode, effort) = (
-            old.mode_id(),
-            old.record.borrow().state.reasoning_effort,
-        );
+        let (mode, effort) = (old.mode_id(), old.record.borrow().state.reasoning_effort);
         Record::write(&self.settings.session_dir, record).await?;
         old.close().await?;
         let reopened = session::open(

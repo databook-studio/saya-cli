@@ -103,7 +103,10 @@ impl Session {
             return Err("the turn ended without an outcome".to_owned());
         };
         self.cross_boundary(&text, &outcome, &answer).await;
-        if self.planning.get().is_some() && outcome == ChatOutcome::Answered && !answer.trim().is_empty() {
+        if self.planning.get().is_some()
+            && outcome == ChatOutcome::Answered
+            && !answer.trim().is_empty()
+        {
             *self.plan.borrow_mut() = Some(answer.clone());
         }
         self.send_title().await;
@@ -160,7 +163,8 @@ impl Session {
     pub(super) fn note_run(&self) {
         let run = Arc::as_ptr(&*self.chat.borrow()) as usize;
         if self.run_base.get().1 != run {
-            self.run_base.set((self.record.borrow().state.turns.len(), run));
+            self.run_base
+                .set((self.record.borrow().state.turns.len(), run));
         }
     }
 

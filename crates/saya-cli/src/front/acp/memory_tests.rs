@@ -52,7 +52,11 @@ async fn the_bounds_are_advertised() {
 #[tokio::test]
 async fn items_are_listed_with_their_ids_and_text() {
     let rig = Rig::new("mem-list", vec![]);
-    let ids = remember(&rig, &["Prefer tabs.".to_owned(), "Run tests first.".to_owned()]).await;
+    let ids = remember(
+        &rig,
+        &["Prefer tabs.".to_owned(), "Run tests first.".to_owned()],
+    )
+    .await;
     let (_, memory) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
         memory(client, &id).await
@@ -120,13 +124,19 @@ async fn a_bad_id_or_session_is_refused() {
         let id = open(client, &rig).await;
         vec![
             client
-                .call("_saya/memory/forget", json!({"sessionId": id, "id": "nope"}))
+                .call(
+                    "_saya/memory/forget",
+                    json!({"sessionId": id, "id": "nope"}),
+                )
                 .await,
             client
                 .call("_saya/memory/forget", json!({"sessionId": id}))
                 .await,
             client
-                .call("_saya/memory/forget", json!({"sessionId": "ghost", "id": "pp-x"}))
+                .call(
+                    "_saya/memory/forget",
+                    json!({"sessionId": "ghost", "id": "pp-x"}),
+                )
                 .await,
         ]
     })

@@ -162,10 +162,15 @@ impl Server {
                     }
                     if after > before {
                         let named = super::messages::meta(after);
-                        let slot = result.pointer_mut("/_meta/saya").and_then(Value::as_object_mut);
+                        let slot = result
+                            .pointer_mut("/_meta/saya")
+                            .and_then(Value::as_object_mut);
                         match slot {
                             Some(slot) => {
-                                slot.insert("messageId".to_owned(), named["saya"]["messageId"].clone());
+                                slot.insert(
+                                    "messageId".to_owned(),
+                                    named["saya"]["messageId"].clone(),
+                                );
                             }
                             None => result["_meta"] = named,
                         }

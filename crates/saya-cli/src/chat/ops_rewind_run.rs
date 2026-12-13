@@ -37,7 +37,10 @@ impl RunCheckpoints {
             .list()
             .map_err(|error| error.to_string())?;
         let mut paths: Vec<String> = Vec::new();
-        for checkpoint in listed.into_iter().filter(|checkpoint| checkpoint.turn > turn) {
+        for checkpoint in listed
+            .into_iter()
+            .filter(|checkpoint| checkpoint.turn > turn)
+        {
             for entry in checkpoint.entries {
                 if !paths.contains(&entry.path) {
                     paths.push(entry.path);

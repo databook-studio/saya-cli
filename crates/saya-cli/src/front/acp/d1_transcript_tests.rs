@@ -58,7 +58,9 @@ async fn ask_user_transcript_is_stable() {
     let (_, transcript) = run(rig.settings("coding"), async |client| {
         client.answers.push_back(Ask::Answer("Blue"));
         let id = open(client, &rig, json!({"_meta": {"saya": {"askUser": true}}})).await;
-        client.call("session/prompt", say(&id, "pick a color")).await;
+        client
+            .call("session/prompt", say(&id, "pick a color"))
+            .await;
         recorded(client, &id, &rig, &[])
     })
     .await;
@@ -72,9 +74,14 @@ async fn plan_approval_transcript_is_stable() {
         client.policy.push_back(Perm::Select("approve_plan"));
         let id = open(client, &rig, json!({})).await;
         client
-            .call("session/set_mode", json!({"sessionId": id, "modeId": "plan"}))
+            .call(
+                "session/set_mode",
+                json!({"sessionId": id, "modeId": "plan"}),
+            )
             .await;
-        client.call("session/prompt", say(&id, "plan the change")).await;
+        client
+            .call("session/prompt", say(&id, "plan the change"))
+            .await;
         recorded(client, &id, &rig, &[])
     })
     .await;
@@ -98,13 +105,23 @@ async fn effort_transcript_is_stable() {
 
 #[tokio::test]
 async fn fork_transcript_is_stable() {
-    let rig = Rig::new("d1-fork", vec![Reply::Text("first answer"), Reply::Text("second answer")]);
+    let rig = Rig::new(
+        "d1-fork",
+        vec![Reply::Text("first answer"), Reply::Text("second answer")],
+    );
     let (_, transcript) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig, json!({})).await;
-        client.call("session/prompt", say(&id, "question one")).await;
-        client.call("session/prompt", say(&id, "question two")).await;
+        client
+            .call("session/prompt", say(&id, "question one"))
+            .await;
+        client
+            .call("session/prompt", say(&id, "question two"))
+            .await;
         let forked = client
-            .call("_saya/forkSession", json!({"sessionId": id, "messageId": "msg-1"}))
+            .call(
+                "_saya/forkSession",
+                json!({"sessionId": id, "messageId": "msg-1"}),
+            )
             .await;
         let fork = forked["result"]["sessionId"].as_str().unwrap().to_owned();
         recorded(client, &id, &rig, &[(&fork, "<fork>")])
@@ -118,9 +135,15 @@ async fn rewind_transcript_is_stable() {
     let rig = Rig::new(
         "d1-rewind",
         vec![
-            Reply::Write { path: "out.txt", content: "one" },
+            Reply::Write {
+                path: "out.txt",
+                content: "one",
+            },
             Reply::Text("wrote one"),
-            Reply::Write { path: "out.txt", content: "two" },
+            Reply::Write {
+                path: "out.txt",
+                content: "two",
+            },
             Reply::Text("wrote two"),
         ],
     );
@@ -161,12 +184,20 @@ async fn memory_transcript_is_stable() {
             .call("_saya/sessionDetails", json!({"sessionId": id}))
             .await;
         client
-            .call("_saya/memory/forget", json!({"sessionId": id, "id": ids[0]}))
+            .call(
+                "_saya/memory/forget",
+                json!({"sessionId": id, "id": ids[0]}),
+            )
             .await;
         client
             .call("_saya/sessionDetails", json!({"sessionId": id}))
             .await;
-        recorded(client, &id, &rig, &[(&ids[0], "<pref-1>"), (&ids[1], "<pref-2>")])
+        recorded(
+            client,
+            &id,
+            &rig,
+            &[(&ids[0], "<pref-1>"), (&ids[1], "<pref-2>")],
+        )
     })
     .await;
     check("d1_memory", &transcript);

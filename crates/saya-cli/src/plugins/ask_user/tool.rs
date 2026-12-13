@@ -185,7 +185,9 @@ fn question(arguments: &Value) -> Result<UserQuestion, ToolError> {
         Some(_) => return Err(invalid("`allowFreeText` must be a boolean")),
     };
     if !allow_free_text && options.is_empty() {
-        return Err(invalid("without free text the user needs options to pick from"));
+        return Err(invalid(
+            "without free text the user needs options to pick from",
+        ));
     }
     Ok(UserQuestion {
         question: text.clone(),

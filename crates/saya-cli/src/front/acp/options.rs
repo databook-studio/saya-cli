@@ -93,8 +93,10 @@ pub(super) fn config_options(session: &Session) -> Value {
             .iter()
             .map(|effort| json!({"value": effort.as_str(), "name": effort.as_str()}))
             .collect();
-        options.push(json!({"id": "effort", "name": "Effort", "category": "thought_level",
-            "type": "select", "currentValue": current_effort(session), "options": efforts}));
+        options.push(
+            json!({"id": "effort", "name": "Effort", "category": "thought_level",
+            "type": "select", "currentValue": current_effort(session), "options": efforts}),
+        );
     }
     Value::Array(options)
 }
@@ -136,10 +138,13 @@ impl Session {
     pub(super) async fn set_effort(&self, value: &str) -> Result<(), String> {
         let model = self.record.borrow().state.model.clone();
         if !supports_effort(&model) {
-            return Err(format!("config option `effort` is not offered for model `{model}`"));
+            return Err(format!(
+                "config option `effort` is not offered for model `{model}`"
+            ));
         }
-        let effort = effort_named(value)
-            .ok_or_else(|| format!("effort `{value}` is not offered: adaptive, low, medium or high"))?;
+        let effort = effort_named(value).ok_or_else(|| {
+            format!("effort `{value}` is not offered: adaptive, low, medium or high")
+        })?;
         self.record.borrow_mut().state.reasoning_effort = Some(effort);
         let overrides = self.record.borrow().state.prompt_overrides();
         self.restate(overrides).await
