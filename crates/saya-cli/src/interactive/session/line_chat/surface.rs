@@ -61,6 +61,12 @@ pub(crate) fn checkpoints(&self) -> Option<crate::chat::RunCheckpoints> {
         .map(|run| crate::chat::RunCheckpoints::new(Arc::clone(run.job())))
 }
 
+/// The grants the run's operator holds for the session: the "yes for this run"
+/// answers, shared by the root and every helper.
+pub(crate) fn session_grants(&self) -> Option<saya_agent::SessionGrants> {
+    self.run.as_ref().and_then(Run::grants)
+}
+
 /// The run's running work: what `/work`, `/bg` and `/stop` list, start and
 /// stop, through the one operation both surfaces share.
 pub(crate) fn work(&self) -> Option<crate::chat::RunWork> {

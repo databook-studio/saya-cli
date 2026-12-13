@@ -67,6 +67,7 @@ fn saya_capabilities() -> Value {
             "maxQuestionChars": crate::chat::ask::MAX_QUESTION_CHARS,
             "maxOptions": crate::chat::ask::MAX_OPTIONS,
         },
+        "grants": {"maxGrants": super::grants::MAX_GRANTS},
         "forkSession": {"messageIds": "msg-<n>"},
         "rewind": {"scopes": ["conversation", "files", "both"]},
         "insertText": {

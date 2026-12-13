@@ -115,7 +115,8 @@ they were.
     "maxMemoryItems": 50, "maxMemoryTextChars": 200 },
   "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
   "forkSession": { "messageIds": "msg-<n>" },
-  "rewind": { "scopes": ["conversation", "files", "both"] } }
+  "rewind": { "scopes": ["conversation", "files", "both"] },
+  "grants": { "maxGrants": 192 } }
 ```
 
 `hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
@@ -266,6 +267,28 @@ turn edited, which restoring may change. A real run lists the files it wrote bac
 files left alone because something else changed them since. A run keeps checkpoints of its own
 turns only, so a message from before the current run (the session was loaded, or its run rolled over)
 has no checkpoint: the files scope is then refused in words. A running prompt is `-32001`.
+
+### Permission rules
+
+`_saya/grants/list {sessionId}` answers what the session may already do without asking, as
+`/permissions` shows it: the "allow for this session" answers given in this session, and the
+folder's saved "always allow" rules.
+
+```json
+{ "grants": [
+  { "id": "session:shell:mkdir", "scope": "session", "rule": "shell:mkdir", "calls": 2 },
+  { "id": "folder:cargo test", "scope": "folder", "rule": "cargo test",
+    "savedAt": "2026-12-04T10:00:00Z", "savedInSession": "..." } ] }
+```
+
+At most 128 session grants and 64 folder rules, each rule one line cut at 200 characters. A
+`diagnostics` array appears only when a saved rule was refused on load. `_saya/grants/remove
+{sessionId, id}` takes an id exactly as listed and answers `{ "removed": true, "effective": "now" }`
+for a session grant (the next call under it asks again) or `{ "removed": true, "effective": "next
+sessions" }` for a folder rule (a session already running keeps the rules it loaded, as in the CLI).
+`removed` is `false` when there was none. This is the only change a host can make: a grant is never
+created or widened here, and an id that is not `session:` or `folder:` with an offerable prefix is
+`-32602`.
 
 ### Host-provided connections
 

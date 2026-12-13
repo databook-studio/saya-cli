@@ -235,6 +235,13 @@ impl Session {
         }
     }
 
+    /// The grants the run's operator holds for this session: what the person
+    /// answered "for this session" to. Read from the run now, since a
+    /// compaction replaces the run and its operator.
+    pub(super) fn grants(&self) -> saya_agent::SessionGrants {
+        self.line.borrow().session_grants().unwrap_or_default()
+    }
+
     pub(super) fn chunks(&self) -> &Chunks {
         self.front.chunks()
     }

@@ -65,6 +65,8 @@ impl Server {
             "_saya/rewind" => return self.rewind(id, &params),
             "_saya/sessionDetails" => return self.session_details(id, &params),
             "_saya/memory/forget" => return self.forget_memory(id, &params),
+            "_saya/grants/list" => return self.list_grants(id, &params),
+            "_saya/grants/remove" => return self.remove_grant(id, &params),
             "session/set_config_option" => return self.set_config_option(id, &params),
             _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
         };

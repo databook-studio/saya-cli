@@ -120,6 +120,9 @@ pub(crate) mod protocol {
     //!   `n` counting the session's recorded turns from one: the answered
     //!   prompt's `_meta.saya.messageId` and the replayed messages' `_meta`
     //!   state it (`messages.rs`).
+    //! - `_saya/grants/list {sessionId}` and `_saya/grants/remove {sessionId, id}`:
+    //!   the session's and the folder's "always allow" rules; a grant is only
+    //!   ever narrowed from here (`grants.rs`).
     //! - `sessionDetails.memory.items [{id, text}]` and `_saya/memory/forget
     //!   {sessionId, id}` answering `{forgotten}`: the folder's project
     //!   preferences (`details.rs`).
@@ -173,6 +176,7 @@ mod editor;
 mod ending;
 mod fork;
 mod front;
+mod grants;
 mod launch;
 mod messages;
 mod modes;
@@ -286,6 +290,14 @@ mod plan_approval_tests;
 #[cfg(test)]
 #[path = "d1_transcript_tests.rs"]
 mod d1_transcript_tests;
+
+#[cfg(test)]
+#[path = "grants_tests.rs"]
+mod grants_tests;
+
+#[cfg(test)]
+#[path = "d2_transcript_tests.rs"]
+mod d2_transcript_tests;
 
 #[cfg(test)]
 #[path = "memory_tests.rs"]

@@ -7,6 +7,10 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Permission rules (`saya acp`).** `_saya/grants/list` shows the session's "allow for this
+  session" answers and the folder's saved "always allow" rules, as `/permissions` does, and
+  `_saya/grants/remove` withdraws one by id. A grant is only ever narrowed from here, never
+  created or widened. Advertised as `agentCapabilities._meta.saya.grants`.
 - **Ask the user, plan approval, effort, fork, rewind and memory items (`saya acp`).** A
   client that states `_meta.saya.askUser: true` gives the model an `ask_user` tool, added
   last, that puts a bounded question (1000 characters, six options) to the person through

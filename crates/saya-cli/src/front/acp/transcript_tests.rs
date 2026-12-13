@@ -35,6 +35,10 @@ pub(super) struct Keep {
     /// The round-3 extensions: their capabilities and the message ids the
     /// replies and replayed messages carry. The `d1_*` transcripts pin them.
     pub(super) extensions: bool,
+    /// The round-3 part-two extensions (child sessions, jobs, MCP servers,
+    /// grants): their capabilities and `sessionDetails.mcpServers`. The `d2_*`
+    /// transcripts pin them.
+    pub(super) engine_state: bool,
 }
 
 /// The client's log with this run's own values replaced by placeholders, and the
@@ -104,6 +108,22 @@ pub(super) fn normalised_keeping(
                                 parent.remove(key);
                             }
                         }
+                    }
+                }
+                if !keep.engine_state {
+                    if let Some(saya) =
+                        entry["frame"].pointer_mut("/result/agentCapabilities/_meta/saya")
+                        && let Some(saya) = saya.as_object_mut()
+                    {
+                        for key in ["childSessions", "jobs", "grants", "mcp"] {
+                            saya.remove(key);
+                        }
+                    }
+                    if let Some(result) = entry["frame"]
+                        .pointer_mut("/result")
+                        .and_then(Value::as_object_mut)
+                    {
+                        result.remove("mcpServers");
                     }
                 }
                 if !keep.usage
