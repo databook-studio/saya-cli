@@ -45,6 +45,9 @@ pub(super) struct Session {
     pub(super) busy: Cell<bool>,
     /// The title was sent to the host: it is sent once.
     pub(super) titled: Cell<bool>,
+    /// How many recorded turns came before the current run, and which run that
+    /// is: a run's checkpoints number its own turns from one.
+    pub(super) run_base: Cell<(usize, usize)>,
 }
 
 /// A prompt composed for the run: what the user said (mentions read, notes
@@ -140,6 +143,16 @@ impl Session {
                     one_line(&error)
                 );
             }
+        }
+        self.note_run();
+    }
+
+    /// A run the boundary (or a restatement) rolled over starts after the
+    /// turns recorded so far: its checkpoints number its own turns from one.
+    pub(super) fn note_run(&self) {
+        let run = Arc::as_ptr(&*self.chat.borrow()) as usize;
+        if self.run_base.get().1 != run {
+            self.run_base.set((self.record.borrow().state.turns.len(), run));
         }
     }
 
