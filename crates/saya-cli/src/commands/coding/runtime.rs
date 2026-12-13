@@ -121,6 +121,9 @@ pub struct NativeCodingJob {
     /// end-of-run checkout-and-integrate pass is skipped and `saya job review`
     /// prepares one on demand.
     pub(super) deferred_preparation: std::sync::atomic::AtomicBool,
+    /// What the run's composition stated for a surface to read back: its MCP
+    /// client and its shell's background runs.
+    pub(super) handles: Arc<super::session_handles::SessionHandles>,
 }
 
 impl NativeCodingJob {
@@ -128,6 +131,14 @@ impl NativeCodingJob {
         &self,
     ) -> tokio::sync::broadcast::Receiver<saya_harness::coding::coordinator::ChildEvent> {
         self.progress.subscribe()
+    }
+    /// What the run's composition stated for a surface to read back.
+    pub(crate) fn handles(&self) -> &super::session_handles::SessionHandles {
+        &self.handles
+    }
+    /// The same, shared into a composition that outlives this borrow.
+    pub(crate) fn handles_arc(&self) -> Arc<super::session_handles::SessionHandles> {
+        Arc::clone(&self.handles)
     }
     pub fn job_id(&self) -> &saya_types::JobId {
         self.request.job_id()

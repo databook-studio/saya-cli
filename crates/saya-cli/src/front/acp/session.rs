@@ -41,6 +41,11 @@ pub(super) struct Session {
     pub(super) connections: Option<serde_json::Value>,
     /// The user's own commands, which a slash line may name.
     pub(super) commands: UserCommands,
+    /// The helpers the run starts, shown as child sessions.
+    pub(super) children: Arc<super::children::Children>,
+    /// The MCP servers the host switched off for this session: restated on
+    /// every run the session rolls over to.
+    pub(super) mcp_off: RefCell<std::collections::BTreeSet<String>>,
     /// A prompt is running: the next one is refused rather than queued.
     pub(super) busy: Cell<bool>,
     /// The title was sent to the host: it is sent once.
@@ -91,6 +96,9 @@ impl Session {
         self.front.reset_usage();
         let admission = chat.send(sent).await;
         let outcome = self.front.take_outcome();
+        // A helper still open when the turn ends ended with it.
+        let cancelled = matches!(outcome, Some(ChatOutcome::Cancelled));
+        self.front.end_children(cancelled).await;
         let answer = self.front.take_answer();
         let chunks = self.front.chunks();
         chunks.flush().await;
@@ -185,6 +193,7 @@ impl Session {
     /// Re-reads the run's handles: a compaction replaces the run, and the mode
     /// the editor asked for is stated on its successor.
     pub(super) fn refresh(&self) {
+        self.rebind();
         let line = self.line.borrow();
         if let Some(chat) = line.chat() {
             *self.chat.borrow_mut() = chat;
@@ -193,6 +202,23 @@ impl Session {
             *self.mode.borrow_mut() = cell;
             if let Some(mode) = modes::parse(self.want.get()) {
                 let _ = OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode);
+            }
+        }
+    }
+
+    /// States what belongs to the session, not to one run, on the run it is on
+    /// now: the observer of its helpers and the MCP servers switched off. A
+    /// compaction replaces the run, so this is stated again after each turn.
+    pub(super) fn rebind(&self) {
+        let Some(job) = self.line.borrow().run_job() else {
+            return;
+        };
+        let observer: Arc<dyn crate::commands::coding::HelperObserver> =
+            Arc::clone(&self.children) as _;
+        job.handles().set_observer(observer);
+        if let Some(mcp) = job.handles().mcp() {
+            for name in self.mcp_off.borrow().iter() {
+                mcp.set_enabled(name, false);
             }
         }
     }
@@ -235,6 +261,13 @@ impl Session {
         }
     }
 
+    /// The grants the run's operator holds for this session: what the person
+    /// answered "for this session" to. Read from the run now, since a
+    /// compaction replaces the run and its operator.
+    pub(super) fn grants(&self) -> saya_agent::SessionGrants {
+        self.line.borrow().session_grants().unwrap_or_default()
+    }
+
     pub(super) fn chunks(&self) -> &Chunks {
         self.front.chunks()
     }
@@ -256,6 +289,7 @@ impl Session {
     /// The editor cancelled: a question waiting on it is a no, and the turn in
     /// flight stops (its prompt then answers `cancelled`).
     pub(super) async fn cancel(&self) {
+        self.children.cancelling();
         self.front.cancel_questions();
         let chat = Arc::clone(&self.chat.borrow());
         chat.cancel().await;

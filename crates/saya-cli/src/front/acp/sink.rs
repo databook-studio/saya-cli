@@ -8,6 +8,7 @@ use std::sync::{Mutex, PoisonError};
 use async_trait::async_trait;
 use saya_agent::{AgentEvent, AgentEventSink, UsageCall};
 
+use super::children::Children;
 use super::plan;
 use super::tool_report::Calls;
 use super::turn_usage::TurnUsage;
@@ -36,6 +37,9 @@ pub(super) struct Sink {
     /// The input tokens of the last answering call the provider reported:
     /// what the context was measured at. Zero until one reported.
     pub(super) measured: AtomicU64,
+    /// The session's helpers, announced as child sessions: stated once the
+    /// session is composed.
+    pub(super) children: std::sync::OnceLock<std::sync::Arc<Children>>,
 }
 
 impl Sink {

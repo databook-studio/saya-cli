@@ -30,6 +30,15 @@ impl DirectCodingTools {
         if self.mcp_search_withholds(name) {
             return false;
         }
+        // A server the host switched off for this session offers nothing, and
+        // serves nothing: the same predicate gates both.
+        if self
+            .mcp
+            .as_ref()
+            .is_some_and(|mcp| mcp.is_switched_off(name))
+        {
+            return false;
+        }
         let evidence = self.evidence();
         self.defs.iter().any(|definition| {
             definition.name == name

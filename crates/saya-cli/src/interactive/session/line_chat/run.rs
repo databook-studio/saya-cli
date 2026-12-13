@@ -101,6 +101,15 @@ impl Run {
         self.job.approval_mode()
     }
 
+    /// The run's "yes for this run" store, when the run was composed here: the
+    /// operator's, shared by every caller of the run.
+    pub(super) fn grants(&self) -> Option<saya_agent::SessionGrants> {
+        use crate::agent::tools::consent::Operator;
+        self.composition
+            .as_ref()
+            .and_then(|composition| composition.operator().grants())
+    }
+
     /// The port this run's turns run through, for the operations a surface
     /// states without running a turn (the chat layer's `ChatOps` holds it and
     /// never enters it).

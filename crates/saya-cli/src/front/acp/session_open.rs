@@ -93,6 +93,12 @@ pub(super) async fn open(
     record.state.skills = Arc::clone(&parts.skills);
     let runtime = Arc::clone(&parts.runtime);
     let thinking = runtime.resolved.ai.show_thinking;
+    let kids = super::children::Children::new(
+        out.clone(),
+        &id,
+        settings.session_dir.clone(),
+        record.state.redacted(),
+    );
     let front = Arc::new(AcpFront::new(
         Chunks::new(out, &id),
         thinking,
@@ -100,6 +106,8 @@ pub(super) async fn open(
         &id,
         offers,
     ));
+    let kids = Arc::new(kids);
+    front.set_children(Arc::clone(&kids));
     front.watch(tasks.clone());
     front.set_window(crate::chat::window_tokens(&runtime, &record.state.model));
     let opened = open_surface(
@@ -125,7 +133,7 @@ pub(super) async fn open(
     let want = modes::id_of(mode.get());
     let connections = db::status(host.as_ref(), &front.take_skipped());
     let run_base = (record.state.turns.len(), Arc::as_ptr(&chat) as usize);
-    Ok(Session {
+    let session = Session {
         id,
         run_base: Cell::new(run_base),
         planning: Cell::new(None),
@@ -137,11 +145,15 @@ pub(super) async fn open(
         line: RefCell::new(line),
         record: RefCell::new(record),
         tasks,
+        children: kids,
+        mcp_off: RefCell::default(),
         runtime,
         cwd: cwd.to_path_buf(),
         connections,
         commands,
         busy: Cell::new(false),
         titled: Cell::new(false),
-    })
+    };
+    session.rebind();
+    Ok(session)
 }

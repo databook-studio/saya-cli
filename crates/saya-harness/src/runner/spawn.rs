@@ -30,9 +30,10 @@ use saya_agent::CancellationToken;
 use super::{
     env::{Credential, inject},
     error::RunnerError,
-    output::{OutputRing, ProgramOutcome},
+    output::ProgramOutcome,
     sandbox::RunnerSpawn,
     shell::{ShellCommandLine, ValidatedCall},
+    unread::Unread,
 };
 
 #[cfg(unix)]
@@ -291,8 +292,7 @@ pub(super) fn spawn_background(
     target: ExecTarget<'_>,
     call: &ValidatedCall,
     cwd: &Path,
-    stdout: Arc<OutputRing>,
-    stderr: Arc<OutputRing>,
+    unread: &Unread,
     capture_cap: usize,
 ) -> Result<SpawnedBackground, RunnerError> {
     let source = super::env::StaticCredentialSource::new(Vec::<(String, String)>::new());
@@ -306,14 +306,13 @@ pub(super) fn spawn_background(
         .map_err(|source| RunnerError::Spawn { source })?;
     crate::proc::contain(&child);
     let pgid = child.id();
-    let sinks = crate::proc::OutputSinks {
-        stdout: Some(Arc::new(UnreadSink(Arc::clone(&stdout)))),
-        stderr: Some(Arc::new(UnreadSink(stderr))),
-    };
+    // The history is attached before the pumps start, with the values this
+    // child was handed, so no byte it writes is kept unscrubbed.
+    unread.attach_empty(Arc::from(resolved.clone()));
     match crate::proc::Pipes::take_with_sinks(
         &mut child.stdout,
         &mut child.stderr,
-        Some(sinks),
+        Some(unread.sinks()),
         &resolved,
         capture_cap,
     ) {
@@ -331,29 +330,4 @@ pub(super) fn spawn_background(
             Err(RunnerError::WaitFailed { source })
         }
     }
-}
-
-/// The sink a background run attaches to each pump: every raw block the pump
-/// reads is pushed straight into the run's unread ring, which a later read
-/// drains. Nothing is finalised — the ring is the whole record — so the two
-/// sink finalisers are no-ops.
-pub(super) struct UnreadSink(pub(super) Arc<OutputRing>);
-
-impl crate::proc::RawChunkSink for UnreadSink {
-    fn observe(&self, chunk: &[u8], _secrets: &[String]) {
-        self.0.push(chunk);
-    }
-
-    fn finish(&self, _secrets: &[String]) {}
-
-    fn finish_bounded(&self, _deadline: Duration) {}
-}
-
-/// A run's unread pair: the two rings a background child's pumps feed, each
-/// bounded by the same per-stream cap a joined capture honours.
-pub(super) fn unread_rings(cap: usize) -> (Arc<OutputRing>, Arc<OutputRing>) {
-    (
-        Arc::new(OutputRing::new(cap)),
-        Arc::new(OutputRing::new(cap)),
-    )
 }

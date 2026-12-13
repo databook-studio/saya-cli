@@ -41,6 +41,8 @@ use super::shell::{SHELL_PATH, WorkspaceShell};
 
 #[path = "shell_tests/background.rs"]
 mod background;
+#[path = "shell_tests/background_view.rs"]
+mod background_view;
 #[path = "shell_tests/containment.rs"]
 mod containment;
 #[cfg(target_os = "linux")]

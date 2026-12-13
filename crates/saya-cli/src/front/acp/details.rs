@@ -37,6 +37,7 @@ impl Server {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             let mut answer = details(&session, &server.settings.config_home);
+            answer["mcpServers"] = json!(super::mcp::servers(&session));
             let items = memory_items(&server.settings.store, &session.cwd).await;
             answer["memory"]["items"] = json!(items);
             server.out.send(wire::response(&id, answer)).await;

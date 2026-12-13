@@ -21,6 +21,7 @@ require these exact frames, so a file cannot drift from the engine.
 | `c8_plan` | the model writes its task list: a `plan` update |
 | `e1` to `e4` | the Saya extensions (`_meta.saya`): host connections, context attach, SQL events, insert text |
 | `d1_ask_user`, `d1_plan_approval`, `d1_effort`, `d1_fork`, `d1_rewind`, `d1_memory` | the round-3 extensions: ask the user, plan mode and its approval, the effort option, fork, rewind (dry run and real), memory items and forget |
+| `d2_grants`, `d2_mcp`, `d2_jobs`, `d2_child` | the engine-state extensions: permission rules listed and removed, MCP server status and the per-session switch, a background job listed, read and stopped, a helper announced as a child session and loaded read-only |
 | `e5_session_details` | the session title update, `turnUsage` on the prompt result, `_saya/sessionDetails` |
 
 The `d1_*` files keep the round-3 capabilities and message ids (`_meta.saya.messageId`); the others
@@ -43,6 +44,7 @@ so compare parsed JSON, never text.
 | `<folder>` | the absolute folder the host passed as `cwd` |
 | `<version>` | the `saya` version (`agentInfo.version`) |
 | `<time>` | a timestamp (`updatedAt` in `session/list`) |
+| `<child>` | the id of a child session (`d2_child`): a helper's session, random per run |
 | `<elided>` | a value the transcript does not pin (below) |
 
 To replay: send your own absolute folder wherever `<folder>` stands in a client frame. Where a client
@@ -69,6 +71,9 @@ echo them.
   a build with the `databases` feature offers, are removed from `c1` to `c8`,
   `e2` and `e4`, so the same file holds for a build without it. `e1` and `e3`
   are recorded by that build only.
+- In `d2_mcp`, a failed server's `error` is `<elided>` (the operating system's own words). In
+  `d2_jobs`, a job's `startedAt` is `<time>`, and the output's `text` and byte offsets are
+  `<elided>`: a host's shell may print a line of its own around the command.
 - A tool call's `toolCallId` is the scripted provider's (`call-1`); the file the
   write touches is `out.txt` under `<folder>`.
 
@@ -92,6 +97,9 @@ echo them.
    updates before its answer.
 5. The agent's frames after the last entry are not recorded; close stdin to end
    the process.
+
+The `d2_*` files also pin the round-3 engine-state capabilities (`childSessions`, `jobs`, `grants`,
+`mcp`) and `sessionDetails.mcpServers`; every other transcript leaves them out.
 
 The title update, `turnUsage` and the `sessionDetails` capability are left out of every
 transcript except `c1` (the capability) and `e5` (all three), so the others stay about their own

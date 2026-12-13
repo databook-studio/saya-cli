@@ -7,6 +7,26 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Helpers as child sessions (`saya acp`).** A helper the model starts is announced to the host with
+  `_saya/childSession` (running, then done, failed or cancelled, with a one-line summary) and has a
+  read-only session of its own: `session/load` replays its assignment and report, `session/list`
+  marks it with `_meta.saya.parentSessionId`, and a prompt to it is refused in words. Cancelling the
+  parent's turn cancels its helpers. Advertised as `agentCapabilities._meta.saya.childSessions`.
+- **Jobs over the editor protocol (`saya acp`).** `_saya/jobs/list` shows the commands a session's
+  model started in the background (running ones and the last eight that ended, with exit codes),
+  `_saya/jobs/output` reads what a job wrote from an offset (stdout and stderr together, redacted,
+  the last 256 KiB kept, 64 KiB per answer) without taking it from the model, and
+  `_saya/jobs/stop` stops one. Advertised as `agentCapabilities._meta.saya.jobs`.
+- **MCP servers in the session details (`saya acp`).** `_saya/sessionDetails` lists each configured
+  MCP server with `connected`, `failed` or `disabled`, its tool count and, for a failure, one
+  redacted line; never its command, arguments or any value it was handed. `_saya/mcp/setEnabled`
+  switches a server off or on for that one session: its tools leave the next request and are
+  refused if called, and no configuration file is written. Advertised as
+  `agentCapabilities._meta.saya.mcp`.
+- **Permission rules (`saya acp`).** `_saya/grants/list` shows the session's "allow for this
+  session" answers and the folder's saved "always allow" rules, as `/permissions` does, and
+  `_saya/grants/remove` withdraws one by id. A grant is only ever narrowed from here, never
+  created or widened. Advertised as `agentCapabilities._meta.saya.grants`.
 - **Ask the user, plan approval, effort, fork, rewind and memory items (`saya acp`).** A
   client that states `_meta.saya.askUser: true` gives the model an `ask_user` tool, added
   last, that puts a bounded question (1000 characters, six options) to the person through

@@ -87,6 +87,7 @@ pub(crate) fn build(
     let rules = job.runtime_config().resolved.permissions.rules.clone();
     let cancellation = job.cancellation();
     let lifecycle = job.lifecycle_arc();
+    let handles = job.handles_arc();
     // The job's wall clock, taken once at build: every silent read waits no
     // longer than what remains of it.
     let wall_clock = crate::commands::coding::limits::wall_clock(&job.runtime_config().resolved)
@@ -107,6 +108,7 @@ pub(crate) fn build(
             host_lane,
         )
         .map(|tool| tool.following_mode(mode))
+        .inspect(|tool| handles.note_runs(&tool.background_runs()))
         .map(|tool| match wall_clock {
             Some(clock) => tool.with_wall_clock(clock),
             None => tool,

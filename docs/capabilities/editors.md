@@ -115,7 +115,11 @@ they were.
     "maxMemoryItems": 50, "maxMemoryTextChars": 200 },
   "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
   "forkSession": { "messageIds": "msg-<n>" },
-  "rewind": { "scopes": ["conversation", "files", "both"] } }
+  "rewind": { "scopes": ["conversation", "files", "both"] },
+  "childSessions": { "maxChildren": 64 },
+  "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
+  "grants": { "maxGrants": 192 },
+  "mcp": { "maxServers": 32, "maxErrorChars": 200 } }
 ```
 
 `hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
@@ -266,6 +270,114 @@ turn edited, which restoring may change. A real run lists the files it wrote bac
 files left alone because something else changed them since. A run keeps checkpoints of its own
 turns only, so a message from before the current run (the session was loaded, or its run rolled over)
 has no checkpoint: the files scope is then refused in words. A running prompt is `-32001`.
+
+### Permission rules
+
+`_saya/grants/list {sessionId}` answers what the session may already do without asking, as
+`/permissions` shows it: the "allow for this session" answers given in this session, and the
+folder's saved "always allow" rules.
+
+```json
+{ "grants": [
+  { "id": "session:shell:mkdir", "scope": "session", "rule": "shell:mkdir", "calls": 2 },
+  { "id": "folder:cargo test", "scope": "folder", "rule": "cargo test",
+    "savedAt": "2026-12-04T10:00:00Z", "savedInSession": "..." } ] }
+```
+
+At most 128 session grants and 64 folder rules, each rule one line cut at 200 characters. A
+`diagnostics` array appears only when a saved rule was refused on load. `_saya/grants/remove
+{sessionId, id}` takes an id exactly as listed and answers `{ "removed": true, "effective": "now" }`
+for a session grant (the next call under it asks again) or `{ "removed": true, "effective": "next
+sessions" }` for a folder rule (a session already running keeps the rules it loaded, as in the CLI).
+`removed` is `false` when there was none. This is the only change a host can make: a grant is never
+created or widened here, and an id that is not `session:` or `folder:` with an offerable prefix is
+`-32602`.
+
+### Child sessions
+
+When the model starts a helper (the `helpers` tool), the helper is a session of its own under the one
+that started it, for a host to nest beneath it. The parent announces each one with a notification:
+
+```json
+{ "method": "_saya/childSession",
+  "params": { "sessionId": "<parent>", "parentSessionId": "<parent>",
+              "childSessionId": "<child>", "title": "look around",
+              "status": "running" } }
+```
+
+`status` is `running`, then `done`, `failed` or `cancelled`, the last three with a `summary` (what the
+helper reported, one line cut at 1000 characters). `title` is the helper's description, at most 80
+characters. A turn that ends while a helper is still open ends it: `cancelled` when the host
+cancelled the turn, `failed` otherwise; cancelling the parent's turn stops the helper itself. At most
+64 children are made per session; past that helpers still run and are not announced.
+
+A child's transcript is one turn, the assignment the model gave and the helper's report, saved when
+the helper starts (so it can be read while it works) and again when it ends. A helper's own tool
+calls are not part of it. `session/load` of a child id replays that turn and answers a result with
+`_meta.saya: { "readOnly": true, "parentSessionId": "<parent>" }`; the session has no run, so
+`session/prompt`, `session/set_mode` and the other requests that act on a session are `-32602` and
+say so, naming the parent, and `session/close` forgets it. `session/list` marks a child row with
+`_meta.saya.parentSessionId`; every other row has no `_meta`. The record is kept like any session's
+(`saya --resume` lists it, read-only).
+
+### Jobs
+
+A job is a command the model started in the background (`shell` with `run_in_background`, or a
+foreground command that outlived its timeout). A host lists them, reads their output and stops them;
+none of it takes anything from the model's own `shell_output`.
+
+`_saya/jobs/list {sessionId}` answers the running jobs and the last eight that ended, newest first
+(at most 12; a session that started none answers `[]`):
+
+```json
+{ "jobs": [ { "id": "<sessionId>:2", "command": "npm run dev", "status": "running",
+              "startedAt": "2026-12-13T09:41:02Z" },
+            { "id": "<sessionId>:1", "command": "make test", "status": "exited", "exitCode": 2,
+              "startedAt": "2026-12-13T09:40:11Z" } ] }
+```
+
+`status` is `running`, `exited` (with `exitCode` unless a signal ended it), `killed` (stopped by a
+host or by the model) or `cancelled` (the session ended it). `command` is the first line, redacted,
+at most 200 characters. A job id names its session, so the two requests below carry no session.
+
+`_saya/jobs/output {jobId, offset?, limit?}` reads what the job wrote, stdout and stderr together in
+the order lines arrived:
+
+```json
+{ "text": "...", "offset": 0, "nextOffset": 812, "totalBytes": 812, "droppedBytes": 0,
+  "status": "exited", "exitCode": 2 }
+```
+
+Offsets count bytes of the output the job wrote and stay valid: read again from `nextOffset` for what
+is new (an empty `text` with the same `nextOffset` means nothing yet). `limit` is 1 to 65536 (the
+default). The engine keeps the last 256 KiB of a job's output; an `offset` before the kept part
+starts at the kept part and `droppedBytes` says how many requested bytes were gone. A window ends on
+a line when one fits, and the text is redacted before it leaves; the unfinished last line of a
+running job is shown once its newline arrives or the job ends. `_saya/jobs/stop {jobId}` kills the
+job as the model's `shell_kill` would and answers `{ "status": "killed" }` (or the status it had
+already reached). A job id that is malformed or names no job is `-32602`; one naming a session that
+is not open is `-32002`. Every job ends with its session.
+
+### MCP servers
+
+`_saya/sessionDetails` also answers `mcpServers`, the servers configured in `[mcp_servers]`, in
+configuration order (at most 32):
+
+```json
+"mcpServers": [
+  { "name": "docs", "status": "connected", "tools": 3 },
+  { "name": "old", "status": "failed", "tools": 0, "error": "could not start ..." } ]
+```
+
+`status` is `connected`, `failed` (with `error`, one redacted line cut at 200 characters) or
+`disabled`; `tools` is how many the server offers this session. A status never carries a server's
+command, arguments, URL or any value it was handed. `[]` means none is configured. A server is
+connected once, when the session opens, and is not retried.
+
+`_saya/mcp/setEnabled {sessionId, name, enabled}` answers `{ "enabled": <state> }` and changes that
+one session only: a disabled server's tools are left out of the next request and are refused if the
+model names one anyway. It writes no configuration file and touches no other session, and enabling a
+server that failed does not reconnect it. A name that is not a configured server is `-32602`.
 
 ### Host-provided connections
 

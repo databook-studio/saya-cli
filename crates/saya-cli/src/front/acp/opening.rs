@@ -53,7 +53,16 @@ impl Server {
             Ok(host) => host,
             Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
         };
-        self.admit(id, cwd, name.to_owned(), Start::Load, host)
+        // A child session is read from its record; anything else opens a run.
+        let (server, id, name) = (Rc::clone(self), id.clone(), name.to_owned());
+        self.tasks.borrow_mut().spawn_local(async move {
+            if let Some(child) = server.child_record(&name).await {
+                server.open_child(&id, &name, child).await;
+            } else if let Some(frame) = server.admit(&id, cwd, name, Start::Load, host) {
+                server.out.send(frame).await;
+            }
+        });
+        None
     }
 
     fn admit(

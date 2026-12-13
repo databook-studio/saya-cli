@@ -67,6 +67,17 @@ fn saya_capabilities() -> Value {
             "maxQuestionChars": crate::chat::ask::MAX_QUESTION_CHARS,
             "maxOptions": crate::chat::ask::MAX_OPTIONS,
         },
+        "childSessions": {"maxChildren": super::children::MAX_CHILDREN},
+        "jobs": {
+            "maxOutputBytes": super::jobs::MAX_OUTPUT_BYTES,
+            "maxJobs": super::jobs::MAX_JOBS,
+            "maxCommandChars": super::jobs::MAX_COMMAND,
+        },
+        "grants": {"maxGrants": super::grants::MAX_GRANTS},
+        "mcp": {
+            "maxServers": super::mcp::MAX_SERVERS,
+            "maxErrorChars": super::mcp::MAX_ERROR_CHARS,
+        },
         "forkSession": {"messageIds": "msg-<n>"},
         "rewind": {"scopes": ["conversation", "files", "both"]},
         "insertText": {

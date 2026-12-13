@@ -10,7 +10,7 @@
 
 use super::delegate::CodingTask;
 use super::task_merge_record::ChildSummary;
-use super::{CodingError, NativeCodingJob};
+use super::{CodingError, HelperEnd, HelperObserver, NativeCodingJob};
 use saya_harness::coding::coordinator::ChildOutcome;
 use saya_types::{AgentId, CodingResultOutcome};
 use serde_json::Value;
@@ -39,8 +39,26 @@ impl NativeCodingJob {
         // claim lasts as long as the call does.
         let (_claim, id) = self.background.claim_id(&task.agent_id, auto_id)?;
         task.agent_id = id;
-        let waiters = self.delegate(vec![task]).await?;
-        self.summarize_helpers(waiters).await
+        let observer = self.handles.observer();
+        let agent = task.agent_id.to_string();
+        let said = |key: &str| args.get(key).and_then(Value::as_str).unwrap_or_default();
+        if let Some(observer) = &observer {
+            observer.started(&agent, said("description"), said("prompt"));
+        }
+        let waiters = match self.delegate(vec![task]).await {
+            Ok(waiters) => waiters,
+            Err(error) => {
+                if let Some(observer) = &observer {
+                    observer.finished(&agent, HelperEnd::Failed, &error.to_string());
+                }
+                return Err(error);
+            }
+        };
+        let result = self.summarize_helpers(waiters).await;
+        if let Some(observer) = &observer {
+            announce_end(observer.as_ref(), &agent, &result);
+        }
+        result
     }
 
     /// The post-delegate half of `task_run`: await each helper's own completion
@@ -111,6 +129,30 @@ impl NativeCodingJob {
             summaries.push(serde_json::to_value(&summary).map_err(CodingError::owner)?);
         }
         Ok(Value::Array(summaries))
+    }
+}
+
+/// Tells an observer how the helper's call ended: from its summary when it
+/// produced one, else from the error that ended the call.
+fn announce_end(observer: &dyn HelperObserver, agent: &str, result: &Result<Value, CodingError>) {
+    let Ok(Value::Array(items)) = result else {
+        let reason = result.as_ref().err().map(ToString::to_string);
+        observer.finished(agent, HelperEnd::Failed, &reason.unwrap_or_default());
+        return;
+    };
+    for item in items {
+        let text = |key: &str| item.get(key).and_then(Value::as_str).unwrap_or_default();
+        let end = match text("outcome") {
+            "completed" => HelperEnd::Done,
+            "cancelled" => HelperEnd::Cancelled,
+            _ => HelperEnd::Failed,
+        };
+        let named = if text("agent").is_empty() {
+            agent
+        } else {
+            text("agent")
+        };
+        observer.finished(named, end, text("summary"));
     }
 }
 
