@@ -10,6 +10,7 @@ impl SessionState {
             provider_endpoint: None,
             provider_endpoint_bound: false,
             allow_data_sharing: false,
+            reasoning_effort: None,
             approval_mode: "ask".into(),
             agent_mode: default_agent_mode(),
             workspace_root: None,

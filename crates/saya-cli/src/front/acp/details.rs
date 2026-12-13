@@ -9,13 +9,17 @@ use serde_json::{Value, json};
 use super::server::Server;
 use super::session::Session;
 use super::updates::one_line;
-use super::wire;
+use super::wire::{self, INTERNAL_ERROR, INVALID_PARAMS};
 use crate::agent::context::sources::{MAX_INSTRUCTION_REQUEST_BYTES, project_instructions};
+use saya_store::ProjectPreferenceStore;
 
 /// The most instruction files, skills and description characters one answer carries.
 pub(super) const MAX_INSTRUCTION_FILES: usize = 64;
 pub(super) const MAX_SKILLS: usize = 256;
 pub(super) const MAX_DESCRIPTION_CHARS: usize = 200;
+/// The most memory items one answer lists, and the characters of each text.
+pub(super) const MAX_MEMORY_ITEMS: usize = 50;
+pub(super) const MAX_MEMORY_TEXT_CHARS: usize = 200;
 
 /// A rough token count of `bytes` of text: four bytes to a token.
 fn estimate(bytes: usize) -> u64 {
@@ -23,13 +27,90 @@ fn estimate(bytes: usize) -> u64 {
 }
 
 impl Server {
-    /// The answer to `_saya/sessionDetails {sessionId}`.
-    pub(super) fn session_details(&self, id: &Value, params: &Value) -> String {
-        match self.session_of(id, params) {
-            Ok(session) => wire::response(id, details(&session, &self.settings.config_home)),
-            Err(frame) => frame,
-        }
+    /// The answer to `_saya/sessionDetails {sessionId}`: read from a task,
+    /// since the memory items come from the state store.
+    pub(super) fn session_details(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+        let session = match self.session_of(id, params) {
+            Ok(session) => session,
+            Err(frame) => return Some(frame),
+        };
+        let (server, id) = (Rc::clone(self), id.clone());
+        self.tasks.borrow_mut().spawn_local(async move {
+            let mut answer = details(&session, &server.settings.config_home);
+            let items = memory_items(&server.settings.store, &session.cwd).await;
+            answer["memory"]["items"] = json!(items);
+            server.out.send(wire::response(&id, answer)).await;
+        });
+        None
     }
+
+    /// `_saya/memory/forget {sessionId, id}`: withdraws one project preference
+    /// the folder holds, and says whether there was one.
+    pub(super) fn forget_memory(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+        let session = match self.session_of(id, params) {
+            Ok(session) => session,
+            Err(frame) => return Some(frame),
+        };
+        let Some(item) = params.get("id").and_then(Value::as_str) else {
+            return Some(wire::error(id, INVALID_PARAMS, "id is required"));
+        };
+        if saya_types::PreferenceId::parse(item).is_err() {
+            return Some(wire::error(
+                id,
+                INVALID_PARAMS,
+                "id is not a memory item id",
+            ));
+        }
+        let (server, id, item) = (Rc::clone(self), id.clone(), item.to_owned());
+        self.tasks.borrow_mut().spawn_local(async move {
+            let frame = match worktree(&session.cwd) {
+                Some(worktree) => match server
+                    .settings
+                    .store
+                    .forget_project_preference(&worktree, &item_id(&item))
+                    .await
+                {
+                    Ok(existed) => wire::response(&id, json!({"forgotten": existed})),
+                    Err(_) => wire::error(&id, INTERNAL_ERROR, "the memory could not be changed"),
+                },
+                None => wire::response(&id, json!({"forgotten": false})),
+            };
+            server.out.send(frame).await;
+        });
+        None
+    }
+}
+
+fn item_id(text: &str) -> saya_types::PreferenceId {
+    saya_types::PreferenceId::parse(text).expect("the id was checked")
+}
+
+/// The worktree the folder's project preferences are scoped to.
+fn worktree(cwd: &std::path::Path) -> Option<saya_types::WorktreeId> {
+    let root = crate::interactive::session_workspace::resolve_root(None, cwd)
+        .ok()
+        .flatten()?;
+    crate::commands::preferences::worktree_id_for(&root).ok()
+}
+
+/// The folder's project preferences, bounded: what a host lists as memory.
+async fn memory_items(store: &saya_store::SqliteStateStore, cwd: &std::path::Path) -> Vec<Value> {
+    let Some(worktree) = worktree(cwd) else {
+        return Vec::new();
+    };
+    let listed = store
+        .list_project_preferences(&worktree)
+        .await
+        .unwrap_or_default();
+    listed
+        .iter()
+        .take(MAX_MEMORY_ITEMS)
+        .map(|item| {
+            let line = one_line(&item.text);
+            let text: String = line.chars().take(MAX_MEMORY_TEXT_CHARS).collect();
+            json!({"id": item.id.as_str(), "text": text})
+        })
+        .collect()
 }
 
 fn details(session: &Rc<Session>, config_home: &std::path::Path) -> Value {

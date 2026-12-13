@@ -35,6 +35,8 @@
               "sessionDetails": {
                 "maxDescriptionChars": 200,
                 "maxInstructionFiles": 64,
+                "maxMemoryItems": 50,
+                "maxMemoryTextChars": 200,
                 "maxSkills": 256
               }
             }
@@ -96,6 +98,10 @@
             {
               "id": "read-only",
               "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
             }
           ],
           "currentModeId": "ask"
@@ -245,6 +251,7 @@
         ],
         "memory": {
           "enabled": false,
+          "items": [],
           "mode": "off"
         },
         "skills": [

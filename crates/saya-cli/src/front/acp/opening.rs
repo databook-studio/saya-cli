@@ -94,16 +94,21 @@ impl Server {
 
     /// The session is open: a load replays its turns first, then every opening
     /// answers with the modes and announces the user's commands.
-    async fn opened(&self, id: &Value, session: Session, start: Start) {
+    pub(super) async fn opened(&self, id: &Value, session: Session, start: Start) {
         let chunks = session.chunks().clone();
         if start == Start::Load {
-            for turn in session.replay() {
+            let replayed = session.replay();
+            let first = session.record.borrow().state.turns.len() - replayed.len();
+            for (index, turn) in replayed.into_iter().enumerate() {
                 for (tag, text) in [
                     ("user_message_chunk", &turn.user),
                     ("agent_message_chunk", &turn.assistant),
                 ] {
-                    let update =
-                        json!({"sessionUpdate": tag, "content": {"type": "text", "text": text}});
+                    let update = json!({
+                        "sessionUpdate": tag,
+                        "content": {"type": "text", "text": text},
+                        "_meta": super::messages::meta(first + index + 1),
+                    });
                     chunks.send(update).await;
                 }
             }

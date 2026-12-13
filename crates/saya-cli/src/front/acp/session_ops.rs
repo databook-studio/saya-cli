@@ -49,6 +49,7 @@ impl Session {
     /// current when one exists.
     async fn settle_boundary(&self) {
         self.refresh();
+        self.note_run();
         let link = self.line.borrow().run_link();
         let mut record = self.record.borrow_mut();
         record.state.run.clone_from(&link);

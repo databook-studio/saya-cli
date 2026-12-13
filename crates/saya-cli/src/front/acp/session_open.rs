@@ -124,8 +124,12 @@ pub(super) async fn open(
         .ok_or_else(|| "the session's run has no mode".to_owned())?;
     let want = modes::id_of(mode.get());
     let connections = db::status(host.as_ref(), &front.take_skipped());
+    let run_base = (record.state.turns.len(), Arc::as_ptr(&chat) as usize);
     Ok(Session {
         id,
+        run_base: Cell::new(run_base),
+        planning: Cell::new(None),
+        plan: RefCell::new(None),
         chat: RefCell::new(chat),
         mode: RefCell::new(mode),
         want: Cell::new(want),

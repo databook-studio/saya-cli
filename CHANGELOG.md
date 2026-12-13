@@ -7,6 +7,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Ask the user, plan approval, effort, fork, rewind and memory items (`saya acp`).** A
+  client that states `_meta.saya.askUser: true` gives the model an `ask_user` tool, added
+  last, that puts a bounded question (1000 characters, six options) to the person through
+  `_saya/askUser`. `plan` is a fourth mode: a turn that ends in it sends the plan as a
+  permission request with "Approve plan" and "Keep planning". A model with a reasoning-effort
+  control gets an `effort` option. Turns are named `msg-<n>`; `_saya/forkSession` opens a new
+  session on the conversation up to a message, and `_saya/rewind` cuts the conversation,
+  restores files through the run's checkpoints, or both, with a dry run. `sessionDetails.memory`
+  lists the folder's project preferences and `_saya/memory/forget` withdraws one. A host that uses
+  none of them sees no change, and the request bytes and the always-on tool list are unchanged.
 - **Attach editor context to a prompt (`saya acp`).** A host may send up to eight
   items (`cell`, `selection`, `table` or `text`) in `_meta.saya.context` of
   `session/prompt`. Each is shown to the model as a labelled block of untrusted data

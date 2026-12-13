@@ -256,7 +256,7 @@ async fn modes_never_include_bypass_and_a_switch_takes_effect() {
         .iter()
         .map(|m| m["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, ["ask", "accept-edits", "read-only"]);
+    assert_eq!(ids, ["ask", "accept-edits", "read-only", "plan"]);
     assert_eq!(bypass["error"]["code"], -32602, "{bypass}");
     assert!(accepted["result"].is_object(), "{accepted}");
     assert_eq!(asked, 0, "accept-edits runs a workspace write unasked");

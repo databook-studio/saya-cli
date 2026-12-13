@@ -107,6 +107,22 @@ pub(crate) mod protocol {
     //! - `session/prompt` `_meta.saya.context`: `[{kind, label, text,
     //!   language?, source?}]`, bounded, rendered as untrusted blocks, never
     //!   recorded (`context.rs`).
+    //! - `agentCapabilities._meta.saya.askUser {maxQuestionChars, maxOptions}`;
+    //!   `clientCapabilities._meta.saya.askUser: true` lets the agent send
+    //!   `_saya/askUser {sessionId, question, options [{label, description}],
+    //!   allowFreeText}` and read `{answer}` or `{cancelled: true}`; the model's
+    //!   tool `ask_user` exists only then (`asker.rs`).
+    //! - `forkSession {messageIds}` and `rewind {scopes}`: `_saya/forkSession
+    //!   {sessionId, messageId?}` answers `{sessionId}` of a new session holding
+    //!   the conversation up to and including that message (`fork.rs`);
+    //!   `_saya/rewind {sessionId, messageId, scope, dryRun}` answers `{dryRun,
+    //!   turnsRemoved, files, skipped}` (`rewind.rs`). A message id is `msg-<n>`,
+    //!   `n` counting the session's recorded turns from one: the answered
+    //!   prompt's `_meta.saya.messageId` and the replayed messages' `_meta`
+    //!   state it (`messages.rs`).
+    //! - `sessionDetails.memory.items [{id, text}]` and `_saya/memory/forget
+    //!   {sessionId, id}` answering `{forgotten}`: the folder's project
+    //!   preferences (`details.rs`).
     //! - `clientCapabilities._meta.saya.insertText: true` lets the agent send
     //!   `_saya/insertText {sessionId, text, language?, target?}` and read
     //!   `{applied}`; the model's tool `insert_into_editor` exists only then
@@ -145,6 +161,7 @@ pub(crate) mod protocol {
     //! in usage updates, `plan_update` and markdown plans.
 }
 
+mod asker;
 mod builtin;
 mod content;
 mod context;
@@ -154,16 +171,20 @@ mod db;
 mod details;
 mod editor;
 mod ending;
+mod fork;
 mod front;
 mod launch;
+mod messages;
 mod modes;
 mod opening;
 mod options;
 mod peer;
 mod permission;
 mod plan;
+mod plan_approval;
 mod record;
 mod requests;
+mod rewind;
 mod schema;
 mod server;
 mod session;
@@ -245,6 +266,34 @@ mod builtin_tests;
 #[cfg(test)]
 #[path = "config_option_tests.rs"]
 mod config_option_tests;
+
+#[cfg(test)]
+#[path = "ask_user_tests.rs"]
+mod ask_user_tests;
+
+#[cfg(test)]
+#[path = "fork_tests.rs"]
+mod fork_tests;
+
+#[cfg(test)]
+#[path = "rewind_tests.rs"]
+mod rewind_tests;
+
+#[cfg(test)]
+#[path = "plan_approval_tests.rs"]
+mod plan_approval_tests;
+
+#[cfg(test)]
+#[path = "d1_transcript_tests.rs"]
+mod d1_transcript_tests;
+
+#[cfg(test)]
+#[path = "memory_tests.rs"]
+mod memory_tests;
+
+#[cfg(test)]
+#[path = "effort_tests.rs"]
+mod effort_tests;
 
 #[cfg(test)]
 #[path = "plan_usage_tests.rs"]

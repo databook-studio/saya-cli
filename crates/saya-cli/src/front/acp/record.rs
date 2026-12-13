@@ -123,6 +123,27 @@ impl Record {
         }
     }
 
+    /// The record of a fork: this session's, under `id`, holding its first
+    /// `turns` turns. It owns no run and no summary of older turns (those no
+    /// longer describe the shorter conversation).
+    pub(super) fn forked(&self, id: &str, turns: usize) -> RedactedSession {
+        let mut record = self.state.redacted();
+        record.id = id.to_owned();
+        record.turns.truncate(turns);
+        record.run = None;
+        record.continuation = None;
+        record.parent = None;
+        record
+    }
+
+    /// Writes a record of another session: a fork, before it is opened.
+    pub(super) async fn write(root: &Path, record: RedactedSession) -> Result<(), String> {
+        FsSessionStore::new(root)
+            .save(record)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
     /// Gives the single-writer lock up.
     pub(super) fn release(&mut self) {
         self.lock = None;

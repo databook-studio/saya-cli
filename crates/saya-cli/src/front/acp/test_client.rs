@@ -32,6 +32,21 @@ pub(super) enum Insert {
     Malformed,
 }
 
+/// How the scripted client answers the next `_saya/askUser` the server puts.
+#[derive(Clone, Debug)]
+pub(super) enum Ask {
+    /// The user's words (a chosen option's label, or free text).
+    Answer(&'static str),
+    /// The user dismissed the question.
+    Cancelled,
+    /// A JSON-RPC error answer.
+    Error,
+    /// A result that carries neither an answer nor a cancel.
+    Malformed,
+    /// Never answer: the turn waits on the client.
+    Hold,
+}
+
 pub(super) struct Client {
     writer: DuplexStream,
     reader: LineReader<DuplexStream>,
@@ -48,6 +63,10 @@ pub(super) struct Client {
     pub(super) log: Vec<Value>,
     /// What the next inserts are answered with; an empty queue applies them.
     pub(super) inserts: std::collections::VecDeque<Insert>,
+    /// Every `_saya/askUser` the server put, in order.
+    pub(super) questions: Vec<Value>,
+    /// What the next questions are answered with; an empty queue is cancelled.
+    pub(super) answers: std::collections::VecDeque<Ask>,
     next_id: u64,
 }
 
@@ -104,6 +123,23 @@ impl Client {
                 Insert::Applied(applied) => json!({"result": {"applied": applied}}),
                 Insert::Error => json!({"error": {"code": -32000, "message": "no editor"}}),
                 Insert::Malformed => json!({"result": {"ok": 1}}),
+            };
+            let mut frame = json!({"jsonrpc": "2.0", "id": id});
+            frame
+                .as_object_mut()
+                .unwrap()
+                .extend(reply.as_object().unwrap().clone());
+            self.send(frame).await;
+            return;
+        }
+        if frame["method"] == "_saya/askUser" {
+            self.questions.push(frame.clone());
+            let reply = match self.answers.pop_front().unwrap_or(Ask::Cancelled) {
+                Ask::Answer(words) => json!({"result": {"answer": words}}),
+                Ask::Cancelled => json!({"result": {"cancelled": true}}),
+                Ask::Error => json!({"error": {"code": -32000, "message": "no one here"}}),
+                Ask::Malformed => json!({"result": {"ok": 1}}),
+                Ask::Hold => return,
             };
             let mut frame = json!({"jsonrpc": "2.0", "id": id});
             frame
@@ -214,6 +250,8 @@ pub(super) async fn run<T>(
         inserted: Vec::new(),
         log: Vec::new(),
         inserts: Default::default(),
+        questions: Vec::new(),
+        answers: Default::default(),
         next_id: 0,
     };
     let server = serve(server_in, server_out, settings);

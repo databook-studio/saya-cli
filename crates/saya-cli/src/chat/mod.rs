@@ -7,6 +7,7 @@
 //! Presentation-free: a front decides how any of it looks, so nothing here
 //! names a terminal library, a widget, or the renderer.
 
+pub(crate) mod ask;
 pub(crate) mod bang;
 pub(crate) mod bang_note;
 pub(crate) mod block_fit;
@@ -57,6 +58,7 @@ mod workspace_summary;
 // session, the turn, the operator and the fronts above them consume it. Nothing
 // in the crate references it yet, so the re-exports read as unused in a lib
 // build — they are the boundary, not dead code.
+pub(crate) use ask::AskHost;
 #[allow(unused_imports)]
 pub(crate) use compact::{Compacted, Compaction};
 #[allow(unused_imports)]

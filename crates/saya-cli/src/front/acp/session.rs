@@ -45,6 +45,14 @@ pub(super) struct Session {
     pub(super) busy: Cell<bool>,
     /// The title was sent to the host: it is sent once.
     pub(super) titled: Cell<bool>,
+    /// How many recorded turns came before the current run, and which run that
+    /// is: a run's checkpoints number its own turns from one.
+    pub(super) run_base: Cell<(usize, usize)>,
+    /// The session is in `plan` mode (the run itself reads read-only), and the
+    /// mode it leaves for when a plan is approved.
+    pub(super) planning: Cell<Option<&'static str>>,
+    /// The answer a turn ended with in plan mode: the plan, taken once.
+    pub(super) plan: RefCell<Option<String>>,
 }
 
 /// A prompt composed for the run: what the user said (mentions read, notes
@@ -95,6 +103,12 @@ impl Session {
             return Err("the turn ended without an outcome".to_owned());
         };
         self.cross_boundary(&text, &outcome, &answer).await;
+        if self.planning.get().is_some()
+            && outcome == ChatOutcome::Answered
+            && !answer.trim().is_empty()
+        {
+            *self.plan.borrow_mut() = Some(answer.clone());
+        }
         self.send_title().await;
         match stop_of(&outcome) {
             Stop::Reason(reason, said) => {
@@ -141,6 +155,17 @@ impl Session {
                 );
             }
         }
+        self.note_run();
+    }
+
+    /// A run the boundary (or a restatement) rolled over starts after the
+    /// turns recorded so far: its checkpoints number its own turns from one.
+    pub(super) fn note_run(&self) {
+        let run = Arc::as_ptr(&*self.chat.borrow()) as usize;
+        if self.run_base.get().1 != run {
+            self.run_base
+                .set((self.record.borrow().state.turns.len(), run));
+        }
     }
 
     /// Tells the host the session's title once it has one: the words
@@ -181,13 +206,33 @@ impl Session {
     /// widens a run that is already narrower, so the answer is what is in force.
     pub(super) fn set_mode(&self, id: &str) -> Result<&'static str, String> {
         let mode = modes::parse(id).ok_or_else(|| format!("mode `{id}` is not offered"))?;
-        OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode)?;
-        self.want.set(modes::id_of(self.mode.borrow().get()));
+        self.state_mode(mode)?;
         Ok(self.mode_id())
     }
 
+    /// States `mode` on the run and keeps the session's own record of it:
+    /// `plan` is the run read-only plus the handoff, so the session notes which
+    /// mode it leaves for. The words the switch answers with.
+    pub(super) fn state_mode(&self, mode: saya_agent::PermissionMode) -> Result<String, String> {
+        let leaving = self.mode_id();
+        let words = OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode)?;
+        self.want.set(modes::id_of(self.mode.borrow().get()));
+        if mode == saya_agent::PermissionMode::Plan {
+            if self.planning.get().is_none() {
+                self.planning.set(Some(leaving));
+            }
+        } else {
+            self.planning.set(None);
+        }
+        Ok(words)
+    }
+
     pub(super) fn mode_id(&self) -> &'static str {
-        modes::id_of(self.mode.borrow().get())
+        if self.planning.get().is_some() {
+            modes::PLAN
+        } else {
+            modes::id_of(self.mode.borrow().get())
+        }
     }
 
     pub(super) fn chunks(&self) -> &Chunks {

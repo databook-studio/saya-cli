@@ -60,7 +60,15 @@ fn saya_capabilities() -> Value {
             "maxInstructionFiles": super::details::MAX_INSTRUCTION_FILES,
             "maxSkills": super::details::MAX_SKILLS,
             "maxDescriptionChars": super::details::MAX_DESCRIPTION_CHARS,
+            "maxMemoryItems": super::details::MAX_MEMORY_ITEMS,
+            "maxMemoryTextChars": super::details::MAX_MEMORY_TEXT_CHARS,
         },
+        "askUser": {
+            "maxQuestionChars": crate::chat::ask::MAX_QUESTION_CHARS,
+            "maxOptions": crate::chat::ask::MAX_OPTIONS,
+        },
+        "forkSession": {"messageIds": "msg-<n>"},
+        "rewind": {"scopes": ["conversation", "files", "both"]},
         "insertText": {
             "targets": crate::plugins::editor::TARGETS,
             "maxBytes": crate::plugins::editor::MAX_TEXT_BYTES,
@@ -78,6 +86,8 @@ fn saya_capabilities() -> Value {
 pub(super) struct Offers {
     /// The client can put text in its editor (`insertText`).
     pub(super) inserts: bool,
+    /// The client can put a question to the person (`askUser`).
+    pub(super) asks: bool,
     /// The client takes structured SQL events (`sqlEvents`); never set in a
     /// build without database support.
     pub(super) sql_events: bool,
@@ -87,6 +97,8 @@ impl Offers {
     pub(super) fn of(params: &Value) -> Self {
         Self {
             inserts: params.pointer("/clientCapabilities/_meta/saya/insertText")
+                == Some(&Value::Bool(true)),
+            asks: params.pointer("/clientCapabilities/_meta/saya/askUser")
                 == Some(&Value::Bool(true)),
             sql_events: super::db::client_sql_events(params),
         }

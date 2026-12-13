@@ -20,7 +20,12 @@ require these exact frames, so a file cannot drift from the engine.
 | `c7_list_load_close` | `session/list`, `session/close`, then `session/load` of the closed id replays it |
 | `c8_plan` | the model writes its task list: a `plan` update |
 | `e1` to `e4` | the Saya extensions (`_meta.saya`): host connections, context attach, SQL events, insert text |
+| `d1_ask_user`, `d1_plan_approval`, `d1_effort`, `d1_fork`, `d1_rewind`, `d1_memory` | the round-3 extensions: ask the user, plan mode and its approval, the effort option, fork, rewind (dry run and real), memory items and forget |
 | `e5_session_details` | the session title update, `turnUsage` on the prompt result, `_saya/sessionDetails` |
+
+The `d1_*` files keep the round-3 capabilities and message ids (`_meta.saya.messageId`); the others
+leave them out. Session ids a transcript names besides the first (`<fork>`) and preference ids
+(`<pref-1>`) are placeholders too.
 
 ## Format
 

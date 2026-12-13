@@ -196,6 +196,7 @@ impl SessionState {
             included_profiles: self.included_profiles.clone(),
             endpoint: self.provider_endpoint.clone(),
             endpoint_bound: self.provider_endpoint_bound,
+            reasoning_effort: self.reasoning_effort,
         }
     }
 }

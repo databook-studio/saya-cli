@@ -61,7 +61,10 @@ impl Server {
             "session/set_mode" => return self.set_mode(id, &params),
             "session/list" => return self.list_sessions(id, &params),
             "session/close" => return self.close_session(id, &params),
-            "_saya/sessionDetails" => return Some(self.session_details(id, &params)),
+            "_saya/forkSession" => return self.fork_session(id, &params),
+            "_saya/rewind" => return self.rewind(id, &params),
+            "_saya/sessionDetails" => return self.session_details(id, &params),
+            "_saya/memory/forget" => return self.forget_memory(id, &params),
             "session/set_config_option" => return self.set_config_option(id, &params),
             _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
         };
@@ -143,13 +146,34 @@ impl Server {
     ) {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
+            let before = session.record.borrow().state.turns.len();
             let result = session.prompt(composed, review).await;
+            let after = session.record.borrow().state.turns.len();
+            match &result {
+                Ok("end_turn") => session.offer_plan().await,
+                _ => drop(session.plan.borrow_mut().take()),
+            }
             session.busy.set(false);
             let frame = match result {
                 Ok(reason) => {
                     let mut result = json!({ "stopReason": reason });
                     if let Some(meta) = session.front.usage_meta() {
                         result["_meta"] = meta;
+                    }
+                    if after > before {
+                        let named = super::messages::meta(after);
+                        let slot = result
+                            .pointer_mut("/_meta/saya")
+                            .and_then(Value::as_object_mut);
+                        match slot {
+                            Some(slot) => {
+                                slot.insert(
+                                    "messageId".to_owned(),
+                                    named["saya"]["messageId"].clone(),
+                                );
+                            }
+                            None => result["_meta"] = named,
+                        }
                     }
                     wire::response(&id, result)
                 }

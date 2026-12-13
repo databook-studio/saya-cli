@@ -50,6 +50,13 @@ pub(crate) trait ChatFront: Send + Sync {
         None
     }
 
+    /// The user this surface can put a question to in words, when its host said
+    /// it can show one. Closed by default, like the editor: a front with nobody
+    /// to ask offers the run no tool for it.
+    fn asker(&self) -> Option<Arc<dyn super::AskHost>> {
+        None
+    }
+
     /// The host's hook for structured SQL events, when it asked for them. Closed
     /// by default: a front that did not ask installs nothing, so no event is
     /// built and no byte of one is sent.

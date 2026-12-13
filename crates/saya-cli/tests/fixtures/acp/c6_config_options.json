@@ -95,6 +95,10 @@
               {
                 "name": "Read only",
                 "value": "read-only"
+              },
+              {
+                "name": "Plan",
+                "value": "plan"
               }
             ],
             "type": "select"
@@ -121,6 +125,10 @@
             {
               "id": "read-only",
               "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
             }
           ],
           "currentModeId": "ask"
@@ -180,6 +188,10 @@
               {
                 "name": "Read only",
                 "value": "read-only"
+              },
+              {
+                "name": "Plan",
+                "value": "plan"
               }
             ],
             "type": "select"
@@ -236,6 +248,10 @@
                 {
                   "name": "Read only",
                   "value": "read-only"
+                },
+                {
+                  "name": "Plan",
+                  "value": "plan"
                 }
               ],
               "type": "select"
@@ -291,6 +307,10 @@
               {
                 "name": "Read only",
                 "value": "read-only"
+              },
+              {
+                "name": "Plan",
+                "value": "plan"
               }
             ],
             "type": "select"
@@ -333,6 +353,10 @@
                 {
                   "name": "Read only",
                   "value": "read-only"
+                },
+                {
+                  "name": "Plan",
+                  "value": "plan"
                 }
               ],
               "type": "select"
