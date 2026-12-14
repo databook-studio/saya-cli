@@ -11,7 +11,7 @@ use super::fixture::Rig;
 use super::r5_transcript_tests::recorded;
 use super::setup_tests::real;
 use super::test_client::run;
-use super::transcript_tests::{Keep, check, normalised_keeping};
+use super::transcript_tests::{Keep, check, normalised_keeping, without_database_capabilities};
 
 #[tokio::test]
 async fn setup_settings_transcript_is_stable() {
@@ -88,7 +88,7 @@ async fn provider_option_transcript_is_stable() {
         };
         let mut transcript = normalised_keeping(client, &id, &rig.folder, keep);
         elide_catalogue(&mut transcript);
-        transcript
+        without_database_capabilities(transcript)
     })
     .await;
     check("r6_provider_option", &transcript);

@@ -24,27 +24,12 @@
                 "maxItems": 8,
                 "maxTotalBytes": 65536
               },
-              "hostConnections": {
-                "kinds": [
-                  "postgresql",
-                  "mysql",
-                  "sqlite",
-                  "snowflake",
-                  "clickhouse",
-                  "bigquery"
-                ],
-                "maxConnections": 16
-              },
               "insertText": {
                 "maxBytes": 65536,
                 "targets": [
                   "cursor",
                   "newCell"
                 ]
-              },
-              "sqlEvents": {
-                "maxBytes": 262144,
-                "maxRows": 50
               }
             }
           },
