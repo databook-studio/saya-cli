@@ -187,6 +187,7 @@ impl ChatOps {
             SlashCommand::ContinueTurn => Op::Session(SessionOp::ContinueTurn),
             SlashCommand::Init(extra) => Op::Session(SessionOp::Init(extra.clone())),
             SlashCommand::Review(extra) => Op::Session(SessionOp::Review(extra.clone())),
+            SlashCommand::Escalate => Op::Session(SessionOp::Escalate),
             SlashCommand::Setup => Op::Session(SessionOp::Setup),
             SlashCommand::Reload => Op::Session(SessionOp::Reload),
             SlashCommand::Exit => Op::Session(SessionOp::Exit),

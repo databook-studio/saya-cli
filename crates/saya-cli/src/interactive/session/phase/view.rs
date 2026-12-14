@@ -23,6 +23,8 @@ pub(crate) struct PhaseView {
     pub(crate) plan: Placement,
     pub(crate) build: Placement,
     pub(crate) side: Option<Placement>,
+    /// The review role's endpoint: where `/review` runs, when one is named.
+    pub(crate) review: Option<Placement>,
 }
 
 pub(crate) fn view(state: &SessionState, resolved: &ResolvedConfig) -> PhaseView {
@@ -46,11 +48,17 @@ pub(crate) fn view(state: &SessionState, resolved: &ResolvedConfig) -> PhaseView
         .map(|name| (name, true))
         .or_else(|| resolved.roles.side.as_deref().map(|name| (name, false)))
         .and_then(|(name, moved)| Some(endpoint_placement(resolved.endpoints.get(name)?, moved)));
+    let review = resolved
+        .roles
+        .review
+        .as_deref()
+        .and_then(|name| Some(endpoint_placement(resolved.endpoints.get(name)?, false)));
     PhaseView {
         active,
         plan: place(Phase::Plan),
         build: place(Phase::Build),
         side,
+        review,
     }
 }
 

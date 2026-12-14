@@ -20,8 +20,10 @@ use crate::chat::EscalationAsk;
 pub(crate) struct Composed {
     pub(crate) provider: Box<dyn ChatProvider>,
     /// Whether the provider can move between endpoints at all.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) switching: bool,
     /// `(endpoint, why)` for each named endpoint that cannot serve.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) skipped: Vec<(String, String)>,
 }
 

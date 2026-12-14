@@ -58,6 +58,12 @@ pub trait ChatProvider: Send + Sync {
     fn begin_run(&self) -> Option<crate::RouteChange> {
         None
     }
+    /// Whether [`Self::advance_route`] has somewhere left to go. Read without
+    /// moving, so the loop can tell a cap that should end as before from one a
+    /// fallback may take over.
+    fn has_route_left(&self) -> bool {
+        false
+    }
     /// The receive loop gave up on `error` after its retries. A provider with
     /// somewhere else to go moves there and says where; the loop then re-sends
     /// the request. The default has nowhere to go.

@@ -11,7 +11,11 @@ mod view;
 
 use saya_config::ResolvedEndpoint;
 
-pub(crate) use switch::{choose, choose_side, enter, open, rebind, settle_headless, unusable};
+#[cfg(test)]
+pub(crate) use switch::NO_ESCALATE_ROLE;
+pub(crate) use switch::{
+    choose, choose_side, enter, escalate, open, rebind, settle_headless, unusable,
+};
 pub(crate) use view::{PhaseView, Placement, view};
 
 /// The two phases a session moves between.

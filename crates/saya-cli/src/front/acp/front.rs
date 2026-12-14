@@ -61,6 +61,8 @@ impl AcpFront {
             usage: Mutex::default(),
             measured: AtomicU64::new(0),
             children: std::sync::OnceLock::new(),
+            phase: Mutex::new("build"),
+            escalated: Mutex::default(),
         });
         let sql = offers
             .sql_events
@@ -143,6 +145,24 @@ impl AcpFront {
             .meta()
     }
 
+    /// States the phase the next route change is said in.
+    pub(super) fn set_phase(&self, phase: &'static str) {
+        *self
+            .sink
+            .phase
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = phase;
+    }
+
+    /// The escalation the turn accepted, taken once.
+    pub(super) fn take_escalation(&self) -> Option<saya_agent::RouteChange> {
+        self.sink
+            .escalated
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+
     /// The answer the turn said, taken once.
     pub(super) fn take_answer(&self) -> String {
         std::mem::take(
@@ -200,6 +220,10 @@ impl ChatFront for AcpFront {
             }
         }
         answer
+    }
+
+    async fn ask_escalation(&self, id: u64, ask: &crate::chat::EscalationAsk) -> bool {
+        self.put_escalation(id, ask).await
     }
 
     fn can_obtain_approval(&self) -> bool {

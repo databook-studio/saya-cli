@@ -241,3 +241,28 @@ fn a_headless_run_without_a_role_for_its_phase_changes_nothing() {
     );
     assert_eq!(resolved.ai, before);
 }
+
+#[test]
+fn escalate_moves_the_active_phase_to_the_escalate_endpoint_for_the_session() {
+    let resolved = config("[ai.roles]\nbuild = 'builder'\nescalate = 'planner'\n");
+    let mut state = opened(&resolved);
+    open(&mut state, Phase::Build, &resolved, &keys(&ALL_KEYS));
+    let switch = super::escalate(&mut state, &resolved, &keys(&ALL_KEYS)).expect("it moves");
+    assert_eq!(switch.profile.as_deref(), Some("planner"));
+    assert_eq!(switch.model, "deep");
+    assert_eq!(state.model, "deep");
+    assert_eq!(view(&state, &resolved).build.overridden, true);
+}
+
+#[test]
+fn escalate_without_a_role_or_a_usable_endpoint_is_refused_with_the_one_sentence() {
+    let resolved = config("");
+    let mut state = opened(&resolved);
+    let refused = super::escalate(&mut state, &resolved, &keys(&ALL_KEYS)).unwrap_err();
+    assert_eq!(refused, super::NO_ESCALATE_ROLE);
+    let resolved = config("[ai.roles]\nescalate = 'planner'\n");
+    let mut state = opened(&resolved);
+    let refused = super::escalate(&mut state, &resolved, &keys(&["MAIN_KEY"])).unwrap_err();
+    assert!(refused.contains("PLAN_KEY"), "{refused}");
+    assert_eq!(state.model, "main", "a refusal moves nothing");
+}

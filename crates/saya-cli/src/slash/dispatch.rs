@@ -273,6 +273,7 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
         }
         "init" => SlashCommand::Init(arg),
         "review" => SlashCommand::Review(arg),
+        "escalate" => SlashCommand::Escalate,
         "help" => SlashCommand::Help((!arg.is_empty()).then_some(arg)),
         "tasks" => match arg.as_str() {
             "" => SlashCommand::Tasks(None),

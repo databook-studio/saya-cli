@@ -36,7 +36,7 @@
                 ]
               },
               "phaseModels": {
-                "version": 1
+                "version": 2
               },
               "setup": {
                 "maxModels": 24,
@@ -229,7 +229,8 @@
                 "model": "plan-model",
                 "phase": "plan",
                 "profile": "planner",
-                "provider": "openai_compatible"
+                "provider": "openai_compatible",
+                "reason": "phase"
               }
             }
           },
@@ -317,6 +318,30 @@
         "update": {
           "currentModeId": "plan",
           "sessionUpdate": "current_mode_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "phaseModel": {
+                "model": "side-model",
+                "phase": "plan",
+                "profile": "sider",
+                "provider": "openai_compatible",
+                "reason": "override"
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
         }
       }
     }
@@ -447,7 +472,8 @@
                 "model": "build-model",
                 "phase": "build",
                 "profile": "builder",
-                "provider": "openai_compatible"
+                "provider": "openai_compatible",
+                "reason": "phase"
               }
             }
           },

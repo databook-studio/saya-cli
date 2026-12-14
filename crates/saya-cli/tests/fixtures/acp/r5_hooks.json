@@ -37,7 +37,7 @@
                 ]
               },
               "phaseModels": {
-                "version": 1
+                "version": 2
               },
               "sessionDetails": {
                 "maxDescriptionChars": 200,

@@ -106,7 +106,22 @@ fn handle_line_verbatim(
             // The facts a run is composed from, as the command finds them: a
             // command that changes one restates the open run below.
             let before_overrides = state.prompt_overrides();
-            let action = state.apply(
+            let action = if matches!(command, crate::slash::SlashCommand::Escalate) {
+                // The same operation `_saya/session/escalate` and the full-screen
+                // surface perform; the restate below puts the run on its endpoint.
+                match crate::interactive::session::phase::escalate(
+                    state,
+                    &runtime.resolved,
+                    &runtime.secret_resolver(),
+                ) {
+                    Ok(switch) => SessionAction::Message(format!(
+                        "escalate: {} {}",
+                        switch.provider, switch.model
+                    )),
+                    Err(refusal) => SessionAction::Error(refusal),
+                }
+            } else {
+                state.apply(
                 command,
                 &runtime
                     .connections
@@ -114,7 +129,8 @@ fn handle_line_verbatim(
                     .keys()
                     .cloned()
                     .collect::<Vec<_>>(),
-            );
+            )
+            };
             state.abandon_question_when_context_changed(&before, session);
             if clearing && let Some(chat) = ctx.chat.as_ref()
                 && let Some(action) = chat.clear().action()

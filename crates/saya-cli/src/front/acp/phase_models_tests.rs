@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::fixture::Rig;
 use super::setup_tests::real;
 use super::test_client::{Client, run};
+use crate::commands::coding::parent_turn_provider::Reply;
 
 /// One fake endpoint per role, and the config naming them.
 pub(super) struct Fleet {
@@ -21,12 +22,18 @@ pub(super) struct Fleet {
 }
 
 pub(super) fn fleet(label: &str, roles: &str) -> Fleet {
-    let rig = |name: &str| Rig::new(&format!("{label}-{name}"), vec![]);
+    fleet_with(label, roles, [vec![], vec![], vec![]])
+}
+
+/// [`fleet`] with scripts for the plan, build and side endpoints.
+pub(super) fn fleet_with(label: &str, roles: &str, scripts: [Vec<Reply>; 3]) -> Fleet {
+    let rig = |name: &str, script: Vec<Reply>| Rig::new(&format!("{label}-{name}"), script);
+    let [plan, build, side] = scripts;
     let fleet = Fleet {
-        main: rig("main"),
-        plan: rig("plan"),
-        build: rig("build"),
-        side: rig("side"),
+        main: rig("main", vec![]),
+        plan: rig("plan", plan),
+        build: rig("build", build),
+        side: rig("side", side),
     };
     let pool = |name: &str, model: &str, rig: &Rig| {
         format!(
@@ -66,7 +73,7 @@ pub(super) fn say(id: &str, text: &str) -> Value {
     json!({"sessionId": id, "prompt": [{"type": "text", "text": text}]})
 }
 
-fn models_of(rig: &Rig) -> Vec<String> {
+pub(super) fn models_of(rig: &Rig) -> Vec<String> {
     rig.provider
         .bodies()
         .iter()
@@ -75,7 +82,7 @@ fn models_of(rig: &Rig) -> Vec<String> {
         .collect()
 }
 
-fn keys() -> Arc<MemoryKeyStore> {
+pub(super) fn keys() -> Arc<MemoryKeyStore> {
     Arc::new(MemoryKeyStore::new())
 }
 
@@ -86,7 +93,7 @@ async fn the_capability_is_advertised() {
     })
     .await;
     let caps = &answer["result"]["agentCapabilities"]["_meta"]["saya"];
-    assert_eq!(caps["phaseModels"], json!({"version": 1}), "{answer}");
+    assert_eq!(caps["phaseModels"], json!({"version": 2}), "{answer}");
 }
 
 #[tokio::test]

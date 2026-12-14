@@ -63,6 +63,9 @@ pub(super) struct Session {
     /// A mode the host stated whose phase has not been applied yet: it waits
     /// for the run to be between turns (`phase_models`).
     pub(super) phase_want: Cell<Option<saya_agent::PermissionMode>>,
+    /// The escalate endpoint the session's phase moved to, until the user
+    /// chooses again.
+    pub(super) escalated: RefCell<Option<String>>,
 }
 
 /// A prompt composed for the run: what the user said (mentions read, notes
@@ -88,6 +91,8 @@ impl Session {
         } = composed;
         // A mode stated while the last turn ran has its phase applied now.
         self.settle_phase().await;
+        self.front
+            .set_phase(self.record.borrow().state.phase.active.as_str());
         // `/review` runs read-only until the turn settles, on every way out.
         let _posture = self
             .line
@@ -118,6 +123,8 @@ impl Session {
             return Err("the turn ended without an outcome".to_owned());
         };
         self.cross_boundary(&text, &outcome, &answer).await;
+        // An escalation the turn accepted moves the session's phase.
+        self.settle_escalation().await;
         if self.planning.get().is_some()
             && outcome == ChatOutcome::Answered
             && !answer.trim().is_empty()

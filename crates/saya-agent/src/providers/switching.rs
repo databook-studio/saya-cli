@@ -211,6 +211,15 @@ impl ChatProvider for SwitchingProvider {
         }
     }
 
+    fn has_route_left(&self) -> bool {
+        let next = match self.state().active {
+            Active::Primary | Active::Review => 0,
+            Active::Fallback(index) => index + 1,
+            Active::Escalated => return false,
+        };
+        next < self.fallbacks.len()
+    }
+
     fn advance_route(&self, error: &ProviderError) -> Option<RouteChange> {
         if !error.is_availability_failure() {
             return None;

@@ -71,6 +71,9 @@ pub(crate) enum Asked {
     /// `/review` — the built-in review prompt as an ordinary turn, run under
     /// the read-only posture for that turn alone.
     Review(String),
+    /// `/escalate` — the current phase moves to the escalate endpoint now; the
+    /// port performs it (`phase::escalate`) and restates the run on it.
+    Escalate,
     /// A context change the chat layer's rollover performs, and what the
     /// session's own command layer said about it.
     Roll {
@@ -116,6 +119,7 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         OpResult::Session(SessionOp::ContinueTurn) => Asked::Continue,
         // `/init` states a turn too: the one built-in prompt, or the refusal
         // the shared operation words for a session with no workspace.
+        OpResult::Session(SessionOp::Escalate) => Asked::Escalate,
         OpResult::Session(SessionOp::Init(extra)) => {
             match crate::slash::init::request(deps.root.as_deref(), &extra) {
                 Ok(prompt) => Asked::Send(prompt),

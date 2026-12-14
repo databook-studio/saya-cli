@@ -50,7 +50,7 @@
                 ]
               },
               "phaseModels": {
-                "version": 1
+                "version": 2
               },
               "sqlEvents": {
                 "maxBytes": 262144,

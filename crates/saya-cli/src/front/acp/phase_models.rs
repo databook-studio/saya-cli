@@ -20,32 +20,63 @@ fn placement(place: &Placement) -> Value {
            "model": place.model, "overridden": place.overridden})
 }
 
-fn answer(view: &PhaseView) -> Value {
+fn answer(view: &PhaseView, escalated: Option<&Placement>) -> Value {
     let mut answer = json!({"active": view.active.as_str(),
         "plan": placement(&view.plan), "build": placement(&view.build)});
     if let Some(side) = &view.side {
         answer["side"] = placement(side);
+    }
+    if let Some(review) = &view.review {
+        answer["review"] = placement(review);
+    }
+    if let Some(escalated) = escalated {
+        answer["escalated"] = json!({"profile": escalated.profile,
+            "provider": escalated.provider, "model": escalated.model});
     }
     answer
 }
 
 /// The `session_info_update` that says a switch: the phase now in force and
 /// the model it runs on, and why a role could not be applied.
-fn update(switch: &PhaseSwitch, problem: Option<&str>) -> Value {
+fn update(switch: &PhaseSwitch, problem: Option<&str>, reason: &str) -> Value {
     let mut model = json!({"phase": switch.phase.as_str(), "profile": switch.profile,
-        "provider": switch.provider, "model": switch.model});
+        "provider": switch.provider, "model": switch.model, "reason": reason});
     if let Some(problem) = problem {
         model["problem"] = json!(one_line(problem));
     }
     json!({"sessionUpdate": "session_info_update", "_meta": {"saya": {"phaseModel": model}}})
 }
 
+/// The `session_info_update` that says a route change mid-turn: a fallback,
+/// an escalation, or a review starting on its own endpoint.
+pub(in crate::front::acp) fn route_update(phase: &str, change: &saya_agent::RouteChange) -> Value {
+    // A review is its own phase of the session's work, whatever mode it is in.
+    let phase = if change.reason == saya_agent::RouteReason::Review {
+        "review"
+    } else {
+        phase
+    };
+    let model = json!({"phase": phase, "profile": change.label,
+        "provider": change.provider, "model": change.model, "reason": change.reason.as_str()});
+    json!({"sessionUpdate": "session_info_update", "_meta": {"saya": {"phaseModel": model}}})
+}
+
 impl Session {
     pub(in crate::front::acp) fn phase_answer(&self) -> Value {
-        answer(&phase::view(
-            &self.record.borrow().state,
-            &self.runtime.resolved,
-        ))
+        let record = self.record.borrow();
+        let view = phase::view(&record.state, &self.runtime.resolved);
+        // The escalation stands while the phase it moved is still on it.
+        let on = match view.active {
+            Phase::Plan => &view.plan,
+            Phase::Build => &view.build,
+        };
+        let escalated = self
+            .escalated
+            .borrow()
+            .as_deref()
+            .filter(|name| on.overridden && on.profile.as_deref() == Some(*name))
+            .map(|_| on.clone());
+        answer(&view, escalated.as_ref())
     }
 
     /// A mode switch was stated: its effect on the phase is applied by
@@ -83,7 +114,7 @@ impl Session {
         self.front
             .set_window(crate::chat::window_tokens(&self.runtime, &switch.model));
         self.chunks()
-            .send(update(&switch, problem.as_deref()))
+            .send(update(&switch, problem.as_deref(), "phase"))
             .await;
         let options = crate::front::acp::options::config_options(self);
         self.chunks()
@@ -123,7 +154,68 @@ impl Session {
         let overrides = self.record.borrow().state.prompt_overrides();
         self.restate(overrides)
             .await
-            .map_err(|words| (RESOURCE_NOT_FOUND, one_line(&words)))
+            .map_err(|words| (RESOURCE_NOT_FOUND, one_line(&words)))?;
+        // Choosing again, or going back to the role, ends an escalation.
+        *self.escalated.borrow_mut() = None;
+        self.say_switch("override").await;
+        Ok(())
+    }
+
+    /// Tells the host the phase now in force and why it is on this model.
+    async fn say_switch(&self, reason: &str) {
+        let switch = {
+            let record = self.record.borrow();
+            let state = &record.state;
+            let live = phase::view(state, &self.runtime.resolved);
+            let place = match live.active {
+                Phase::Plan => live.plan,
+                Phase::Build => live.build,
+            };
+            PhaseSwitch {
+                phase: live.active,
+                profile: place.profile,
+                provider: place.provider,
+                model: place.model,
+                problem: None,
+            }
+        };
+        self.chunks().send(update(&switch, None, reason)).await;
+    }
+
+    /// `/escalate` and `_saya/session/escalate`: the current phase moves to the
+    /// escalate role's endpoint now, for the session (resettable like any
+    /// per-chat choice). Refused with the reason when there is no such role or
+    /// its endpoint cannot serve.
+    pub(in crate::front::acp) async fn escalate_now(&self) -> Result<(), Refusal> {
+        let resolved = &self.runtime.resolved;
+        let resolver = self.runtime.secret_resolver();
+        let switch = phase::escalate(&mut self.record.borrow_mut().state, resolved, &resolver)
+            .map_err(|words| (RESOURCE_NOT_FOUND, one_line(&words)))?;
+        let overrides = self.record.borrow().state.prompt_overrides();
+        self.restate(overrides)
+            .await
+            .map_err(|words| (RESOURCE_NOT_FOUND, one_line(&words)))?;
+        let name = switch.profile.clone().unwrap_or_default();
+        *self.escalated.borrow_mut() = Some(name);
+        self.front
+            .set_window(crate::chat::window_tokens(&self.runtime, &switch.model));
+        self.say_switch("escalate").await;
+        let options = crate::front::acp::options::config_options(self);
+        self.chunks()
+            .send(json!({"sessionUpdate": "config_option_update", "configOptions": options}))
+            .await;
+        Ok(())
+    }
+
+    /// A turn that accepted an escalation moves its phase to the escalate
+    /// endpoint, as the user's own `/escalate` would have.
+    pub(in crate::front::acp) async fn settle_escalation(&self) {
+        if self.front.take_escalation().is_none() {
+            return;
+        }
+        if let Err((_, words)) = self.escalate_now().await {
+            eprintln!("saya acp: the escalation did not stick: {words}");
+        }
     }
 }
 

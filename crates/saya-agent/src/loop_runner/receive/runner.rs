@@ -200,6 +200,7 @@ pub(in crate::loop_runner) async fn receive(
     // The job's wall clock, anchored once: every attempt and every backoff
     // spends the same budget instead of resetting it.
     let wall_deadline = remaining_wall.map(|remaining| tokio::time::Instant::now() + remaining);
+    let mut trail = retry::FailureTrail::new();
     let receive_result = async {
         loop {
             // Recomputed per attempt. A retry gets what the job has left less
@@ -293,6 +294,17 @@ pub(in crate::loop_runner) async fn receive(
                     break Ok((message, recovered_usage, reasoning));
                 }
                 attempt::AttemptOutcome::Failed { error, usage } => {
+                    // The send cap after nothing but availability failures is the
+                    // retries running out: the receive ends with that error.
+                    if let Some(exhausted) =
+                        trail.exhausted_by_cap(&error, provider.has_route_left())
+                    {
+                        break Err(attempt::ReceiveFailure {
+                            error: exhausted,
+                            usage: recovered_usage,
+                        });
+                    }
+                    trail.observe(&error);
                     let error = match error.into_control_failure() {
                         Ok(error) => error,
                         Err(error) => {

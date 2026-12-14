@@ -50,6 +50,7 @@ impl SessionPort {
                 Some(sentence) => self.front.say(sentence),
                 None => self.line.review(prompt),
             },
+            Asked::Escalate => self.escalate(),
             Asked::Job(request) => self.perform_job(request),
             // The running work: the run's one start, stop and listing, through
             // the front that holds the run's work.
@@ -73,6 +74,27 @@ impl SessionPort {
             // the line's thread, so it waits behind a turn in flight rather than
             // swapping the run under one.
             Asked::Resume(id) => self.resume(id),
+        }
+    }
+
+    /// `/escalate`: the current phase moves to the escalate endpoint for the
+    /// session, said in the transcript, and the run is restated on it — the
+    /// same operation `_saya/session/escalate` performs.
+    pub(super) fn escalate(&self) {
+        let runtime = self.runtime.current();
+        let moved = crate::interactive::session::phase::escalate(
+            &mut self.state(),
+            &runtime.resolved,
+            &runtime.secret_resolver(),
+        );
+        match moved {
+            Ok(switch) => {
+                self.front
+                    .say(format!("escalate: {} {}", switch.provider, switch.model));
+                self.line.restate(self.state().prompt_overrides());
+                self.restated_row();
+            }
+            Err(refusal) => self.front.say(refusal),
         }
     }
 

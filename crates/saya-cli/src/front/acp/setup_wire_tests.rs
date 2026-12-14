@@ -41,3 +41,6 @@ mod r7_transcript_tests;
 
 #[path = "setup_review_roles_tests.rs"]
 mod setup_review_roles_tests;
+
+#[path = "route_wire_tests.rs"]
+mod route_wire_tests;

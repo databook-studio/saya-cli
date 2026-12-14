@@ -158,6 +158,10 @@ pub(crate) enum SessionOp {
     /// the adapter that owns the session, under the read-only posture for that
     /// turn (`slash::review::request` states the prompt or the refusal).
     Review(String),
+    /// `/escalate`: the current phase moves to the escalate endpoint now. The
+    /// adapter that owns the session performs it (`phase::escalate`) and restates
+    /// the run on the endpoint.
+    Escalate,
     /// `/work`: the running jobs and background helpers. The full-screen
     /// surface opens its drawer; the line surface prints the rows.
     Work,

@@ -7,6 +7,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Review model, fallback chain and escalation.** `[ai.roles]` gains `review`, `fallback` (at most four,
+  used only after a rate limit, overload, server or connection failure has spent its retries) and
+  `escalate`; `[ai.review] auto` and `[ai.escalation] when` say when a review follows a build turn and
+  how a stuck turn reaches the escalate profile (asked, or automatic, once per turn). Every switch is
+  said. Over the editor protocol: `phaseModels` version 2, `review`, `escalate` and `fallback` in the
+  profiles and plan, `_saya/session/review`, `_saya/session/escalate` and a `reason` on every
+  `phaseModel` update.
 - **Models per phase.** `[ai.roles]` (`plan`, `build`, `side`) names the declared endpoint that serves
   each phase of a session, and `[[ai.endpoints]]` entries gain a one-line `description`. A session opens
   on its build profile, switches to the plan profile in plan mode and back when it leaves, and sends side

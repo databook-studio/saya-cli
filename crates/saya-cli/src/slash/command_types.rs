@@ -133,6 +133,9 @@ pub enum SlashCommand {
     /// read-only posture for that turn alone. The words typed after it are
     /// carried as stated and appended as additional guidance.
     Review(String),
+    /// `/escalate` — move the current phase to the escalate role's endpoint
+    /// now, for this session (`phase::escalate`). Not a model tool.
+    Escalate,
     Help(Option<String>),
     /// `/tasks [clear]` — the user's view of the session task list: bare
     /// shows it through the shared renderer, `clear` empties it. The model

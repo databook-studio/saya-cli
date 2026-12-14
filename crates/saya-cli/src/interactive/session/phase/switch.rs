@@ -246,3 +246,35 @@ pub(crate) fn settle_headless(
     );
     None
 }
+
+/// The one sentence `/escalate` and `_saya/session/escalate` refuse with when
+/// no escalate role is configured.
+pub(crate) const NO_ESCALATE_ROLE: &str = "no escalate role is configured: set [ai.roles] escalate";
+
+/// `/escalate`: the active phase moves to the escalate role's endpoint for the
+/// session (a per-chat choice, resettable like any other). The refusal is one
+/// line without a key; nothing moves when it is given.
+pub(crate) fn escalate(
+    state: &mut SessionState,
+    resolved: &ResolvedConfig,
+    resolver: &dyn SecretResolver,
+) -> Result<PhaseSwitch, String> {
+    let endpoint = resolved
+        .roles
+        .escalate
+        .as_deref()
+        .and_then(|name| resolved.endpoints.get(name))
+        .ok_or_else(|| NO_ESCALATE_ROLE.to_owned())?;
+    if let Some(problem) = unusable(resolved, resolver, endpoint) {
+        return Err(problem);
+    }
+    let phase = state.phase.active;
+    choose(state, phase, Some(endpoint), resolved);
+    Ok(PhaseSwitch {
+        phase,
+        profile: Some(endpoint.name.clone()),
+        provider: state.provider.clone(),
+        model: state.model.clone(),
+        problem: None,
+    })
+}

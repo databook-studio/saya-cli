@@ -31,6 +31,7 @@ const CHUNK_GAP: Duration = Duration::from_millis(150);
 /// call asks for one that changes nothing, and a text ends the turn that asked
 /// for it. A request past the script is answered with text, as an unscripted
 /// provider answers every request.
+#[derive(Clone)]
 pub(crate) enum Reply {
     Text(&'static str),
     /// A final text streamed as several content chunks, in this order.
@@ -52,6 +53,9 @@ pub(crate) enum Reply {
         name: &'static str,
         arguments: serde_json::Value,
     },
+    /// An HTTP error status with no body: a rate limit (429), an overloaded or
+    /// failing server (5xx), an auth failure (401).
+    Status(u16),
 }
 
 /// A local scripted provider: every request is one root turn, answered with a
@@ -124,6 +128,14 @@ impl Scripted {
                         thread::sleep(Duration::from_millis(5));
                     }
                 }
+                if let Some(Reply::Status(code)) = script.get(turn) {
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {code} Scripted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    );
+                    let _ = stream.flush();
+                    continue;
+                }
                 let mut pieces = Vec::new();
                 let response = match script.get(turn) {
                     Some(Reply::Text(text)) => answer(text),
@@ -152,6 +164,7 @@ impl Scripted {
                     Some(Reply::Call { name, arguments }) => {
                         tool_call(&format!("call-{turn}"), name, arguments)
                     }
+                    Some(Reply::Status(_)) => unreachable!("a status is answered above"),
                     None => answer(&format!("turn {turn} answered")),
                 };
                 let _ = write!(

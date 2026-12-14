@@ -184,7 +184,7 @@ async fn a_malformed_profile_request_is_invalid_params() {
         json!({"profiles": {"upsert": [{"name": "p", "provider": "azure", "model": "m"}]}}),
         json!({"profiles": {"upsert": [{"name": "p", "provider": "ollama", "model": "m", "keyName": "sk-abcdefghijklmnop"}]}}),
         json!({"profiles": {"upsert": [{"name": "p", "provider": "ollama", "model": "m", "description": "line\nbreak"}]}}),
-        json!({"roles": {"review": "p"}}),
+        json!({"roles": {"triage": "p"}}),
     ] {
         let (answer, _) = plan_apply(&rig, params.clone()).await;
         assert_eq!(answer["error"]["code"], -32602, "{params}: {answer}");

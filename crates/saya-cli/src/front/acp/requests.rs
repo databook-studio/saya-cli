@@ -80,6 +80,8 @@ impl Server {
             "_saya/setup/profiles" => return self.setup_profiles(id),
             "_saya/session/phaseModels" => return self.phase_models(id, &params),
             "_saya/session/setPhaseModel" => return self.set_phase_model(id, &params),
+            "_saya/session/review" => return self.review_session(id, &params),
+            "_saya/session/escalate" => return self.escalate_session(id, &params),
             "_saya/mcp/setEnabled" => return self.set_mcp_enabled(id, &params),
             "_saya/grants/list" => return self.list_grants(id, &params),
             "_saya/grants/remove" => return self.remove_grant(id, &params),

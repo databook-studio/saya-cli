@@ -36,7 +36,7 @@
                 ]
               },
               "phaseModels": {
-                "version": 1
+                "version": 2
               },
               "setup": {
                 "maxModels": 24,
@@ -87,6 +87,11 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "escalation": {
+          "editable": true,
+          "layer": "user",
+          "when": "off"
+        },
         "profiles": [
           {
             "editable": true,
@@ -107,6 +112,11 @@
             "usable": true
           }
         ],
+        "review": {
+          "auto": "off",
+          "editable": true,
+          "layer": "user"
+        },
         "roles": {
           "plan": {
             "editable": true,
@@ -205,6 +215,11 @@
       "id": 5,
       "jsonrpc": "2.0",
       "result": {
+        "escalation": {
+          "editable": true,
+          "layer": "user",
+          "when": "off"
+        },
         "profiles": [
           {
             "editable": true,
@@ -235,6 +250,11 @@
             "usable": true
           }
         ],
+        "review": {
+          "auto": "off",
+          "editable": true,
+          "layer": "user"
+        },
         "roles": {
           "build": {
             "editable": true,

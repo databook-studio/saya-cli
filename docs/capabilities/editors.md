@@ -646,7 +646,8 @@ redacted line cut at 200 characters (an argv hook is shown quoted as the shell r
 A *model profile* is a `[[ai.endpoints]]` entry of the user config; `[ai.roles]` says which profile
 serves the `plan`, `build` and `side` phases (see the
 [configuration reference](../reference/config-providers.md)). Advertised as
-`agentCapabilities._meta.saya.phaseModels` `{ "version": 1 }`, and setup version 3.
+`agentCapabilities._meta.saya.phaseModels` `{ "version": 2 }` (version 1 had no review, fallback or
+escalation), and setup version 3.
 
 `_saya/setup/profiles {}` answers `{ profiles, roles }` (at most 32 profiles, never key text):
 
@@ -691,3 +692,25 @@ chooses a profile for one phase for this session only (never written; `null` ret
 configured role) and answers the same shape. It is `-32001` while a turn runs, `-32002` for a profile
 that is not declared or cannot serve (with the reason), and `-32602` for another phase. Side
 requests (a compaction summary) use the side profile on its own endpoint.
+
+### Review, fallback and escalation (phaseModels version 2)
+
+- `_saya/setup/profiles` roles also list `review` and `escalate` (`{ profile, layer, editable }`) and
+  `fallback` (`{ profiles: [name], layer, editable }`); the result gains top-level `review`
+  (`{ auto, layer, editable }`) and `escalation` (`{ when, layer, editable }`).
+- `_saya/setup/plan` `roles` also accepts `review`, `escalate` (a name or `null`) and `fallback` (a
+  list of at most 4 names, or `null`), plus `review: { auto: "off" | "after_changes" }` and
+  `escalation: { when: "off" | "ask" | "auto" }`. Changes are listed as `ai.roles.*`,
+  `ai.review.auto` and `ai.escalation.when`.
+- `_saya/session/phaseModels` also answers `review` (the review role's placement) and `escalated`
+  (while the active phase is on the escalate profile).
+- Every model change says `session_info_update` `_meta.saya.phaseModel` with a `reason`: `phase`,
+  `override`, `fallback`, `escalate` or `review` (a review starting on its own endpoint is said with
+  phase `review`).
+- `_saya/session/review {sessionId}` runs the read-only review turn `/review` runs, on the review
+  role, and answers when it ends (`-32002` with the engine sentence when the folder is not a git
+  checkout; `-32001` while a turn runs). `_saya/session/escalate {sessionId}` moves the current phase
+  to the escalate profile now, and answers like `phaseModels` (`-32002` when no escalate role is
+  set or it cannot serve).
+- When a stuck run asks to escalate (`when = "ask"`), the host receives `session/request_permission`
+  with `allow_once` and `reject_once` options and `_meta.saya.escalation = { profile, model, reason }`.

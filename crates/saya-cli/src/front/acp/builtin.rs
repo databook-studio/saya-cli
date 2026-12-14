@@ -117,6 +117,10 @@ pub(super) async fn run(session: &Session, line: &str) -> Ran {
                 Err(refusal) => said(refusal),
             }
         }
+        SlashCommand::Escalate => said(match session.escalate_now().await {
+            Ok(()) => "escalated: this phase now runs on the escalate model".to_owned(),
+            Err((_, words)) => words,
+        }),
         SlashCommand::Review(extra) => {
             match crate::slash::review::request(Some(&session.cwd), &extra) {
                 Ok(prompt) => Ran::Turn {

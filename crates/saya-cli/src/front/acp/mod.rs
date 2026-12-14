@@ -187,6 +187,7 @@ mod db;
 mod details;
 mod editor;
 mod ending;
+mod escalation;
 mod fork;
 mod front;
 mod grants;

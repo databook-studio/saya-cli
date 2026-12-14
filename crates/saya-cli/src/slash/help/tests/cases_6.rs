@@ -84,6 +84,7 @@ Session
   /skills — List the skills this session loaded: your own and the workspace's, and any it skipped
   /help [command] — Show help for slash commands
   /exit  (alias /quit) — Exit the REPL
+  /escalate — Move this phase to the escalate model now, for this session
 
 Memory
   /contracts <list|show|queue|confirm|reject|confirm-all|export|import> — The knowledge store: list every contract, show one object's contract, review and decide the queue, and export or import the context

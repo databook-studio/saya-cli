@@ -40,6 +40,12 @@ pub(super) struct Sink {
     /// The session's helpers, announced as child sessions: stated once the
     /// session is composed.
     pub(super) children: std::sync::OnceLock<std::sync::Arc<Children>>,
+    /// The phase a route change is said in: stated by the session when a prompt
+    /// starts.
+    pub(super) phase: Mutex<&'static str>,
+    /// The escalation the turn accepted, taken once by the session at the
+    /// turn's end to move its phase.
+    pub(super) escalated: Mutex<Option<saya_agent::RouteChange>>,
 }
 
 impl Sink {
@@ -75,6 +81,20 @@ impl AgentEventSink for Sink {
                 self.chunks.push(Kind::Thought, RETRYING).await;
             }
             AgentEvent::TurnStarted => self.calls().new_turn(),
+            AgentEvent::ModelRouteChanged { change } => {
+                let phase = *self.phase.lock().unwrap_or_else(PoisonError::into_inner);
+                self.chunks
+                    .send(super::session_ops::phase_models::route_update(
+                        phase, &change,
+                    ))
+                    .await;
+                if change.reason == saya_agent::RouteReason::Escalate {
+                    *self
+                        .escalated
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner) = Some(change);
+                }
+            }
             AgentEvent::Usage {
                 call: UsageCall::Answer,
                 usage,

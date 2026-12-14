@@ -514,3 +514,26 @@ A project's `.saya/config.toml` may set a role, but only to a name the trusted
 layers declared: it cannot add an endpoint, so it can say "plan with
 `planner`" and never add a destination or a key. Selecting a profile only
 chooses among destinations you already approved.
+
+### Review, fallback and escalation
+
+```toml
+[ai.roles]
+review   = "reviewer"          # serves /review (else the build model)
+fallback = ["backup", "local"] # tried in order, at most 4
+escalate = "strong"            # takes over a stuck task
+[ai.review]
+auto = "off"                   # "off" | "after_changes"
+[ai.escalation]
+when = "ask"                   # "off" | "ask" | "auto"; "ask" when escalate is set
+```
+
+- `/review` runs read-only on `review` (a model-less slash command; no tool is added). With `auto = "after_changes"` one review follows a build turn
+  that changed files; its text lands in the chat and the build model does not act on it unless you ask.
+- `fallback` is used only after a request's own retries are spent on a rate limit, overloaded or failing
+  server, or lost connection. A key, model or request error is shown, never routed around. The switch
+  lasts for the rest of that turn and is said; the next turn starts on the phase's own model.
+- `escalate` moves a stuck turn (no progress, or the same step failing three times) to that profile:
+  with `ask` you are asked first, with `auto` it moves. Once per turn. Over the editor protocol `_saya/session/escalate` moves now.
+- A project config may name only profiles the trusted layers declared; `auto` and `when` choose when,
+  never where. `saya config doctor` lists each role and skips an endpoint that cannot serve.

@@ -175,6 +175,7 @@ pub(super) async fn open(
         planning: Cell::new(None),
         plan: RefCell::new(None),
         phase_want: Cell::new(None),
+        escalated: RefCell::new(None),
         chat: RefCell::new(chat),
         mode: RefCell::new(mode),
         want: Cell::new(want),

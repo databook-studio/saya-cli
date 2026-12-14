@@ -4,7 +4,7 @@
 //! and each runs only while no prompt does (`busy` is held by the caller).
 
 #[path = "phase_models.rs"]
-mod phase_models;
+pub(super) mod phase_models;
 
 use super::session::Session;
 use super::updates::one_line;

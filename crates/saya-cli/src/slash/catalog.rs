@@ -290,6 +290,8 @@ const TAIL_ROWS: &[CommandSpec] = &[
         Some(("/init [guidance]", 9))),
     cmd("review", Session, BOTH, "Review the working diff read-only: findings ranked by severity with file:line",
         Some(("/review [guidance]", 7))),
+    cmd("escalate", Session, BOTH, "Move this phase to the escalate model now, for this session",
+        Some(("/escalate", 52))),
     cmd("help", Session, BOTH, "Show help for slash commands",
         Some(("/help [command]", 43))),
     aliased("exit", Session, BOTH, "Exit the REPL",

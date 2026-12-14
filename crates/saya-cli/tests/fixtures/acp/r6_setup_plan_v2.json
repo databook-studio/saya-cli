@@ -36,7 +36,7 @@
                 ]
               },
               "phaseModels": {
-                "version": 1
+                "version": 2
               },
               "setup": {
                 "maxModels": 24,

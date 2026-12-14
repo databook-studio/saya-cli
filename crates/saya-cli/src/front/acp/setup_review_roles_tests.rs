@@ -148,12 +148,21 @@ async fn null_clears_a_role_and_an_empty_or_null_fallback_clears_the_chain() {
 async fn a_plan_refuses_what_the_config_would_refuse_and_says_why() {
     let rig = pool_rig("r7b-refuse", POOL);
     let cases = [
-        (json!({"roles": {"fallback": ["a", "b", "c", "d", "e"]}}), "at most 4"),
+        (
+            json!({"roles": {"fallback": ["a", "b", "c", "d", "e"]}}),
+            "at most 4",
+        ),
         (json!({"roles": {"fallback": ["ghost"]}}), "ghost"),
         (json!({"roles": {"review": "ghost"}}), "ghost"),
-        (json!({"roles": {"fallback": "backup"}}), "list of profile names"),
+        (
+            json!({"roles": {"fallback": "backup"}}),
+            "list of profile names",
+        ),
         (json!({"review": {"auto": "always"}}), "review.auto"),
-        (json!({"escalation": {"when": "sometimes"}}), "escalation.when"),
+        (
+            json!({"escalation": {"when": "sometimes"}}),
+            "escalation.when",
+        ),
         (json!({"profiles": {"remove": ["backup"]}}), "fallback"),
     ];
     for (params, why) in cases {

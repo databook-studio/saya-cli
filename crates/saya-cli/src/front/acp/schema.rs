@@ -90,7 +90,7 @@ fn saya_capabilities() -> Value {
             "maxCommandChars": super::hooks::MAX_COMMAND_CHARS,
         },
         "forkSession": {"messageIds": "msg-<n>"},
-        "phaseModels": {"version": 1},
+        "phaseModels": {"version": 2},
         "rewind": {"scopes": ["conversation", "files", "both"]},
         "insertText": {
             "targets": crate::plugins::editor::TARGETS,
