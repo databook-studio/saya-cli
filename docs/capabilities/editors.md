@@ -119,7 +119,9 @@ they were.
   "childSessions": { "maxChildren": 64 },
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
-  "mcp": { "maxServers": 32, "maxErrorChars": 200 } }
+  "mcp": { "maxServers": 32, "maxErrorChars": 200 },
+  "setup": { "maxModels": 24, "maxProblems": 8, "maxPlans": 4, "probeSeconds": 20 },
+  "hooks": { "maxHooks": 50, "maxCommandChars": 200 } }
 ```
 
 `hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
@@ -475,3 +477,81 @@ Recorded transcripts of these, which a host can replay against `saya acp`, are i
 `e1_host_connections`, `e3_sql_events`), beside the core protocol's (`c1` to `c8`: initialize and
 new, streaming, approvals, cancel, config options, list/close/load, plan). The README there gives
 the format and how to replay them.
+
+### First-run setup
+
+`_saya/setup/*` let a host set Saya up before any session exists (they answer straight after
+`initialize`). They are the same operations as `saya setup`, `saya config doctor --task ai` and
+`saya config key`, so the terminal and a host cannot disagree. **No key text ever crosses this
+protocol**: nothing here accepts a key, and no answer contains one. A host stores the key itself by
+running `saya config key set <name>` with the key on stdin, then plans with that entry's `keyName`.
+
+`_saya/setup/status {}` answers what the configuration says now. A configuration that does not load
+is a problem to show, not an error:
+
+```json
+{ "configured": true, "provider": "anthropic", "model": "claude-x",
+  "endpointHost": "api.anthropic.com", "keySource": "keyring", "keyName": "mine",
+  "problems": [] }
+```
+
+`configured` is true when a layer states the provider and every readiness check passes.
+`provider`, `model` and `endpointHost` are left out until a provider is stated; `endpointHost` is a
+host name only (no scheme, port, path or userinfo). `keySource` is `env`, `keyring`, `file` or
+`none`; `keyName` names the variable or entry (never for a `file`, whose path stays out).
+`problems` are redacted one-line facts (at most 8): a missing keyring entry, an unset variable.
+
+`_saya/setup/providers {}` answers `{ "providers": [...] }`, the provider menu of `saya setup`:
+`id`, `name`, `needsBaseUrl`, `defaultModel`, `models` (the catalogue's names, at most 24; left out
+for the generic OpenAI-compatible gateway) and `keyEnvVar` (the conventional variable, when the
+provider uses a key). The cloud routes (`azure`, `bedrock`, `vertex`) ask questions of their own and
+stay in the terminal.
+
+`_saya/setup/plan {provider, model, baseUrl?, keyName?}` plans the change to the **user** config
+(`config.toml` in the user config directory; a project's `.saya/` is never touched) and writes
+nothing. `provider` is an `id` from `providers`. `baseUrl` is required when `needsBaseUrl`, and is
+an `http` or `https` URL without credentials; Ollama's default is filled in. `keyName` (a keyring
+entry name, `[A-Za-z0-9_.-]`, at most 64) is required for a provider that uses a key; the plan writes
+`api_key = { keyring = "<keyName>" }`. A value that looks like a key (a provider's key prefix, or a
+long mix of letters and digits) is refused as `-32602` without being echoed. The answer is the exact
+key-level change:
+
+```json
+{ "planId": "plan-1", "file": "/home/me/.config/saya/config.toml", "created": false,
+  "changes": [
+    { "path": "ai.provider", "before": "openai", "after": "anthropic" },
+    { "path": "ai.model", "before": "gpt-4o", "after": "claude-x" },
+    { "path": "ai.base_url", "before": "http://gw.example/v1", "after": null },
+    { "path": "ai.api_key", "after": "{ keyring = \"mine\" }" } ] }
+```
+
+Only the `[ai]` keys `provider`, `model`, `base_url` and `api_key` are ever changed; every other
+line of the file stays byte for byte, and a `null` `after` removes the key (an old `base_url` does
+not follow a new provider). A file whose `[ai]` table the edit cannot change with certainty (for
+example one written inline) is refused. `changes` is empty when the file already says this.
+At most 4 plans wait; the oldest is forgotten.
+
+`_saya/setup/apply {planId}` writes exactly that plan through the engine `saya setup` commits with
+(private backup, atomic publish, a reload check that rolls the file back if the new configuration
+does not load) and answers `{ "written": ["<path>"] }`, or `[]` when nothing changed. A plan is used
+once. It is refused with `-32003` when `config.toml` is no longer what the plan saw (plan again),
+and with `-32002` when the id is unknown, spent or forgotten. Running sessions keep the
+configuration they started with: restart the engine to use the new one.
+
+`_saya/setup/probe {}` sends one minimal request ("ping", no tools) to the configured provider and
+answers `{ "ok": true, "message": "provider answered" }`, or `ok: false` with a redacted one-line
+reason. Calling it is the consent; it makes no request when no provider is stated, gives up after 20
+seconds, and a second probe while one runs is `-32001`.
+
+### Hooks in the session details
+
+`_saya/sessionDetails` answers `hooks` when the user has configured any (`[[hooks.<event>]]` in
+their own config; a repository's `.saya/config.toml` cannot state one): at most 50, in the table's
+order, `event` as the config spells it (`pre_tool_use`, `post_tool_use`, `stop`, `session_start`,
+`session_end`, `permission_request`), `matcher` when the hook watches one tool, `command` as one
+redacted line cut at 200 characters (an argv hook is shown quoted as the shell receives it), and
+`source`, always `user`. The key is left out when there are none.
+
+```json
+"hooks": [{ "event": "pre_tool_use", "matcher": "shell", "command": "./check.sh", "source": "user" }]
+```

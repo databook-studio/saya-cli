@@ -7,6 +7,16 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **First-run setup over the editor protocol (`saya acp`).** `_saya/setup/status`, `providers`,
+  `plan`, `apply` and `probe` let a host configure Saya before any session exists, with the same
+  operations as `saya setup`, `saya config doctor` and `saya config key`: what is configured and
+  how the key is held, the provider menu, the exact key-level change to the user `config.toml`
+  (nothing written until `apply`, which refuses a plan whose file changed since), and one consented,
+  20-second "ping" of the provider. No key text is ever accepted or returned. Advertised as
+  `agentCapabilities._meta.saya.setup`.
+- **Hooks in the session details (`saya acp`).** `_saya/sessionDetails` lists the user's configured
+  `[hooks]` (event, tool, command cut at 200 characters, source), at most 50, and says nothing when
+  there are none. Advertised as `agentCapabilities._meta.saya.hooks`.
 - **Helpers as child sessions (`saya acp`).** A helper the model starts is announced to the host with
   `_saya/childSession` (running, then done, failed or cancelled, with a one-line summary) and has a
   read-only session of its own: `session/load` replays its assignment and report, `session/list`

@@ -124,6 +124,7 @@ impl Rig {
             state_root: Some(self.root.join(coding)),
             session_dir: self.root.join("sessions"),
             config_home: self.config_home.clone(),
+            keys: Arc::new(saya_config::MemoryKeyStore::new()),
             close_wait: super::server::CLOSE_WAIT,
             close_gate: None,
         }

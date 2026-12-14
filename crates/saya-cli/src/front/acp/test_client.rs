@@ -281,6 +281,7 @@ pub(super) fn bare_settings() -> Settings {
         state_root: None,
         session_dir: std::env::temp_dir().join("saya-acp-bare-sessions"),
         config_home: std::env::temp_dir().join("saya-acp-bare-config"),
+        keys: Arc::new(saya_config::MemoryKeyStore::new()),
         close_wait: super::server::CLOSE_WAIT,
         close_gate: None,
     }

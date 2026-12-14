@@ -39,6 +39,8 @@ pub(super) struct Keep {
     /// grants): their capabilities and `sessionDetails.mcpServers`. The `d2_*`
     /// transcripts pin them.
     pub(super) engine_state: bool,
+    /// The round-5 `setup` and `hooks` capabilities: the `r5_*` transcripts pin them.
+    pub(super) setup: bool,
 }
 
 /// The client's log with this run's own values replaced by placeholders, and the
@@ -125,6 +127,14 @@ pub(super) fn normalised_keeping(
                     {
                         result.remove("mcpServers");
                     }
+                }
+                if !keep.setup
+                    && let Some(saya) =
+                        entry["frame"].pointer_mut("/result/agentCapabilities/_meta/saya")
+                    && let Some(saya) = saya.as_object_mut()
+                {
+                    saya.remove("setup");
+                    saya.remove("hooks");
                 }
                 if !keep.usage
                     && let Some(meta) = entry["frame"].pointer_mut("/result/_meta/saya")
