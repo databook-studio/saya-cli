@@ -246,10 +246,6 @@ mod content_tests;
 mod fixture;
 
 #[cfg(test)]
-#[path = "fixture_tests.rs"]
-mod fixture_tests;
-
-#[cfg(test)]
 #[path = "session_content_tests.rs"]
 mod session_content_tests;
 

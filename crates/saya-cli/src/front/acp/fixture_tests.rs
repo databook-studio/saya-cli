@@ -2,7 +2,7 @@
 //! label shared by two tests must never name one folder (the first to finish
 //! would delete the other's).
 
-use super::fixture::Rig;
+use super::Rig;
 
 #[test]
 fn two_rigs_with_one_label_get_their_own_folders() {

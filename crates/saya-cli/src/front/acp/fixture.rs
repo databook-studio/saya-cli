@@ -144,3 +144,7 @@ impl Drop for Rig {
         let _ = fs::remove_dir_all(&self.root);
     }
 }
+
+#[cfg(test)]
+#[path = "fixture_tests.rs"]
+mod tests;

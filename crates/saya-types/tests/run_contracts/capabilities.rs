@@ -194,8 +194,5 @@ fn endpoint_bindings_cover_a_sixteen_profile_pool() {
         EndpointBindings::new((0..count).map(|n| (format!("role{n}"), format!("ep{n}"))))
     };
     assert!(bindings(16).is_ok());
-    assert_eq!(
-        bindings(17),
-        Err(RunContractError::TooManyEndpointBindings)
-    );
+    assert_eq!(bindings(17), Err(RunContractError::TooManyEndpointBindings));
 }
