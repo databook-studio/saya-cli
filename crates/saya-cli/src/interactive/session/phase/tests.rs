@@ -5,7 +5,7 @@ use saya_config::{
     ConfigFile, ConnectionsFile, MapSecretResolver, ResolutionInput, ResolvedConfig, resolve,
 };
 
-use super::{Phase, enter, open, view};
+use super::{Phase, enter, open, settle_headless, view};
 use crate::agent::turn_config::effective_ai;
 use crate::interactive::session::state::SessionState;
 use crate::slash::SlashCommand;
@@ -159,7 +159,7 @@ fn an_unusable_role_endpoint_keeps_the_model_and_says_why_without_a_key() {
     assert_eq!(planning.phase, Phase::Plan);
     // Leaving a phase that never applied records no choice.
     enter(&mut state, Phase::Build, &resolved, &keys(&ALL_KEYS));
-    assert!(view(&state, &resolved).plan.overridden == false);
+    assert!(!view(&state, &resolved).plan.overridden);
 }
 
 #[test]
@@ -196,4 +196,48 @@ fn the_view_reports_each_phase_and_the_side_role() {
         seen.side.as_ref().map(|side| side.model.as_str()),
         Some("tiny")
     );
+}
+
+#[test]
+fn a_headless_run_starts_on_its_phases_endpoint() {
+    let roles = "[ai.roles]\nplan = 'planner'\nbuild = 'builder'\n";
+    for (phase, model, key) in [
+        (Phase::Build, "quick", "BUILD_KEY"),
+        (Phase::Plan, "deep", "PLAN_KEY"),
+    ] {
+        let mut resolved = config(roles);
+        assert_eq!(
+            settle_headless(&mut resolved, phase, &keys(&ALL_KEYS)),
+            None
+        );
+        assert_eq!(resolved.ai.model, model);
+        assert_eq!(
+            resolved.ai.api_key,
+            Some(saya_config::SecretRef::Env { env: key.into() })
+        );
+        assert_eq!(
+            resolved.endpoints["orchestrator"].model, model,
+            "the run's own endpoint follows"
+        );
+    }
+}
+
+#[test]
+fn a_headless_run_whose_endpoint_cannot_serve_stays_on_the_ai_block_and_says_why() {
+    let mut resolved = config("[ai.roles]\nbuild = 'builder'\n");
+    let problem =
+        settle_headless(&mut resolved, Phase::Build, &keys(&["MAIN_KEY"])).expect("a problem");
+    assert!(problem.contains("BUILD_KEY"), "{problem}");
+    assert_eq!(resolved.ai.model, "main");
+}
+
+#[test]
+fn a_headless_run_without_a_role_for_its_phase_changes_nothing() {
+    let mut resolved = config("[ai.roles]\nplan = 'planner'\n");
+    let before = resolved.clone().ai;
+    assert_eq!(
+        settle_headless(&mut resolved, Phase::Build, &keys(&ALL_KEYS)),
+        None
+    );
+    assert_eq!(resolved.ai, before);
 }

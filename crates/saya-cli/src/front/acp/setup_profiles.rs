@@ -9,13 +9,13 @@ use std::sync::Arc;
 use saya_config::{ResolvedEndpoint, SecretRef, SettingSource};
 use serde_json::{Value, json};
 
-use super::server::Server;
-use super::setup_settings::layer;
-use super::wire;
+use super::layer;
 use crate::config::runtime::RuntimeConfig;
+use crate::front::acp::server::Server;
+use crate::front::acp::wire;
 
 /// The most profiles one answer lists.
-pub(super) const MAX_PROFILES: usize = 32;
+pub(in crate::front::acp) const MAX_PROFILES: usize = 32;
 
 const FIELDS: [&str; 6] = [
     "provider",
@@ -94,13 +94,16 @@ fn row(
         row["description"] = json!(description);
     }
     if let Some(problem) = problem {
-        row["problem"] = json!(super::updates::one_line(&problem));
+        row["problem"] = json!(crate::front::acp::updates::one_line(&problem));
     }
     row
 }
 
 /// The answer for the configuration in force.
-pub(super) fn answer(runtime: &RuntimeConfig, keys: Arc<dyn saya_config::KeyStore>) -> Value {
+pub(in crate::front::acp) fn answer(
+    runtime: &RuntimeConfig,
+    keys: Arc<dyn saya_config::KeyStore>,
+) -> Value {
     let resolver =
         saya_config::MapSecretResolver::new(runtime.secret_values.clone()).with_key_store(keys);
     let profiles: Vec<Value> = runtime
@@ -133,7 +136,7 @@ pub(super) fn answer(runtime: &RuntimeConfig, keys: Arc<dyn saya_config::KeyStor
 }
 
 impl Server {
-    pub(super) fn setup_profiles(self: &Rc<Self>, id: &Value) -> Option<String> {
+    pub(in crate::front::acp) fn setup_profiles(self: &Rc<Self>, id: &Value) -> Option<String> {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             let loader = Arc::clone(&server.settings.runtime);
@@ -145,7 +148,11 @@ impl Server {
                 Ok(Ok(answer)) => wire::response(&id, answer),
                 Ok(Err(error)) => {
                     let words = format!("the configuration could not be read: {error}");
-                    wire::error(&id, wire::BUSY, &super::updates::one_line(&words))
+                    wire::error(
+                        &id,
+                        wire::BUSY,
+                        &crate::front::acp::updates::one_line(&words),
+                    )
                 }
                 Err(_) => wire::error(&id, wire::INTERNAL_ERROR, "the profiles could not be read"),
             };

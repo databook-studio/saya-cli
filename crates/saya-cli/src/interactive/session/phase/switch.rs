@@ -217,3 +217,32 @@ pub(crate) fn choose_side(
         .filter(|name| resolved.roles.side.as_deref() != Some(*name))
         .map(str::to_owned);
 }
+
+/// A headless run (`-p`) has no session to switch: it runs on the endpoint of
+/// the phase it starts in. The one-line problem comes back when that role's
+/// endpoint cannot serve, and the run stays on `[ai]`.
+pub(crate) fn settle_headless(
+    resolved: &mut ResolvedConfig,
+    phase: Phase,
+    resolver: &dyn SecretResolver,
+) -> Option<String> {
+    let endpoint = resolved
+        .roles
+        .get(phase.role())
+        .and_then(|name| resolved.endpoints.get(name))?
+        .clone();
+    if let Some(problem) = unusable(resolved, resolver, &endpoint) {
+        return Some(problem);
+    }
+    resolved.ai = crate::agent::endpoint_ai::endpoint_ai(&resolved.ai, &endpoint);
+    // The run's own endpoint (what its budgets and receipts read) is the one
+    // the phase names.
+    resolved.endpoints.insert(
+        ORCHESTRATOR_ROLE.to_owned(),
+        ResolvedEndpoint {
+            name: ORCHESTRATOR_ROLE.to_owned(),
+            ..endpoint
+        },
+    );
+    None
+}

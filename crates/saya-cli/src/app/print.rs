@@ -50,7 +50,7 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         options.coding_max_logical_model_requests = Some(turns);
     }
     options.max_cost_usd = cli.print.max_budget_usd;
-    let runtime = config::runtime::load(&options, Path::new("."))?;
+    let mut runtime = config::runtime::load(&options, Path::new("."))?;
     let format = config::runtime::format_name(&options, &runtime.resolved);
 
     let mode = match resolve_mode(
@@ -64,6 +64,16 @@ pub(super) fn dispatch(cli: Cli) -> Result<i32, Box<dyn std::error::Error>> {
         Ok(mode) => mode,
         Err(message) => return commands::failure_message(2, message, format),
     };
+    // `[ai.roles]`: a one-shot run has no session to switch, so it runs on the
+    // build endpoint (`-p` refuses plan mode); a role that cannot serve is
+    // said once and the run stays on `[ai]`.
+    let phase = crate::interactive::session::phase::Phase::Build;
+    let resolver = runtime.secret_resolver();
+    if let Some(problem) =
+        crate::interactive::session::phase::settle_headless(&mut runtime.resolved, phase, &resolver)
+    {
+        eprintln!("saya: the {} model is not used: {problem}", phase.as_str());
+    }
     // P6's seam: the resolved command rules are read at shell time, so they
     // change no field of the plan; the value is stated truthfully anyway.
     let rules = &runtime.resolved.permissions.rules;

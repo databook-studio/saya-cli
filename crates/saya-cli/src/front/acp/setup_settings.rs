@@ -9,6 +9,9 @@ use std::sync::Arc;
 use saya_config::SettingSource;
 use serde_json::{Value, json};
 
+#[path = "setup_profiles.rs"]
+mod profiles;
+
 use super::server::Server;
 use super::wire;
 use crate::config::runtime::RuntimeConfig;

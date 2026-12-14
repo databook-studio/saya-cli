@@ -9,6 +9,9 @@ use serde_json::Value;
 
 use super::server::Settings;
 use super::setup::{BAD_PARAMS, REFUSED, base_url, field};
+#[path = "setup_profiles_plan.rs"]
+mod profiles;
+
 use super::setup_cloud;
 use super::setup_settings::layer_of;
 use crate::setup::ai_settings::{self, Kind};
@@ -150,7 +153,7 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<UserAiPlan, Re
         edits.extend(wanted(draft));
     }
     edits.extend(settings_edits(settings, params)?);
-    let profiles = super::setup_profiles_plan::edits(params)?;
+    let profiles = profiles::edits(params)?;
     if edits.is_empty() && profiles.is_empty() {
         return Err(bad(
             "provider and model, settings, profiles or roles are required",

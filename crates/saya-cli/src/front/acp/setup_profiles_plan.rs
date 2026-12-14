@@ -5,12 +5,12 @@
 use saya_config::{AiProvider, ProviderName};
 use serde_json::Value;
 
-use super::setup::{base_url, field};
-use super::setup_plan_v2::Refusal;
+use crate::front::acp::setup::{BAD_PARAMS, base_url, field};
+use crate::front::acp::setup_plan_v2::Refusal;
 use crate::setup::user_profiles::{ProfileEdits, Upsert};
 
 fn bad(message: impl Into<String>) -> Refusal {
-    (super::setup::BAD_PARAMS, message.into())
+    (BAD_PARAMS, message.into())
 }
 
 /// The most profiles one plan may set or remove.

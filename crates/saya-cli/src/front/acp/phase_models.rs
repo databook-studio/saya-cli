@@ -8,11 +8,11 @@ use std::rc::Rc;
 use saya_agent::PermissionMode;
 use serde_json::{Value, json};
 
-use super::server::Server;
-use super::session::Session;
-use super::setup_plan_v2::Refusal;
-use super::updates::one_line;
-use super::wire::{self, BUSY, INVALID_PARAMS, RESOURCE_NOT_FOUND};
+use crate::front::acp::server::Server;
+use crate::front::acp::session::Session;
+use crate::front::acp::setup_plan_v2::Refusal;
+use crate::front::acp::updates::one_line;
+use crate::front::acp::wire::{self, BUSY, INVALID_PARAMS, RESOURCE_NOT_FOUND};
 use crate::interactive::session::phase::{self, Phase, PhaseSwitch, PhaseView, Placement};
 
 fn placement(place: &Placement) -> Value {
@@ -41,7 +41,7 @@ fn update(switch: &PhaseSwitch, problem: Option<&str>) -> Value {
 }
 
 impl Session {
-    pub(super) fn phase_answer(&self) -> Value {
+    pub(in crate::front::acp) fn phase_answer(&self) -> Value {
         answer(&phase::view(
             &self.record.borrow().state,
             &self.runtime.resolved,
@@ -50,21 +50,21 @@ impl Session {
 
     /// A mode switch was stated: its effect on the phase is applied by
     /// [`Self::settle_phase`], when the run is not mid-turn.
-    pub(super) fn want_phase(&self, mode: PermissionMode) {
+    pub(in crate::front::acp) fn want_phase(&self, mode: PermissionMode) {
         self.phase_want.set(Some(mode));
     }
 
     /// Takes the session for a phase switch a handler is about to settle:
     /// false while a turn runs, which settles the switch when the next prompt
     /// starts instead. The caller releases `busy` after [`Self::settle_phase`].
-    pub(super) fn hold_for_phase(&self) -> bool {
+    pub(in crate::front::acp) fn hold_for_phase(&self) -> bool {
         !self.busy.replace(true)
     }
 
     /// Applies a stated mode's phase: the state moves to the phase's endpoint,
     /// the run is restated on it, and the host is told. Only while no turn
     /// runs on the run it restates (the caller holds `busy`, or is the turn).
-    pub(super) async fn settle_phase(&self) {
+    pub(in crate::front::acp) async fn settle_phase(&self) {
         let Some(mode) = self.phase_want.take() else {
             return;
         };
@@ -85,7 +85,7 @@ impl Session {
         self.chunks()
             .send(update(&switch, problem.as_deref()))
             .await;
-        let options = super::options::config_options(self);
+        let options = crate::front::acp::options::config_options(self);
         self.chunks()
             .send(json!({"sessionUpdate": "config_option_update", "configOptions": options}))
             .await;
@@ -128,7 +128,11 @@ impl Session {
 }
 
 impl Server {
-    pub(super) fn phase_models(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+    pub(in crate::front::acp) fn phase_models(
+        self: &Rc<Self>,
+        id: &Value,
+        params: &Value,
+    ) -> Option<String> {
         let session = match self.session_of(id, params) {
             Ok(session) => session,
             Err(frame) => return Some(frame),
@@ -136,7 +140,11 @@ impl Server {
         Some(wire::response(id, session.phase_answer()))
     }
 
-    pub(super) fn set_phase_model(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
+    pub(in crate::front::acp) fn set_phase_model(
+        self: &Rc<Self>,
+        id: &Value,
+        params: &Value,
+    ) -> Option<String> {
         let invalid = |message: &str| Some(wire::error(id, INVALID_PARAMS, message));
         let session = match self.session_of(id, params) {
             Ok(session) => session,
@@ -173,7 +181,7 @@ impl Server {
             };
             server.out.send(frame).await;
             if changed {
-                let options = super::options::config_options(&session);
+                let options = crate::front::acp::options::config_options(&session);
                 let update =
                     json!({"sessionUpdate": "config_option_update", "configOptions": options});
                 session.chunks().send(update).await;
