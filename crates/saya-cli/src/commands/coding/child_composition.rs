@@ -61,7 +61,7 @@ impl NativeCodingJob {
         // from the job's own scope, so a type can only narrow it.
         let shape = super::helper_shape::helper_shape(
             self.helper_agents(),
-            &self.application.runtime.resolved.ai,
+            &crate::agent::endpoint_ai::helper_ai(&self.application.runtime.resolved),
             &task.subagent_type,
         )?;
         let mut capabilities = Capabilities::default();

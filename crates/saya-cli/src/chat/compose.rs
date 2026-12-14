@@ -78,6 +78,9 @@ pub(crate) struct SessionRun {
     /// memory mode is on. `None` means the run learns nothing: nothing is
     /// extracted after a turn and nothing is announced.
     pub(crate) learning: Option<Arc<dyn saya_agent::ChatProvider>>,
+    /// The model that pass asks for when the side role moved it to its own
+    /// endpoint; `None` keeps the main route's side model.
+    pub(crate) learning_model: Option<String>,
     /// The session's live task list, for a session that states one: the run's
     /// `checklist` writes through it, and its turns render it at the turn's
     /// start instead of the root rendering it mid-turn.
@@ -145,6 +148,7 @@ impl RunComposition {
             #[cfg(feature = "databases")]
             capture,
             learning,
+            learning_model,
             tasks,
             facts,
             skipped_primary,
@@ -210,6 +214,7 @@ impl RunComposition {
                 #[cfg(feature = "databases")]
                 capture,
                 learning,
+                learning_model,
                 budget,
                 skills,
                 editor,
@@ -253,6 +258,7 @@ impl RunComposition {
                 #[cfg(feature = "databases")]
                 capture: run.capture,
                 learning: run.learning,
+                learning_model: run.learning_model,
                 budget: run.budget,
                 skills: run.skills,
                 editor: run.front.editor(),

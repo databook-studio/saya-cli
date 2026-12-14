@@ -75,6 +75,7 @@ pub(super) fn next_run(front: Arc<dyn ChatFront>, session: &str) -> SessionRun {
         #[cfg(feature = "databases")]
         capture: None,
         learning: None,
+        learning_model: None,
         tasks: None,
         facts: None,
         skipped_primary: None,

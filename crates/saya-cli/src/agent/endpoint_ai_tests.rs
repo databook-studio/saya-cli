@@ -90,3 +90,39 @@ fn the_sessions_own_side_choice_wins_over_the_configured_role() {
         "an unknown name is not one"
     );
 }
+
+const HELPER_POOL: &str = "[ai]\nprovider = 'anthropic'\nmodel = 'main'\nsmall_model = 'tiny'\n\
+api_key = { env = 'MAIN_KEY' }\n\n\
+[[ai.endpoints]]\nname = 'quick'\nmodel = 'quick-1'\n\n\
+[[ai.endpoints]]\nname = 'keyed'\nmodel = 'keyed-1'\napi_key = { env = 'OTHER_KEY' }\n\n\
+[[ai.endpoints]]\nname = 'local'\nprovider = 'ollama'\nmodel = 'qwen'\n\
+base_url = 'http://localhost:11434'\n";
+
+fn helper_small(side: Option<&str>) -> Option<String> {
+    let toml = match side {
+        Some(name) => format!("{HELPER_POOL}\n[ai.roles]\nside = '{name}'\n"),
+        None => HELPER_POOL.to_owned(),
+    };
+    let config = resolved(&toml);
+    super::helper_ai(&config).helper_model(Some("small"))
+}
+
+#[test]
+fn a_helper_typed_small_follows_a_side_role_on_the_jobs_route() {
+    assert_eq!(helper_small(Some("quick")).as_deref(), Some("quick-1"));
+}
+
+#[test]
+fn a_side_role_on_another_route_cannot_serve_a_helper_so_small_keeps_the_small_model() {
+    assert_eq!(helper_small(Some("local")).as_deref(), Some("tiny"));
+    assert_eq!(
+        helper_small(Some("keyed")).as_deref(),
+        Some("tiny"),
+        "a helper runs on the job's key, so another key is another route"
+    );
+}
+
+#[test]
+fn a_helper_typed_small_without_a_side_role_is_unchanged() {
+    assert_eq!(helper_small(None).as_deref(), Some("tiny"));
+}

@@ -24,8 +24,8 @@ use crate::render::RenderFormat;
 
 /// A front that records what the session said and never asks anybody.
 #[derive(Default)]
-struct Recording {
-    events: Mutex<Vec<String>>,
+pub(super) struct Recording {
+    pub(super) events: Mutex<Vec<String>>,
 }
 
 #[async_trait]
@@ -50,7 +50,7 @@ impl ChatFront for Recording {
 
 /// A folder and a configuration this test owns, whose one profile names a
 /// SQLite file that is not there.
-fn stale_session(label: &str) -> (PathBuf, LineSession) {
+pub(super) fn stale_session(label: &str) -> (PathBuf, LineSession) {
     let root = std::env::temp_dir().join(format!(
         "saya-line-chat-{label}-{}-{}",
         std::process::id(),

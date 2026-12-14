@@ -106,6 +106,10 @@ mod review_restore_tests;
 #[path = "open_tests.rs"]
 mod open_tests;
 
+#[cfg(test)]
+#[path = "open_side_tests.rs"]
+mod open_side_tests;
+
 #[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "open_stall_tests.rs"]

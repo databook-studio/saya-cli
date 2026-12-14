@@ -85,6 +85,7 @@ impl Fixture {
                 #[cfg(feature = "databases")]
                 capture: None,
                 learning: None,
+                learning_model: None,
                 tasks: None,
                 facts: None,
                 skipped_primary: None,

@@ -51,6 +51,9 @@ pub(super) struct PluginSetup {
     /// that learns nothing: the plugin then attaches no learning source and
     /// `on_turn_finish` announces nothing.
     pub(super) learning: Option<Arc<dyn saya_agent::ChatProvider>>,
+    /// The model the learning pass asks for on a side endpoint, else the main
+    /// route's side model.
+    pub(super) learning_model: Option<String>,
     /// The session's skills. A session with none registers no skills plugin.
     pub(super) skills: Arc<crate::plugins::skills::Skills>,
     /// The editor the session's front can ask to insert text, when its host

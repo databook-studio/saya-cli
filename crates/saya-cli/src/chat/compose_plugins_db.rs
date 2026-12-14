@@ -47,6 +47,7 @@ pub(in crate::chat) async fn run_plugins(
         memory_reachable,
         capture,
         learning,
+        learning_model,
         budget,
         skills,
         editor,
@@ -134,7 +135,7 @@ pub(in crate::chat) async fn run_plugins(
             setup_learning.observations,
             override_log,
             provider,
-            runtime.resolved.ai.side_model().to_owned(),
+            learning_model.unwrap_or_else(|| runtime.resolved.ai.side_model().to_owned()),
         ));
     }
     let mut plugins = vec![Arc::new(plugin) as Arc<dyn RunPlugin>];

@@ -55,6 +55,33 @@ pub(crate) fn side_ai(
     Some(ai)
 }
 
+/// The job's `[ai]` as its helpers read it. A helper runs on the job's own
+/// route (provider, address, key), so `[ai.roles] side` can serve a helper
+/// typed `small` only when its endpoint rides that same route: then `small`
+/// is the side endpoint's model. A side role on another route leaves `small`
+/// on `[ai] small_model`, as without a side role.
+pub(crate) fn helper_ai(resolved: &ResolvedConfig) -> std::borrow::Cow<'_, ResolvedAi> {
+    let side = resolved
+        .roles
+        .side
+        .as_deref()
+        .and_then(|name| resolved.endpoints.get(name));
+    let job = resolved.endpoints.get(saya_config::ORCHESTRATOR_ROLE);
+    match (side, job) {
+        (Some(side), Some(job))
+            if side.provider == job.provider
+                && side.preset == job.preset
+                && side.base_url == job.base_url
+                && side.api_key == job.api_key =>
+        {
+            let mut ai = resolved.ai.clone();
+            ai.small_model = Some(side.model.clone());
+            std::borrow::Cow::Owned(ai)
+        }
+        _ => std::borrow::Cow::Borrowed(&resolved.ai),
+    }
+}
+
 #[cfg(test)]
 #[path = "endpoint_ai_tests.rs"]
 mod tests;
