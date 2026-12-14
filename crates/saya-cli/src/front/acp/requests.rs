@@ -78,6 +78,8 @@ impl Server {
             "_saya/setup/local" => return self.setup_local(id, &params),
             "_saya/setup/check" => return self.setup_check(id, &params),
             "_saya/setup/profiles" => return self.setup_profiles(id),
+            "_saya/session/phaseModels" => return self.phase_models(id, &params),
+            "_saya/session/setPhaseModel" => return self.set_phase_model(id, &params),
             "_saya/mcp/setEnabled" => return self.set_mcp_enabled(id, &params),
             "_saya/grants/list" => return self.list_grants(id, &params),
             "_saya/grants/remove" => return self.remove_grant(id, &params),
@@ -118,8 +120,15 @@ impl Server {
             Ok(current) => current,
             Err(message) => return invalid(&message),
         };
+        let held = session.hold_for_phase();
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
+            // The phase the mode moves to is settled before the answer, so the
+            // next request meets a run already on its endpoint.
+            if held {
+                session.settle_phase().await;
+                session.busy.set(false);
+            }
             server.out.send(wire::response(&id, json!({}))).await;
             let update = json!({"sessionUpdate": "current_mode_update", "currentModeId": current});
             session.chunks().send(update).await;

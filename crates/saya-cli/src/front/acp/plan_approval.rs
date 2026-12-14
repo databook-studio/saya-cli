@@ -79,5 +79,7 @@ impl Session {
         let options = super::options::config_options(self);
         let update = json!({"sessionUpdate": "config_option_update", "configOptions": options});
         self.chunks().send(update).await;
+        // Leaving plan moves the session back to its build endpoint.
+        self.settle_phase().await;
     }
 }

@@ -200,6 +200,7 @@ mod opening;
 mod options;
 mod peer;
 mod permission;
+mod phase_models;
 mod plan;
 mod plan_approval;
 mod record;

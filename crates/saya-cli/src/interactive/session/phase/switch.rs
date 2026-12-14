@@ -12,6 +12,12 @@ pub(super) fn has_roles(resolved: &ResolvedConfig) -> bool {
     resolved.roles.plan.is_some() || resolved.roles.build.is_some()
 }
 
+/// Whether phases move anything: a configured role, or a phase the user chose
+/// an endpoint for this session.
+fn engaged(state: &SessionState, resolved: &ResolvedConfig) -> bool {
+    has_roles(resolved) || state.phase.plan.is_some() || state.phase.build.is_some()
+}
+
 fn endpoint_slot(endpoint: &ResolvedEndpoint) -> Slot {
     Slot {
         profile: Some(endpoint.name.clone()),
@@ -57,16 +63,25 @@ pub(super) fn live_slot(state: &SessionState) -> Slot {
     }
 }
 
-/// Why `slot`'s endpoint cannot serve, in one line without a key; `None` when
-/// it can (a slot with no endpoint is `[ai]`, which launch already vouches for).
+/// Why `endpoint` cannot serve, in one line without a key; `None` when it can.
+pub(crate) fn unusable(
+    resolved: &ResolvedConfig,
+    resolver: &dyn SecretResolver,
+    endpoint: &ResolvedEndpoint,
+) -> Option<String> {
+    let ai = crate::agent::endpoint_ai::endpoint_ai(&resolved.ai, endpoint);
+    crate::agent::missing_key::unavailable(&ai, resolver)
+}
+
+/// [`unusable`] for a slot (a slot with no endpoint is `[ai]`, which launch
+/// already vouches for).
 fn problem(
     resolved: &ResolvedConfig,
     resolver: &dyn SecretResolver,
     slot: &Slot,
 ) -> Option<String> {
     let endpoint = resolved.endpoints.get(slot.profile.as_deref()?)?;
-    let ai = crate::agent::endpoint_ai::endpoint_ai(&resolved.ai, endpoint);
-    crate::agent::missing_key::unavailable(&ai, resolver)
+    unusable(resolved, resolver, endpoint)
 }
 
 fn apply(state: &mut SessionState, resolved: &ResolvedConfig, slot: &Slot) {
@@ -139,7 +154,7 @@ pub(crate) fn enter(
     resolved: &ResolvedConfig,
     resolver: &dyn SecretResolver,
 ) -> Option<PhaseSwitch> {
-    if !has_roles(resolved) || state.phase.active == phase {
+    if !engaged(state, resolved) || state.phase.active == phase {
         return None;
     }
     let leaving = state.phase.active;
@@ -166,4 +181,39 @@ pub(crate) fn rebind(state: &mut SessionState, resolved: &ResolvedConfig) {
             && endpoint.base_url == state.provider_endpoint
     });
     state.phase.live = found.cloned();
+}
+
+/// The user's own choice for `phase` (`profile` named, or `None` for the
+/// configured role again): kept for the session, and put on the state at once
+/// when `phase` is the one in force.
+pub(crate) fn choose(
+    state: &mut SessionState,
+    phase: Phase,
+    profile: Option<&ResolvedEndpoint>,
+    resolved: &ResolvedConfig,
+) {
+    let slot = profile
+        .map(endpoint_slot)
+        .filter(|slot| *slot != configured(resolved, phase));
+    state.phase.set_override(phase, slot);
+    if state.phase.active == phase && engaged(state, resolved) {
+        let target = state
+            .phase
+            .overridden(phase)
+            .cloned()
+            .unwrap_or_else(|| configured(resolved, phase));
+        state.phase.unserved = false;
+        apply(state, resolved, &target);
+    }
+}
+
+/// The user's own choice of the side endpoint, over `[ai.roles] side`.
+pub(crate) fn choose_side(
+    state: &mut SessionState,
+    profile: Option<&str>,
+    resolved: &ResolvedConfig,
+) {
+    state.phase.side = profile
+        .filter(|name| resolved.roles.side.as_deref() != Some(*name))
+        .map(str::to_owned);
 }

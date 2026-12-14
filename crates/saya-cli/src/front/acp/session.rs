@@ -60,6 +60,9 @@ pub(super) struct Session {
     pub(super) planning: Cell<Option<&'static str>>,
     /// The answer a turn ended with in plan mode: the plan, taken once.
     pub(super) plan: RefCell<Option<String>>,
+    /// A mode the host stated whose phase has not been applied yet: it waits
+    /// for the run to be between turns (`phase_models`).
+    pub(super) phase_want: Cell<Option<saya_agent::PermissionMode>>,
 }
 
 /// A prompt composed for the run: what the user said (mentions read, notes
@@ -83,6 +86,8 @@ impl Session {
             said: text,
             context,
         } = composed;
+        // A mode stated while the last turn ran has its phase applied now.
+        self.settle_phase().await;
         // `/review` runs read-only until the turn settles, on every way out.
         let _posture = self
             .line
@@ -245,6 +250,7 @@ impl Session {
         let leaving = self.mode_id();
         let words = OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode)?;
         self.want.set(modes::id_of(self.mode.borrow().get()));
+        self.want_phase(mode);
         if mode == saya_agent::PermissionMode::Plan {
             if self.planning.get().is_none() {
                 self.planning.set(Some(leaving));

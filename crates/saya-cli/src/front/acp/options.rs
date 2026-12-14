@@ -184,8 +184,13 @@ impl Server {
                 Ok(current) => current,
                 Err(message) => return invalid(message),
             };
+            let held = session.hold_for_phase();
             let (server, id) = (Rc::clone(self), id.clone());
             self.tasks.borrow_mut().spawn_local(async move {
+                if held {
+                    session.settle_phase().await;
+                    session.busy.set(false);
+                }
                 let options = config_options(&session);
                 server.out.send(wire::response(&id, json!({"configOptions": options}))).await;
                 let mode = json!({"sessionUpdate": "current_mode_update", "currentModeId": current});

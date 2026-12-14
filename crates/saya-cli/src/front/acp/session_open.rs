@@ -76,10 +76,30 @@ pub(super) async fn open(
 ) -> Result<Session, String> {
     let mut parts = line_session(settings, &id, cwd)?;
     db::apply(&mut parts, host.as_ref());
+    let fresh = matches!(start, Start::Fresh);
     let mut record = match start {
         Start::Fresh => Record::fresh(&settings.session_dir, &id, &parts.runtime, cwd).await?,
         Start::Load => Record::existing(&settings.session_dir, &id, &parts.runtime).await?,
     };
+    // `[ai.roles]`: a fresh session opens on its build endpoint; a loaded one
+    // keeps the route it was saved on, with that route's own key.
+    let resolver = saya_config::MapSecretResolver::new(parts.runtime.secret_values.clone())
+        .with_key_store(Arc::clone(&settings.keys));
+    if fresh {
+        let build = crate::interactive::session::phase::Phase::Build;
+        crate::interactive::session::phase::open(
+            &mut record.state,
+            build,
+            &parts.runtime.resolved,
+            &resolver,
+        );
+    } else {
+        crate::interactive::session::phase::rebind(&mut record.state, &parts.runtime.resolved);
+    }
+    let overrides = record.state.prompt_overrides();
+    if overrides.endpoint_profile.is_some() || overrides.side_endpoint.is_some() {
+        parts = parts.over(overrides);
+    }
     parts.facts = Some(Arc::clone(&record.facts));
     parts.seed = record.state.replayed_pairs();
     // Never wider than `ask`: a recorded bypass was clamped by the record.
@@ -154,6 +174,7 @@ pub(super) async fn open(
         run_base: Cell::new(run_base),
         planning: Cell::new(None),
         plan: RefCell::new(None),
+        phase_want: Cell::new(None),
         chat: RefCell::new(chat),
         mode: RefCell::new(mode),
         want: Cell::new(want),

@@ -79,7 +79,7 @@ fn saya_capabilities() -> Value {
             "maxErrorChars": super::mcp::MAX_ERROR_CHARS,
         },
         "setup": {
-            "version": 2,
+            "version": 3,
             "maxModels": super::setup_status::MAX_MODELS,
             "maxProblems": super::setup_status::MAX_PROBLEMS,
             "maxPlans": super::setup::MAX_PLANS,
@@ -90,6 +90,7 @@ fn saya_capabilities() -> Value {
             "maxCommandChars": super::hooks::MAX_COMMAND_CHARS,
         },
         "forkSession": {"messageIds": "msg-<n>"},
+        "phaseModels": {"version": 1},
         "rewind": {"scopes": ["conversation", "files", "both"]},
         "insertText": {
             "targets": crate::plugins::editor::TARGETS,
