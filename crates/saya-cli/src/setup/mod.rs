@@ -16,6 +16,7 @@ mod render;
 mod render_cloud;
 mod restore;
 pub(crate) mod user_ai;
+pub(crate) mod user_profiles;
 
 // The adapters: the interactive flow and its steps, the prompts and the
 // question sets, the probes, and the review renderer. The engine above stays

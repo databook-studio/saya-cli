@@ -77,6 +77,7 @@ impl Server {
             "_saya/setup/models" => return self.setup_models(id, &params),
             "_saya/setup/local" => return self.setup_local(id, &params),
             "_saya/setup/check" => return self.setup_check(id, &params),
+            "_saya/setup/profiles" => return self.setup_profiles(id),
             "_saya/mcp/setEnabled" => return self.set_mcp_enabled(id, &params),
             "_saya/grants/list" => return self.list_grants(id, &params),
             "_saya/grants/remove" => return self.remove_grant(id, &params),

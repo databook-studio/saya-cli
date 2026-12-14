@@ -107,11 +107,18 @@ pub(super) fn base_url(text: &str) -> Result<(), String> {
 }
 
 fn change_rows(plan: &UserAiPlan) -> Vec<Value> {
-    plan.changes
+    let rows = plan
+        .changes
         .iter()
-        .map(|change| {
-            let mut row = json!({"path": format!("ai.{}", change.key), "after": change.after});
-            if let Some(before) = &change.before {
+        .map(|change| (format!("ai.{}", change.key), &change.before, &change.after));
+    let profiles = plan
+        .profile_changes
+        .iter()
+        .map(|change| (change.path.clone(), &change.before, &change.after));
+    rows.chain(profiles)
+        .map(|(path, before, after)| {
+            let mut row = json!({"path": path, "after": after});
+            if let Some(before) = before {
                 row["before"] = json!(before);
             }
             row

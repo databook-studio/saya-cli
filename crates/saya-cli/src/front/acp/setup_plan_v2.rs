@@ -16,6 +16,7 @@ use crate::setup::cloud_route::CloudChoice;
 use crate::setup::draft::ProviderDraft;
 use crate::setup::prompt_provider::{ProviderAsk, provider_choices};
 use crate::setup::user_ai::{UserAiPlan, Wanted, plan_edits, wanted};
+use crate::setup::user_profiles;
 
 /// An error code and the words to send with it.
 pub(super) type Refusal = (i64, String);
@@ -149,9 +150,17 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<UserAiPlan, Re
         edits.extend(wanted(draft));
     }
     edits.extend(settings_edits(settings, params)?);
-    if edits.is_empty() {
-        return Err(bad("provider and model, or settings, are required"));
+    let profiles = super::setup_profiles_plan::edits(params)?;
+    if edits.is_empty() && profiles.is_empty() {
+        return Err(bad(
+            "provider and model, settings, profiles or roles are required",
+        ));
     }
-    plan_edits(&settings.config_home, draft.as_ref(), edits)
-        .map_err(|error| super::setup::refusal(&error))
+    let mut planned = plan_edits(&settings.config_home, draft.as_ref(), edits)
+        .map_err(|error| super::setup::refusal(&error))?;
+    if !profiles.is_empty() {
+        user_profiles::apply(&settings.config_home, &mut planned, &profiles)
+            .map_err(|error| super::setup::refusal(&error))?;
+    }
+    Ok(planned)
 }

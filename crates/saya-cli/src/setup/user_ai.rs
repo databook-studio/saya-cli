@@ -18,11 +18,22 @@ pub(crate) struct AiChange {
     pub(crate) after: Option<String>,
 }
 
+/// A profile or role the plan sets (`after`) or removes (`after: None`):
+/// `ai.endpoints.<name>` or `ai.roles.<role>`, the value as a host may see it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ProfileChange {
+    pub(crate) path: String,
+    pub(crate) before: Option<String>,
+    pub(crate) after: Option<String>,
+}
+
 /// The planned change to the user's `config.toml`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UserAiPlan {
     pub(crate) created: bool,
     pub(crate) changes: Vec<AiChange>,
+    /// The profiles and roles the plan changes (`user_profiles`).
+    pub(crate) profile_changes: Vec<ProfileChange>,
     pub(crate) content: String,
     /// The bytes the plan was made against (`None`: no file yet).
     pub(crate) snapshot: Option<Vec<u8>>,
@@ -31,7 +42,7 @@ pub(crate) struct UserAiPlan {
 impl UserAiPlan {
     /// The engine plan to commit: no write at all when nothing changes.
     pub(crate) fn setup_plan(&self) -> SetupPlan {
-        let writes = if self.changes.is_empty() {
+        let writes = if self.changes.is_empty() && self.profile_changes.is_empty() {
             Vec::new()
         } else {
             vec![PlannedWrite {
@@ -101,6 +112,7 @@ pub(crate) fn plan_edits(
     Ok(UserAiPlan {
         created: snapshot.is_none(),
         changes,
+        profile_changes: Vec::new(),
         content,
         snapshot,
     })
@@ -205,7 +217,11 @@ fn splice(existing: &str, edits: &[(&str, Option<String>)]) -> String {
     splice_table(&content, "ai.cloud", &cloud)
 }
 
-fn splice_table(existing: &str, table: &str, edits: &[(&str, Option<String>)]) -> String {
+pub(super) fn splice_table(
+    existing: &str,
+    table: &str,
+    edits: &[(&str, Option<String>)],
+) -> String {
     if edits.is_empty() {
         return existing.to_owned();
     }
