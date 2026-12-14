@@ -11,6 +11,8 @@ pub enum RouteReason {
     Fallback,
     /// The run was stuck and moved to the stronger endpoint.
     Escalate,
+    /// A review turn started on the review endpoint.
+    Review,
 }
 
 impl RouteReason {
@@ -18,6 +20,7 @@ impl RouteReason {
         match self {
             Self::Fallback => "fallback",
             Self::Escalate => "escalate",
+            Self::Review => "review",
         }
     }
 }

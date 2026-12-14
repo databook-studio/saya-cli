@@ -156,6 +156,22 @@ impl Operator for SessionOperator {
         self.answer_at(caller, arguments, checkout).await != Answer::Deny
     }
 
+    async fn escalate(&self, ask: &super::EscalationAsk) -> bool {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed) + 1;
+        let turn = self.current_turn();
+        let _pending = tokio::select! {
+            _ = turn.cancelled() => return false,
+            pending = self.queue.lock() => pending,
+        };
+        if turn.is_cancelled() {
+            return false;
+        }
+        tokio::select! {
+            _ = turn.cancelled() => false,
+            yes = self.front.ask_escalation(id, ask) => yes,
+        }
+    }
+
     async fn answer_at(
         &self,
         caller: &str,
@@ -292,6 +308,9 @@ mod always_tests;
 #[cfg(test)]
 #[path = "operator_answer_tests.rs"]
 mod answer_tests;
+#[cfg(test)]
+#[path = "operator_escalate_tests.rs"]
+mod escalate_tests;
 #[cfg(test)]
 #[path = "operator_pending_tests.rs"]
 mod pending_tests;

@@ -52,9 +52,12 @@ pub trait ChatProvider: Send + Sync {
     }
     /// A run (one agent turn sequence) is starting. A provider that moves
     /// between endpoints within a run goes back to its own here, so a fallback
-    /// or escalation never outlives the run it served. The default holds no
+    /// or escalation never outlives the run it served; it says where the run
+    /// starts when that is not its own (a review turn). The default holds no
     /// such state.
-    fn begin_run(&self) {}
+    fn begin_run(&self) -> Option<crate::RouteChange> {
+        None
+    }
     /// The receive loop gave up on `error` after its retries. A provider with
     /// somewhere else to go moves there and says where; the loop then re-sends
     /// the request. The default has nowhere to go.

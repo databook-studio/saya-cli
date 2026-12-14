@@ -82,6 +82,39 @@ pub(crate) struct Question {
     pub(crate) checkout: Option<Checkout>,
 }
 
+/// A stuck run's offer to move to the stronger endpoint, put to the person.
+/// Names only: never a key, a URL or a command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EscalationAsk {
+    /// The escalate endpoint's configured name.
+    pub(crate) profile: Option<String>,
+    pub(crate) provider: String,
+    pub(crate) model: String,
+    /// One line saying why it is offered.
+    pub(crate) reason: String,
+}
+
+impl EscalationAsk {
+    /// Who the run would move to, as a person reads it.
+    pub(crate) fn target(&self) -> &str {
+        self.profile.as_deref().unwrap_or(&self.model)
+    }
+
+    /// The question a surface with no special card for it shows.
+    pub(crate) fn question(&self, id: u64) -> Question {
+        Question {
+            id,
+            caller: "escalate".into(),
+            facts: format!(
+                "Switch to {} for this task?\n{}",
+                self.target(),
+                self.reason
+            ),
+            ..Question::default()
+        }
+    }
+}
+
 /// The checkout a call happens in, and who works there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Checkout {

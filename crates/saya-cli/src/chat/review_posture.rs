@@ -7,6 +7,8 @@
 //! a panic — gives the cell back what it held, unless the operator moved the
 //! mode meanwhile, in which case their word stands.
 
+use std::sync::atomic::Ordering;
+
 use saya_agent::ApprovalPolicy;
 
 use crate::agent::tools::shell_policy::ModeCell;
@@ -29,6 +31,7 @@ pub(crate) struct ReviewPosture {
 impl ReviewPosture {
     /// A guard over a cell that needed no change.
     fn unchanged(cell: &ModeCell, held: ApprovalPolicy) -> Self {
+        cell.review_flag().store(true, Ordering::Release);
         Self {
             cell: cell.clone(),
             held,
@@ -47,6 +50,7 @@ impl ReviewPosture {
         if held != posture && cell.set(posture).is_err() {
             return Err(FROZEN);
         }
+        cell.review_flag().store(true, Ordering::Release);
         Ok(Self {
             cell: cell.clone(),
             held,
@@ -57,6 +61,7 @@ impl ReviewPosture {
 
 impl Drop for ReviewPosture {
     fn drop(&mut self) {
+        self.cell.review_flag().store(false, Ordering::Release);
         // The operator may have stated another mode during the turn; theirs
         // stands. A frozen cell never changed, so there is nothing to give back.
         if self.cell.get() == self.stated && self.held != self.stated {

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use saya_agent::AgentEventSink;
 
-use super::{ChatEvent, Question};
+use super::{ChatEvent, EscalationAsk, Question};
 use crate::agent::tools::consent::Answer;
 
 /// The surface one session drives.
@@ -25,6 +25,13 @@ pub(crate) trait ChatFront: Send + Sync {
     /// to ask — no terminal, a non-interactive run — answers [`Answer::Deny`]
     /// without waiting.
     async fn ask(&self, question: &Question) -> Answer;
+
+    /// Puts a stuck run's offer to move to the stronger endpoint. The default
+    /// is an ordinary question: a yes of either kind moves, anything else
+    /// stays. A host with a card of its own for it overrides this.
+    async fn ask_escalation(&self, id: u64, ask: &EscalationAsk) -> bool {
+        self.ask(&ask.question(id)).await != Answer::Deny
+    }
 
     /// Whether this front can obtain a per-call approval at all: an ask this
     /// surface can put to somebody, not merely a reader it may take answers

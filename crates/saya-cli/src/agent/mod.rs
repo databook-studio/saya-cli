@@ -13,6 +13,7 @@ pub(crate) mod limits;
 pub(crate) mod missing_key;
 pub(crate) mod preflight_config;
 pub(crate) mod provider;
+pub(crate) mod route_chain;
 // The old surface was this seam's only caller; X1 deleted it. The code here
 // is X2/X3's to remove, kept compiled rather than deleted twice.
 #[allow(dead_code)]

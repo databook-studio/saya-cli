@@ -89,6 +89,12 @@ pub(crate) trait Operator: Send + Sync {
         self.answer(subject, arguments).await
     }
 
+    /// A stuck run's offer to move to the stronger endpoint: `true` only on a
+    /// clear yes. The default has nobody to ask, so the run stays.
+    async fn escalate(&self, _ask: &crate::chat::EscalationAsk) -> bool {
+        false
+    }
+
     /// The "yes for this run" store this operator records an
     /// `AllowSession` into, when it keeps one: one per job, shared by every
     /// caller of that job and living no longer than it. `None` — the default

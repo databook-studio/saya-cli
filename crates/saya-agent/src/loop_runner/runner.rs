@@ -74,10 +74,15 @@ async fn run_agent_loop(
         background_wait,
         user_images,
     } = invocation;
-    // A move between endpoints never outlives the run it served.
-    provider.begin_run();
+    // A move between endpoints never outlives the run it served; a run that
+    // starts elsewhere than the provider's own (a review) says where.
+    let started_on = provider.begin_run();
     let controlled = answering.is_some();
     admission.initialize(sink).await;
+    if let Some(change) = started_on {
+        sink.emit(crate::AgentEvent::ModelRouteChanged { change })
+            .await;
+    }
     if controlled {
         admission.check(&cancellation)?;
     }

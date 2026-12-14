@@ -6,6 +6,7 @@
 //! this decides *where*. A move lasts for the run: [`ChatProvider::begin_run`]
 //! puts the chain back on its own endpoint, so the next turn starts there.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -69,9 +70,16 @@ struct Escalation {
     mode: EscalationMode,
 }
 
+struct Review {
+    member: RouteMember,
+    /// Raised by the surface while a review turn runs.
+    flag: Arc<AtomicBool>,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Active {
     Primary,
+    Review,
     Fallback(usize),
     Escalated,
 }
@@ -88,6 +96,7 @@ pub struct SwitchingProvider {
     primary: RouteMember,
     fallbacks: Vec<RouteMember>,
     escalation: Option<Escalation>,
+    review: Option<Review>,
     state: Mutex<State>,
 }
 
@@ -97,6 +106,7 @@ impl SwitchingProvider {
             primary,
             fallbacks,
             escalation: None,
+            review: None,
             state: Mutex::new(State {
                 active: Active::Primary,
                 escalation_offered: false,
@@ -111,6 +121,13 @@ impl SwitchingProvider {
         self
     }
 
+    /// Adds the endpoint a review turn runs on, while `flag` is raised.
+    #[must_use]
+    pub fn with_review(mut self, member: RouteMember, flag: Arc<AtomicBool>) -> Self {
+        self.review = Some(Review { member, flag });
+        self
+    }
+
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -118,6 +135,13 @@ impl SwitchingProvider {
     fn member(&self, active: Active) -> &RouteMember {
         match active {
             Active::Primary => &self.primary,
+            Active::Review => {
+                &self
+                    .review
+                    .as_ref()
+                    .expect("the review route exists only with a review endpoint")
+                    .member
+            }
             Active::Fallback(index) => &self.fallbacks[index],
             Active::Escalated => {
                 &self
@@ -168,10 +192,23 @@ impl ChatProvider for SwitchingProvider {
         self.active().1.provider.configured_reasoning_effort()
     }
 
-    fn begin_run(&self) {
+    fn begin_run(&self) -> Option<RouteChange> {
         let mut state = self.state();
-        state.active = Active::Primary;
         state.escalation_offered = false;
+        match self
+            .review
+            .as_ref()
+            .filter(|r| r.flag.load(Ordering::Acquire))
+        {
+            Some(review) => {
+                state.active = Active::Review;
+                Some(review.member.change(RouteReason::Review))
+            }
+            None => {
+                state.active = Active::Primary;
+                None
+            }
+        }
     }
 
     fn advance_route(&self, error: &ProviderError) -> Option<RouteChange> {
@@ -180,7 +217,7 @@ impl ChatProvider for SwitchingProvider {
         }
         let mut state = self.state();
         let next = match state.active {
-            Active::Primary => 0,
+            Active::Primary | Active::Review => 0,
             Active::Fallback(index) => index + 1,
             // An escalated run is on the endpoint the user chose to trust.
             Active::Escalated => return None,

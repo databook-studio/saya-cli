@@ -70,6 +70,17 @@ impl NativeCodingJob {
                     saya_types::CodingFailureClass::ProviderError,
                 )))
             })?;
+        // `[ai.roles]` fallback and escalate: the run starts on this provider
+        // and can move between endpoints; with neither named it is unchanged.
+        let provider = crate::agent::route_chain::compose(
+            provider,
+            &ai,
+            config,
+            &self.application.runtime.secret_resolver(),
+            self.application.operator.clone(),
+            self.application.mode.review_flag(),
+        )
+        .provider;
         self.lifecycle().enter("tools");
         let (tools, built_checkout) = RootTools::build(self).await?;
         let mut tools = tools;

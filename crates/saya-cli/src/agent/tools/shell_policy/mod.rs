@@ -139,6 +139,9 @@ mod spool_read_tests;
 pub(crate) struct ModeCell {
     mode: SessionPolicy,
     frozen: Arc<AtomicBool>,
+    /// Raised while a review turn runs, for the provider chain to start the run
+    /// on the review endpoint. Shared by every view of the cell.
+    review: Arc<AtomicBool>,
     /// The widest mode this view may resolve. `None` is a cell that states its
     /// mode whole, which is every cell a surface composes for itself.
     ceiling: Option<ApprovalPolicy>,
@@ -157,6 +160,7 @@ impl ModeCell {
         Self {
             mode: SessionPolicy::new(mode),
             frozen: Arc::new(AtomicBool::new(false)),
+            review: Arc::new(AtomicBool::new(false)),
             ceiling: None,
         }
     }
@@ -169,8 +173,15 @@ impl ModeCell {
         Self {
             mode: self.mode.clone(),
             frozen: Arc::clone(&self.frozen),
+            review: Arc::clone(&self.review),
             ceiling: Some(ceiling),
         }
+    }
+
+    /// The flag a review turn raises: the provider chain reads it at the start
+    /// of a run to serve the turn from the review endpoint.
+    pub(crate) fn review_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.review)
     }
 
     /// The mode the next call resolves: the cell's own, or — where a caller
