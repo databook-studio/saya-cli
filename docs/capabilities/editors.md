@@ -653,12 +653,15 @@ escalation), and setup version 3.
 
 ```json
 { "profiles": [{ "name": "planner", "provider": "anthropic", "model": "claude-opus-5",
-    "endpointHost": "gw.example.com", "keyName": "anthropic", "description": "deep planning",
+    "endpointHost": "gw.example.com", "baseUrl": "https://gw.example.com/v1",
+    "keyName": "anthropic", "description": "deep planning",
     "layer": "user", "editable": true, "usable": true }],
   "roles": { "plan": { "profile": "planner", "layer": "user", "editable": true } } }
 ```
 
-`endpointHost` is a host (and port) only, never userinfo; `keyName` or `keyEnvVar` names the
+`endpointHost` is a host (and port) only, never userinfo; `baseUrl` is the address a profile was
+given, as scheme, host, port and path only (no userinfo, query or fragment), and is left out when the
+profile states none; a v3 upsert that sends it back unchanged keeps the stored address; `keyName` or `keyEnvVar` names the
 reference, never the value; `usable` is false with a one-line `problem` when the profile's key does
 not resolve. `layer` is the strongest layer that states the profile (`user`, `project`, `env`,
 `cli`); only `user` is `editable`. A role is left out when no layer sets it.

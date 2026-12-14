@@ -5,7 +5,19 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## Unreleased
 
+### Changed
+
+- **Up to sixteen model profiles.** The `[[ai.endpoints]]` pool, per-endpoint token ceilings and the run
+  store's endpoint counts accept sixteen entries (was eight), so a plan, build, side, review, fallback
+  and escalate setup fits with spares.
+
 ### Added
+
+- **Roles reach more of a session.** The side role also serves the memory-learning pass, and helper types
+  that say `model = "small"` follow it when its endpoint is on the job's own route. `/reload` moves a
+  phase that was following its role to the role the edited file names and says so. `_saya/setup/profiles`
+  returns each profile's `baseUrl` (scheme, host, port and path only), and a plan that sends it back
+  unchanged keeps the stored address.
 
 - **Review model, fallback chain and escalation.** `[ai.roles]` gains `review`, `fallback` (at most four,
   used only after a rate limit, overload, server or connection failure has spent its retries) and

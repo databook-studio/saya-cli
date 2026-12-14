@@ -14,6 +14,14 @@ use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
 /// either front names the same model.
 pub(super) const MODEL: &str = "surface-model";
 
+/// Tests run in parallel inside one process, so a label (or the process id)
+/// alone does not name a folder: each rig takes the next number too.
+fn unique(label: &str) -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{label}-{}-{number}", std::process::id())
+}
+
 pub(super) struct Rig {
     pub(super) root: PathBuf,
     pub(super) folder: PathBuf,
@@ -27,7 +35,7 @@ pub(super) struct Rig {
 impl Rig {
     pub(super) fn new(label: &str, script: Vec<Reply>) -> Self {
         // Outside the checkout: a job's state must not sit inside a repository.
-        let base = std::env::temp_dir().join(format!("saya-acp-{label}-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("saya-acp-{}", unique(label)));
         Self::at(base, script, true)
     }
 
@@ -36,7 +44,7 @@ impl Rig {
     pub(super) fn in_checkout(label: &str, script: Vec<Reply>) -> Self {
         let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../target")
-            .join(format!("tmp-acp-{label}-{}", std::process::id()));
+            .join(format!("tmp-acp-{}", unique(label)));
         Self::at(base, script, false)
     }
 

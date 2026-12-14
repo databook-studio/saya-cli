@@ -445,7 +445,7 @@ api_key = { env = "SAYA_PLANNER_KEY" }
 
 `name` is required and must have the run-scoped name shape: non-empty, at most
 128 characters, no whitespace or control characters. Two entries with the same
-name in one file are a typed error, not last-wins; more than eight entries are
+name in one file are a typed error, not last-wins; more than sixteen entries are
 rejected; an unknown key inside an entry is a parse error naming the key.
 Across layers, an entry whose name a trusted layer already declared overlays
 that endpoint field-wise — an absent field leaves the lower layer's value.
@@ -500,8 +500,14 @@ side  = "fast"      # summaries, compaction and other side requests
   on the model it has and says why in one line; nothing is sent to it.
 - `side` serves side requests on its own endpoint, over any provider with its
   own key, and wins over `[ai] small_model`. Unset, side requests use
-  `small_model`, else the main model. Helper types that say `model = "small"`
-  keep following `small_model`.
+  `small_model`, else the main model. The memory-learning pass after a turn
+  runs on it too. A helper type that says `model = "small"` follows it when its
+  endpoint rides the job's own provider, address and key (a helper runs on the
+  job's route); a side endpoint on another route leaves `small` on
+  `small_model`.
+- `/reload` re-applies the roles: a phase that was following its role moves to
+  the role the edited file names and the reload report says so; a phase you moved
+  by hand stays where you put it.
 - Roles may cross providers, unlike a helper's `[agents.*] model`.
 - A model or provider you choose in a phase (`/model`, `/provider`, or an
   editor's phase choice) is that phase's choice for the session only, kept

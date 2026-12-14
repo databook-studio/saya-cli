@@ -77,7 +77,10 @@ fn stalled_runtime(root: &std::path::Path) -> RuntimeConfig {
 fn scratch(name: &str) -> PathBuf {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../target")
-        .join(format!("tmp-candidates-prestop-{name}"));
+        .join(format!(
+            "tmp-candidates-prestop-{name}-{}",
+            std::process::id()
+        ));
     std::fs::create_dir_all(&root).expect("the fixture root creates");
     root
 }
