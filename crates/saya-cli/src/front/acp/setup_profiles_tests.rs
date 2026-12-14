@@ -10,14 +10,14 @@ use super::fixture::Rig;
 use super::setup_tests::{config, real};
 use super::test_client::{Client, run};
 
-const POOL: &str = "[ai]\nprovider = \"openai_compatible\"\nmodel = \"main\"\n\n\
+pub(super) const POOL: &str = "[ai]\nprovider = \"openai_compatible\"\nmodel = \"main\"\n\n\
 [[ai.endpoints]]\nname = \"planner\"\nprovider = \"anthropic\"\nmodel = \"deep\"\n\
 api_key = { keyring = \"planner-key\" }\ndescription = \"deep planning\"\n\n\
 [[ai.endpoints]]\nname = \"fast\"\nprovider = \"openai_compatible\"\nmodel = \"tiny\"\n\
 base_url = \"https://user:secret@gw.example.com/v1\"\napi_key = { env = \"SAYA_TEST_NEVER_SET_KEY\" }\n\n\
 [ai.roles]\nplan = \"planner\"\nside = \"fast\"\n";
 
-async fn profiles(rig: &Rig, keys: &Arc<MemoryKeyStore>) -> Value {
+pub(super) async fn profiles(rig: &Rig, keys: &Arc<MemoryKeyStore>) -> Value {
     let (_, answer) = run(real(rig, &[], keys), async |client: &mut Client| {
         client.call("_saya/setup/profiles", json!({})).await
     })
@@ -25,7 +25,7 @@ async fn profiles(rig: &Rig, keys: &Arc<MemoryKeyStore>) -> Value {
     answer
 }
 
-async fn plan_apply(rig: &Rig, params: Value) -> (Value, Option<Value>) {
+pub(super) async fn plan_apply(rig: &Rig, params: Value) -> (Value, Option<Value>) {
     let keys = Arc::new(MemoryKeyStore::new());
     let (_, both) = run(real(rig, &[], &keys), async |client: &mut Client| {
         let planned = client.call("_saya/setup/plan", params.clone()).await;

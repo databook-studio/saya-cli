@@ -85,6 +85,13 @@ fn row(
     if let Some(host) = host_of(endpoint.base_url.as_deref()) {
         row["endpointHost"] = json!(host);
     }
+    if let Some(shown) = endpoint
+        .base_url
+        .as_deref()
+        .and_then(crate::setup::shown_base_url)
+    {
+        row["baseUrl"] = json!(shown);
+    }
     match endpoint.api_key.as_ref() {
         Some(SecretRef::Keyring { keyring }) => row["keyName"] = json!(keyring),
         Some(SecretRef::Env { env }) => row["keyEnvVar"] = json!(env),

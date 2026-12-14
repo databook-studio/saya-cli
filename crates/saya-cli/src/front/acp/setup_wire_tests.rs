@@ -33,6 +33,9 @@ mod options_provider_tests;
 #[path = "setup_profiles_tests.rs"]
 mod setup_profiles_tests;
 
+#[path = "setup_profiles_url_tests.rs"]
+mod setup_profiles_url_tests;
+
 #[path = "phase_models_tests.rs"]
 mod phase_models_tests;
 

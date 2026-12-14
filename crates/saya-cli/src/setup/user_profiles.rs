@@ -156,7 +156,23 @@ pub(crate) fn apply(
                     .and_then(toml::Value::as_str)
                     .map(str::to_owned)
             });
-        let text = render(profile, api.as_deref());
+        // The shown address has no userinfo, query or fragment: sent back
+        // unchanged it keeps the stored one rather than shortening it.
+        let stored = existing
+            .and_then(|span| block_table(&lines, span))
+            .and_then(|table| {
+                table
+                    .get("base_url")
+                    .and_then(toml::Value::as_str)
+                    .map(str::to_owned)
+            });
+        let mut profile = profile.clone();
+        if let (Some(sent), Some(stored)) = (&profile.base_url, stored)
+            && super::shown_base_url(&stored).as_deref() == super::shown_base_url(sent).as_deref()
+        {
+            profile.base_url = Some(stored);
+        }
+        let text = render(&profile, api.as_deref());
         match existing {
             Some((start, end)) => {
                 lines.splice(start..end, text.split_inclusive('\n').map(str::to_owned));
