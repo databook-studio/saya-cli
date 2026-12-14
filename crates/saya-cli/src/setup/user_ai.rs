@@ -97,7 +97,7 @@ pub(crate) fn plan_edits(
     } else {
         splice(&existing, &edits)
     };
-    verify(&content, draft, &wanted)?;
+    verify(dir, &content, draft, &wanted)?;
     Ok(UserAiPlan {
         created: snapshot.is_none(),
         changes,
@@ -250,6 +250,7 @@ fn splice_table(existing: &str, table: &str, edits: &[(&str, Option<String>)]) -
 /// The edited content must say exactly what was asked, and still be a config
 /// the real parser and resolver accept; otherwise the edit was not safe.
 fn verify(
+    dir: &Path,
     content: &str,
     draft: Option<&ProviderDraft>,
     wanted: &[Wanted],
@@ -266,5 +267,5 @@ fn verify(
             return Err(unsafe_edit(format!("{key} did not take")));
         }
     }
-    super::plan::validate_config_content(content, draft)
+    super::plan::validate_config_content(content, draft, &super::plan::connections_seen(dir, &[])?)
 }

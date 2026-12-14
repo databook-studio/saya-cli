@@ -177,3 +177,35 @@ fn a_file_created_since_the_plan_is_stale_too() {
     let error = commit_expecting(&dir, &plan.setup_plan(), &expected, || Ok(())).unwrap_err();
     assert!(matches!(error, SetupError::Stale { .. }), "{error}");
 }
+
+#[test]
+fn a_config_naming_a_profile_is_planned_against_the_sibling_connections() {
+    let dir = dir("profile");
+    fs::write(dir.join("config.toml"), "default_profile = \"x\"\n").unwrap();
+    fs::write(
+        dir.join("connections.toml"),
+        "[profiles.x]\ntype = \"sqlite\"\npath = \"x.db\"\n",
+    )
+    .unwrap();
+    let plan = plan_user_ai(&dir, &draft("claude-x", None)).unwrap();
+    assert!(plan.content.starts_with("default_profile = \"x\"\n"));
+}
+
+#[test]
+fn a_config_naming_a_profile_the_connections_lack_is_refused() {
+    let dir = dir("profile-missing");
+    fs::write(dir.join("config.toml"), "default_profile = \"x\"\n").unwrap();
+    let error = plan_user_ai(&dir, &draft("claude-x", None)).unwrap_err();
+    assert!(error.to_string().contains("\"x\" was not found"), "{error}");
+}
+
+#[test]
+fn several_profiles_with_none_chosen_do_not_block_a_plan() {
+    let dir = dir("profiles-unchosen");
+    fs::write(
+        dir.join("connections.toml"),
+        "[profiles.a]\ntype = \"sqlite\"\npath = \"a.db\"\n\n[profiles.b]\ntype = \"sqlite\"\npath = \"b.db\"\n",
+    )
+    .unwrap();
+    assert!(plan_user_ai(&dir, &draft("claude-x", None)).is_ok());
+}

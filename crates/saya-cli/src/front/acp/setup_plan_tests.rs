@@ -209,3 +209,33 @@ async fn at_most_four_plans_wait_and_the_oldest_is_forgotten() {
     .await;
     assert_eq!(oldest["error"]["code"], -32002, "{oldest}");
 }
+
+const NAMES_A_PROFILE: &str = "default_profile = \"x\"\n\n[ai]\nmodel = \"a\"\n";
+const PROFILE_X: &str = "[profiles.x]\ntype = \"sqlite\"\npath = \"x.db\"\n";
+
+#[tokio::test]
+async fn a_config_naming_a_profile_plans_against_the_sibling_connections() {
+    let rig = Rig::new("setup-profile", vec![]);
+    rig.write_config("config.toml", NAMES_A_PROFILE);
+    rig.write_config("connections.toml", PROFILE_X);
+    let keys = Arc::new(MemoryKeyStore::new());
+    let (_, answer) = run(real(&rig, &[], &keys), async |client| {
+        plan(client, anthropic("claude-x")).await
+    })
+    .await;
+    assert!(answer["result"]["planId"].is_string(), "{answer}");
+    assert_eq!(config(&rig), NAMES_A_PROFILE, "planning writes nothing");
+}
+
+#[tokio::test]
+async fn a_config_naming_a_missing_profile_is_still_refused() {
+    let rig = Rig::new("setup-profile-missing", vec![]);
+    rig.write_config("config.toml", NAMES_A_PROFILE);
+    let keys = Arc::new(MemoryKeyStore::new());
+    let (_, answer) = run(real(&rig, &[], &keys), async |client| {
+        plan(client, anthropic("claude-x")).await
+    })
+    .await;
+    let message = answer["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("\"x\" was not found"), "{answer}");
+}
