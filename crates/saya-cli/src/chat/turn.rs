@@ -93,6 +93,28 @@ impl JobPort {
         self.inputs.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The prompt of the review that follows the turn just run, when
+    /// `[ai.review] auto` asks for one and the turn changed files.
+    fn auto_review_prompt(&self) -> Option<String> {
+        let application = self.job.application();
+        let auto = self.job.runtime_config().resolved.roles.review_auto;
+        let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        let tools = last
+            .as_ref()
+            .map_or(&[][..], |output| &output.tool_metadata);
+        let review_running = self
+            .job
+            .approval_mode()
+            .review_flag()
+            .load(Ordering::Acquire);
+        super::auto_review::decide(
+            auto,
+            tools,
+            review_running,
+            crate::slash::review::request(Some(application.root_path()), ""),
+        )
+    }
+
     /// The engine's error from the last prepare or turn that failed, taken
     /// once by the surface above: the error as the engine stated it.
     pub(crate) fn take_failure(&self) -> Option<CodingError> {
@@ -152,7 +174,22 @@ impl RunPort for JobPort {
             &self.cancelled,
             (&self.last, &self.failed),
         );
-        let outcome = turn.run(sink.as_ref(), &prompt).await;
+        let mut outcome = turn.run(sink.as_ref(), &prompt).await;
+        // `[ai.review] auto`: a build turn that changed files is followed by one
+        // read-only review turn, on the review endpoint when one is named.
+        if matches!(outcome, Ok(ChatOutcome::Answered))
+            && let Some(review) = self.auto_review_prompt()
+        {
+            // The turn's own posture, restored when it ends on every way out.
+            if let Ok(_posture) =
+                super::review_posture::ReviewPosture::enter(&self.job.approval_mode())
+            {
+                outcome = match turn.run(sink.as_ref(), &review).await {
+                    Ok(ChatOutcome::Answered) | Err(_) => outcome,
+                    Ok(ended) => Ok(ended),
+                };
+            }
+        }
         drop(forwarded);
         outcome
     }

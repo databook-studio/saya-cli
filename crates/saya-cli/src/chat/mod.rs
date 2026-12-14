@@ -8,6 +8,7 @@
 //! names a terminal library, a widget, or the renderer.
 
 pub(crate) mod ask;
+pub(crate) mod auto_review;
 pub(crate) mod bang;
 pub(crate) mod bang_note;
 pub(crate) mod block_fit;
