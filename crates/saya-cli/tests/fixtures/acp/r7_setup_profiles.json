@@ -1,0 +1,308 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "hooks": {
+                "maxCommandChars": 200,
+                "maxHooks": 50
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "phaseModels": {
+                "version": 1
+              },
+              "setup": {
+                "maxModels": 24,
+                "maxPlans": 4,
+                "maxProblems": 8,
+                "probeSeconds": 20,
+                "version": 3
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/profiles",
+      "params": {}
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "profiles": [
+          {
+            "editable": true,
+            "layer": "user",
+            "model": "tiny",
+            "name": "fast",
+            "provider": "ollama",
+            "usable": true
+          },
+          {
+            "description": "deep planning",
+            "editable": true,
+            "keyName": "planner-key",
+            "layer": "user",
+            "model": "deep",
+            "name": "planner",
+            "provider": "anthropic",
+            "usable": true
+          }
+        ],
+        "roles": {
+          "plan": {
+            "editable": true,
+            "layer": "user",
+            "profile": "planner"
+          }
+        }
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "profiles": {
+          "upsert": [
+            {
+              "keyName": "openai",
+              "model": "gpt-x",
+              "name": "builder",
+              "provider": "openai"
+            }
+          ]
+        },
+        "roles": {
+          "build": "builder",
+          "side": "fast"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "changes": [
+          {
+            "after": "openai gpt-x",
+            "path": "ai.endpoints.builder"
+          },
+          {
+            "after": "builder",
+            "path": "ai.roles.build"
+          },
+          {
+            "after": "fast",
+            "path": "ai.roles.side"
+          }
+        ],
+        "created": false,
+        "file": "<root>/config/config.toml",
+        "planId": "plan-1"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/apply",
+      "params": {
+        "planId": "plan-1"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "written": [
+          "<root>/config/config.toml"
+        ]
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/profiles",
+      "params": {}
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "result": {
+        "profiles": [
+          {
+            "editable": true,
+            "keyName": "openai",
+            "layer": "user",
+            "model": "gpt-x",
+            "name": "builder",
+            "problem": "no API key for openai: the key store has no entry openai (saya config key set openai)",
+            "provider": "openai",
+            "usable": false
+          },
+          {
+            "editable": true,
+            "layer": "user",
+            "model": "tiny",
+            "name": "fast",
+            "provider": "ollama",
+            "usable": true
+          },
+          {
+            "description": "deep planning",
+            "editable": true,
+            "keyName": "planner-key",
+            "layer": "user",
+            "model": "deep",
+            "name": "planner",
+            "provider": "anthropic",
+            "usable": true
+          }
+        ],
+        "roles": {
+          "build": {
+            "editable": true,
+            "layer": "user",
+            "profile": "builder"
+          },
+          "plan": {
+            "editable": true,
+            "layer": "user",
+            "profile": "planner"
+          },
+          "side": {
+            "editable": true,
+            "layer": "user",
+            "profile": "fast"
+          }
+        }
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "roles": {
+          "plan": "ghost"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32002,
+        "message": "planned setup content is invalid: planned config.toml does not resolve: [ai.roles] plan names \"ghost\", which no [[ai.endpoints]] entry declares"
+      },
+      "id": 6,
+      "jsonrpc": "2.0"
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 7,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "profiles": {
+          "remove": [
+            "planner"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32002,
+        "message": "planned setup content is invalid: profile \"planner\" is still the plan role: clear that role in the same plan"
+      },
+      "id": 7,
+      "jsonrpc": "2.0"
+    }
+  }
+]

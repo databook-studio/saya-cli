@@ -45,6 +45,9 @@
                   "newCell"
                 ]
               },
+              "phaseModels": {
+                "version": 1
+              },
               "rewind": {
                 "scopes": [
                   "conversation",

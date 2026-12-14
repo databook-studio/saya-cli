@@ -36,6 +36,9 @@
                   "newCell"
                 ]
               },
+              "phaseModels": {
+                "version": 1
+              },
               "sessionDetails": {
                 "maxDescriptionChars": 200,
                 "maxInstructionFiles": 64,
@@ -48,7 +51,7 @@
                 "maxPlans": 4,
                 "maxProblems": 8,
                 "probeSeconds": 20,
-                "version": 2
+                "version": 3
               }
             }
           },

@@ -35,3 +35,6 @@ mod setup_profiles_tests;
 
 #[path = "phase_models_tests.rs"]
 mod phase_models_tests;
+
+#[path = "r7_transcript_tests.rs"]
+mod r7_transcript_tests;

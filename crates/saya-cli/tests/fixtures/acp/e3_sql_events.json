@@ -49,6 +49,9 @@
                   "newCell"
                 ]
               },
+              "phaseModels": {
+                "version": 1
+              },
               "sqlEvents": {
                 "maxBytes": 262144,
                 "maxRows": 50

@@ -128,11 +128,11 @@ async fn connection_says_what_is_stored_set_and_active_without_a_value() {
 }
 
 #[tokio::test]
-async fn setup_is_advertised_as_version_two() {
+async fn setup_is_advertised_as_version_three() {
     let (_, answer) = run(super::super::test_client::bare_settings(), async |client| {
         client.initialize().await
     })
     .await;
     let setup = &answer["result"]["agentCapabilities"]["_meta"]["saya"]["setup"];
-    assert_eq!(setup["version"], 2, "{answer}");
+    assert_eq!(setup["version"], 3, "{answer}");
 }

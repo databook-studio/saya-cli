@@ -31,6 +31,9 @@
                   "cursor",
                   "newCell"
                 ]
+              },
+              "phaseModels": {
+                "version": 1
               }
             }
           },

@@ -35,12 +35,15 @@
                   "newCell"
                 ]
               },
+              "phaseModels": {
+                "version": 1
+              },
               "setup": {
                 "maxModels": 24,
                 "maxPlans": 4,
                 "maxProblems": 8,
                 "probeSeconds": 20,
-                "version": 2
+                "version": 3
               }
             }
           },
