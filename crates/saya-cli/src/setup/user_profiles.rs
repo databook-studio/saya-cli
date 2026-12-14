@@ -24,11 +24,21 @@ pub(crate) struct ProfileEdits {
     pub(crate) upsert: Vec<Upsert>,
     pub(crate) remove: Vec<String>,
     pub(crate) roles: Vec<(&'static str, Option<String>)>,
+    /// The whole fallback chain; `Some(empty)` clears it.
+    pub(crate) fallback: Option<Vec<String>>,
+    /// `[ai.review] auto` and `[ai.escalation] when`, already checked.
+    pub(crate) review_auto: Option<String>,
+    pub(crate) escalation_when: Option<String>,
 }
 
 impl ProfileEdits {
     pub(crate) fn is_empty(&self) -> bool {
-        self.upsert.is_empty() && self.remove.is_empty() && self.roles.is_empty()
+        self.upsert.is_empty()
+            && self.remove.is_empty()
+            && self.roles.is_empty()
+            && self.fallback.is_none()
+            && self.review_auto.is_none()
+            && self.escalation_when.is_none()
     }
 }
 
@@ -193,6 +203,9 @@ pub(crate) fn apply(
             }
         }
     }
+    let (routed, route_changes) = super::user_routes::apply(&content, edits);
+    content = routed;
+    changes.extend(route_changes);
     still_named(&content, &edits.remove)?;
     super::plan::validate_config_content(
         &content,
@@ -217,9 +230,14 @@ fn still_named(content: &str, removed: &[String]) -> Result<(), SetupError> {
         return Ok(());
     };
     for (role, name) in roles {
-        if let Some(name) = name
-            .as_str()
-            .filter(|name| removed.iter().any(|gone| gone == name))
+        // A role names one profile; `fallback` names a list of them.
+        let named: Vec<&str> = match name {
+            toml::Value::Array(items) => items.iter().filter_map(toml::Value::as_str).collect(),
+            other => other.as_str().into_iter().collect(),
+        };
+        if let Some(name) = named
+            .into_iter()
+            .find(|name| removed.iter().any(|gone| gone == name))
         {
             return Err(SetupError::InvalidResult(format!(
                 "profile {name:?} is still the {role} role: clear that role in the same plan"

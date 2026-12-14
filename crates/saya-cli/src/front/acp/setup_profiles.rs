@@ -114,25 +114,55 @@ pub(in crate::front::acp) fn answer(
         .take(MAX_PROFILES)
         .map(|endpoint| row(runtime, endpoint, &resolver))
         .collect();
+    let layer_of = |path: &str| {
+        runtime
+            .resolved
+            .provenance
+            .get(path)
+            .map_or("user", |origin| match &origin.source {
+                SettingSource::Default | SettingSource::WindowDerived => "user",
+                other => layer(other),
+            })
+    };
     let mut roles = serde_json::Map::new();
     for role in saya_config::ROLE_NAMES {
         let Some(name) = runtime.resolved.roles.get(role) else {
             continue;
         };
-        let layer = runtime
-            .resolved
-            .provenance
-            .get(&format!("ai.roles.{role}"))
-            .map_or("user", |origin| match &origin.source {
-                SettingSource::Default | SettingSource::WindowDerived => "user",
-                other => layer(other),
-            });
+        let layer = layer_of(&format!("ai.roles.{role}"));
         roles.insert(
             role.to_owned(),
             json!({"profile": name, "layer": layer, "editable": layer == "user"}),
         );
     }
-    json!({"profiles": profiles, "roles": roles})
+    let fallback = &runtime.resolved.roles.fallback;
+    if !fallback.is_empty() {
+        let layer = layer_of("ai.roles.fallback");
+        roles.insert(
+            "fallback".to_owned(),
+            json!({"profiles": fallback, "layer": layer, "editable": layer == "user"}),
+        );
+    }
+    let (auto, when) = (
+        runtime.resolved.roles.review_auto,
+        runtime.resolved.roles.escalation_when,
+    );
+    let setting = |path: &str, value: &str, key: &str| {
+        let layer = layer_of(path);
+        json!({key: value, "layer": layer, "editable": layer == "user"})
+    };
+    let auto = match auto {
+        saya_config::ReviewAuto::Off => "off",
+        saya_config::ReviewAuto::AfterChanges => "after_changes",
+    };
+    let when = match when {
+        saya_config::EscalationWhen::Off => "off",
+        saya_config::EscalationWhen::Ask => "ask",
+        saya_config::EscalationWhen::Auto => "auto",
+    };
+    json!({"profiles": profiles, "roles": roles,
+        "review": setting("ai.review.auto", auto, "auto"),
+        "escalation": setting("ai.escalation.when", when, "when")})
 }
 
 impl Server {

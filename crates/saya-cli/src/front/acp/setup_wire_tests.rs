@@ -38,3 +38,6 @@ mod phase_models_tests;
 
 #[path = "r7_transcript_tests.rs"]
 mod r7_transcript_tests;
+
+#[path = "setup_review_roles_tests.rs"]
+mod setup_review_roles_tests;
