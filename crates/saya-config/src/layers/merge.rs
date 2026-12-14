@@ -85,6 +85,12 @@ pub(crate) fn merge(
     apply!(ai.roles.plan);
     apply!(ai.roles.build);
     apply!(ai.roles.side);
+    apply!(ai.roles.review);
+    apply!(ai.roles.escalate);
+    apply!(ai.roles.fallback);
+    // `[ai.review]` and `[ai.escalation]` choose WHEN, never where: ordinary.
+    apply!(ai.review.auto);
+    apply!(ai.escalation.when);
     apply!(run.read_only);
     apply!(run.max_rows);
     apply!(run.candidates);

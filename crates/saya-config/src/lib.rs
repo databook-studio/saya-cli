@@ -105,7 +105,10 @@ pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facin
 pub use provider_auto::{KEYS, ProviderKey, key_for_env, provider_keys_in_env};
 pub use provider_name::{ProviderName, accepted_names};
 pub use resolve::{ResolvedAi, ResolvedConfig, resolve};
-pub use roles::{ROLE_NAMES, ResolvedRoles, RolesFile};
+pub use roles::{
+    EscalationFile, EscalationWhen, MAX_FALLBACK_CHAIN, ROLE_NAMES, ResolvedRoles, ReviewAuto,
+    ReviewFile, RolesFile,
+};
 pub use saya_types::{CodingBudgetMode, SecretRef};
 pub use secret::{MapSecretResolver, ResolvedSecret, SecretResolver};
 pub use sensitive::sensitive_path;

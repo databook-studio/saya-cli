@@ -103,6 +103,12 @@ pub struct AiFile {
     /// (`[ai.roles]`). Absent changes nothing.
     #[serde(default)]
     pub roles: crate::RolesFile,
+    /// Whether a review follows a build turn on its own (`[ai.review]`).
+    #[serde(default)]
+    pub review: crate::ReviewFile,
+    /// How a stuck turn reaches the escalate role (`[ai.escalation]`).
+    #[serde(default)]
+    pub escalation: crate::EscalationFile,
 }
 
 /// One `[[ai.endpoints]]` entry: a named endpoint a run's role can bind to.

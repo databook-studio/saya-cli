@@ -52,8 +52,8 @@ fn roles_name_declared_endpoints_and_orchestrator() {
 
 #[test]
 fn an_unknown_role_key_is_refused_by_name() {
-    let error = ConfigFile::from_toml("[ai.roles]\nreview = 'x'\n").unwrap_err();
-    assert!(error.to_string().contains("review"), "{error}");
+    let error = ConfigFile::from_toml("[ai.roles]\nreviewer = 'x'\n").unwrap_err();
+    assert!(error.to_string().contains("reviewer"), "{error}");
 }
 
 #[test]

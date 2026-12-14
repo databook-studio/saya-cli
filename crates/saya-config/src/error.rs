@@ -176,6 +176,9 @@ pub enum ConfigError {
     /// An `[ai.roles]` value names no declared endpoint.
     #[error("[ai.roles] {role} names {name:?}, which no [[ai.endpoints]] entry declares")]
     UnknownRoleEndpoint { role: &'static str, name: String },
+    /// An `[ai.roles] fallback` chain longer than the reviewed bound.
+    #[error("[ai.roles] fallback lists {len} endpoints; at most {max} are allowed")]
+    FallbackChainTooLong { max: usize, len: usize },
     /// An endpoint `description` spans lines or holds control characters.
     #[error("endpoint {endpoint:?} description must be one line of plain text")]
     InvalidEndpointDescription { endpoint: String },
