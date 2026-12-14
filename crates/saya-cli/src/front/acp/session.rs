@@ -46,6 +46,8 @@ pub(super) struct Session {
     /// The MCP servers the host switched off for this session: restated on
     /// every run the session rolls over to.
     pub(super) mcp_off: RefCell<std::collections::BTreeSet<String>>,
+    /// The providers the host may switch the session to, read when it opened.
+    pub(super) offered: Vec<String>,
     /// A prompt is running: the next one is refused rather than queued.
     pub(super) busy: Cell<bool>,
     /// The title was sent to the host: it is sent once.

@@ -133,7 +133,23 @@ pub(super) async fn open(
     let want = modes::id_of(mode.get());
     let connections = db::status(host.as_ref(), &front.take_skipped());
     let run_base = (record.state.turns.len(), Arc::as_ptr(&chat) as usize);
+    let keys = Arc::clone(&settings.keys);
+    let seen = Arc::clone(&runtime);
+    let mut offered =
+        tokio::task::spawn_blocking(move || super::setup_catalog::switchable(&seen, keys.as_ref()))
+            .await
+            .unwrap_or_default();
+    // The provider the session opened on stays a choice after it is left.
+    let opened_on = record
+        .state
+        .provider_preset
+        .clone()
+        .unwrap_or_else(|| record.state.provider.clone());
+    if !offered.contains(&opened_on) {
+        offered.insert(0, opened_on);
+    }
     let session = Session {
+        offered,
         id,
         run_base: Cell::new(run_base),
         planning: Cell::new(None),

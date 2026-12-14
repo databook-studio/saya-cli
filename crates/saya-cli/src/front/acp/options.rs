@@ -20,6 +20,9 @@ use crate::chat::pick::{Listing, models};
 use crate::interactive::session::commands::{SessionAction, pick_apply};
 use crate::slash::SlashCommand;
 
+#[path = "options_provider.rs"]
+mod provider;
+
 /// The most models one option lists. A name beyond it that is in the
 /// catalogue is still accepted: the list is what an editor shows.
 const OFFERED_MODELS: usize = 100;
@@ -88,6 +91,9 @@ pub(super) fn config_options(session: &Session) -> Value {
         json!({"id": "model", "name": "Model", "category": "model", "type": "select",
          "currentValue": current, "options": model}),
     ];
+    if let Some(provider) = provider::option(session) {
+        options.push(provider);
+    }
     if supports_effort(&current) {
         let efforts: Vec<Value> = EFFORTS
             .iter()
@@ -162,7 +168,7 @@ impl Server {
         let Some(option) = params.get("configId").and_then(Value::as_str) else {
             return invalid("configId is required".to_owned());
         };
-        if !matches!(option, "mode" | "model" | "effort") {
+        if !matches!(option, "mode" | "model" | "effort" | "provider") {
             let shown: String = option.chars().take(64).collect();
             return invalid(format!("config option `{shown}` is not supported"));
         }
@@ -198,12 +204,12 @@ impl Server {
             ));
         }
         let (server, id) = (Rc::clone(self), id.clone());
-        let effort = option == "effort";
+        let option = option.to_owned();
         self.tasks.borrow_mut().spawn_local(async move {
-            let stated = if effort {
-                session.set_effort(&value).await
-            } else {
-                session.set_model(&value).await.map(drop)
+            let stated = match option.as_str() {
+                "effort" => session.set_effort(&value).await,
+                "provider" => session.set_provider(&value).await,
+                _ => session.set_model(&value).await.map(drop),
             };
             session.busy.set(false);
             let frame = match stated {
