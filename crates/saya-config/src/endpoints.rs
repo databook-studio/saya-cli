@@ -43,6 +43,8 @@ pub struct ResolvedEndpoint {
     pub base_url: Option<String>,
     pub api_key: Option<SecretRef>,
     pub api: crate::OpenAiApi,
+    /// The one-line description the endpoint declared, if any.
+    pub description: Option<String>,
 }
 
 pub(crate) fn resolve_endpoints(
@@ -85,6 +87,9 @@ pub(crate) fn resolve_endpoints(
         if let Some(base_url) = endpoint.base_url.as_deref() {
             require_endpoint_string("ai.endpoints.base_url", &endpoint.name, base_url)?;
         }
+        if let Some(description) = endpoint.description.as_deref() {
+            require_description(&endpoint.name, description)?;
+        }
         if let Some(api_key) = endpoint.api_key.as_ref() {
             require_secret_reference("ai.endpoints.api_key", &endpoint.name, api_key)?;
         }
@@ -125,6 +130,7 @@ pub(crate) fn resolve_endpoints(
                         .or_else(|| name.preset_api_key())
                         .or_else(|| ai.api_key.clone()),
                     api,
+                    description: endpoint.description.clone(),
                 }
             }
             None => {
@@ -148,6 +154,7 @@ pub(crate) fn resolve_endpoints(
                     base_url,
                     api_key: endpoint.api_key.clone().or_else(|| ai.api_key.clone()),
                     api,
+                    description: endpoint.description.clone(),
                 }
             }
         };
@@ -164,8 +171,30 @@ pub(crate) fn resolve_endpoints(
             base_url: ai.base_url.clone(),
             api_key: ai.api_key.clone(),
             api: ai.api,
+            description: None,
         });
     Ok(map)
+}
+
+/// Longest endpoint description, in characters.
+pub const MAX_ENDPOINT_DESCRIPTION_CHARS: usize = 200;
+
+fn require_description(endpoint: &str, description: &str) -> Result<(), ConfigError> {
+    let length = description.chars().count();
+    if length > MAX_ENDPOINT_DESCRIPTION_CHARS {
+        return Err(ConfigError::EndpointStringTooLong {
+            field: "ai.endpoints.description",
+            endpoint: endpoint.to_owned(),
+            value: length,
+            max: MAX_ENDPOINT_DESCRIPTION_CHARS,
+        });
+    }
+    if description.chars().any(char::is_control) {
+        return Err(ConfigError::InvalidEndpointDescription {
+            endpoint: endpoint.to_owned(),
+        });
+    }
+    Ok(())
 }
 
 fn require_secret_reference(

@@ -6,6 +6,7 @@ pub(crate) mod context;
 #[cfg_attr(feature = "databases", path = "db/mod.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 pub(crate) mod db;
+pub(crate) mod endpoint_ai;
 pub(crate) mod file_sources;
 pub(crate) mod hooks;
 pub(crate) mod limits;

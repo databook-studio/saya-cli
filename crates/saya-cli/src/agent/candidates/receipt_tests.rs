@@ -235,6 +235,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
             session_deny: Default::default(),
             ignored_project_overrides: Vec::new(),
             provenance: Default::default(),
+            roles: Default::default(),
             endpoints: BTreeMap::from([(
                 saya_config::ORCHESTRATOR_ROLE.to_owned(),
                 saya_config::ResolvedEndpoint {
@@ -245,6 +246,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
                     base_url: None,
                     api_key: None,
                     api: saya_config::OpenAiApi::Chat,
+                    description: None,
                 },
             )]),
         },

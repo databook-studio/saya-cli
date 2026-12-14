@@ -83,6 +83,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
             host_commands: ResolvedHostCommands::default(),
             session_deny: Default::default(),
             ignored_project_overrides: Vec::new(),
+            roles: Default::default(),
             provenance: Default::default(),
             endpoints: Default::default(),
         },
@@ -113,6 +114,7 @@ pub(super) fn state_orchestrator_endpoint(runtime: &mut RuntimeConfig) {
             base_url: ai.base_url.clone(),
             api_key: ai.api_key.clone(),
             api: ai.api,
+            description: None,
         },
     );
 }

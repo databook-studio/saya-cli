@@ -227,6 +227,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         cloud: crate::cloud::resolve(file.ai.cloud.as_ref())?,
     };
     let endpoints = resolve_endpoints(&file.ai, &ai)?;
+    let roles = crate::roles::resolve_roles(&file.ai.roles, &endpoints)?;
     let mut provenance = recorder.finish();
     apply_user_facing_defaults(&mut provenance, &endpoints);
     apply_job_defaults(&mut provenance);
@@ -263,6 +264,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         instructions,
         ignored_project_overrides,
         endpoints,
+        roles,
         provenance,
     })
 }

@@ -54,6 +54,11 @@ mod tools_deprecation_tests;
 #[cfg(test)]
 #[path = "doctor/openai_api_tests.rs"]
 mod openai_api_tests;
+#[path = "doctor/roles.rs"]
+mod roles;
+#[cfg(test)]
+#[path = "doctor/roles_tests.rs"]
+mod roles_tests;
 #[cfg(test)]
 #[path = "doctor/small_model_tests.rs"]
 mod small_model_tests;
@@ -140,6 +145,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
             "ai small_model: {small} (side summaries and `small` helpers)"
         ));
     }
+    lines.extend(roles::lines(runtime));
     lines.extend(cloud_lines(&runtime.resolved.ai));
     lines.extend(api_lines(&runtime.resolved.ai));
     lines.extend(key_shadow_lines(

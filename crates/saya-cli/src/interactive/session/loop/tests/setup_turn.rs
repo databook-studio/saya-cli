@@ -24,6 +24,7 @@ mod setup_turn_tests {
                 tools: Default::default(),
                 coding: Default::default(),
                 agents: Default::default(),
+                roles: Default::default(),
                 provenance: Default::default(),
                 instructions: Default::default(),
                 profile_name: None,

@@ -193,6 +193,9 @@ pub struct ResolvedConfig {
     /// endpoint's `api_key` stays a reference here; values are resolved only
     /// at request time.
     pub endpoints: BTreeMap<String, ResolvedEndpoint>,
+    /// Which endpoint serves the plan, build and side phases, validated
+    /// against `endpoints`. Unset roles keep today's behaviour.
+    pub roles: crate::ResolvedRoles,
     /// For every user-facing effective setting, the configuration layer
     /// that supplied it — value-free provenance where a secret appears only
     /// as its redacted reference label. Pure observation of the merge: the

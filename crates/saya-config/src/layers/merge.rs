@@ -79,6 +79,12 @@ pub(crate) fn merge(
             .get_or_insert_with(Default::default)
             .merge(cloud, recorder, &source);
     }
+    // `[ai.roles]` merges role by role. It is not on the protected list: a
+    // role only names an endpoint, and `resolve_roles` refuses a name the
+    // trusted layers did not declare (a project cannot add one).
+    apply!(ai.roles.plan);
+    apply!(ai.roles.build);
+    apply!(ai.roles.side);
     apply!(run.read_only);
     apply!(run.max_rows);
     apply!(run.candidates);
@@ -150,6 +156,9 @@ pub(crate) fn merge(
                 }
                 if endpoint.api.is_some() {
                     existing.api = endpoint.api;
+                }
+                if endpoint.description.is_some() {
+                    existing.description = endpoint.description.clone();
                 }
             }
             None => base.ai.endpoints.push(endpoint.clone()),

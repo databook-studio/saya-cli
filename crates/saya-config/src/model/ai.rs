@@ -99,6 +99,10 @@ pub struct AiFile {
     /// at resolution.
     #[serde(default)]
     pub endpoints: Vec<EndpointFile>,
+    /// Which declared endpoint serves the plan, build and side phases
+    /// (`[ai.roles]`). Absent changes nothing.
+    #[serde(default)]
+    pub roles: crate::RolesFile,
 }
 
 /// One `[[ai.endpoints]]` entry: a named endpoint a run's role can bind to.
@@ -124,4 +128,7 @@ pub struct EndpointFile {
     pub api_key: Option<SecretRef>,
     /// The OpenAI request protocol for this endpoint; see `[ai] api`.
     pub api: Option<crate::OpenAiApi>,
+    /// One line saying what the endpoint is for, shown beside its name.
+    /// Display only; bounded at resolution. Never put a secret here.
+    pub description: Option<String>,
 }
