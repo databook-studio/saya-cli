@@ -251,7 +251,7 @@ fn escalate_moves_the_active_phase_to_the_escalate_endpoint_for_the_session() {
     assert_eq!(switch.profile.as_deref(), Some("planner"));
     assert_eq!(switch.model, "deep");
     assert_eq!(state.model, "deep");
-    assert_eq!(view(&state, &resolved).build.overridden, true);
+    assert!(view(&state, &resolved).build.overridden);
 }
 
 #[test]

@@ -43,7 +43,7 @@ pub(super) fn fleet_with(label: &str, roles: &str, scripts: [Vec<Reply>; 3]) -> 
         )
     };
     let text = format!(
-        "[ai]\nprovider = \"openai_compatible\"\nmodel = \"main-model\"\nbase_url = \"{}\"\n\n{}{}{}\
+        "[ai]\nprovider = \"openai_compatible\"\nmodel = \"main-model\"\nbase_url = \"{}\"\nretry_delays_ms = [1, 1, 1]\n\n{}{}{}\
          [[ai.endpoints]]\nname = \"nokey\"\nprovider = \"anthropic\"\nmodel = \"m\"\n\
          api_key = {{ env = \"SAYA_TEST_NEVER_SET_KEY\" }}\n\n{roles}",
         fleet.main.provider.endpoint,

@@ -1,5 +1,6 @@
 mod context;
 mod delays;
+mod failure_trail;
 mod physical;
 mod retry;
 mod runner;

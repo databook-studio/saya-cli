@@ -395,7 +395,6 @@ mod decline_tests;
 #[cfg(test)]
 #[path = "core_transcript_tests.rs"]
 mod core_transcript_tests;
-
 #[cfg(test)]
 #[path = "transcript_tests.rs"]
 mod transcript_tests;

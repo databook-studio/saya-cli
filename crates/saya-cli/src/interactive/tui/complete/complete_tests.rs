@@ -62,7 +62,7 @@ fn test_hidden_commands_are_never_offered() {
 fn test_slash_only() {
     let (start, end, candidates) = slash_candidates("/", &profiles()).unwrap();
     assert_eq!((start, end), (0, 1));
-    assert_eq!(candidates.len(), 67); // catalogue size: every offered name with a description
+    assert_eq!(candidates.len(), 68); // catalogue size: every offered name with a description
     // An empty query scores every command equally, so the stable sort keeps
     // registry order and the registry's first entry leads.
     assert_eq!(candidates[0].value, "/start");

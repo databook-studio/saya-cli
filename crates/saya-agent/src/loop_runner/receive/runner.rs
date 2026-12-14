@@ -200,7 +200,7 @@ pub(in crate::loop_runner) async fn receive(
     // The job's wall clock, anchored once: every attempt and every backoff
     // spends the same budget instead of resetting it.
     let wall_deadline = remaining_wall.map(|remaining| tokio::time::Instant::now() + remaining);
-    let mut trail = retry::FailureTrail::new();
+    let mut trail = super::failure_trail::FailureTrail::new();
     let receive_result = async {
         loop {
             // Recomputed per attempt. A retry gets what the job has left less
