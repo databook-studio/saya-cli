@@ -7,6 +7,17 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Models per phase.** `[ai.roles]` (`plan`, `build`, `side`) names the declared endpoint that serves
+  each phase of a session, and `[[ai.endpoints]]` entries gain a one-line `description`. A session opens
+  on its build profile, switches to the plan profile in plan mode and back when it leaves, and sends side
+  requests (compaction summaries) to the side profile on its own endpoint, over any provider with its own
+  key, ahead of `small_model`. A profile that cannot serve is said in one line and the session stays on its
+  model. A model or provider chosen in a phase is that phase's choice for the session only. A project
+  config may set a role only to a profile the trusted layers declared. `saya config doctor` reports each
+  role. Over the editor protocol: `_saya/setup/profiles`, profiles and roles in `_saya/setup/plan`
+  (setup version 3), `_saya/session/phaseModels`, `_saya/session/setPhaseModel` and a
+  `session_info_update` with `_meta.saya.phaseModel` on every switch, advertised as
+  `agentCapabilities._meta.saya.phaseModels`.
 - **Advanced settings, cloud routes and a provider switch over the editor protocol (`saya acp`).**
   `_saya/setup/settings` lists the allowlisted advanced `[ai]` settings with the value in force and
   the layer that decides it (editable only for the default and the user file). `_saya/setup/plan`

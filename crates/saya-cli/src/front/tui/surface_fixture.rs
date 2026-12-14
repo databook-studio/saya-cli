@@ -29,7 +29,7 @@ use crate::interactive::session::runtime::SessionRuntime;
 
 #[allow(unused_imports)]
 pub(crate) use super::surface_fixture_launch::{
-    DATABASE, surface, surface_connected, surface_profile, surface_scripted,
+    DATABASE, surface, surface_connected, surface_profile, surface_roles, surface_scripted,
 };
 
 /// The model the session opens on.

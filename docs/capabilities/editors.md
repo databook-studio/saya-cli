@@ -519,8 +519,9 @@ cloud routes included, at most 64. Each row has `id`, `name`, `needsBaseUrl`, `d
   `api_version`, `auth` (`key`, `entra`, `aws` or `adc`), `credentials_env`, `tenant_id`,
   `client_id` and `client_secret_env`. A credential is only ever the NAME of an environment variable.
 
-The engine advertises `agentCapabilities._meta.saya.setup.version` as `2`; an engine without the
-field has the version 1 shapes.
+The engine advertises `agentCapabilities._meta.saya.setup.version` as `3` (profiles and roles in the
+plan, `_saya/setup/profiles`); an engine without the field has the version 1 shapes, and version 2
+added everything above except those.
 
 `_saya/setup/models {provider, baseUrl?, keyName?, refresh?}` answers
 `{ models, live, fetchedAt?, message? }`. With a provider that lists its models, the list is asked
@@ -639,3 +640,54 @@ redacted line cut at 200 characters (an argv hook is shown quoted as the shell r
 ```json
 "hooks": [{ "event": "pre_tool_use", "matcher": "shell", "command": "./check.sh", "source": "user" }]
 ```
+
+## Model profiles and models per phase
+
+A *model profile* is a `[[ai.endpoints]]` entry of the user config; `[ai.roles]` says which profile
+serves the `plan`, `build` and `side` phases (see the
+[configuration reference](../reference/config-providers.md)). Advertised as
+`agentCapabilities._meta.saya.phaseModels` `{ "version": 1 }`, and setup version 3.
+
+`_saya/setup/profiles {}` answers `{ profiles, roles }` (at most 32 profiles, never key text):
+
+```json
+{ "profiles": [{ "name": "planner", "provider": "anthropic", "model": "claude-opus-5",
+    "endpointHost": "gw.example.com", "keyName": "anthropic", "description": "deep planning",
+    "layer": "user", "editable": true, "usable": true }],
+  "roles": { "plan": { "profile": "planner", "layer": "user", "editable": true } } }
+```
+
+`endpointHost` is a host (and port) only, never userinfo; `keyName` or `keyEnvVar` names the
+reference, never the value; `usable` is false with a one-line `problem` when the profile's key does
+not resolve. `layer` is the strongest layer that states the profile (`user`, `project`, `env`,
+`cli`); only `user` is `editable`. A role is left out when no layer sets it.
+
+`_saya/setup/plan` v3 adds, to the plan of the user file, `profiles: { upsert?, remove? }` and
+`roles: { plan?, build?, side? }`:
+
+- `upsert` rows are `{ name, provider, model, baseUrl?, keyName?, description? }`: a new row is
+  appended as a `[[ai.endpoints]]` entry, an existing name is replaced in place. `name` is a short
+  lowercase name (not `orchestrator`); `provider` is a provider id other than the three cloud
+  routes; `keyName` names a keyring entry, and without it a key provider reads its conventional
+  variable as `{ env = "VAR" }` (a local runtime gets no key). At most 16 rows in all.
+- `roles` values name a profile, or `null` to remove the role.
+- Changes are listed as `ai.endpoints.<name>` and `ai.roles.<role>` rows. The same review, apply,
+  backup and stale rules hold. A role naming a profile that does not exist, or removing a profile a
+  role still names (clear the role in the same plan), is `-32002` with the reason; a malformed row
+  or an unknown role is `-32602`.
+
+A session opens on its `build` profile. Entering plan mode (`session/set_mode` or the `mode` option)
+moves it to the `plan` profile and leaving plan (approving the plan, or any other mode) back to
+`build`; each switch is said with a `session_info_update` whose `_meta.saya.phaseModel` is
+`{ "phase": "plan" | "build", "profile": string | null, "provider", "model" }` (plus `problem`, one
+redacted line, when the profile cannot serve and the session stayed on its model), followed by the
+`model` and `provider` options for the new endpoint. A switch asked for during a turn is applied
+when the next prompt starts.
+
+`_saya/session/phaseModels {sessionId}` answers
+`{ active, plan, build, side? }`, each `{ profile, provider, model, overridden }`.
+`_saya/session/setPhaseModel {sessionId, phase: "plan" | "build" | "side", profile: string | null}`
+chooses a profile for one phase for this session only (never written; `null` returns to the
+configured role) and answers the same shape. It is `-32001` while a turn runs, `-32002` for a profile
+that is not declared or cannot serve (with the reason), and `-32602` for another phase. Side
+requests (a compaction summary) use the side profile on its own endpoint.

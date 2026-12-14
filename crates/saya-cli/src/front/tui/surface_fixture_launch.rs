@@ -55,25 +55,31 @@ enum Profile {
 
 /// A surface over a throwaway folder, answering from a scripted provider.
 pub(crate) async fn surface(label: &str) -> Fixture {
-    surface_with(label, Profile::None, Vec::new()).await
+    surface_with(label, Profile::None, Vec::new(), None).await
 }
 
 /// A surface whose provider answers the first requests as `script` says.
 pub(crate) async fn surface_scripted(label: &str, script: Vec<Reply>) -> Fixture {
-    surface_with(label, Profile::None, script).await
+    surface_with(label, Profile::None, script, None).await
+}
+
+/// A surface whose `[ai.roles] plan` names a profile served by `planner`, a
+/// second scripted endpoint: the session opens on the first provider.
+pub(crate) async fn surface_roles(label: &str, planner: &Scripted) -> Fixture {
+    surface_with(label, Profile::None, Vec::new(), Some(planner)).await
 }
 
 /// A surface with a profile configured but not selected: the run the session
 /// starts has no database, and `/connect` is what binds one.
 pub(crate) async fn surface_profile(label: &str) -> Fixture {
-    surface_with(label, Profile::Configured, Vec::new()).await
+    surface_with(label, Profile::Configured, Vec::new(), None).await
 }
 
 /// A surface whose session starts on the configured profile: its run is
 /// connected from the first turn, so `/privacy` is observable on the tools a
 /// request advertises once the family is on.
 pub(crate) async fn surface_connected(label: &str) -> Fixture {
-    surface_with(label, Profile::Selected, Vec::new()).await
+    surface_with(label, Profile::Selected, Vec::new(), None).await
 }
 
 /// The throwaway database a database fixture's profile points at: a real,
@@ -96,7 +102,12 @@ async fn database(root: &Path) -> PathBuf {
 
 /// A surface over a throwaway folder, answering from a scripted provider, with
 /// the database profile `profile` states.
-async fn surface_with(label: &str, profile: Profile, script: Vec<Reply>) -> Fixture {
+async fn surface_with(
+    label: &str,
+    profile: Profile,
+    script: Vec<Reply>,
+    planner: Option<&Scripted>,
+) -> Fixture {
     let provider = Scripted::start_with_script(script);
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../target")
@@ -159,6 +170,14 @@ async fn surface_with(label: &str, profile: Profile, script: Vec<Reply>) -> Fixt
     effective.provider = saya_config::AiProvider::OpenaiCompatible;
     effective.base_url = Some(provider.endpoint.clone());
     effective.api_key = None;
+    if let Some(planner) = planner {
+        let mut plan = runtime.resolved.endpoints[saya_config::ORCHESTRATOR_ROLE].clone();
+        plan.name = "planner".into();
+        plan.model = "plan-model".into();
+        plan.base_url = Some(planner.endpoint.clone());
+        runtime.resolved.endpoints.insert("planner".into(), plan);
+        runtime.resolved.roles.plan = Some("planner".into());
+    }
     let runtime = Arc::new(runtime);
     let state_db = SqliteStateStore::new(root.join("state.sqlite3"));
     // One session id per fixture: the job's own name, and the record's.

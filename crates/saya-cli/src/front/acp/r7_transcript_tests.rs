@@ -36,7 +36,9 @@ async fn setup_profiles_transcript_is_stable() {
             "roles": {"build": "builder", "side": "fast"}});
         let planned = client.call("_saya/setup/plan", params).await;
         let id = planned["result"]["planId"].clone();
-        client.call("_saya/setup/apply", json!({"planId": id})).await;
+        client
+            .call("_saya/setup/apply", json!({"planId": id}))
+            .await;
         client.call("_saya/setup/profiles", json!({})).await;
         let ghost = json!({"roles": {"plan": "ghost"}});
         client.call("_saya/setup/plan", ghost).await;
@@ -64,7 +66,9 @@ async fn phase_models_transcript_is_stable() {
         client.call("_saya/session/setPhaseModel", unusable).await;
         let ask = json!({"sessionId": id, "modeId": "ask"});
         client.call("session/set_mode", ask).await;
-        client.call("_saya/session/phaseModels", json!({"sessionId": id})).await;
+        client
+            .call("_saya/session/phaseModels", json!({"sessionId": id}))
+            .await;
         client.notes_until(6).await;
         let keep = Keep {
             choices: true,

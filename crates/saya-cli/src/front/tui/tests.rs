@@ -181,6 +181,9 @@ mod ops_tests;
 #[path = "setup_tests.rs"]
 mod setup_tests;
 #[cfg(all(test, unix))]
+#[path = "surface_phase_tests.rs"]
+mod surface_phase_tests;
+#[cfg(all(test, unix))]
 #[path = "surface_tests.rs"]
 mod surface_tests;
 // The saved-session picker and `/resume` on the live run.

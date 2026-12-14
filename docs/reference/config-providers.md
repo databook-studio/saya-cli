@@ -469,3 +469,48 @@ endpoint (`ai.endpoints["planner"].base_url`); every command prints a one-line
 warning and `config doctor` lists which settings were ignored. An endpoint's
 `provider` and `model` are ordinary settings, like `[ai] model`: they name
 which model answers, not where the request goes.
+
+### `description`
+
+An entry may carry `description`, one line of plain text (at most 200
+characters, no line breaks or control characters) saying what the profile is
+for. It is shown beside the name in an editor's model-profile list and in
+`saya config doctor`; it changes nothing about a request. Never put a secret in
+it.
+
+## Models per phase: `[ai.roles]`
+
+`[ai.roles]` names which declared endpoint (a *model profile*) serves each
+phase of a session. Each value is the `name` of a `[[ai.endpoints]]` entry, or
+`orchestrator` for the plain `[ai]` block. All three keys are optional.
+
+```toml
+[ai.roles]
+plan  = "planner"   # while the session is in plan mode
+build = "builder"   # outside plan mode (the session's main model)
+side  = "fast"      # summaries, compaction and other side requests
+```
+
+- A session opens on `build` (else `[ai]`). Entering plan mode moves it to
+  `plan`; approving the plan, or leaving plan mode, moves it back to `build`.
+  The switch is said in the transcript (and to an editor as a
+  `session_info_update`). A role with no key keeps today's behaviour for its
+  phase.
+- If a role's endpoint cannot serve (its key is missing, say), the session stays
+  on the model it has and says why in one line; nothing is sent to it.
+- `side` serves side requests on its own endpoint, over any provider with its
+  own key, and wins over `[ai] small_model`. Unset, side requests use
+  `small_model`, else the main model. Helper types that say `model = "small"`
+  keep following `small_model`.
+- Roles may cross providers, unlike a helper's `[agents.*] model`.
+- A model or provider you choose in a phase (`/model`, `/provider`, or an
+  editor's phase choice) is that phase's choice for the session only, kept
+  until the session ends and never written to a file.
+- An unknown role key, or a role naming a profile no layer declared, is a
+  configuration error naming it. `saya config doctor` prints an `ai role <phase>`
+  line for each role, with the reason when its endpoint cannot serve.
+
+A project's `.saya/config.toml` may set a role, but only to a name the trusted
+layers declared: it cannot add an endpoint, so it can say "plan with
+`planner`" and never add a destination or a key. Selecting a profile only
+chooses among destinations you already approved.
