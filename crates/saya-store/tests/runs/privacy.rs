@@ -52,7 +52,7 @@ async fn unshaped_endpoint_keys_and_overwide_maps_are_refused() {
         .unwrap_err();
     assert_eq!(error, StoreError::Invalid);
     let mut wide_budgets = RunBudgets::default();
-    for index in 0..9 {
+    for index in 0..17 {
         wide_budgets
             .tokens_per_endpoint
             .insert(format!("endpoint-{index}"), 1);
