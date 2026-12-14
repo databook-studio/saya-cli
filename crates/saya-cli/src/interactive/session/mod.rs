@@ -5,6 +5,7 @@ pub(crate) mod lifecycle;
 #[path = "line_chat/mod.rs"]
 pub(crate) mod line_chat;
 pub(crate) mod permissions;
+pub(crate) mod phase;
 // The old surface was this seam's only caller; X1 deleted it. The code here
 // is X2/X3's to remove, kept compiled rather than deleted twice.
 #[allow(dead_code)]

@@ -106,6 +106,10 @@ pub struct SessionState {
     /// launch and by every reload, never persisted.
     #[serde(skip)]
     pub ready_routes: Vec<crate::agent::cloud_ready::ReadyRoute>,
+    /// The plan/build phases and the per-chat choices over `[ai.roles]`.
+    /// Runtime-only (`#[serde(skip)]`, the `ready_routes` precedent).
+    #[serde(skip)]
+    pub(crate) phase: crate::interactive::session::phase::PhaseState,
     /// The `/compact` summary of the older turns, replayed ahead of the
     /// verbatim tail. Working memory only (`#[serde(skip)]`, the `usage`
     /// precedent): the transcript keeps what was said, compaction rewrites

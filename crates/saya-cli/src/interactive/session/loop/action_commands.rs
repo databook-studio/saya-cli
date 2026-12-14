@@ -178,6 +178,7 @@ fn handle_mode(
 ) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let ActionParts {
         state,
+        runtime,
         session,
         format,
         store,
@@ -197,7 +198,15 @@ fn handle_mode(
     let (emitted, outcome) = match crate::interactive::session::permissions::mode::switch_requested(
         state, session, request, None,
     ) {
-        Ok(message) => (SessionAction::Message(message), TurnOutcome::Completed),
+        Ok(mut message) => {
+            // Entering or leaving plan moves the session between the plan and
+            // build endpoints (`[ai.roles]`), said beside the mode.
+            if let Some(switch) = crate::interactive::session::phase::on_state(state, &runtime) {
+                message.push('\n');
+                message.push_str(&switch.words());
+            }
+            (SessionAction::Message(message), TurnOutcome::Completed)
+        }
         Err(message) => (SessionAction::Error(message), TurnOutcome::Errored),
     };
     session_emit::emit_action(emitted, format, state, store)?;

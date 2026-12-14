@@ -176,6 +176,17 @@ impl CmdPort for SessionPort {
         };
         if let Err(refusal) = ops.state_mode(mode) {
             self.front.say(refusal);
+            return;
+        }
+        // Entering or leaving plan moves the session between the plan and
+        // build endpoints (`[ai.roles]`): said in the transcript, and the
+        // next request is composed from the endpoint the phase names.
+        let runtime = self.deps.runtime.current();
+        let switch = crate::interactive::session::phase::on_mode(&mut self.state(), mode, &runtime);
+        if let Some(switch) = switch {
+            self.front.say(switch.words());
+            self.line.restate(self.state().prompt_overrides());
+            self.restated_row();
         }
     }
 

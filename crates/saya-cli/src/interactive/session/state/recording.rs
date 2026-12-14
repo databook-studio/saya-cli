@@ -24,6 +24,7 @@ impl SessionState {
             turns: Vec::new(),
             direct_commands: 0,
             ready_routes: Vec::new(),
+            phase: Default::default(),
             compaction_summary: None,
             compacted_turns: 0,
             show_thinking: false,

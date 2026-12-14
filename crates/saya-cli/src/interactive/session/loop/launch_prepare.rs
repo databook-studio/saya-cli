@@ -226,6 +226,20 @@ fn prepare_launch(cli: Cli) -> Result<LaunchContext, Box<dyn std::error::Error>>
     state.approval_mode = approval;
     state.agent_mode = agent;
     session.switch_policy(None, state.agent_mode_parsed());
+    // `[ai.roles]`: a fresh session opens on the endpoint of the phase it
+    // starts in (build, or plan when the launch stated `plan`); a resumed one
+    // keeps the route it was saved on and re-binds that route's endpoint.
+    if fresh {
+        let starts_in = crate::interactive::session::phase::Phase::of(state.agent_mode_parsed());
+        crate::interactive::session::phase::open(
+            &mut state,
+            starts_in,
+            &runtime.resolved,
+            &runtime.secret_resolver(),
+        );
+    } else {
+        crate::interactive::session::phase::rebind(&mut state, &runtime.resolved);
+    }
     if fresh && !cli.options.allow.is_empty() {
         // Every stated `--allow` token — `command:` included — goes through
         // the one grammar-then-composition gate `/allow` uses

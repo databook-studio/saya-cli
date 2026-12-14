@@ -3,7 +3,7 @@
 //! side role, the doctor and the usability check cannot disagree about what an
 //! endpoint is.
 
-use saya_config::{ResolvedAi, ResolvedEndpoint};
+use saya_config::{ResolvedAi, ResolvedConfig, ResolvedEndpoint};
 
 /// `base` with `endpoint`'s route and model on it: the provider, preset, base
 /// URL, key reference, protocol and model are the endpoint's own; every other
@@ -33,6 +33,26 @@ pub(crate) fn endpoint_ai(base: &ResolvedAi, endpoint: &ResolvedEndpoint) -> Res
         ai.prices = saya_config::PriceOverrides::default();
     }
     ai
+}
+
+/// The settings side requests (a compaction summary, learning) run with when a
+/// side endpoint is named — by the session's own choice (`chosen`) or by
+/// `[ai.roles] side` — over any provider, with that endpoint's own key. `None`
+/// leaves them on `effective`: its small model, else its main model.
+///
+/// The endpoint's own model is the side model: the small model of the main
+/// route does not apply on another route, and the role already says which
+/// model to use.
+pub(crate) fn side_ai(
+    resolved: &ResolvedConfig,
+    effective: &ResolvedAi,
+    chosen: Option<&str>,
+) -> Option<ResolvedAi> {
+    let name = chosen.or(resolved.roles.side.as_deref())?;
+    let endpoint = resolved.endpoints.get(name)?;
+    let mut ai = endpoint_ai(effective, endpoint);
+    ai.small_model = None;
+    Some(ai)
 }
 
 #[cfg(test)]

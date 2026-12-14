@@ -59,3 +59,34 @@ fn a_declared_window_prices_and_images_stay_with_the_model_they_were_stated_for(
     assert_eq!(same.context_window_tokens, Some(1_000_000));
     assert_eq!(same.accepts_images, Some(true));
 }
+
+#[test]
+fn side_requests_run_on_the_side_endpoint_with_its_own_key() {
+    let config = resolved(&format!("{POOL}\n[ai.roles]\nside = 'local'\n"));
+    let side = super::side_ai(&config, &config.ai, None).expect("a side role");
+    assert_eq!(side.provider, AiProvider::Ollama);
+    assert_eq!(side.model, "qwen");
+    assert_eq!(
+        side.side_model(),
+        "qwen",
+        "never the main route's small model"
+    );
+}
+
+#[test]
+fn side_requests_stay_on_the_main_route_without_a_side_role() {
+    let config = resolved(POOL);
+    assert_eq!(super::side_ai(&config, &config.ai, None), None);
+}
+
+#[test]
+fn the_sessions_own_side_choice_wins_over_the_configured_role() {
+    let config = resolved(&format!("{POOL}\n[ai.roles]\nside = 'local'\n"));
+    let side = super::side_ai(&config, &config.ai, Some("deep")).expect("a chosen side");
+    assert_eq!(side.model, "deeper");
+    assert_eq!(
+        super::side_ai(&config, &config.ai, Some("nope")),
+        None,
+        "an unknown name is not one"
+    );
+}

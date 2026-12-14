@@ -65,6 +65,12 @@ impl Line {
         let mut parts = self.parts.clone();
         let mut config = (*parts.runtime).clone();
         config.resolved.ai = crate::agent::turn_config::effective_ai(&config.resolved.ai, &overrides);
+        // The side endpoint the session chose rides the runtime its summaries
+        // are composed over, so every trigger (manual, automatic, the turn
+        // boundary) reads one answer.
+        if let Some(side) = overrides.side_endpoint.as_ref() {
+            config.resolved.roles.side = Some(side.clone());
+        }
         // A key the new provider needs but the session does not hold is said in
         // its own words, before anything is given up: the next message retries.
         if let Some(words) =

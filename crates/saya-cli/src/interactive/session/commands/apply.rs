@@ -13,7 +13,7 @@ impl SessionState {
                 SessionAction::Message(crate::chat::NOTHING_TO_CONTINUE.into())
             }
             SlashCommand::Db(command) => db::apply(self, command, available),
-            SlashCommand::Provider(Some(value)) => pick_apply::set_provider(self, value),
+            SlashCommand::Provider(Some(value)) => self.set_provider_by_hand(value),
             SlashCommand::Provider(None) => pick_apply::provider_list(self),
             SlashCommand::Model(Some(value)) => {
                 self.model = value;
@@ -187,6 +187,23 @@ impl SessionState {
         }
     }
 
+    /// `/provider <name>`: a route the user states by hand. The endpoint a
+    /// phase put the session on keeps its key out of it — never sent to a
+    /// route the endpoint did not name — so its route is cleared with it.
+    fn set_provider_by_hand(&mut self, value: String) -> SessionAction {
+        let profile = self.phase.live.take();
+        let said = pick_apply::set_provider(self, value);
+        match (&said, profile) {
+            (SessionAction::Error(_), profile) => self.phase.live = profile,
+            (_, Some(profile)) if self.provider_endpoint == profile.base_url => {
+                self.provider_endpoint = None;
+                self.provider_endpoint_bound = true;
+            }
+            _ => {}
+        }
+        said
+    }
+
     pub(crate) fn prompt_overrides(&self) -> PromptOverrides {
         PromptOverrides {
             provider: saya_config::AiProvider::parse(&self.provider),
@@ -197,6 +214,8 @@ impl SessionState {
             endpoint: self.provider_endpoint.clone(),
             endpoint_bound: self.provider_endpoint_bound,
             reasoning_effort: self.reasoning_effort,
+            endpoint_profile: self.phase.live.clone(),
+            side_endpoint: self.phase.side.clone(),
         }
     }
 }
