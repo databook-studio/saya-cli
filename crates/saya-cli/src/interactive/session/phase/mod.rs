@@ -6,11 +6,13 @@
 //! (`PromptOverrides`). Nothing here writes configuration — a choice made in
 //! a phase is the session's, for the session's life.
 
+mod reapply;
 mod switch;
 mod view;
 
 use saya_config::ResolvedEndpoint;
 
+pub(crate) use reapply::{follows_role, live, reapply};
 #[cfg(test)]
 pub(crate) use switch::NO_ESCALATE_ROLE;
 pub(crate) use switch::{

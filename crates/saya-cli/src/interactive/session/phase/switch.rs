@@ -97,7 +97,7 @@ fn apply(state: &mut SessionState, resolved: &ResolvedConfig, slot: &Slot) {
         .cloned();
 }
 
-fn land(
+pub(super) fn land(
     state: &mut SessionState,
     phase: Phase,
     resolved: &ResolvedConfig,
