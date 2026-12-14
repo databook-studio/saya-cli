@@ -7,6 +7,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Advanced settings, cloud routes and a provider switch over the editor protocol (`saya acp`).**
+  `_saya/setup/settings` lists the allowlisted advanced `[ai]` settings with the value in force and
+  the layer that decides it (editable only for the default and the user file). `_saya/setup/plan`
+  gains `settings` (the same allowlist, checked with the configuration's own bounds), `cloud` (the
+  `[ai.cloud]` answers for Azure OpenAI, Amazon Bedrock and Google Vertex AI) and may leave out the
+  provider and model when only settings change; a key provider without a key name now uses its
+  environment variable. A session offers a `provider` config option to switch to a connected
+  provider, never written to the configuration.
 - **Providers, live models, local runtimes and check-before-save over the editor protocol
   (`saya acp`).** `_saya/setup/providers` now lists every provider, cloud routes included, with its
   group, kind, default address, whether a key is optional, what is already connected (active, a stored

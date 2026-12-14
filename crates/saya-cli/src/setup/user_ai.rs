@@ -50,13 +50,22 @@ impl UserAiPlan {
 /// The `[ai]` keys a draft owns, in the order they are listed.
 const KEYS: [&str; 4] = ["provider", "model", "base_url", "api_key"];
 
-/// Plans `draft` against the user's `config.toml` in `dir`: the key-level
+/// One key of `[ai]` (or `[ai.cloud]`, for a `cloud.` key) a plan sets:
+/// the TOML text to write and the text to show, `None` to remove the key.
+pub(crate) type Wanted = (&'static str, Option<String>, Option<String>);
+
+/// Plans the edits against the user's `config.toml` in `dir`: the key-level
 /// change, and the file's content with only those keys edited. Every other
 /// line stays byte for byte. A file the edit cannot change with certainty
 /// (the table spelled inline, a duplicate key) is refused, never guessed at.
-pub(crate) fn plan_user_ai(dir: &Path, draft: &ProviderDraft) -> Result<UserAiPlan, SetupError> {
+/// `draft` is checked when the provider changes.
+pub(crate) fn plan_edits(
+    dir: &Path,
+    draft: Option<&ProviderDraft>,
+    wanted: Vec<Wanted>,
+) -> Result<UserAiPlan, SetupError> {
     super::draft::SetupDraft {
-        provider: Some(draft.clone()),
+        provider: draft.cloned(),
         profile: None,
     }
     .validate()?;
@@ -70,11 +79,10 @@ pub(crate) fn plan_user_ai(dir: &Path, draft: &ProviderDraft) -> Result<UserAiPl
     let table: toml::Table = toml::from_str(&existing).map_err(|error| {
         SetupError::Existing(format!("{} does not parse: {error}", path.display()))
     })?;
-    let wanted = wanted(draft);
     let mut changes = Vec::new();
     let mut edits = Vec::new();
     for (key, raw, shown) in &wanted {
-        let before = table.get("ai").and_then(|ai| ai.get(*key)).map(display);
+        let before = found(&table, key);
         if before != *shown {
             changes.push(AiChange {
                 key,
@@ -98,9 +106,19 @@ pub(crate) fn plan_user_ai(dir: &Path, draft: &ProviderDraft) -> Result<UserAiPl
     })
 }
 
+/// The value a key has in the file, as a host may be shown it.
+fn found(table: &toml::Table, key: &str) -> Option<String> {
+    let ai = table.get("ai")?;
+    match key.strip_prefix("cloud.") {
+        Some(inner) => ai.get("cloud")?.get(inner),
+        None => ai.get(key),
+    }
+    .map(display)
+}
+
 /// Each key with the TOML text to write and the text to show, `None` for a
 /// key the draft does not set (an old value of it is removed).
-fn wanted(draft: &ProviderDraft) -> Vec<(&'static str, Option<String>, Option<String>)> {
+pub(crate) fn wanted(draft: &ProviderDraft) -> Vec<Wanted> {
     let string = |text: &str| toml::Value::String(text.to_owned()).to_string();
     let reference = draft
         .api_key_env
@@ -112,7 +130,7 @@ fn wanted(draft: &ProviderDraft) -> Vec<(&'static str, Option<String>, Option<St
                 .as_ref()
                 .map(|name| format!("{{ keyring = \"{name}\" }}"))
         });
-    vec![
+    let mut rows = vec![
         (
             KEYS[0],
             Some(string(draft.provider.as_str())),
@@ -129,7 +147,11 @@ fn wanted(draft: &ProviderDraft) -> Vec<(&'static str, Option<String>, Option<St
             draft.base_url.clone(),
         ),
         (KEYS[3], reference.clone(), reference),
-    ]
+    ];
+    if let Some(cloud) = &draft.cloud {
+        rows.extend(super::cloud_route::wanted(cloud));
+    }
+    rows
 }
 
 /// A value as a host may be shown it: strings as themselves, a key reference
@@ -137,6 +159,9 @@ fn wanted(draft: &ProviderDraft) -> Vec<(&'static str, Option<String>, Option<St
 fn display(value: &toml::Value) -> String {
     match value {
         toml::Value::String(text) => text.clone(),
+        toml::Value::Boolean(flag) => flag.to_string(),
+        toml::Value::Integer(number) => number.to_string(),
+        toml::Value::Float(number) => number.to_string(),
         toml::Value::Table(table) => {
             match (table.get("env"), table.get("keyring"), table.get("file")) {
                 (Some(toml::Value::String(env)), ..) => format!("{{ env = \"{env}\" }}"),
@@ -149,11 +174,12 @@ fn display(value: &toml::Value) -> String {
     }
 }
 
-fn is_ai_header(line: &str) -> bool {
+fn is_header(line: &str, table: &str) -> bool {
+    let header = format!("[{table}]");
     let line = line.trim();
-    line == "[ai]"
+    line == header
         || line
-            .strip_prefix("[ai]")
+            .strip_prefix(header.as_str())
             .is_some_and(|rest| rest.trim_start().starts_with('#'))
 }
 
@@ -163,20 +189,40 @@ fn assigns(line: &str, key: &str) -> bool {
         .is_some_and(|rest| rest.trim_start().starts_with('='))
 }
 
-/// `existing` with each `(key, value)` set (or removed, for `None`) inside
-/// `[ai]`, which is appended when the file has none.
+/// `existing` with each edit set (or removed, for `None`) inside `[ai]` or,
+/// for a `cloud.` key, `[ai.cloud]`; a table is appended when the file has
+/// none and a value is to be set.
 fn splice(existing: &str, edits: &[(&str, Option<String>)]) -> String {
+    let (cloud, ai): (Vec<_>, Vec<_>) = edits
+        .iter()
+        .cloned()
+        .partition(|(key, _)| key.starts_with("cloud."));
+    let cloud: Vec<_> = cloud
+        .into_iter()
+        .map(|(key, value)| (key.trim_start_matches("cloud."), value))
+        .collect();
+    let content = splice_table(existing, "ai", &ai);
+    splice_table(&content, "ai.cloud", &cloud)
+}
+
+fn splice_table(existing: &str, table: &str, edits: &[(&str, Option<String>)]) -> String {
+    if edits.is_empty() {
+        return existing.to_owned();
+    }
     let mut lines: Vec<String> = existing.split_inclusive('\n').map(str::to_owned).collect();
     if let Some(last) = lines.last_mut()
         && !last.ends_with('\n')
     {
         last.push('\n');
     }
-    let Some(header) = lines.iter().position(|line| is_ai_header(line)) else {
+    let Some(header) = lines.iter().position(|line| is_header(line, table)) else {
+        if edits.iter().all(|(_, value)| value.is_none()) {
+            return lines.concat();
+        }
         if !lines.is_empty() {
             lines.push("\n".to_owned());
         }
-        lines.push("[ai]\n".to_owned());
+        lines.push(format!("[{table}]\n"));
         for (key, value) in edits {
             if let Some(value) = value {
                 lines.push(format!("{key} = {value}\n"));
@@ -205,8 +251,8 @@ fn splice(existing: &str, edits: &[(&str, Option<String>)]) -> String {
 /// the real parser and resolver accept; otherwise the edit was not safe.
 fn verify(
     content: &str,
-    draft: &ProviderDraft,
-    wanted: &[(&'static str, Option<String>, Option<String>)],
+    draft: Option<&ProviderDraft>,
+    wanted: &[Wanted],
 ) -> Result<(), SetupError> {
     let unsafe_edit = |why: String| {
         SetupError::InvalidResult(format!(
@@ -216,10 +262,9 @@ fn verify(
     let table: toml::Table =
         toml::from_str(content).map_err(|error| unsafe_edit(error.to_string()))?;
     for (key, _, shown) in wanted {
-        let found = table.get("ai").and_then(|ai| ai.get(*key)).map(display);
-        if found != *shown {
+        if found(&table, key) != *shown {
             return Err(unsafe_edit(format!("{key} did not take")));
         }
     }
-    super::plan::validate_config_content(content, Some(draft))
+    super::plan::validate_config_content(content, draft)
 }

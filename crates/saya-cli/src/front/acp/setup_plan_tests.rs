@@ -52,7 +52,6 @@ async fn a_plan_refuses_what_it_cannot_write_without_echoing_the_value() {
         json!({"provider": "azure", "model": "m", "keyName": "k"}),
         json!({"model": "m", "keyName": "k"}),
         json!({"provider": "openai", "keyName": "k"}),
-        json!({"provider": "openai", "model": "m"}),
         json!({"provider": "openai", "model": "m", "keyName": "has space"}),
         json!({"provider": "openai", "model": "m", "keyName": pasted}),
         json!({"provider": "openai", "model": 7, "keyName": "k"}),

@@ -548,12 +548,14 @@ It answers `{ ok, code, message }` with `code` one of `ok`, `auth` (401, 403 or 
 (could not connect, lost, timed out) or `other`, and a redacted one-line `message`. It gives up after
 20 seconds and shares the one probe slot with `probe`.
 
-`_saya/setup/plan {provider, model, baseUrl?, keyName?}` plans the change to the **user** config
+`_saya/setup/plan {provider?, model?, baseUrl?, keyName?, cloud?, settings?}` plans the change to the **user** config
 (`config.toml` in the user config directory; a project's `.saya/` is never touched) and writes
 nothing. `provider` is an `id` from `providers`. `baseUrl` is required when `needsBaseUrl`, and is
 an `http` or `https` URL without credentials; Ollama's default is filled in. `keyName` (a keyring
-entry name, `[A-Za-z0-9_.-]`, at most 64) is required for a provider that uses a key; the plan writes
-`api_key = { keyring = "<keyName>" }`. A value that looks like a key (a provider's key prefix, or a
+entry name, `[A-Za-z0-9_.-]`, at most 64) names where the key is kept; the plan writes
+`api_key = { keyring = "<keyName>" }`. Without `keyName`, a provider that uses a key (and whose key
+is only in the environment) gets `api_key = { env = "<keyEnvVar>" }`, the variable `providers` names
+as `keyEnvVar`; a local runtime, a compatible endpoint and a cloud route get no `api_key` line. A value that looks like a key (a provider's key prefix, or a
 long mix of letters and digits) is refused as `-32602` without being echoed. The answer is the exact
 key-level change:
 
@@ -572,6 +574,36 @@ not follow a new provider). A file whose `[ai]` table the edit cannot change wit
 example one written inline) is refused. `changes` is empty when the file already says this.
 At most 4 plans wait; the oldest is forgotten.
 
+Plan v2 adds three things, all optional:
+
+- `provider` and `model` may be left out when only `settings` change. `model`, `keyName`, `baseUrl`
+  and `cloud` need a `provider`; a request that changes nothing is `-32602`.
+- `cloud: { <field key>: string }` for `azure`, `bedrock` and `vertex` (the `cloud.fields` of the
+  provider row) writes the `[ai.cloud]` table; `provider`, `model` and `cloud` are required for a
+  route. A credential is only ever the name of an environment variable (`credentials_env`,
+  `client_secret_env`). The object is the whole answer: a field of the route left out is removed from
+  the table. Azure's endpoint is stored as `ai.base_url`: send it as `baseUrl`, or as `cloud.baseUrl`,
+  which is accepted as an alias (the two must agree). A field the route does not ask is `-32602`; a
+  required field missing is `-32002` with the reason.
+- `settings: { "<path>": value | null }` changes advanced `[ai]` settings, the paths of
+  `_saya/setup/settings` only (anything else is `-32602`). A value has the setting's type (text,
+  number, whole number, true or false; a wrong type is `-32602`), a text that looks like a key is
+  refused, and `null` removes the key so the default returns. The value is checked with the
+  configuration's own bounds: a value the configuration refuses, or one a stronger layer (the
+  environment, a project file) would override, is `-32002` with the reason. Change rows show values
+  as text (`"0.2"`, `"true"`, `"2048"`), with paths like `ai.temperature` and `ai.cloud.region`.
+
+`_saya/setup/settings {}` answers
+`{ "values": [{ "path": "ai.temperature", "value": 0.2, "layer": "user", "editable": true }] }` for
+the 17 paths `ai.small_model`, `temperature`, `max_output_tokens`, `context_window_tokens`,
+`accepts_images`, `price_input_per_mtok`, `price_output_per_mtok`, `price_cached_input_per_mtok`,
+`api`, `timeout_seconds`, `request_timeout_seconds`, `reasoning_effort`, `show_thinking`,
+`compaction`, `compaction_trigger_percent`, `allow_data_sharing` and `app_attribution`, and no other.
+`value` is the one in force (`null` when none is stated and there is no default); `layer` is
+`default`, `user`, `project`, `env` or `cli`; `editable` is true only when the winner is `default` or
+`user`. It reads the engine's own configuration, so a project file shows only for a folder the engine
+runs in.
+
 `_saya/setup/apply {planId}` writes exactly that plan through the engine `saya setup` commits with
 (private backup, atomic publish, a reload check that rolls the file back if the new configuration
 does not load) and answers `{ "written": ["<path>"] }`, or `[]` when nothing changed. A plan is used
@@ -583,6 +615,17 @@ configuration they started with: restart the engine to use the new one.
 answers `{ "ok": true, "code": "ok", "message": "provider answered" }`, or `ok: false` with a
 `code` (as in `check`) and a redacted one-line reason. Calling it is the consent; it makes no request when no provider is stated, gives up after 20
 seconds, and a second probe while one runs is `-32001`.
+
+### Switching the provider of a session
+
+When a session has more than one provider to use, `session/new` and `session/load` also offer a
+`provider` config option (category `model`, a select): the provider the session opened on, those with
+a key in the key store or in the environment, and a cloud route the session is configured for. A
+local runtime or a compatible endpoint is offered only when it is the configured provider.
+`session/set_config_option {configId: "provider", value}` switches this session (the same switch as
+`/provider`) and answers every option again, with `model` restated for the new provider (a model it
+does not list gives way to its default; the catalogue's list, not the live one). It is `-32602` for a
+provider not offered, `-32001` while a turn runs, and nothing is written to the configuration.
 
 ### Hooks in the session details
 

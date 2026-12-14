@@ -84,7 +84,7 @@ pub(super) fn find(id: &str) -> Option<Entry> {
         .find(|entry| entry.name.as_str() == id)
 }
 
-fn env_present(runtime: Option<&RuntimeConfig>, var: Option<&str>) -> bool {
+pub(super) fn env_present(runtime: Option<&RuntimeConfig>, var: Option<&str>) -> bool {
     let (Some(runtime), Some(var)) = (runtime, var) else {
         return false;
     };
@@ -94,18 +94,40 @@ fn env_present(runtime: Option<&RuntimeConfig>, var: Option<&str>) -> bool {
         .is_some_and(|v| !v.is_empty())
 }
 
+/// The configured `[ai].provider`, when a layer stated one.
+pub(super) fn active_id(runtime: &RuntimeConfig) -> Option<&str> {
+    let stated = runtime
+        .resolved
+        .provenance
+        .get("ai.provider")
+        .is_some_and(|origin| origin.source != saya_config::SettingSource::Default);
+    let ai = &runtime.resolved.ai;
+    stated.then(|| ai.preset.unwrap_or_else(|| ai.provider.as_str()))
+}
+
+/// The providers a session may switch to: the configured one, and those with
+/// a key in the key store or in the environment. A local runtime, a
+/// compatible endpoint and a cloud route need their own settings, so only the
+/// configured one counts. Asks the store whether an entry exists, never what
+/// it holds.
+pub(super) fn switchable(runtime: &RuntimeConfig, keys: &dyn KeyStore) -> Vec<String> {
+    let active = active_id(runtime);
+    entries()
+        .into_iter()
+        .filter(|entry| {
+            let id = entry.name.as_str();
+            active == Some(id)
+                || (entry.kind == "key"
+                    && (keys.get(id).is_ok() || env_present(Some(runtime), entry.key_env)))
+        })
+        .map(|entry| entry.name.as_str().to_owned())
+        .collect()
+}
+
 /// The providers a host offers. `runtime` is the loaded configuration, when it
 /// loads; `keys` is asked whether an entry exists, and the value is dropped.
 pub(super) fn providers(runtime: Option<&RuntimeConfig>, keys: &dyn KeyStore) -> Value {
-    let active = runtime.and_then(|runtime| {
-        let stated = runtime
-            .resolved
-            .provenance
-            .get("ai.provider")
-            .is_some_and(|origin| origin.source != saya_config::SettingSource::Default);
-        let ai = &runtime.resolved.ai;
-        stated.then(|| ai.preset.unwrap_or_else(|| ai.provider.as_str()))
-    });
+    let active = runtime.and_then(active_id);
     let rows: Vec<Value> = entries()
         .into_iter()
         .take(MAX_PROVIDERS)

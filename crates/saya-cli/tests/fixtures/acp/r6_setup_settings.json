@@ -1,0 +1,401 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "hooks": {
+                "maxCommandChars": 200,
+                "maxHooks": 50
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "setup": {
+                "maxModels": 24,
+                "maxPlans": 4,
+                "maxProblems": 8,
+                "probeSeconds": 20,
+                "version": 2
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/settings",
+      "params": {}
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "values": [
+          {
+            "editable": true,
+            "layer": "user",
+            "path": "ai.small_model",
+            "value": "tiny"
+          },
+          {
+            "editable": true,
+            "layer": "user",
+            "path": "ai.temperature",
+            "value": 0.3
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.max_output_tokens",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.context_window_tokens",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.accepts_images",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.price_input_per_mtok",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.price_output_per_mtok",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.price_cached_input_per_mtok",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.api",
+            "value": "chat"
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.timeout_seconds",
+            "value": 60
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.request_timeout_seconds",
+            "value": 600
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.reasoning_effort",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.show_thinking",
+            "value": false
+          },
+          {
+            "editable": false,
+            "layer": "env",
+            "path": "ai.compaction",
+            "value": "off"
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.compaction_trigger_percent",
+            "value": 50
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.allow_data_sharing",
+            "value": false
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.app_attribution",
+            "value": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "settings": {
+          "ai.small_model": null,
+          "ai.temperature": 0.2
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "changes": [
+          {
+            "after": null,
+            "before": "tiny",
+            "path": "ai.small_model"
+          },
+          {
+            "after": "0.2",
+            "before": "0.3",
+            "path": "ai.temperature"
+          }
+        ],
+        "created": false,
+        "file": "<root>/config/config.toml",
+        "planId": "plan-1"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/apply",
+      "params": {
+        "planId": "plan-1"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "written": [
+          "<root>/config/config.toml"
+        ]
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "settings": {
+          "ai.compaction": "manual"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32002,
+        "message": "ai.compaction is set by the env layer; change it there"
+      },
+      "id": 5,
+      "jsonrpc": "2.0"
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/settings",
+      "params": {}
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "result": {
+        "values": [
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.small_model",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "user",
+            "path": "ai.temperature",
+            "value": 0.2
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.max_output_tokens",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.context_window_tokens",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.accepts_images",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.price_input_per_mtok",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.price_output_per_mtok",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.price_cached_input_per_mtok",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.api",
+            "value": "chat"
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.timeout_seconds",
+            "value": 60
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.request_timeout_seconds",
+            "value": 600
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.reasoning_effort",
+            "value": null
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.show_thinking",
+            "value": false
+          },
+          {
+            "editable": false,
+            "layer": "env",
+            "path": "ai.compaction",
+            "value": "off"
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.compaction_trigger_percent",
+            "value": 50
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.allow_data_sharing",
+            "value": false
+          },
+          {
+            "editable": true,
+            "layer": "default",
+            "path": "ai.app_attribution",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+]

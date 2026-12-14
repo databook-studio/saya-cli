@@ -17,3 +17,15 @@ mod r5_transcript_tests;
 
 #[path = "r6_transcript_tests.rs"]
 mod r6_transcript_tests;
+
+#[path = "r6e2_transcript_tests.rs"]
+mod r6e2_transcript_tests;
+
+#[path = "setup_settings_tests.rs"]
+mod setup_settings_tests;
+
+#[path = "setup_plan_v2_tests.rs"]
+mod setup_plan_v2_tests;
+
+#[path = "options_provider_tests.rs"]
+mod options_provider_tests;

@@ -72,6 +72,7 @@ impl Server {
             "_saya/setup/providers" => return self.setup_providers(id),
             "_saya/setup/plan" => return self.setup_plan(id, &params),
             "_saya/setup/apply" => return self.setup_apply(id, &params),
+            "_saya/setup/settings" => return self.setup_settings(id),
             "_saya/setup/probe" => return self.setup_probe(id),
             "_saya/setup/models" => return self.setup_models(id, &params),
             "_saya/setup/local" => return self.setup_local(id, &params),

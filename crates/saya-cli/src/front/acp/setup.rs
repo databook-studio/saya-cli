@@ -15,9 +15,7 @@ use serde_json::{Value, json};
 use super::server::Server;
 use super::updates::one_line;
 use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, RESOURCE_NOT_FOUND};
-use crate::setup::draft::ProviderDraft;
-use crate::setup::prompt_provider::{ProviderAsk, provider_choices};
-use crate::setup::user_ai::{UserAiPlan, plan_user_ai};
+use crate::setup::user_ai::UserAiPlan;
 use crate::setup::{CONFIG_FILE, SetupError, commit_expecting};
 
 /// A plan whose file changed since it was made: the host plans again.
@@ -67,7 +65,14 @@ pub(super) fn field<'a>(params: &'a Value, name: &str) -> Result<Option<&'a str>
             "{name} must be one line of 1 to {MAX_FIELD_CHARS} characters"
         ));
     }
-    if saya_types::redact(text) != text || (name == "keyName" && looks_like_a_key(text)) {
+    let key_like = match name {
+        "keyName" => looks_like_a_key(text),
+        // A model or an API name is often long and mixed: only a key's own
+        // prefix gives a pasted key away.
+        _ if name.starts_with("ai.") => has_key_prefix(text),
+        _ => false,
+    };
+    if saya_types::redact(text) != text || key_like {
         return Err(format!(
             "{name} looks like a secret; send a name, never a key"
         ));
@@ -79,10 +84,14 @@ pub(super) fn field<'a>(params: &'a Value, name: &str) -> Result<Option<&'a str>
 /// that has a provider key's prefix, or is long and mixes letters with digits,
 /// is a key pasted into the wrong place: refused before it is written or echoed.
 fn looks_like_a_key(text: &str) -> bool {
-    const PREFIXES: [&str; 6] = ["sk-", "sk_", "gsk_", "xai-", "AIza", "pk-"];
     let mixed =
         text.chars().any(|c| c.is_ascii_digit()) && text.chars().any(|c| c.is_ascii_alphabetic());
-    PREFIXES.iter().any(|prefix| text.starts_with(prefix)) || (text.len() >= 32 && mixed)
+    has_key_prefix(text) || (text.len() >= 32 && mixed)
+}
+
+fn has_key_prefix(text: &str) -> bool {
+    const PREFIXES: [&str; 6] = ["sk-", "sk_", "gsk_", "xai-", "AIza", "pk-"];
+    PREFIXES.iter().any(|prefix| text.starts_with(prefix))
 }
 
 pub(super) fn base_url(text: &str) -> Result<(), String> {
@@ -95,44 +104,6 @@ pub(super) fn base_url(text: &str) -> Result<(), String> {
         return Err("baseUrl must not carry credentials".to_owned());
     }
     Ok(())
-}
-
-/// The draft a `_saya/setup/plan` asks for, or why it is refused.
-fn draft(params: &Value) -> Result<ProviderDraft, String> {
-    let provider = field(params, "provider")?.ok_or("provider is required")?;
-    let (name, ask) = provider_choices()
-        .into_iter()
-        .find(|(name, _)| name.as_str() == provider)
-        .ok_or("provider is not one `_saya/setup/providers` offers")?;
-    let model = field(params, "model")?.ok_or("model is required")?;
-    let key = field(params, "keyName")?;
-    let base = match (field(params, "baseUrl")?, ask) {
-        (Some(url), _) => Some(url.to_owned()),
-        (None, ProviderAsk::Compatible) => {
-            return Err("baseUrl is required for this provider".into());
-        }
-        (None, ProviderAsk::Local(url)) => Some(url.to_owned()),
-        (None, ProviderAsk::Cloud(_)) => None,
-    };
-    if let Some(url) = &base {
-        base_url(url)?;
-    }
-    if key.is_some_and(|name| saya_config::validate_new_key_name(name).is_err()) {
-        return Err(
-            "keyName must be 1 to 64 characters of letters, digits, '_', '.' or '-'".into(),
-        );
-    }
-    if key.is_none() && matches!(ask, ProviderAsk::Cloud(_)) {
-        return Err("keyName is required for this provider".into());
-    }
-    Ok(ProviderDraft {
-        provider: name,
-        model: model.to_owned(),
-        base_url: base,
-        api_key_env: None,
-        api_key_keyring: key.map(str::to_owned),
-        cloud: None,
-    })
 }
 
 fn change_rows(plan: &UserAiPlan) -> Vec<Value> {
@@ -148,14 +119,28 @@ fn change_rows(plan: &UserAiPlan) -> Vec<Value> {
         .collect()
 }
 
-fn refused(id: &Value, error: &SetupError) -> String {
+/// A request that is malformed, or names what a host may not change.
+pub(super) const BAD_PARAMS: i64 = INVALID_PARAMS;
+/// A value the configuration's own checks refuse, or a layer that would
+/// override it (`-32002`, with the reason).
+pub(super) const REFUSED: i64 = RESOURCE_NOT_FOUND;
+
+/// The code and redacted one line a setup error is answered with.
+pub(super) fn refusal(error: &SetupError) -> (i64, String) {
     let words = one_line(&error.to_string());
-    match error {
-        SetupError::Draft(_) => wire::error(id, INVALID_PARAMS, &words),
-        SetupError::Stale { .. } => wire::error(id, STALE_PLAN, &words),
-        SetupError::CommitPending { .. } => wire::error(id, BUSY, &words),
-        _ => wire::error(id, INTERNAL_ERROR, &words),
-    }
+    let code = match error {
+        SetupError::Draft(_) => INVALID_PARAMS,
+        SetupError::InvalidResult(_) => REFUSED,
+        SetupError::Stale { .. } => STALE_PLAN,
+        SetupError::CommitPending { .. } => BUSY,
+        _ => INTERNAL_ERROR,
+    };
+    (code, words)
+}
+
+fn refused(id: &Value, error: &SetupError) -> String {
+    let (code, words) = refusal(error);
+    wire::error(id, code, &words)
 }
 
 impl Server {
@@ -177,14 +162,10 @@ impl Server {
     }
 
     pub(super) fn setup_plan(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
-        let draft = match draft(params) {
-            Ok(draft) => draft,
-            Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
-        };
         let home = &self.settings.config_home;
-        let plan = match plan_user_ai(home, &draft) {
+        let plan = match super::setup_plan_v2::plan(&self.settings, params) {
             Ok(plan) => plan,
-            Err(error) => return Some(refused(id, &error)),
+            Err((code, words)) => return Some(wire::error(id, code, &words)),
         };
         let mut state = self.setup.borrow_mut();
         state.next += 1;

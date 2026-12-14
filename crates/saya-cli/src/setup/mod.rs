@@ -5,6 +5,7 @@
 //! command, the interactive flow, the probes) live outside this module
 //! and drive it through [`plan`] and [`commit`].
 
+pub(crate) mod ai_settings;
 mod atomic;
 pub(crate) mod cloud_route;
 mod commit;

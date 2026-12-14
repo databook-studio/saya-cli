@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use saya_config::{AiProvider, ConfigFile};
 
 use super::draft::ProviderDraft;
-use super::user_ai::{UserAiPlan, plan_user_ai};
+use super::user_ai::{UserAiPlan, plan_edits, wanted};
 use super::{SetupError, commit_expecting, pending};
 
 fn dir(label: &str) -> PathBuf {
@@ -26,6 +26,10 @@ fn draft(model: &str, base_url: Option<&str>) -> ProviderDraft {
         api_key_keyring: Some("anthropic".into()),
         cloud: None,
     }
+}
+
+fn plan_user_ai(dir: &std::path::Path, draft: &ProviderDraft) -> Result<UserAiPlan, SetupError> {
+    plan_edits(dir, Some(draft), wanted(draft))
 }
 
 fn keys(plan: &UserAiPlan) -> Vec<&'static str> {

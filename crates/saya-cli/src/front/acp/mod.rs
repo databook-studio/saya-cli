@@ -216,6 +216,8 @@ mod setup_check;
 mod setup_cloud;
 mod setup_local;
 mod setup_models;
+mod setup_plan_v2;
+mod setup_settings;
 mod setup_status;
 mod sink;
 mod tool_kind;

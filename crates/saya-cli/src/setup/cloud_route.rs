@@ -119,6 +119,50 @@ impl CloudDraft {
     }
 }
 
+/// Every `[ai.cloud]` key the draft owns, as the plan sets it, or removes it
+/// when the draft leaves it out: the draft is the whole answer, so a field of
+/// another route does not outlive a switch of route. `authority_host` and
+/// `scope` are not asked, so they are never touched.
+pub(crate) fn wanted(cloud: &CloudDraft) -> Vec<super::user_ai::Wanted> {
+    let text = |value: &Option<String>| {
+        value.as_deref().map(|text| {
+            let raw = toml::Value::String(text.to_owned()).to_string();
+            (raw, text.to_owned())
+        })
+    };
+    let env = |value: &Option<String>| {
+        value
+            .as_deref()
+            .map(|name| format!("{{ env = \"{name}\" }}"))
+            .map(|reference| (reference.clone(), reference))
+    };
+    let auth = cloud.auth.map(|auth| {
+        let name = auth.as_str();
+        (
+            toml::Value::String(name.to_owned()).to_string(),
+            name.to_owned(),
+        )
+    });
+    let rows = [
+        ("cloud.region", text(&cloud.region)),
+        ("cloud.profile", text(&cloud.profile)),
+        ("cloud.project", text(&cloud.project)),
+        ("cloud.location", text(&cloud.location)),
+        ("cloud.api_version", text(&cloud.api_version)),
+        ("cloud.auth", auth),
+        ("cloud.credentials", env(&cloud.credentials_env)),
+        ("cloud.tenant_id", text(&cloud.tenant_id)),
+        ("cloud.client_id", text(&cloud.client_id)),
+        ("cloud.client_secret", env(&cloud.client_secret_env)),
+    ];
+    rows.into_iter()
+        .map(|(key, value)| match value {
+            Some((raw, shown)) => (key, Some(raw), Some(shown)),
+            None => (key, None, None),
+        })
+        .collect()
+}
+
 /// A plain `[ai.cloud]` scalar: the characters the config accepts.
 pub(crate) fn identifier_field(line: &str, what: &str) -> Result<String, String> {
     let value = line.trim();
