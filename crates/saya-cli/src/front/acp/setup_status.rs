@@ -1,24 +1,22 @@
-//! `_saya/setup/status` and `_saya/setup/providers`: what the configuration
-//! says today and what `saya setup` offers. Both are the existing operations
-//! (`config doctor --task ai`, the setup provider menu) in a wire shape, and
-//! neither carries key text: a key is only ever named.
+//! `_saya/setup/status`: what the configuration says today, the existing
+//! operation (`config doctor --task ai`) in a wire shape. It carries no key
+//! text: a key is only ever named.
 
 use std::sync::Arc;
 
-use saya_config::{AiProvider, KeyStore, MapSecretResolver, SettingSource};
+use saya_config::{KeyStore, MapSecretResolver, SettingSource};
 use saya_types::SecretRef;
 use serde_json::{Value, json};
 
 use super::updates::one_line;
 use crate::config::doctor_task::{CheckStatus, ai_readiness_with};
 use crate::config::runtime::RuntimeConfig;
-use crate::setup::prompt_provider::{ProviderAsk, provider_choices};
 
 /// The most models one provider lists, and problems one status states.
 pub(super) const MAX_MODELS: usize = 24;
 pub(super) const MAX_PROBLEMS: usize = 8;
 
-fn display_name(id: &str) -> String {
+pub(super) fn display_name(id: &str) -> String {
     if let Some(row) = saya_config::preset(id) {
         return row.display.to_owned();
     }
@@ -28,41 +26,6 @@ fn display_name(id: &str) -> String {
         other => other,
     }
     .to_owned()
-}
-
-/// The providers `saya setup` offers a host (the cloud routes, which need
-/// questions of their own, are left to the terminal), each with its default
-/// model, the catalogue's model names and the conventional key variable.
-pub(super) fn providers() -> Value {
-    let rows: Vec<Value> = provider_choices()
-        .into_iter()
-        .map(|(name, ask)| {
-            let default = name.preset().map_or_else(
-                || saya_config::default_model(name.protocol()),
-                |row| row.model,
-            );
-            let mut row = json!({
-                "id": name.as_str(),
-                "name": display_name(name.as_str()),
-                "needsBaseUrl": matches!(ask, ProviderAsk::Compatible),
-                "defaultModel": default,
-            });
-            if name.protocol() != AiProvider::OpenaiCompatible || name.preset().is_some() {
-                let preset = name.preset().map(|row| row.name);
-                let models: Vec<&str> = saya_config::models_for(name.protocol(), preset)
-                    .iter()
-                    .map(|info| info.id)
-                    .take(MAX_MODELS)
-                    .collect();
-                row["models"] = json!(models);
-            }
-            if let ProviderAsk::Cloud(var) = ask {
-                row["keyEnvVar"] = json!(var);
-            }
-            row
-        })
-        .collect();
-    json!({"providers": rows})
 }
 
 /// The configuration as a host's first screen needs it. A load that fails is

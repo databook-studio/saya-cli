@@ -34,12 +34,25 @@ pub(super) struct SetupState {
     next: u64,
     plans: VecDeque<(String, UserAiPlan)>,
     probing: bool,
+    /// Model lists kept for ten minutes, per provider and address.
+    pub(super) models: super::setup_models::Cache,
+}
+
+impl SetupState {
+    /// Takes the one probe slot (`probe` and `check` share it); false when taken.
+    pub(super) fn begin_probe(&mut self) -> bool {
+        !std::mem::replace(&mut self.probing, true)
+    }
+
+    pub(super) fn end_probe(&mut self) {
+        self.probing = false;
+    }
 }
 
 /// A value the host sent as a name, a model or an address: bounded, one line,
 /// and nothing the secret redactor would change (a pasted key is refused, not
 /// written into a file or echoed back).
-fn field<'a>(params: &'a Value, name: &str) -> Result<Option<&'a str>, String> {
+pub(super) fn field<'a>(params: &'a Value, name: &str) -> Result<Option<&'a str>, String> {
     let Some(value) = params.get(name) else {
         return Ok(None);
     };
@@ -72,7 +85,7 @@ fn looks_like_a_key(text: &str) -> bool {
     PREFIXES.iter().any(|prefix| text.starts_with(prefix)) || (text.len() >= 32 && mixed)
 }
 
-fn base_url(text: &str) -> Result<(), String> {
+pub(super) fn base_url(text: &str) -> Result<(), String> {
     let url = url::Url::parse(text).map_err(|_| "baseUrl must be an absolute URL".to_owned())?;
     let host = url.host_str().is_some_and(|host| !host.is_empty());
     if !matches!(url.scheme(), "http" | "https") || !host {
@@ -219,13 +232,13 @@ impl Server {
     }
 
     pub(super) fn setup_probe(self: &Rc<Self>, id: &Value) -> Option<String> {
-        if std::mem::replace(&mut self.setup.borrow_mut().probing, true) {
+        if !self.setup.borrow_mut().begin_probe() {
             return Some(wire::error(id, BUSY, "a probe is already running"));
         }
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             let answer = probe(&server).await;
-            server.setup.borrow_mut().probing = false;
+            server.setup.borrow_mut().end_probe();
             server.out.send(wire::response(&id, answer)).await;
         });
         None
@@ -238,7 +251,7 @@ async fn probe(server: &Rc<Server>) -> Value {
     let settings = &server.settings;
     let runtime = match (settings.runtime)(&settings.config_home) {
         Ok(runtime) => runtime,
-        Err(error) => return json!({"ok": false, "message": one_line(&error)}),
+        Err(error) => return json!({"ok": false, "code": "other", "message": one_line(&error)}),
     };
     let stated = runtime
         .resolved
@@ -246,12 +259,14 @@ async fn probe(server: &Rc<Server>) -> Value {
         .get("ai.provider")
         .is_some_and(|origin| origin.source != saya_config::SettingSource::Default);
     if !stated {
-        return json!({"ok": false, "message": "no AI provider is configured yet"});
+        let words = "no AI provider is configured yet";
+        return json!({"ok": false, "code": "other", "message": words});
     }
     let resolver = saya_config::MapSecretResolver::new(runtime.secret_values.clone())
         .with_key_store(Arc::clone(&settings.keys));
     let timeout = Duration::from_secs(PROBE_SECONDS);
     let result =
         crate::setup::probe_provider::configured(&runtime.resolved.ai, &resolver, timeout).await;
-    json!({"ok": result.ok, "message": one_line(&result.message)})
+    let code = crate::setup::probe_code::code(result.ok, &result.message, false);
+    json!({"ok": result.ok, "code": code, "message": one_line(&result.message)})
 }

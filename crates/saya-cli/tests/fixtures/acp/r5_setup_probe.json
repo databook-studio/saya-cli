@@ -39,7 +39,8 @@
                 "maxModels": 24,
                 "maxPlans": 4,
                 "maxProblems": 8,
-                "probeSeconds": 20
+                "probeSeconds": 20,
+                "version": 2
               }
             }
           },
@@ -83,6 +84,7 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "code": "ok",
         "message": "provider answered",
         "ok": true
       }

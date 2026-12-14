@@ -26,6 +26,7 @@ mod flow_probe;
 mod flow_recover;
 mod pending_key;
 pub(crate) mod probe;
+pub(crate) mod probe_code;
 #[cfg(feature = "databases")]
 mod probe_database;
 pub(crate) mod probe_provider;

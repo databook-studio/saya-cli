@@ -172,7 +172,7 @@ async fn status_of_a_config_that_does_not_load_is_a_problem_not_an_error() {
 }
 
 #[tokio::test]
-async fn providers_lists_what_setup_offers_bounded_and_without_cloud_routes() {
+async fn providers_lists_what_setup_offers_bounded_with_the_cloud_routes() {
     let (_, answer) = run(super::test_client::bare_settings(), async |client| {
         client.call("_saya/setup/providers", json!({})).await
     })
@@ -190,7 +190,10 @@ async fn providers_lists_what_setup_offers_bounded_and_without_cloud_routes() {
     let gateway = find("openai_compatible").expect("openai_compatible");
     assert_eq!(gateway["needsBaseUrl"], true);
     for cloud in ["azure", "bedrock", "vertex"] {
-        assert!(find(cloud).is_none(), "{cloud} needs its own questions");
+        assert!(
+            find(cloud).is_some(),
+            "{cloud} is offered with its own questions"
+        );
     }
     assert!(!answer.to_string().contains("sk-"), "{answer}");
 }

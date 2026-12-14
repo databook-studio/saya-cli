@@ -39,7 +39,8 @@
                 "maxModels": 24,
                 "maxPlans": 4,
                 "maxProblems": 8,
-                "probeSeconds": 20
+                "probeSeconds": 20,
+                "version": 2
               }
             }
           },
@@ -111,128 +112,404 @@
       "result": {
         "providers": [
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "http://localhost:11434",
             "defaultModel": "<elided>",
+            "group": "popular",
             "id": "ollama",
+            "keyOptional": true,
+            "kind": "local",
             "models": "<elided>",
             "name": "Ollama",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": true,
+              "envKey": false,
+              "keyStored": false
+            },
             "defaultModel": "<elided>",
+            "group": "popular",
             "id": "openai",
             "keyEnvVar": "OPENAI_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "OpenAI",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
             "defaultModel": "<elided>",
+            "group": "custom",
             "id": "openai_compatible",
+            "keyOptional": true,
+            "kind": "compatible",
             "name": "OpenAI-compatible endpoint",
             "needsBaseUrl": true
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
             "defaultModel": "<elided>",
+            "group": "popular",
             "id": "anthropic",
             "keyEnvVar": "ANTHROPIC_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Anthropic",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
             "defaultModel": "<elided>",
+            "group": "popular",
             "id": "gemini",
             "keyEnvVar": "GEMINI_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Gemini",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://openrouter.ai/api/v1",
             "defaultModel": "<elided>",
+            "group": "popular",
             "id": "openrouter",
             "keyEnvVar": "OPENROUTER_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "OpenRouter",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.deepseek.com/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "deepseek",
             "keyEnvVar": "DEEPSEEK_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "DeepSeek",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.groq.com/openai/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "groq",
             "keyEnvVar": "GROQ_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Groq",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.mistral.ai/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "mistral",
             "keyEnvVar": "MISTRAL_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Mistral",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.x.ai/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "xai",
             "keyEnvVar": "XAI_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "xAI",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.together.xyz/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "together",
             "keyEnvVar": "TOGETHER_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Together",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.fireworks.ai/inference/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "fireworks",
             "keyEnvVar": "FIREWORKS_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Fireworks",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.cerebras.ai/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "cerebras",
             "keyEnvVar": "CEREBRAS_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Cerebras",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.z.ai/api/paas/v4",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "zai",
             "keyEnvVar": "ZAI_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Z.ai",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://api.moonshot.ai/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "moonshot",
             "keyEnvVar": "MOONSHOT_API_KEY",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Moonshot",
             "needsBaseUrl": false
           },
           {
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultBaseUrl": "https://router.huggingface.co/v1",
             "defaultModel": "<elided>",
+            "group": "hosted",
             "id": "huggingface",
             "keyEnvVar": "HF_TOKEN",
+            "keyOptional": false,
+            "kind": "key",
             "models": "<elided>",
             "name": "Hugging Face",
+            "needsBaseUrl": false
+          },
+          {
+            "cloud": {
+              "fields": [
+                {
+                  "key": "baseUrl",
+                  "label": "Endpoint",
+                  "placeholder": "https://<resource>.openai.azure.com",
+                  "required": true
+                },
+                {
+                  "key": "api_version",
+                  "label": "API version",
+                  "placeholder": "2024-10-21",
+                  "required": false
+                },
+                {
+                  "key": "auth",
+                  "label": "Authentication (key, entra, aws or adc)",
+                  "placeholder": "key",
+                  "required": false
+                },
+                {
+                  "key": "credentials_env",
+                  "label": "Access token variable name",
+                  "required": false
+                },
+                {
+                  "key": "tenant_id",
+                  "label": "Tenant id",
+                  "required": false
+                },
+                {
+                  "key": "client_id",
+                  "label": "Client id",
+                  "required": false
+                },
+                {
+                  "key": "client_secret_env",
+                  "label": "Client secret variable name",
+                  "required": false
+                }
+              ]
+            },
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultModel": "<elided>",
+            "group": "cloud",
+            "id": "azure",
+            "keyEnvVar": "AZURE_OPENAI_API_KEY",
+            "keyOptional": true,
+            "kind": "cloud",
+            "models": "<elided>",
+            "name": "Azure OpenAI",
+            "needsBaseUrl": true
+          },
+          {
+            "cloud": {
+              "fields": [
+                {
+                  "key": "region",
+                  "label": "AWS region",
+                  "placeholder": "us-east-1",
+                  "required": true
+                },
+                {
+                  "key": "auth",
+                  "label": "Authentication (key, entra, aws or adc)",
+                  "placeholder": "aws",
+                  "required": false
+                },
+                {
+                  "key": "profile",
+                  "label": "Shared-credentials profile",
+                  "required": false
+                }
+              ]
+            },
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultModel": "<elided>",
+            "group": "cloud",
+            "id": "bedrock",
+            "keyEnvVar": "AWS_BEARER_TOKEN_BEDROCK",
+            "keyOptional": true,
+            "kind": "cloud",
+            "models": "<elided>",
+            "name": "bedrock",
+            "needsBaseUrl": false
+          },
+          {
+            "cloud": {
+              "fields": [
+                {
+                  "key": "project",
+                  "label": "Google Cloud project",
+                  "required": true
+                },
+                {
+                  "key": "location",
+                  "label": "Location",
+                  "placeholder": "us-central1",
+                  "required": true
+                },
+                {
+                  "key": "auth",
+                  "label": "Authentication (key, entra, aws or adc)",
+                  "placeholder": "adc",
+                  "required": false
+                },
+                {
+                  "key": "credentials_env",
+                  "label": "Access token variable name",
+                  "required": false
+                }
+              ]
+            },
+            "connection": {
+              "active": false,
+              "envKey": false,
+              "keyStored": false
+            },
+            "defaultModel": "<elided>",
+            "group": "cloud",
+            "id": "vertex",
+            "keyOptional": true,
+            "kind": "cloud",
+            "models": "<elided>",
+            "name": "Google Vertex AI",
             "needsBaseUrl": false
           }
         ]

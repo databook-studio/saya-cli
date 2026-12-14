@@ -104,3 +104,4 @@ The `d2_*` files also pin the round-3 engine-state capabilities (`childSessions`
 The title update, `turnUsage` and the `sessionDetails` capability are left out of every
 transcript except `c1` (the capability) and `e5` (all three), so the others stay about their own
 scenario. A host's replay should expect them in a real session.
+| `r6_setup_models`, `r6_setup_local`, `r6_setup_check` | the round-6 setup methods against a fake loopback endpoint: the live model list and its catalogue fallback, the local runtimes (only the fake's own entry is kept), and the candidate check with each outcome. Ports and moments are `<port>` and `<time>`; a catalogue list is `<elided>` |

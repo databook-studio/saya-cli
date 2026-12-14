@@ -7,6 +7,15 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Providers, live models, local runtimes and check-before-save over the editor protocol
+  (`saya acp`).** `_saya/setup/providers` now lists every provider, cloud routes included, with its
+  group, kind, default address, whether a key is optional, what is already connected (active, a stored
+  key, a set variable; never a value) and the cloud questions. New: `_saya/setup/models` (the provider's
+  own list merged with the catalogue's facts, cached for ten minutes, a catalogue answer with a reason
+  when the list cannot be had), `_saya/setup/local` (runtimes on loopback and the models they serve)
+  and `_saya/setup/check` (the probe's request for a candidate nothing has been written for, with a
+  `code` for a wrong key, model, address, a rate limit or a network failure). `probe` gains the same
+  `code`. Advertised as `agentCapabilities._meta.saya.setup.version` 2.
 - **First-run setup over the editor protocol (`saya acp`).** `_saya/setup/status`, `providers`,
   `plan`, `apply` and `probe` let a host configure Saya before any session exists, with the same
   operations as `saya setup`, `saya config doctor` and `saya config key`: what is configured and

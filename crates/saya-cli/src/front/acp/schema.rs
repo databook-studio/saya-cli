@@ -79,6 +79,7 @@ fn saya_capabilities() -> Value {
             "maxErrorChars": super::mcp::MAX_ERROR_CHARS,
         },
         "setup": {
+            "version": 2,
             "maxModels": super::setup_status::MAX_MODELS,
             "maxProblems": super::setup_status::MAX_PROBLEMS,
             "maxPlans": super::setup::MAX_PLANS,

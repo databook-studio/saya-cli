@@ -47,7 +47,8 @@
                 "maxModels": 24,
                 "maxPlans": 4,
                 "maxProblems": 8,
-                "probeSeconds": 20
+                "probeSeconds": 20,
+                "version": 2
               }
             }
           },

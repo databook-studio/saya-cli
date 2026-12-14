@@ -501,11 +501,52 @@ host name only (no scheme, port, path or userinfo). `keySource` is `env`, `keyri
 `none`; `keyName` names the variable or entry (never for a `file`, whose path stays out).
 `problems` are redacted one-line facts (at most 8): a missing keyring entry, an unset variable.
 
-`_saya/setup/providers {}` answers `{ "providers": [...] }`, the provider menu of `saya setup`:
-`id`, `name`, `needsBaseUrl`, `defaultModel`, `models` (the catalogue's names, at most 24; left out
-for the generic OpenAI-compatible gateway) and `keyEnvVar` (the conventional variable, when the
-provider uses a key). The cloud routes (`azure`, `bedrock`, `vertex`) ask questions of their own and
-stay in the terminal.
+`_saya/setup/providers {}` answers `{ "providers": [...] }`, every provider `saya setup` offers, the
+cloud routes included, at most 64. Each row has `id`, `name`, `needsBaseUrl`, `defaultModel`,
+`models` (the catalogue's names, at most 24; left out for the generic OpenAI-compatible gateway),
+`keyEnvVar` (the conventional variable, when the provider uses a key) and, from setup version 2:
+
+- `group`: `popular` (openai, anthropic, gemini, openrouter, ollama), `hosted`, `local`, `custom`
+  (the generic OpenAI-compatible endpoint) or `cloud`.
+- `kind`: `key`, `local`, `compatible` or `cloud`; `keyOptional` is true for Ollama and the generic
+  endpoint; `defaultBaseUrl` is the preset's address, for display.
+- `connection`: `active` (the configured `[ai] provider`), `keyStored` (the key store has an entry
+  under the provider's id) and `envKey` (the provider's variable is set and not empty). These say
+  whether something exists; a key value is never read out.
+- `cloud.fields` (Azure OpenAI, Amazon Bedrock, Google Vertex AI): the `[ai.cloud]` questions
+  `saya setup` asks, as `{ key, label, required, placeholder? }`. The keys are `baseUrl` (Azure's
+  endpoint, sent as the request's `baseUrl`), `region`, `profile`, `project`, `location`,
+  `api_version`, `auth` (`key`, `entra`, `aws` or `adc`), `credentials_env`, `tenant_id`,
+  `client_id` and `client_secret_env`. A credential is only ever the NAME of an environment variable.
+
+The engine advertises `agentCapabilities._meta.saya.setup.version` as `2`; an engine without the
+field has the version 1 shapes.
+
+`_saya/setup/models {provider, baseUrl?, keyName?, refresh?}` answers
+`{ models, live, fetchedAt?, message? }`. With a provider that lists its models, the list is asked
+for (the same bounded request the model pickers use) with the key the engine resolves from the keyring
+entry `keyName`, else the provider's variable; each row is `{ id, contextWindow?, maxOutput?, images?,
+tools?, reasoning?, price? { input, output, cachedInput? } /* USD per million tokens */, source }`
+with `source: "live"` and the catalogue's facts merged in by id. When the list cannot be had, or the
+protocol has none, the rows are the catalogue's (`source: "catalogue"`), `live` is false and
+`message` is one redacted line. At most 500 rows, 20 seconds; an answer is kept for ten minutes per
+provider and address, and `refresh: true` asks again.
+
+`_saya/setup/local {hosts?}` answers `{ runtimes: [{ id, name, baseUrl, models }], checkedAt }`: the
+local runtimes (`ollama`, `lmstudio`, `llamacpp`, `vllm`) that answer on this machine's loopback
+default ports, with at most 200 model names each. `hosts` (at most 4 `http` or `https` URLs) names
+more addresses to try; an address that is not loopback is refused with `-32602`, so a probe never
+leaves the machine. The bounds are the terminal discovery's: 300 ms to connect, 1.5 s in all, four
+at a time.
+
+`_saya/setup/check {provider, model, baseUrl?, keyName?, cloud?}` sends the same minimal request as
+`probe` for a candidate built in memory; nothing is written. `cloud` is an object of the provider's
+`cloud.fields` keys. The key is resolved in the engine from `keyName` (the host stores it first), else
+the provider's variable; a provider that needs a key and has none answers `auth` without a request.
+It answers `{ ok, code, message }` with `code` one of `ok`, `auth` (401, 403 or no key), `model`
+(404), `endpoint` (404 on an address typed for the generic endpoint), `rate_limit` (429), `network`
+(could not connect, lost, timed out) or `other`, and a redacted one-line `message`. It gives up after
+20 seconds and shares the one probe slot with `probe`.
 
 `_saya/setup/plan {provider, model, baseUrl?, keyName?}` plans the change to the **user** config
 (`config.toml` in the user config directory; a project's `.saya/` is never touched) and writes
@@ -539,8 +580,8 @@ and with `-32002` when the id is unknown, spent or forgotten. Running sessions k
 configuration they started with: restart the engine to use the new one.
 
 `_saya/setup/probe {}` sends one minimal request ("ping", no tools) to the configured provider and
-answers `{ "ok": true, "message": "provider answered" }`, or `ok: false` with a redacted one-line
-reason. Calling it is the consent; it makes no request when no provider is stated, gives up after 20
+answers `{ "ok": true, "code": "ok", "message": "provider answered" }`, or `ok: false` with a
+`code` (as in `check`) and a redacted one-line reason. Calling it is the consent; it makes no request when no provider is stated, gives up after 20
 seconds, and a second probe while one runs is `-32001`.
 
 ### Hooks in the session details

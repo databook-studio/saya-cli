@@ -211,6 +211,11 @@ mod session;
 mod session_open;
 mod session_ops;
 mod setup;
+mod setup_catalog;
+mod setup_check;
+mod setup_cloud;
+mod setup_local;
+mod setup_models;
 mod setup_status;
 mod sink;
 mod tool_kind;
@@ -262,12 +267,12 @@ mod setup_plan_tests;
 mod setup_probe_tests;
 
 #[cfg(test)]
-#[path = "hooks_tests.rs"]
-mod hooks_tests;
+#[path = "setup_wire_tests.rs"]
+mod setup_wire_tests;
 
 #[cfg(test)]
-#[path = "r5_transcript_tests.rs"]
-mod r5_transcript_tests;
+#[path = "hooks_tests.rs"]
+mod hooks_tests;
 
 #[cfg(test)]
 #[path = "session_title_tests.rs"]

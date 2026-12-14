@@ -23,6 +23,7 @@ async fn probe_sends_one_request_to_the_configured_provider() {
     })
     .await;
     assert_eq!(answer["result"]["ok"], true, "{answer}");
+    assert_eq!(answer["result"]["code"], "ok", "{answer}");
     assert_eq!(rig.provider.arrived(), 1, "exactly one request");
     let body = rig.provider.bodies().remove(0);
     assert!(body.contains("ping") && !body.contains("tools"), "{body}");
@@ -36,6 +37,7 @@ async fn probe_with_nothing_configured_sends_nothing() {
     })
     .await;
     assert_eq!(answer["result"]["ok"], false, "{answer}");
+    assert_eq!(answer["result"]["code"], "other", "{answer}");
     assert_eq!(rig.provider.arrived(), 0, "no request without a provider");
 }
 

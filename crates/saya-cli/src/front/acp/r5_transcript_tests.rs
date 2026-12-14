@@ -14,7 +14,7 @@ use super::transcript_tests::{Keep, check, normalised_keeping, without_database_
 
 /// The transcript with the rig's own paths named by placeholders and the
 /// catalogue-driven model lists left out.
-fn recorded(client: &Client, rig: &Rig) -> Value {
+pub(super) fn recorded(client: &Client, rig: &Rig) -> Value {
     let keep = Keep {
         setup: true,
         ..Keep::default()
