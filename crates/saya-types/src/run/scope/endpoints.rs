@@ -8,7 +8,11 @@ use serde::{Deserialize, Serialize};
 use super::naming::is_name_shaped;
 use crate::run::RunContractError;
 
-pub const MAX_ENDPOINT_BINDINGS: usize = 8;
+/// Reviewed bound: the pool of declarable `[[ai.endpoints]]` profiles, raised
+/// from 8 to 16 so a roles setup (plan, build, side, review, fallback chain,
+/// escalate) plus spare profiles fits. Config, budgets and the run store
+/// mirror it (`MAX_BUDGET_ENDPOINTS`).
+pub const MAX_ENDPOINT_BINDINGS: usize = 16;
 
 /// Roles bound to named endpoints, e.g. `orchestrator → primary`. Both sides
 /// of a binding are run-scoped names; entries are bounded so a plan cannot

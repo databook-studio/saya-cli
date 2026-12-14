@@ -51,9 +51,11 @@ fn credential_shaped_keys_are_refused_by_the_codec() {
 #[test]
 fn overwide_maps_exceed_the_store_limit() {
     let mut map = BTreeMap::new();
-    for index in 0..9 {
+    for index in 0..16 {
         map.insert(format!("endpoint-{index}"), 1u64);
     }
+    assert!(super::encode_endpoint_counts(&map).is_ok());
+    map.insert("endpoint-16".to_string(), 1u64);
     assert_eq!(
         super::encode_endpoint_counts(&map),
         Err(crate::StoreError::LimitExceeded)

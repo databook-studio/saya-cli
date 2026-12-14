@@ -14,8 +14,9 @@ use super::RunContractError;
 use super::scope::is_name_shaped;
 
 /// How many endpoints a budget may carry token ceilings for. Endpoint names
-/// are run-scoped names, so the same small bound applies.
-pub const MAX_BUDGET_ENDPOINTS: usize = 8;
+/// are run-scoped names, so the same bound as the endpoint pool applies
+/// (`MAX_ENDPOINT_BINDINGS`, 16).
+pub const MAX_BUDGET_ENDPOINTS: usize = 16;
 
 /// The ceilings a run (or one of its steps) is declared with. `Default` is
 /// "nothing declared" — every dimension unlimited until the composition root

@@ -187,3 +187,15 @@ fn endpoint_bindings_reject_unshaped_names() {
     assert!(EndpointBindings::new([("or chestrator".to_string(), "a".to_string())]).is_err());
     assert!(EndpointBindings::new([("orchestrator".to_string(), String::new())]).is_err());
 }
+
+#[test]
+fn endpoint_bindings_cover_a_sixteen_profile_pool() {
+    let bindings = |count: usize| {
+        EndpointBindings::new((0..count).map(|n| (format!("role{n}"), format!("ep{n}"))))
+    };
+    assert!(bindings(16).is_ok());
+    assert_eq!(
+        bindings(17),
+        Err(RunContractError::TooManyEndpointBindings)
+    );
+}
