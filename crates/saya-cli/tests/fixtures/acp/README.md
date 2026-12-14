@@ -27,6 +27,7 @@ require these exact frames, so a file cannot drift from the engine.
 The `d1_*` files keep the round-3 capabilities and message ids (`_meta.saya.messageId`); the others
 leave them out. Session ids a transcript names besides the first (`<fork>`) and preference ids
 (`<pref-1>`) are placeholders too.
+| `r5_setup`, `r5_setup_probe`, `r5_hooks` | the round-5 extensions: first-run setup (status, providers, plan, apply, a refused plan, and a consented probe) and the hooks in `sessionDetails`. They pin the `setup` and `hooks` capabilities; every other transcript leaves them out. `<root>` stands for the throwaway directory holding the config home, and the providers' models and default models are `<elided>` (they follow the catalogue) |
 
 ## Format
 

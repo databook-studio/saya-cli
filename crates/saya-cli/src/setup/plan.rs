@@ -122,7 +122,7 @@ fn config_sections(provider: Option<&ProviderDraft>) -> Result<String, SetupErro
     Ok(sections.join("\n"))
 }
 
-fn validate_config_content(
+pub(super) fn validate_config_content(
     content: &str,
     provider: Option<&ProviderDraft>,
 ) -> Result<(), SetupError> {

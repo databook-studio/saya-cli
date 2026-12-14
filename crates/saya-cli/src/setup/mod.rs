@@ -8,12 +8,13 @@
 mod atomic;
 pub(crate) mod cloud_route;
 mod commit;
-mod draft;
+pub(crate) mod draft;
 mod plan;
 mod recover;
 mod render;
 mod render_cloud;
 mod restore;
+pub(crate) mod user_ai;
 
 // The adapters: the interactive flow and its steps, the prompts and the
 // question sets, the probes, and the review renderer. The engine above stays
@@ -27,13 +28,13 @@ mod pending_key;
 pub(crate) mod probe;
 #[cfg(feature = "databases")]
 mod probe_database;
-mod probe_provider;
+pub(crate) mod probe_provider;
 mod prompt;
 mod prompt_cloud;
 #[cfg(feature = "databases")]
 mod prompt_database;
 mod prompt_local;
-mod prompt_provider;
+pub(crate) mod prompt_provider;
 #[cfg(feature = "databases")]
 mod prompt_snowflake;
 #[cfg(feature = "databases")]
@@ -52,6 +53,10 @@ mod flow_tests;
 #[cfg(test)]
 #[path = "prompt_local_tests.rs"]
 mod prompt_local_tests;
+
+#[cfg(test)]
+#[path = "user_ai_tests.rs"]
+mod user_ai_tests;
 
 #[cfg(test)]
 #[path = "route_args_tests.rs"]
@@ -79,7 +84,7 @@ pub const CONNECTIONS_FILE: &str = "connections.toml";
 /// Existing files are read bounded; the same bound backs up and restores them.
 pub const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
-pub use commit::commit;
+pub use commit::{commit, commit_expecting};
 pub use draft::SetupDraft;
 pub use plan::{PlannedWrite, SetupPlan, plan};
 pub use recover::pending;
@@ -119,6 +124,8 @@ pub enum SetupError {
         .failures.join("; ")
     )]
     RestoreIncomplete { failures: Vec<String> },
+    #[error("{file} changed since it was planned; plan again")]
+    Stale { file: String },
     #[error("setup marker unusable: {0}")]
     Marker(String),
     #[error("an interrupted setup commit is pending in {path}; restore or finish it first")]

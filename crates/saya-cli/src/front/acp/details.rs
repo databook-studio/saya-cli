@@ -38,6 +38,10 @@ impl Server {
         self.tasks.borrow_mut().spawn_local(async move {
             let mut answer = details(&session, &server.settings.config_home);
             answer["mcpServers"] = json!(super::mcp::servers(&session));
+            let hooks = super::hooks::listed(&session.runtime.resolved.hooks);
+            if !hooks.is_empty() {
+                answer["hooks"] = json!(hooks);
+            }
             let items = memory_items(&server.settings.store, &session.cwd).await;
             answer["memory"]["items"] = json!(items);
             server.out.send(wire::response(&id, answer)).await;

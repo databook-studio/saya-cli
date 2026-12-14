@@ -1,0 +1,357 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "hooks": {
+                "maxCommandChars": 200,
+                "maxHooks": 50
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "setup": {
+                "maxModels": 24,
+                "maxPlans": 4,
+                "maxProblems": 8,
+                "probeSeconds": 20
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/status",
+      "params": {}
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "configured": false,
+        "endpointHost": "api.openai.com",
+        "keySource": "none",
+        "model": "old",
+        "problems": [
+          "no api_key reference configured — requests to openai will be unauthenticated"
+        ],
+        "provider": "openai"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/providers",
+      "params": {}
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "providers": [
+          {
+            "defaultModel": "<elided>",
+            "id": "ollama",
+            "models": "<elided>",
+            "name": "Ollama",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "openai",
+            "keyEnvVar": "OPENAI_API_KEY",
+            "models": "<elided>",
+            "name": "OpenAI",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "openai_compatible",
+            "name": "OpenAI-compatible endpoint",
+            "needsBaseUrl": true
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "anthropic",
+            "keyEnvVar": "ANTHROPIC_API_KEY",
+            "models": "<elided>",
+            "name": "Anthropic",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "gemini",
+            "keyEnvVar": "GEMINI_API_KEY",
+            "models": "<elided>",
+            "name": "Gemini",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "openrouter",
+            "keyEnvVar": "OPENROUTER_API_KEY",
+            "models": "<elided>",
+            "name": "OpenRouter",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "deepseek",
+            "keyEnvVar": "DEEPSEEK_API_KEY",
+            "models": "<elided>",
+            "name": "DeepSeek",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "groq",
+            "keyEnvVar": "GROQ_API_KEY",
+            "models": "<elided>",
+            "name": "Groq",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "mistral",
+            "keyEnvVar": "MISTRAL_API_KEY",
+            "models": "<elided>",
+            "name": "Mistral",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "xai",
+            "keyEnvVar": "XAI_API_KEY",
+            "models": "<elided>",
+            "name": "xAI",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "together",
+            "keyEnvVar": "TOGETHER_API_KEY",
+            "models": "<elided>",
+            "name": "Together",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "fireworks",
+            "keyEnvVar": "FIREWORKS_API_KEY",
+            "models": "<elided>",
+            "name": "Fireworks",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "cerebras",
+            "keyEnvVar": "CEREBRAS_API_KEY",
+            "models": "<elided>",
+            "name": "Cerebras",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "zai",
+            "keyEnvVar": "ZAI_API_KEY",
+            "models": "<elided>",
+            "name": "Z.ai",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "moonshot",
+            "keyEnvVar": "MOONSHOT_API_KEY",
+            "models": "<elided>",
+            "name": "Moonshot",
+            "needsBaseUrl": false
+          },
+          {
+            "defaultModel": "<elided>",
+            "id": "huggingface",
+            "keyEnvVar": "HF_TOKEN",
+            "models": "<elided>",
+            "name": "Hugging Face",
+            "needsBaseUrl": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "keyName": "mine",
+        "model": "claude-x",
+        "provider": "anthropic"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "changes": [
+          {
+            "after": "anthropic",
+            "before": "openai",
+            "path": "ai.provider"
+          },
+          {
+            "after": "claude-x",
+            "before": "old",
+            "path": "ai.model"
+          },
+          {
+            "after": "{ keyring = \"mine\" }",
+            "path": "ai.api_key"
+          }
+        ],
+        "created": false,
+        "file": "<root>/config/config.toml",
+        "planId": "plan-1"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/apply",
+      "params": {
+        "planId": "plan-1"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "result": {
+        "written": [
+          "<root>/config/config.toml"
+        ]
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/status",
+      "params": {}
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "result": {
+        "configured": false,
+        "endpointHost": "api.anthropic.com",
+        "keyName": "mine",
+        "keySource": "keyring",
+        "model": "claude-x",
+        "problems": [
+          "api key reference keyring:mine is missing from the OS key store"
+        ],
+        "provider": "anthropic"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 7,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "keyName": "has space",
+        "model": "m",
+        "provider": "openai"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32602,
+        "message": "keyName must be 1 to 64 characters of letters, digits, '_', '.' or '-'"
+      },
+      "id": 7,
+      "jsonrpc": "2.0"
+    }
+  }
+]

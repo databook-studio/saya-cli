@@ -51,7 +51,7 @@ pub(super) const KEYRING_TIP: &str = "Tip: answer `keyring` to type the key now 
 /// no key); cloud providers carry a suggested key variable; an
 /// openai_compatible endpoint must state its base URL.
 #[derive(Clone, Copy)]
-enum ProviderAsk {
+pub(crate) enum ProviderAsk {
     Local(&'static str),
     Cloud(&'static str),
     Compatible,
@@ -60,7 +60,7 @@ enum ProviderAsk {
 /// The five protocol choices keep their numbers; every other preset follows,
 /// each asking for the key variable the preset names. The presets come from
 /// the one table in `saya-config`, so the prompt cannot drift from resolution.
-fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
+pub(crate) fn provider_choices() -> Vec<(ProviderName, ProviderAsk)> {
     let mut choices = vec![
         (
             AiProvider::Ollama.into(),

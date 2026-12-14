@@ -28,6 +28,28 @@ pub(crate) async fn provider(draft: &ProviderDraft, resolver: &dyn SecretResolve
     provider_with(PROBE_TIMEOUT, send).await
 }
 
+/// One "ping" to an already configured provider, within `timeout`: what a
+/// host's consented probe sends. A single attempt (no retry delays), the reply
+/// dropped, the failure reason redacted and bounded.
+pub(crate) async fn configured(
+    ai: &ResolvedAi,
+    resolver: &dyn SecretResolver,
+    timeout: Duration,
+) -> ProbeResult {
+    let mut config = ai.clone();
+    config.retry_delays_ms.clear();
+    let send = || async {
+        let built = crate::agent::provider::build(&config, resolver)
+            .map_err(|error| format!("provider unavailable: {error}"))?;
+        built
+            .complete(ping_request(&config.model))
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+    provider_with(timeout, send).await
+}
+
 /// The provider probe with an injectable send step.
 pub(crate) async fn provider_with<F, Fut>(timeout: Duration, send: F) -> ProbeResult
 where

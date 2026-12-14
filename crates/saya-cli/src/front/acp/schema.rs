@@ -78,6 +78,16 @@ fn saya_capabilities() -> Value {
             "maxServers": super::mcp::MAX_SERVERS,
             "maxErrorChars": super::mcp::MAX_ERROR_CHARS,
         },
+        "setup": {
+            "maxModels": super::setup_status::MAX_MODELS,
+            "maxProblems": super::setup_status::MAX_PROBLEMS,
+            "maxPlans": super::setup::MAX_PLANS,
+            "probeSeconds": super::setup::PROBE_SECONDS,
+        },
+        "hooks": {
+            "maxHooks": super::hooks::MAX_HOOKS,
+            "maxCommandChars": super::hooks::MAX_COMMAND_CHARS,
+        },
         "forkSession": {"messageIds": "msg-<n>"},
         "rewind": {"scopes": ["conversation", "files", "both"]},
         "insertText": {

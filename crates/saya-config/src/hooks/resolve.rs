@@ -90,6 +90,11 @@ impl ResolvedHook {
         }
     }
 
+    /// The tool name this hook watches; `None` watches every tool.
+    pub fn matcher(&self) -> Option<&str> {
+        self.matcher.as_deref()
+    }
+
     /// The command, as the runner hands it to the shell.
     pub fn command(&self) -> &ResolvedHookCommand {
         &self.command

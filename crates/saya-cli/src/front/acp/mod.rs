@@ -190,6 +190,7 @@ mod ending;
 mod fork;
 mod front;
 mod grants;
+mod hooks;
 mod jobs;
 mod launch;
 mod mcp;
@@ -209,6 +210,8 @@ mod server;
 mod session;
 mod session_open;
 mod session_ops;
+mod setup;
+mod setup_status;
 mod sink;
 mod tool_kind;
 mod tool_report;
@@ -245,6 +248,26 @@ mod session_tests;
 #[cfg(test)]
 #[path = "details_tests.rs"]
 mod details_tests;
+
+#[cfg(test)]
+#[path = "setup_tests.rs"]
+mod setup_tests;
+
+#[cfg(test)]
+#[path = "setup_plan_tests.rs"]
+mod setup_plan_tests;
+
+#[cfg(test)]
+#[path = "setup_probe_tests.rs"]
+mod setup_probe_tests;
+
+#[cfg(test)]
+#[path = "hooks_tests.rs"]
+mod hooks_tests;
+
+#[cfg(test)]
+#[path = "r5_transcript_tests.rs"]
+mod r5_transcript_tests;
 
 #[cfg(test)]
 #[path = "session_title_tests.rs"]
