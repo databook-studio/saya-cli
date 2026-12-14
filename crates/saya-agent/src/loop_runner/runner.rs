@@ -74,6 +74,8 @@ async fn run_agent_loop(
         background_wait,
         user_images,
     } = invocation;
+    // A move between endpoints never outlives the run it served.
+    provider.begin_run();
     let controlled = answering.is_some();
     admission.initialize(sink).await;
     if controlled {
@@ -288,12 +290,31 @@ async fn run_agent_loop(
             state.publish_progress(Some(stop));
             return Ok(state.final_output());
         }
+        // The same call failing again and again offers the run to the stronger
+        // endpoint before any guard stops it.
+        if state.final_turn.is_none()
+            && state.take_failure_streak()
+            && state
+                .escalate(crate::EscalationTrigger::RepeatedFailure)
+                .await
+        {
+            continue;
+        }
         if let Some(stop) = state.take_pending_stop() {
+            // A non-progress verdict is offered to the stronger endpoint first;
+            // only when it does not move does the run wind down.
+            if stop.kind.is_progress() && state.escalate(crate::EscalationTrigger::NoProgress).await
+            {
+                continue;
+            }
             state.begin_final_turn(stop);
             continue;
         }
         if let Some(stop) = state.finish_progress_turn() {
             if stop.kind.is_progress() {
+                if state.escalate(crate::EscalationTrigger::NoProgress).await {
+                    continue;
+                }
                 state.begin_final_turn(stop);
                 continue;
             }

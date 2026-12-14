@@ -101,6 +101,21 @@ pub(super) async fn run(
             if state.cancellation.reason() == Some(crate::CancellationReason::OwnerFailure) {
                 return Err(error);
             }
+            // The receive gave up on an availability failure after its own
+            // retries: a provider with somewhere else to go moves there, and
+            // the next request is the same one, sent to it. Any other
+            // failure is the request's own and shows.
+            if let AgentError::Provider(provider_error) = &error
+                && let Some(change) = state.provider.advance_route(provider_error)
+            {
+                emit(
+                    &mut state.events,
+                    state.sink,
+                    AgentEvent::ModelRouteChanged { change },
+                )
+                .await;
+                return Ok(None);
+            }
             match error {
                 AgentError::Provider(crate::ProviderError::OutputTruncated {
                     partial_text,

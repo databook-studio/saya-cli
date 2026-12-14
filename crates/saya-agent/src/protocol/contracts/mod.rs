@@ -15,6 +15,7 @@ mod event;
 mod knowledge;
 mod learning;
 mod recovery;
+mod route;
 mod session_grants;
 mod session_policy;
 mod tool;
@@ -53,6 +54,7 @@ pub use knowledge::{
 };
 pub use learning::LearningSkipReason;
 pub use recovery::{ProviderRecoveryPhase, ProviderRecoveryReason};
+pub use route::{EscalationTrigger, RouteChange, RouteReason};
 pub use session_grants::SessionGrants;
 pub use session_policy::{ApprovalChoice, ApprovalDecision, PlanGateCell, SessionPolicy};
 pub use tool::{

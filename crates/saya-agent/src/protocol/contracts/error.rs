@@ -84,6 +84,18 @@ pub enum ProviderError {
 }
 
 impl ProviderError {
+    /// Whether this failure is the endpoint's availability rather than the
+    /// request's own fault: a rate limit, an overloaded or failing server, a
+    /// lost connection, a stream that ended or stalled. Only these may move a
+    /// run to another endpoint; an auth, model-not-found, bad-request or
+    /// refusal failure is a configuration error the user must see.
+    pub fn is_availability_failure(&self) -> bool {
+        matches!(
+            self,
+            Self::Unavailable(_) | Self::StreamEnded | Self::StreamStalled
+        )
+    }
+
     pub fn configuration(message: impl Into<String>) -> Self {
         Self::Configuration(message.into())
     }
