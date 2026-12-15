@@ -32,7 +32,7 @@ fn launch(extra: Value) -> Reply {
 
 /// Time is not part of a transcript: a worker's elapsed time and a message's
 /// moment are fixed, wherever they appear.
-fn timeless(value: &mut Value) {
+pub(super) fn timeless(value: &mut Value) {
     match value {
         Value::Object(map) => {
             for (key, inner) in map.iter_mut() {

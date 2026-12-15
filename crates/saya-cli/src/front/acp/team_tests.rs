@@ -35,8 +35,21 @@ pub(super) fn launch(extra: Value) -> Reply {
 }
 
 pub(super) fn team(label: &str, lead: Vec<Reply>, worker: Vec<Reply>) -> Team {
+    team_with(label, lead, worker, Vec::new())
+}
+
+/// The same, with a script for the second profile's provider too.
+pub(super) fn team_with(
+    label: &str,
+    lead: Vec<Reply>,
+    worker: Vec<Reply>,
+    other: Vec<Reply>,
+) -> Team {
     let rig = Rig::new(label, lead);
-    let (worker, other) = (Scripted::start_with_script(worker), Scripted::start());
+    let (worker, other) = (
+        Scripted::start_with_script(worker),
+        Scripted::start_with_script(other),
+    );
     rig.write_config(
         "config.toml",
         &format!(
@@ -230,3 +243,6 @@ mod team_surface_tests;
 
 #[path = "team_review_tests.rs"]
 mod team_review_tests;
+
+#[path = "team_message_tests.rs"]
+mod team_message_tests;
