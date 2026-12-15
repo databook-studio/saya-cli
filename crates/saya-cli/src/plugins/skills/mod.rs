@@ -28,6 +28,7 @@ mod load;
 mod parse;
 mod plugin;
 mod tool;
+mod worker;
 
 #[cfg(test)]
 mod tests;
@@ -41,6 +42,7 @@ pub(crate) use parse::is_safe_name;
 pub(crate) use plugin::{job_plugins, plugin};
 #[cfg(all(test, feature = "databases"))]
 pub(crate) use tool::definition as tool_definition;
+pub(crate) use worker::{check_worker_skills, worker_block};
 
 /// Reads one `SKILL.md`: its name and description, or the reason it is refused.
 /// The package validator uses the loader's own reader.

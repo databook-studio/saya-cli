@@ -11,11 +11,28 @@ pub(crate) enum HelperEnd {
     Cancelled,
 }
 
+/// What a helper was composed as, stated with its start: the facts a host shows
+/// beside its row.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct HelperFacts {
+    /// The helper outlives the call that started it.
+    pub(crate) background: bool,
+    /// The endpoint profile it runs on.
+    pub(crate) profile: String,
+    pub(crate) provider: String,
+    pub(crate) model: String,
+    /// The helper type (`subagent_type`).
+    pub(crate) agent_type: String,
+    /// The skills whose instructions it was given, in the order asked.
+    pub(crate) skills: Vec<String>,
+    pub(crate) allow_write: bool,
+}
+
 /// A surface's view of helpers. Called from the run's own task, so a method
 /// only hands the fact on: it must not wait.
 pub(crate) trait HelperObserver: Send + Sync {
     /// Helper `agent` was admitted with this assignment.
-    fn started(&self, agent: &str, description: &str, prompt: &str);
+    fn started(&self, agent: &str, description: &str, prompt: &str, facts: &HelperFacts);
 
     /// Helper `agent` ended, with what it reported (or why it could not).
     fn finished(&self, agent: &str, end: HelperEnd, report: &str);

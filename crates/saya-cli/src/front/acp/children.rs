@@ -31,7 +31,7 @@ use super::record::Record;
 use super::server::Out;
 use super::updates::one_line;
 use super::wire;
-use crate::commands::coding::{HelperEnd, HelperObserver};
+use crate::commands::coding::{HelperEnd, HelperFacts, HelperObserver};
 use tokio::sync::{mpsc, oneshot};
 
 /// The most child sessions one session makes.
@@ -66,6 +66,7 @@ struct Open {
     title: String,
     prompt: String,
     number: usize,
+    facts: HelperFacts,
 }
 
 /// What the run states, in the order it states it.
@@ -74,6 +75,7 @@ enum Event {
         agent: String,
         description: String,
         prompt: String,
+        facts: HelperFacts,
     },
     Finished {
         agent: String,
@@ -159,11 +161,12 @@ impl Children {
 }
 
 impl HelperObserver for Children {
-    fn started(&self, agent: &str, description: &str, prompt: &str) {
+    fn started(&self, agent: &str, description: &str, prompt: &str, facts: &HelperFacts) {
         let _ = self.events.send(Event::Started {
             agent: agent.to_owned(),
             description: description.to_owned(),
             prompt: prompt.to_owned(),
+            facts: facts.clone(),
         });
     }
 
@@ -184,7 +187,8 @@ impl Worker {
                     agent,
                     description,
                     prompt,
-                } => self.started(agent, &description, &prompt).await,
+                    facts,
+                } => self.started(agent, &description, &prompt, facts).await,
                 Event::Finished { agent, end, report } => {
                     if let Some(open) = self.open.remove(&agent) {
                         self.finish(open, end, &report).await;
@@ -213,7 +217,13 @@ impl Worker {
     }
 
     /// A helper was admitted: the child session it makes, announced as running.
-    async fn started(&mut self, agent: String, description: &str, prompt: &str) {
+    async fn started(
+        &mut self,
+        agent: String,
+        description: &str,
+        prompt: &str,
+        facts: HelperFacts,
+    ) {
         if self.made >= MAX_CHILDREN {
             return;
         }
@@ -228,6 +238,7 @@ impl Worker {
             },
             prompt: bounded(prompt, TURN_BYTES),
             number: self.made,
+            facts,
         };
         self.write(&open, "").await;
         self.announce(&open, "running", None).await;

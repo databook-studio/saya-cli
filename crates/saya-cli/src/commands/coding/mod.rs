@@ -26,12 +26,15 @@ mod background_writer;
 mod background_writer_operator;
 mod check_slot;
 mod execution_root;
+mod helper_choices;
 mod helper_observer;
+mod helper_watch;
 mod root_stamp;
 mod session_handles;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
-pub(crate) use helper_observer::{HelperEnd, HelperObserver};
+pub(crate) use helper_choices::{HelperExtras, HelperOffers, MAX_HELPER_SKILLS, ProfileOffer};
+pub(crate) use helper_observer::{HelperEnd, HelperFacts, HelperObserver};
 mod child_composition;
 mod child_controls;
 mod controls;
@@ -229,6 +232,10 @@ mod delegate_direct_fixture;
 #[cfg(all(test, unix))]
 #[path = "delegate_direct_tests.rs"]
 mod delegate_direct_tests;
+
+#[cfg(all(test, unix))]
+#[path = "helper_choices_tests.rs"]
+mod helper_choices_tests;
 
 #[cfg(all(test, unix))]
 #[path = "delegate_validation_tests.rs"]

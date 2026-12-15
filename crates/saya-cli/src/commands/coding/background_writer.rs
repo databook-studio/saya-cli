@@ -49,6 +49,7 @@ impl NativeCodingJob {
         self: &Arc<Self>,
         task: CodingTask,
         place: super::background::Place<'_>,
+        extras: super::HelperExtras,
     ) -> Result<Value, CodingError> {
         self.validate_delegate_tasks(std::slice::from_ref(&task))?;
         let token = CancellationToken::new();
@@ -57,16 +58,17 @@ impl NativeCodingJob {
         // a start, and only its `Send` result comes back.
         let (job, job_id) = {
             let owner = Arc::clone(self);
-            let (task, token) = (task.clone(), token.clone());
+            let (task, token, extras) = (task.clone(), token.clone(), extras.clone());
             let handle = tokio::runtime::Handle::current();
             tokio::task::spawn_blocking(move || {
-                handle.block_on(async move { owner.writer_job(task, token).await })
+                handle.block_on(async move { owner.writer_job(task, token, extras).await })
             })
             .await
             .map_err(CodingError::owner)??
         };
         let id = task.agent_id.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
+        self.observe_started(&task.subagent_type, &task.task, &id, &extras);
         self.background.register_writer(
             place,
             id.clone(),
@@ -91,9 +93,12 @@ impl NativeCodingJob {
         &self,
         task: CodingTask,
         token: CancellationToken,
+        extras: super::HelperExtras,
     ) -> Result<(Arc<NativeCodingJob>, JobId), CodingError> {
         let slot = super::JobSlot::default();
-        let (application, request) = self.writer_application(&task, &token, &slot).await?;
+        let (application, request) = self
+            .writer_application(&task, &extras, &token, &slot)
+            .await?;
         let (application, proposed, plan, _) = application.plan_for_start(&request, &token).await?;
         if application.is_in_place() {
             return Err(CodingError::BackgroundWriter);
@@ -113,12 +118,14 @@ impl NativeCodingJob {
     async fn writer_application(
         &self,
         task: &CodingTask,
+        extras: &super::HelperExtras,
         token: &CancellationToken,
         slot: &super::JobSlot,
     ) -> Result<(Arc<CodingApplication>, CodingJobRequest), CodingError> {
         let host = &self.application;
+        let runtime = self.helper_runtime(extras)?;
         let (application, fallback) = CodingApplication::open_for_start(
-            host.runtime.clone(),
+            runtime,
             host.store.clone(),
             host.root_path(),
             host.state_root(),
@@ -141,10 +148,12 @@ impl NativeCodingJob {
             &crate::agent::endpoint_ai::helper_ai(&self.application.runtime.resolved),
             &task.subagent_type,
         )?;
+        let mut hook = HelperTypeHook::from(shape);
+        self.apply_choices(&mut hook, extras)?;
         *application
             .helper_type
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(shape.into());
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(hook);
         let application = Launch::Attached(self.approval_policy()).compose(application);
         let application = match self.operator() {
             Some(operator) => application.with_operator(Arc::new(AsHelper::new(
@@ -180,6 +189,7 @@ impl NativeCodingJob {
         let class = failure.map(|failure| failure.class.as_str().to_owned());
         let body = writer_body(&agent, job.job_id(), done, class.clone(), &answer, &changes);
         let finished = self.background.finish(&agent, done, body, class);
+        self.observe_ended(&agent, finished.as_ref(), &answer);
         self.announce(&agent, finished);
     }
 }

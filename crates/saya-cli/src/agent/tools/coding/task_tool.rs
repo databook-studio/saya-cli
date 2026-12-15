@@ -4,7 +4,7 @@
 //! helpers and returns a redacted summary per helper. Advertised only by
 //! `DirectCodingTools`; the orchestration lives in `commands::coding::task_flow`.
 
-use crate::commands::coding::{CodingError, NativeCodingJob};
+use crate::commands::coding::{CodingError, HelperOffers, MAX_HELPER_SKILLS, NativeCodingJob};
 use saya_agent::ToolDefinition;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -33,6 +33,16 @@ pub(crate) fn definition(agents: &saya_config::HelperAgents) -> ToolDefinition {
 pub(crate) fn definition_for(
     agents: &saya_config::HelperAgents,
     delivers_background: bool,
+) -> ToolDefinition {
+    definition_with(agents, delivers_background, &HelperOffers::default())
+}
+
+/// The same definition with the profiles and skills the session offers. With
+/// none to offer the bytes are exactly those of [`definition_for`].
+pub(crate) fn definition_with(
+    agents: &saya_config::HelperAgents,
+    delivers_background: bool,
+    offers: &HelperOffers,
 ) -> ToolDefinition {
     let background = delivers_background && agents.iter().any(|(_, agent)| !agent.allow_write);
     let mut definition = super::definition(
@@ -85,6 +95,9 @@ pub(crate) fn definition_for(
             json!({"type": "boolean", "description": BACKGROUND_ARGUMENT}),
         );
     }
+    if !offers.is_empty() {
+        offer_choices(&mut definition, offers);
+    }
     // Launching a helper is not itself a workspace write — each helper's own
     // writes and shell calls go through its own approvals — and the coding root
     // auto-approves its advertised `helpers` definition, so a per-call approval
@@ -99,6 +112,30 @@ pub(crate) fn definition_for(
     // background, or finished. Not sent to the model.
     definition.completion = Some("helper finished".into());
     definition
+}
+
+/// Adds the profiles (one description line each, an enum argument) and the
+/// skills (a bounded array argument) the session offers.
+fn offer_choices(definition: &mut ToolDefinition, offers: &HelperOffers) {
+    if !offers.profiles.is_empty() {
+        for offer in &offers.profiles {
+            definition.description.push('\n');
+            definition.description.push_str(&offer.line());
+        }
+        definition.parameters["properties"]["profile"] = json!({
+            "type": "string",
+            "enum": offers.profiles.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(),
+            "description": "Model profile the helper runs on. Omit for the default."
+        });
+    }
+    if !offers.skills.is_empty() {
+        definition.parameters["properties"]["skills"] = json!({
+            "type": "array",
+            "maxItems": MAX_HELPER_SKILLS,
+            "items": {"type": "string", "enum": offers.skills},
+            "description": "Skills whose instructions the helper is given."
+        });
+    }
 }
 
 /// The one description sentence a delivering surface adds.

@@ -19,6 +19,10 @@ pub enum CodingError {
     WritePaths { detail: String },
     #[error("unknown subagent_type {requested:?}: this job's helper types are {known}")]
     UnknownSubagentType { requested: String, known: String },
+    /// A `profile` or `skills` choice the session does not offer, in the words the
+    /// model reads: which name was wrong and which are valid.
+    #[error("{0}")]
+    HelperChoice(String),
     #[error(transparent)]
     ToolsAllow(#[from] saya_config::ToolsAllowError),
     #[error(

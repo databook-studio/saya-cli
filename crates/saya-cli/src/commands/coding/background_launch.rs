@@ -45,20 +45,23 @@ impl NativeCodingJob {
         self: &Arc<Self>,
         mut task: CodingTask,
         auto_id: bool,
+        extras: super::HelperExtras,
     ) -> Result<Value, CodingError> {
         // The id is taken with the place, before anything is created: another
         // launch in the same batch cannot be given it, and a refusal below
         // gives it back with the place.
         let (place, id) = self.background.reserve_id(&task.agent_id, auto_id)?;
         task.agent_id = id.clone();
+        self.handles.choices().keep(id.as_str(), extras.clone());
         if self
             .helper_agents()
             .get(&task.subagent_type)
             .is_some_and(|agent| agent.allow_write)
         {
-            return self.background_launch_writer(task, place).await;
+            return self.background_launch_writer(task, place, extras).await;
         }
         let kind = task.subagent_type.clone();
+        let task_text = task.task.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
         let (agent, waiter) = self
             .delegate(vec![task])
@@ -70,7 +73,8 @@ impl NativeCodingJob {
         // Registered before the waiter runs, so a helper that ends at once
         // still finds its row.
         self.background
-            .register(place, id.clone(), kind, description, control);
+            .register(place, id.clone(), kind.clone(), description, control);
+        self.observe_started(&kind, &task_text, &id, &extras);
         let owner = Arc::clone(self);
         let task = tokio::spawn(async move { owner.background_wait(agent, waiter).await });
         self.background.attach_task(&id, task);
@@ -98,6 +102,7 @@ impl NativeCodingJob {
             .and_then(|value| value.as_str().map(str::to_owned));
         let body = serde_json::to_string(&summary).unwrap_or_default();
         let finished = self.background.finish(&agent, done, body, class);
+        self.observe_ended(&agent, finished.as_ref(), &summary.summary);
         self.announce(&agent, finished);
         self.release_helpers(1).await;
     }

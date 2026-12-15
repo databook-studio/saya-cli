@@ -10,7 +10,7 @@
 
 use super::delegate::CodingTask;
 use super::task_merge_record::ChildSummary;
-use super::{CodingError, HelperEnd, HelperObserver, NativeCodingJob};
+use super::{CodingError, HelperEnd, HelperExtras, HelperObserver, NativeCodingJob};
 use saya_harness::coding::coordinator::ChildOutcome;
 use saya_types::{AgentId, CodingResultOutcome};
 use serde_json::Value;
@@ -29,21 +29,25 @@ impl NativeCodingJob {
         self: &std::sync::Arc<Self>,
         args: Value,
     ) -> Result<Value, CodingError> {
-        let (mut task, background) = one_helper(self, &args)?;
+        let (mut task, background, extras) = one_helper(self, &args)?;
         let auto_id = args.get("agent_id").and_then(Value::as_str).is_none();
         if background {
-            return self.background_launch(task, auto_id).await;
+            return self.background_launch(task, auto_id, extras).await;
         }
         // The id is claimed through the registry's own reservation, the one a
         // background helper takes, so no two helpers of a turn share one. The
         // claim lasts as long as the call does.
         let (_claim, id) = self.background.claim_id(&task.agent_id, auto_id)?;
         task.agent_id = id;
+        self.handles
+            .choices()
+            .keep(task.agent_id.as_str(), extras.clone());
         let observer = self.handles.observer();
         let agent = task.agent_id.to_string();
         let said = |key: &str| args.get(key).and_then(Value::as_str).unwrap_or_default();
         if let Some(observer) = &observer {
-            observer.started(&agent, said("description"), said("prompt"));
+            let facts = self.helper_facts(&task.subagent_type, &extras, false);
+            observer.started(&agent, said("description"), said("prompt"), &facts);
         }
         let waiters = match self.delegate(vec![task]).await {
             Ok(waiters) => waiters,
@@ -179,12 +183,22 @@ pub(super) fn not_started_summary(agent: &AgentId) -> ChildSummary {
 /// `write_paths` is tolerated and ignored, not read: helpers share W, so
 /// declared paths mean nothing. It stays accepted because scripted fixtures
 /// still send it.
-fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<(CodingTask, bool), CodingError> {
+fn one_helper(
+    job: &NativeCodingJob,
+    args: &Value,
+) -> Result<(CodingTask, bool, HelperExtras), CodingError> {
     let object = args.as_object().ok_or(CodingError::InvalidRequest)?;
     if object.keys().any(|key| {
         !matches!(
             key.as_str(),
-            "description" | "prompt" | "subagent_type" | "agent_id" | "write_paths" | "background"
+            "description"
+                | "prompt"
+                | "subagent_type"
+                | "agent_id"
+                | "write_paths"
+                | "background"
+                | "profile"
+                | "skills"
         )
     }) {
         return Err(CodingError::InvalidRequest);
@@ -233,6 +247,21 @@ fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<(CodingTask, bool),
             AgentId::parse(&format!("helper-{n}")).map_err(CodingError::owner)?
         }
     };
+    let profile = match object.get("profile") {
+        None => None,
+        Some(value) => Some(value.as_str().ok_or(CodingError::InvalidRequest)?),
+    };
+    let skills = match object.get("skills") {
+        None => Vec::new(),
+        Some(value) => value
+            .as_array()
+            .ok_or(CodingError::InvalidRequest)?
+            .iter()
+            .map(|name| name.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()
+            .ok_or(CodingError::InvalidRequest)?,
+    };
+    let extras = job.check_choices(profile, &skills)?;
     Ok((
         CodingTask {
             agent_id,
@@ -242,5 +271,6 @@ fn one_helper(job: &NativeCodingJob, args: &Value) -> Result<(CodingTask, bool),
             dependencies: Vec::new(),
         },
         background,
+        extras,
     ))
 }

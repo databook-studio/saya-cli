@@ -202,6 +202,8 @@ impl RunComposition {
                 &crate::always_allow::project_root(&cwd),
             ));
         }
+        // The session's skills are the ones its helpers may be given.
+        job.offer_skills(Arc::clone(&skills));
         let plugins = compose_plugins::run_plugins(
             &application,
             &job,
@@ -247,6 +249,7 @@ impl RunComposition {
         job: &NativeCodingJob,
         run: SessionRun,
     ) -> Result<RunPlugins, CodingError> {
+        job.offer_skills(Arc::clone(&run.skills));
         compose_plugins::run_plugins(
             application,
             job,

@@ -101,21 +101,13 @@ impl NativeCodingJob {
             return Err(CodingError::NotOwned);
         }
         let config = &host.runtime.resolved;
-        let endpoint = host
-            .runtime
-            .resolved
-            .endpoints
-            .get(saya_config::ORCHESTRATOR_ROLE)
-            .ok_or(CodingError::InvalidRequest)?;
+        // The route the call chose: its profile's endpoint, else the build
+        // role's, else the job's own. A type's model names what answers on it;
+        // a call's profile brings its own model.
+        let extras = self.handles.choices().of(task.agent_id.as_str());
+        let endpoint = self.helper_endpoint(&extras)?;
         let options = ChildProjectionOptions {
-            // The type's own model when its config names one, the job's model
-            // otherwise — the request a helper sent before `[agents]`
-            // could carry one. Either way the endpoint below is the job's, so a
-            // model name selects what answers and never where the request goes.
-            model: shape
-                .model
-                .clone()
-                .unwrap_or_else(|| endpoint.model.clone()),
+            model: self.helper_model(&extras, &endpoint, shape.model.clone()),
             profile_names: self.request.database_profiles.clone(),
             agent_limits: super::limits::agent_limits(config),
             answering_limits: super::limits::answering_limits(config),
@@ -200,6 +192,7 @@ impl NativeCodingJob {
             shell,
             web,
             mcp,
+            endpoint: &endpoint,
         })
         .await
         .map_err(CodingError::owner)?;
@@ -207,6 +200,12 @@ impl NativeCodingJob {
             composition.spec = composition
                 .spec
                 .with_helper_instructions(block)
+                .map_err(CodingError::owner)?;
+        }
+        if let Some(block) = self.skill_block(&extras.skills)? {
+            composition.spec = composition
+                .spec
+                .with_helper_skills(block)
                 .map_err(CodingError::owner)?;
         }
         if let Some(context) = follow_up_context {

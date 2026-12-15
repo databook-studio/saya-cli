@@ -20,6 +20,7 @@ pub(crate) struct SessionHandles {
     mcp: Mutex<Option<Arc<McpTools>>>,
     runs: Mutex<Option<Weak<BackgroundRuns>>>,
     observer: Mutex<Option<Arc<dyn HelperObserver>>>,
+    choices: super::helper_choices::HelperChoices,
 }
 
 impl SessionHandles {
@@ -47,6 +48,11 @@ impl SessionHandles {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    /// What the lead chose for each helper, and the skills offered to them.
+    pub(super) fn choices(&self) -> &super::helper_choices::HelperChoices {
+        &self.choices
     }
 
     /// States the registry of the root shell's background runs.
