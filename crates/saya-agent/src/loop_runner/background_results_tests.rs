@@ -3,7 +3,10 @@ use super::*;
 fn delivered(results: &BackgroundResults) -> Vec<String> {
     let mut messages = Vec::new();
     results.deliver(&mut messages);
-    messages.into_iter().map(|message| message.content).collect()
+    messages
+        .into_iter()
+        .map(|message| message.content)
+        .collect()
 }
 
 #[test]
@@ -25,5 +28,8 @@ fn notes_and_results_share_the_one_bound() {
     let texts = delivered(&results);
     assert_eq!(texts.len(), MAX_BACKGROUND_RESULTS + 1);
     assert!(texts[0].contains("dropped"), "{texts:?}");
-    assert_eq!(texts.last().unwrap(), &format!("note {MAX_BACKGROUND_RESULTS}"));
+    assert_eq!(
+        texts.last().unwrap(),
+        &format!("note {MAX_BACKGROUND_RESULTS}")
+    );
 }

@@ -61,12 +61,10 @@ impl AgentSteering {
         self.enqueue(text.to_owned())
     }
     fn enqueue(&self, text: String) -> Result<(), SteeringError> {
-        self.sender
-            .try_send(text)
-            .map_err(|error| match error {
-                mpsc::error::TrySendError::Full(_) => SteeringError::Full,
-                mpsc::error::TrySendError::Closed(_) => SteeringError::Closed,
-            })
+        self.sender.try_send(text).map_err(|error| match error {
+            mpsc::error::TrySendError::Full(_) => SteeringError::Full,
+            mpsc::error::TrySendError::Closed(_) => SteeringError::Closed,
+        })
     }
     /// Enqueues a message from `sender` (a name the caller states: the lead, a
     /// peer, the person), framed `From <sender>: <text>`. The frame is not

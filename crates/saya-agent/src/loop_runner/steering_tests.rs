@@ -12,10 +12,15 @@ fn waiting(mailbox: &mut AgentMailbox) -> Vec<String> {
 fn a_message_from_a_sender_arrives_framed_with_its_name() {
     let (steering, mut mailbox) = agent_mailbox();
     steering.send_from("lead", "use the v2 schema").unwrap();
-    steering.send_from("helper-2", "done with the tests").unwrap();
+    steering
+        .send_from("helper-2", "done with the tests")
+        .unwrap();
     assert_eq!(
         waiting(&mut mailbox),
-        ["From lead: use the v2 schema", "From helper-2: done with the tests"]
+        [
+            "From lead: use the v2 schema",
+            "From helper-2: done with the tests"
+        ]
     );
 }
 
@@ -39,5 +44,8 @@ fn a_full_or_ended_mailbox_refuses_a_framed_message_as_it_refuses_any() {
     }
     assert_eq!(steering.send_from("lead", "more"), Err(SteeringError::Full));
     drop(mailbox);
-    assert_eq!(steering.send_from("lead", "late"), Err(SteeringError::Closed));
+    assert_eq!(
+        steering.send_from("lead", "late"),
+        Err(SteeringError::Closed)
+    );
 }
