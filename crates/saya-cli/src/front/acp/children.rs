@@ -119,7 +119,7 @@ pub(super) struct Children {
     /// Every worker announced, by the id the engine and the host each use.
     known: Arc<Mutex<Vec<Known>>>,
     /// The session's team, once its run states it.
-    hub: Mutex<Option<Arc<crate::commands::coding::team::TeamHub>>>,
+    hub: Mutex<Option<std::sync::Weak<crate::commands::coding::team::TeamHub>>>,
 }
 
 /// The task that turns the run's facts into records and notifications.

@@ -9,7 +9,7 @@ use saya_agent::BackgroundResults;
 
 use super::mail::WorkerMail;
 use super::view::line;
-use super::{MAX_FILES, MAX_TAIL_ITEMS, Message, STEP_CHARS, Status, TeamListener};
+use super::{MAX_FILES, MAX_TAIL_ITEMS, MAX_WORKERS, Message, STEP_CHARS, Status, TeamListener};
 use crate::commands::coding::HelperFacts;
 
 pub(super) struct Rec {
@@ -114,6 +114,13 @@ impl TeamHub {
             let mut inner = self.lock();
             inner.expected.remove(agent);
             inner.recs.retain(|rec| rec.id != agent);
+            // The oldest finished workers are forgotten past the bound.
+            while inner.recs.len() >= MAX_WORKERS {
+                let Some(oldest) = inner.recs.iter().position(|rec| !rec.status.is_live()) else {
+                    break;
+                };
+                inner.recs.remove(oldest);
+            }
             inner.recs.push(Rec {
                 id: agent.to_owned(),
                 label: line(label, 80),

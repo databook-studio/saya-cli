@@ -7,8 +7,8 @@ use saya_agent::{BackgroundResults, SteeringError};
 use super::hub::TeamHub;
 use super::mail::WorkerMail;
 use super::{
-    LEAD, MAX_FILES, MAX_KEPT_MESSAGES, MAX_SENDS, MAX_TEXT_BYTES, Message, STEP_CHARS, SendError,
-    Status, TeamListener, WorkerView,
+    LEAD, MAX_FILES, MAX_KEPT_MESSAGES, MAX_SENDS, MAX_TEXT_BYTES, MAX_WORKERS, Message,
+    STEP_CHARS, SendError, Status, TeamListener, WorkerView,
 };
 use crate::commands::coding::HelperFacts;
 
@@ -317,4 +317,39 @@ fn a_worker_expected_before_it_is_registered_gets_a_link_and_others_do_not() {
     assert_eq!(link.me, "helper-1");
     hub.forget_expected("helper-1");
     assert!(hub.link_for("helper-1").is_none());
+}
+
+#[test]
+fn a_long_session_keeps_the_newest_workers_and_never_forgets_a_live_one() {
+    let hub = Arc::new(TeamHub::default());
+    hub.register(
+        "helper-live",
+        "still working",
+        &facts(false),
+        Arc::new(Mail::default()),
+    );
+    for number in 0..(MAX_WORKERS + 6) {
+        let id = format!("helper-{number}");
+        hub.register(
+            &id,
+            "done long ago",
+            &facts(false),
+            Arc::new(Mail::default()),
+        );
+        hub.finish(&id, Status::Done, vec![]);
+    }
+    let kept: Vec<String> = hub.workers().into_iter().map(|worker| worker.id).collect();
+    assert_eq!(kept.len(), MAX_WORKERS);
+    assert!(
+        kept.contains(&"helper-live".to_owned()),
+        "a live worker stays"
+    );
+    assert!(
+        !kept.contains(&"helper-0".to_owned()),
+        "the oldest finished one went"
+    );
+    assert!(
+        kept.contains(&format!("helper-{}", MAX_WORKERS + 5)),
+        "the newest stays"
+    );
 }

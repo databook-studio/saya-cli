@@ -49,7 +49,7 @@ impl Children {
         *self
             .hub
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(hub));
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::downgrade(hub));
         hub.set_listener(Arc::clone(self) as Arc<dyn TeamListener>);
     }
 
@@ -59,7 +59,8 @@ impl Children {
             .hub
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
+            .as_ref()
+            .and_then(std::sync::Weak::upgrade);
         if let Some(hub) = hub {
             hub.note_waiting(agent, waiting);
         }

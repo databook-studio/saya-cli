@@ -301,3 +301,31 @@ async fn the_job_verbs_reach_a_writer_too() {
             .contains("From the user: also check the docs")
     );
 }
+
+#[tokio::test]
+async fn cancelling_a_writer_stops_its_job_and_ends_it_cancelled() {
+    let provider = writer();
+    provider.hold_request(0);
+    let f = job("team-cancel-writer", &provider, "").await;
+    f.job
+        .task_run(call("general", "helper-1", true))
+        .await
+        .unwrap();
+    until("the writer's first request", || provider.arrived() == 1).await;
+    assert_eq!(
+        f.job.team_control("helper-1", Action::Cancel),
+        Ok(Status::Cancelled)
+    );
+    provider.release();
+    until("the writer to end", || f.job.background_running() == 0).await;
+    let team = f.job.handles().team();
+    assert_eq!(team.worker("helper-1").unwrap().status, Status::Cancelled);
+    assert!(
+        f.job.background_results().is_empty(),
+        "no result for a cancel the lead asked for"
+    );
+    assert!(
+        !f.repository().join("made.txt").exists(),
+        "the folder is untouched"
+    );
+}

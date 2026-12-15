@@ -37,6 +37,9 @@ pub(crate) const STEP_CHARS: usize = 120;
 pub(crate) const MAX_FILES: usize = 20;
 /// The most tests and open issues a worker's result tail names.
 pub(crate) const MAX_TAIL_ITEMS: usize = 5;
+/// The most workers the team keeps: past it the oldest finished ones are
+/// forgotten (a live one never is).
+pub(crate) const MAX_WORKERS: usize = 64;
 /// The recipient and sender name of the session's own run.
 pub(crate) const LEAD: &str = "lead";
 /// The sender name of the person.
