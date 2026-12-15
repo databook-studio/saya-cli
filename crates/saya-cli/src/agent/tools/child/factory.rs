@@ -59,6 +59,8 @@ pub(crate) struct CliChildFactory {
     #[cfg(feature = "databases")]
     databases: Option<Arc<CodingDatabaseTools>>,
     coding: Option<Arc<crate::commands::coding::checks::ChildCodingOperations>>,
+    /// The team link of a background worker: its tools, and its steps.
+    team: Option<crate::commands::coding::team::TeamLink>,
     /// The job's `[tools] allow` set as a helper sees it: the job's list minus
     /// `helpers`, which only the root may call. Unstated narrows nothing, so a
     /// job that states no list composes exactly what it always did.
@@ -138,6 +140,16 @@ impl CliChildFactory {
         self
     }
 
+    /// States that this helper is a worker of the team: it is given the team's
+    /// tools. `None` — every foreground helper — changes nothing.
+    pub(crate) fn with_team(
+        mut self,
+        link: Option<crate::commands::coding::team::TeamLink>,
+    ) -> Self {
+        self.team = link;
+        self
+    }
+
     pub(crate) fn with_coding(
         mut self,
         operations: Arc<crate::commands::coding::checks::ChildCodingOperations>,
@@ -181,6 +193,7 @@ impl CliChildFactory {
             shell: None,
             web: None,
             mcp: None,
+            team: None,
             coding: None,
             #[cfg(feature = "databases")]
             databases: None,
@@ -286,6 +299,10 @@ impl CliChildFactory {
         // moved back to the end so the tools that existed before it keep the
         // positions they had, and the request's cached prefix stays intact.
         super::super::workspace::notebook_edit_last(&mut definitions);
+        // A background worker's team tools, appended after everything else.
+        if let Some(link) = &self.team {
+            definitions.extend(tools.attach_team(link.clone()));
+        }
         // The job's `[tools] allow` list, applied after the composition above
         // so it can only ever take a tool away, and with `helpers` already
         // removed: only the root delegates. The executor carries the same set,

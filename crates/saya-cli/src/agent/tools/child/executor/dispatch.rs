@@ -85,6 +85,13 @@ impl ToolExecutor for ChildTools {
         if !self.admits(name) {
             return Err(ToolError::UnsupportedTool);
         }
+        if let Some(team) = &self.team {
+            if crate::agent::tools::coding::TeamTools::owns(name) {
+                let tools = crate::agent::tools::coding::TeamTools::worker(team.clone());
+                return tools.execute(name, arguments).await;
+            }
+            crate::commands::coding::team::note_call(team, name, &arguments);
+        }
         // The helper's shell is the root's tool, so its lane decision — host
         // versus sandbox, and who is asked — is the shell's own. This executor
         // only routes the call; with no shell attached the name is unknown.
@@ -228,6 +235,12 @@ impl ToolExecutor for ChildTools {
                 return Err(ToolError::UnsupportedTool);
             };
             return mcp.execute(name, arguments).await;
+        }
+        if let Some(team) = &self.team
+            && crate::agent::tools::coding::TeamTools::owns(name)
+        {
+            let tools = crate::agent::tools::coding::TeamTools::worker(team.clone());
+            return tools.execute(name, arguments).await;
         }
         match name {
             "checklist" => self.tasks.execute(name, arguments).await,

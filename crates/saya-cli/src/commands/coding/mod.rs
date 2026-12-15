@@ -31,6 +31,7 @@ mod helper_observer;
 mod helper_watch;
 mod root_stamp;
 mod session_handles;
+pub(crate) mod team;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
 #[cfg(test)]

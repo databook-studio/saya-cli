@@ -9,9 +9,16 @@
 //! lead's with the next turn's input, never by waking an idle lead.
 
 mod hub;
+mod mail;
+mod notes;
+mod ops;
 mod send;
+mod view;
 
 pub(crate) use hub::{TeamHub, TeamLink};
+pub(crate) use mail::WorkerMail;
+pub(crate) use notes::{OPEN_ISSUES_INSTRUCTION, note_call, open_issues};
+pub(crate) use ops::{Action, ControlError};
 pub(crate) use send::SendError;
 
 /// The newest messages the log keeps.
@@ -107,3 +114,11 @@ pub(crate) trait TeamListener: Send + Sync {
 #[cfg(test)]
 #[path = "hub_tests.rs"]
 mod hub_tests;
+
+#[cfg(test)]
+#[path = "notes_tests.rs"]
+mod notes_tests;
+
+#[cfg(all(test, unix))]
+#[path = "ops_tests.rs"]
+mod ops_tests;

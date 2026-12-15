@@ -196,7 +196,15 @@ impl NativeCodingJob {
         })
         .await
         .map_err(CodingError::owner)?;
-        if let Some(block) = shape.instructions.clone() {
+        // A background worker holds the team's tools and ends its report with
+        // what it leaves open.
+        let team_link = self.handles.team().link_for(task.agent_id.as_str());
+        let instructions = match (shape.instructions.clone(), team_link.is_some()) {
+            (Some(own), true) => Some(format!("{own}\n\n{}", super::team::OPEN_ISSUES_INSTRUCTION)),
+            (None, true) => Some(super::team::OPEN_ISSUES_INSTRUCTION.to_owned()),
+            (own, false) => own,
+        };
+        if let Some(block) = instructions {
             composition.spec = composition
                 .spec
                 .with_helper_instructions(block)
@@ -252,6 +260,7 @@ impl NativeCodingJob {
             crate::agent::tools::write_ask::for_helper(self, &task.agent_id, helper_workspace);
         let factory = composition
             .factory
+            .with_team(team_link)
             .with_write_ask(write_ask)
             .with_tools(self.tools.for_helper())
             .with_coding(Arc::new(super::checks::ChildCodingOperations {

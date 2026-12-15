@@ -30,10 +30,13 @@ mod routes;
 /// composes a `shell` (a run's per-step toolsets strip the same names).
 pub(crate) mod shell_secrets;
 pub(crate) mod task_tool;
+mod team_defs;
+mod team_tools;
 pub(crate) use direct::RootTools;
 pub(crate) use parent::definitions;
 #[cfg(all(test, feature = "databases"))]
 pub(crate) use root_rewind::RootRewind;
+pub(crate) use team_tools::TeamTools;
 
 #[cfg(test)]
 #[path = "direct_allow_tests.rs"]
@@ -146,6 +149,10 @@ mod tool_order_tests;
 #[cfg(test)]
 #[path = "tests_lean_advertisement.rs"]
 mod tests_lean_advertisement;
+
+#[cfg(test)]
+#[path = "team_tools_tests.rs"]
+mod team_tools_tests;
 use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect};
 use serde_json::Value;
 

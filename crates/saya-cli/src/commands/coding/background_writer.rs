@@ -68,6 +68,13 @@ impl NativeCodingJob {
         };
         let id = task.agent_id.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
+        self.team_joined(
+            &id,
+            &description,
+            &task.subagent_type,
+            &extras,
+            Arc::new(job.root_steering.clone()),
+        );
         self.observe_started(&task.subagent_type, &task.task, &id, &extras);
         self.background.register_writer(
             place,
@@ -150,6 +157,19 @@ impl NativeCodingJob {
         )?;
         let mut hook = HelperTypeHook::from(shape);
         self.apply_choices(&mut hook, extras)?;
+        // A worker of the team: it holds the team's tools and ends its report
+        // with what it leaves open.
+        let link = self.handles.team().link_for(task.agent_id.as_str());
+        if link.is_some() {
+            hook.instructions = Some(match hook.instructions.take() {
+                Some(own) => format!("{own}\n\n{}", super::team::OPEN_ISSUES_INSTRUCTION),
+                None => super::team::OPEN_ISSUES_INSTRUCTION.to_owned(),
+            });
+        }
+        *application
+            .team_link
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = link;
         *application
             .helper_type
             .lock()
@@ -186,8 +206,20 @@ impl NativeCodingJob {
             .unwrap_or_default();
         let changes = writer_changes(&job).await;
         self.background.set_changes(&agent, changes.clone());
+        self.handles
+            .team()
+            .set_changes(agent.as_str(), changes.paths.clone());
+        let tail = self.team_tail(&agent, &answer);
         let class = failure.map(|failure| failure.class.as_str().to_owned());
-        let body = writer_body(&agent, job.job_id(), done, class.clone(), &answer, &changes);
+        let body = writer_body(
+            &agent,
+            job.job_id(),
+            done,
+            class.clone(),
+            &answer,
+            &changes,
+            tail,
+        );
         let finished = self.background.finish(&agent, done, body, class);
         self.observe_ended(&agent, finished.as_ref(), &answer);
         self.announce(&agent, finished);
@@ -263,6 +295,7 @@ fn writer_body(
     class: Option<String>,
     answer: &str,
     changes: &Changes,
+    tail: Value,
 ) -> String {
     let (mut summary, summary_truncated) = cap_summary(answer);
     if changes.files > 0 {
@@ -286,6 +319,7 @@ fn writer_body(
     if let Some(class) = class {
         body["failure_class"] = json!(class);
     }
+    body["tail"] = tail;
     body["changes"] = json!({
         "files": changes.files,
         "paths": changes.paths,

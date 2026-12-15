@@ -53,6 +53,27 @@ impl NativeCodingJob {
         let (place, id) = self.background.reserve_id(&task.agent_id, auto_id)?;
         task.agent_id = id.clone();
         self.handles.choices().keep(id.as_str(), extras.clone());
+        // A worker is told of the team before it is composed, so its tools
+        // include the team's; a refused launch takes that back.
+        let team = self.handles.team();
+        team.bind_lead(self.background.results().clone());
+        team.expect(id.as_str());
+        let launched = self
+            .background_launch_expected(task, place, id.clone(), extras)
+            .await;
+        if launched.is_err() {
+            team.forget_expected(id.as_str());
+        }
+        launched
+    }
+
+    async fn background_launch_expected(
+        self: &Arc<Self>,
+        task: CodingTask,
+        place: super::background::Place<'_>,
+        id: AgentId,
+        extras: super::HelperExtras,
+    ) -> Result<Value, CodingError> {
         if self
             .helper_agents()
             .get(&task.subagent_type)
@@ -72,8 +93,14 @@ impl NativeCodingJob {
         let control = self.control(&agent).await?;
         // Registered before the waiter runs, so a helper that ends at once
         // still finds its row.
-        self.background
-            .register(place, id.clone(), kind.clone(), description, control);
+        self.background.register(
+            place,
+            id.clone(),
+            kind.clone(),
+            description.clone(),
+            control.clone(),
+        );
+        self.team_joined(&id, &description, &kind, &extras, Arc::new(control));
         self.observe_started(&kind, &task_text, &id, &extras);
         let owner = Arc::clone(self);
         let task = tokio::spawn(async move { owner.background_wait(agent, waiter).await });
@@ -100,7 +127,9 @@ impl NativeCodingJob {
             .failure_class
             .and_then(|class| serde_json::to_value(class).ok())
             .and_then(|value| value.as_str().map(str::to_owned));
-        let body = serde_json::to_string(&summary).unwrap_or_default();
+        let mut body = serde_json::to_value(&summary).unwrap_or_default();
+        body["tail"] = self.team_tail(&agent, &summary.summary);
+        let body = body.to_string();
         let finished = self.background.finish(&agent, done, body, class);
         self.observe_ended(&agent, finished.as_ref(), &summary.summary);
         self.announce(&agent, finished);
@@ -172,6 +201,7 @@ impl NativeCodingJob {
     /// longer does, so its row in the panel says so.
     pub(crate) fn note_background_waiting(&self, agent: &str, waiting: bool) {
         self.background.note_waiting(agent, waiting);
+        self.handles.team().note_waiting(agent, waiting);
     }
 
     /// Starts one read-only explore helper in the background at the user's

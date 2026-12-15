@@ -28,6 +28,7 @@ impl NativeCodingJob {
     /// Background helper `agent` ended: stopped, finished or failed, with what
     /// it reported. Nothing is stated for a helper the registry no longer holds.
     pub(super) fn observe_ended(&self, agent: &AgentId, finished: Option<&Finished>, report: &str) {
+        self.team_ended(agent, finished, report);
         let (Some(observer), Some(finished)) = (self.handles.observer(), finished) else {
             return;
         };

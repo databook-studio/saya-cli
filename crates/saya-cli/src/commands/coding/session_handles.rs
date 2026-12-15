@@ -21,6 +21,7 @@ pub(crate) struct SessionHandles {
     runs: Mutex<Option<Weak<BackgroundRuns>>>,
     observer: Mutex<Option<Arc<dyn HelperObserver>>>,
     choices: super::helper_choices::HelperChoices,
+    team: Arc<super::team::TeamHub>,
 }
 
 impl SessionHandles {
@@ -53,6 +54,11 @@ impl SessionHandles {
     /// What the lead chose for each helper, and the skills offered to them.
     pub(super) fn choices(&self) -> &super::helper_choices::HelperChoices {
         &self.choices
+    }
+
+    /// The session's team: its background workers and what they said.
+    pub(crate) fn team(&self) -> &Arc<super::team::TeamHub> {
+        &self.team
     }
 
     /// States the registry of the root shell's background runs.

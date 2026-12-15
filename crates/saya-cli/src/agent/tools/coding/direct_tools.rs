@@ -71,6 +71,10 @@ pub(crate) struct DirectCodingTools {
     /// tool that joined the list after the first checkpoint would turn every
     /// later request into a cache miss.
     pub(super) rewind: Option<RootRewind>,
+    /// The team tools: the lead's three on a session's root, a worker's two on
+    /// a worker's own root. Composed last; the advertisement offers the lead's
+    /// only while a worker lives, and a worker's while it runs.
+    pub(super) team: Option<super::TeamTools>,
     /// Every definition the composition produced, `[tools] allow` already
     /// applied — the whole advertisement, of which [`Self::advertised`] serves
     /// only the part this run has reached.
@@ -217,6 +221,7 @@ impl DirectCodingTools {
             mcp_search: None,
             plan,
             rewind: None,
+            team: None,
             defs,
             background_started: AtomicBool::new(false),
             notebook_seen: AtomicBool::new(false),
@@ -243,6 +248,20 @@ impl DirectCodingTools {
     pub(crate) fn attach_rewind(&mut self, rewind: RootRewind) {
         self.defs.push(RootRewind::definition());
         self.rewind = Some(rewind);
+    }
+
+    /// States a call to the team when this root is a worker's.
+    pub(super) fn note_team_call(&self, name: &str, arguments: &serde_json::Value) {
+        if let Some(team) = &self.team {
+            team.note(name, arguments);
+        }
+    }
+
+    /// Attaches the team tools, appended last like every tool added after the
+    /// list's order was fixed, so the request's cached prefix is unchanged.
+    pub(crate) fn attach_team(&mut self, team: super::TeamTools) {
+        self.defs.extend(team.definitions());
+        self.team = Some(team);
     }
 
     /// Starts the root shell's held composition, if this surface has one. The
@@ -312,6 +331,11 @@ impl DirectCodingTools {
             && let Some(rewind) = &self.rewind
         {
             return rewind;
+        }
+        if super::TeamTools::owns(name)
+            && let Some(team) = &self.team
+        {
+            return team;
         }
         if name == "checklist" {
             &self.tasks

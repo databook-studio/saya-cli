@@ -71,6 +71,8 @@ pub struct CodingApplication {
     pub(super) launch_grants: std::sync::Mutex<saya_agent::SessionGrants>,
     /// The helper type a writing background helper's job root runs as.
     pub(super) helper_type: std::sync::Mutex<Option<super::background_writer::HelperTypeHook>>,
+    /// The team a writing background helper's job root belongs to, as a worker.
+    pub(super) team_link: std::sync::Mutex<Option<super::team::TeamLink>>,
     /// The current job's lifecycle timeline. It starts at application open so
     /// the proposal and approval phases are measured; `create` takes it into
     /// the job and leaves a fresh one for the next job.
@@ -213,6 +215,7 @@ impl CodingApplication {
             mode: ModeCell::new(ApprovalPolicy::Ask),
             launch_grants: std::sync::Mutex::new(saya_agent::SessionGrants::default()),
             helper_type: std::sync::Mutex::new(None),
+            team_link: std::sync::Mutex::new(None),
             lifecycle: std::sync::Mutex::new(super::lifecycle::LifecycleTimeline::new()),
             workspace: std::sync::atomic::AtomicBool::new(mode != RootMode::NoWorkspace),
             one_turn: std::sync::atomic::AtomicBool::new(false),
