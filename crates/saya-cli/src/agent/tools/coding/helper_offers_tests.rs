@@ -74,6 +74,8 @@ fn skills_add_a_bounded_array_only_when_offered() {
     assert_eq!(skills["maxItems"], MAX_HELPER_SKILLS);
     assert_eq!(skills["items"]["enum"], json!(["review", "docs"]));
     assert!(with.parameters["properties"].get("profile").is_none());
-    assert_eq!(with.description, definition_for(&agents(), false).description);
+    assert_eq!(
+        with.description,
+        definition_for(&agents(), false).description
+    );
 }
-

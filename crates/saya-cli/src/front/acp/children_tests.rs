@@ -257,3 +257,6 @@ async fn the_capability_is_advertised() {
     let caps = &answer["result"]["agentCapabilities"]["_meta"]["saya"]["childSessions"];
     assert_eq!(caps["maxChildren"], 64, "{answer}");
 }
+
+#[path = "team_tests.rs"]
+mod team_tests;

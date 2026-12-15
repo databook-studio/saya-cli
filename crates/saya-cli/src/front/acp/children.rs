@@ -205,8 +205,14 @@ impl Worker {
                     } else {
                         "the helper did not report: its turn ended"
                     };
-                    let rest: Vec<Open> = std::mem::take(&mut self.open).into_values().collect();
-                    for open in rest {
+                    // A background worker outlives the turn: only the helpers
+                    // the turn held in the foreground end with it.
+                    let (kept, rest): (HashMap<String, Open>, HashMap<String, Open>) =
+                        std::mem::take(&mut self.open)
+                            .into_iter()
+                            .partition(|(_, open)| open.facts.background);
+                    self.open = kept;
+                    for open in rest.into_values() {
                         self.finish(open, end, report).await;
                     }
                     self.cancelling.store(false, Ordering::Release);
@@ -247,7 +253,11 @@ impl Worker {
 
     async fn finish(&self, open: Open, end: HelperEnd, report: &str) {
         let end = match end {
-            HelperEnd::Failed if self.cancelling.load(Ordering::Acquire) => HelperEnd::Cancelled,
+            HelperEnd::Failed
+                if !open.facts.background && self.cancelling.load(Ordering::Acquire) =>
+            {
+                HelperEnd::Cancelled
+            }
             other => other,
         };
         let status = match end {
@@ -272,6 +282,15 @@ impl Worker {
         if let Some(summary) = summary.filter(|text| !text.is_empty()) {
             params["summary"] = json!(summary);
         }
+        let facts = &open.facts;
+        params["background"] = json!(facts.background);
+        params["label"] = json!(open.title);
+        params["profile"] = json!(facts.profile);
+        params["provider"] = json!(facts.provider);
+        params["model"] = json!(facts.model);
+        params["agentType"] = json!(facts.agent_type);
+        params["skills"] = json!(facts.skills);
+        params["allowWrite"] = json!(facts.allow_write);
         self.out
             .send(wire::notification("_saya/childSession", params))
             .await;

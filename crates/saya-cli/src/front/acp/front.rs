@@ -230,6 +230,12 @@ impl ChatFront for AcpFront {
         true
     }
 
+    /// The session shows a worker as a child session and carries its result
+    /// into the next prompt, so it offers a background launch.
+    fn delivers_background(&self) -> bool {
+        true
+    }
+
     fn editor(&self) -> Option<Arc<dyn EditorHost>> {
         self.editor.clone()
     }

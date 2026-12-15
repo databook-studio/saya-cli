@@ -68,6 +68,10 @@ fn saya_capabilities() -> Value {
             "maxOptions": crate::chat::ask::MAX_OPTIONS,
         },
         "childSessions": {"maxChildren": super::children::MAX_CHILDREN},
+        "team": {
+            "version": 1,
+            "maxBackground": saya_config::ResolvedAgents::default().max_background,
+        },
         "jobs": {
             "maxOutputBytes": super::jobs::MAX_OUTPUT_BYTES,
             "maxJobs": super::jobs::MAX_JOBS,
