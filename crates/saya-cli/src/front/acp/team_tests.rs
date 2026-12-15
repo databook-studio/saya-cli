@@ -221,3 +221,6 @@ async fn a_writer_outside_git_is_refused_in_one_sentence() {
     );
     assert_eq!(t.other.arrived(), 0, "no worker ever ran");
 }
+
+#[path = "team_golden_tests.rs"]
+mod team_golden_tests;

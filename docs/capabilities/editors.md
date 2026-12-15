@@ -117,6 +117,7 @@ they were.
   "forkSession": { "messageIds": "msg-<n>" },
   "rewind": { "scopes": ["conversation", "files", "both"] },
   "childSessions": { "maxChildren": 64 },
+  "team": { "version": 1, "maxBackground": 3 },
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
   "mcp": { "maxServers": 32, "maxErrorChars": 200 },
@@ -313,6 +314,11 @@ characters. A turn that ends while a helper is still open ends it: `cancelled` w
 cancelled the turn, `failed` otherwise; cancelling the parent's turn stops the helper itself. At most
 64 children are made per session; past that helpers still run and are not announced.
 
+Every announcement also carries, for each new child: `background` (it outlives the call that started
+it), `label` (the same text as `title`), `profile`, `provider` and `model` (what it runs on), `agentType`,
+`skills` (names) and `allowWrite`. A helper on the job's own route names the profile `orchestrator`.
+A host that does not know these keys ignores them.
+
 A child's transcript is one turn, the assignment the model gave and the helper's report, saved when
 the helper starts (so it can be read while it works) and again when it ends. A helper's own tool
 calls are not part of it. `session/load` of a child id replays that turn and answers a result with
@@ -321,6 +327,29 @@ calls are not part of it. `session/load` of a child id replays that turn and ans
 say so, naming the parent, and `session/close` forgets it. `session/list` marks a child row with
 `_meta.saya.parentSessionId`; every other row has no `_meta`. The record is kept like any session's
 (`saya --resume` lists it, read-only).
+
+### Teams
+
+`agentCapabilities._meta.saya.team = { "version": 1, "maxBackground": <n> }` says the session runs
+background workers; without it, hide any team surface. `maxBackground` is the default cap on workers
+running at once (`[agents] max_background` lowers or raises it; a launch past it is refused in a
+sentence to the model).
+
+- **Background workers.** The `helpers` tool offers `background: true` in these sessions. A worker
+  outlives the turn that started it and is announced by `_saya/childSession` like any helper, then
+  again as `done`, `failed` or `cancelled` with its `summary` when it ends, even between turns. Its
+  result is carried into the model's next prompt. `session/cancel` ends the turn only: workers keep
+  running. `session/close` and the engine's exit stop them.
+- **Writers.** A worker that edits runs in a checkout of its own and its changes stay there until the
+  user reviews and applies them (`/job review`, `/job apply`). Outside a Git folder a writing worker is
+  refused with one sentence the model reads; read-only workers run anywhere.
+- **Profiles.** With two or more usable model profiles the `helpers` tool gains an optional `profile`
+  (the usable profile names) and its description lists each as `name: provider/model — description`
+  (description cut at 60 characters). A worker with a `profile` runs on that endpoint, inside the job's
+  permission ceiling; without one it runs on the build role's profile, else the session's own. A name
+  that is not usable is refused with a sentence naming the usable ones.
+- **Skills.** When skills exist the tool also takes `skills` (at most 4 names); their instructions are
+  added to the worker's own context, labelled as user context that grants nothing.
 
 ### Jobs
 

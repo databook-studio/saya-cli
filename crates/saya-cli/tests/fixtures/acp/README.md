@@ -105,3 +105,4 @@ The title update, `turnUsage` and the `sessionDetails` capability are left out o
 transcript except `c1` (the capability) and `e5` (all three), so the others stay about their own
 scenario. A host's replay should expect them in a real session.
 | `r6_setup_models`, `r6_setup_local`, `r6_setup_check` | the round-6 setup methods against a fake loopback endpoint: the live model list and its catalogue fallback, the local runtimes (only the fake's own entry is kept), and the candidate check with each outcome. Ports and moments are `<port>` and `<time>`; a catalogue list is `<elided>` |
+| `r8_team_background`, `r8_team_profile`, `r8_team_writer_refused` | the round-8 team surface: a background worker announced, ending between turns and carried into the next prompt; a worker on a second profile with a skill; a writing worker refused outside Git. They pin the `team` capability |

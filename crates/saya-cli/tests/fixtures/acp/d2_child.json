@@ -63,6 +63,10 @@
                   "files",
                   "both"
                 ]
+              },
+              "team": {
+                "maxBackground": 3,
+                "version": 1
               }
             }
           },
@@ -229,9 +233,17 @@
       "jsonrpc": "2.0",
       "method": "_saya/childSession",
       "params": {
+        "agentType": "explore",
+        "allowWrite": false,
+        "background": false,
         "childSessionId": "<child>",
+        "label": "look around",
+        "model": "qwen2.5-coder:14b",
         "parentSessionId": "<session>",
+        "profile": "orchestrator",
+        "provider": "openai_compatible",
         "sessionId": "<session>",
+        "skills": [],
         "status": "running",
         "title": "look around"
       }
@@ -243,9 +255,17 @@
       "jsonrpc": "2.0",
       "method": "_saya/childSession",
       "params": {
+        "agentType": "explore",
+        "allowWrite": false,
+        "background": false,
         "childSessionId": "<child>",
+        "label": "look around",
+        "model": "qwen2.5-coder:14b",
         "parentSessionId": "<session>",
+        "profile": "orchestrator",
+        "provider": "openai_compatible",
         "sessionId": "<session>",
+        "skills": [],
         "status": "done",
         "summary": "the helper found nothing tracked",
         "title": "look around"

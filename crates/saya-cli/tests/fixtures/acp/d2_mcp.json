@@ -63,6 +63,10 @@
                   "files",
                   "both"
                 ]
+              },
+              "team": {
+                "maxBackground": 3,
+                "version": 1
               }
             }
           },

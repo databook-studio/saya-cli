@@ -72,6 +72,18 @@ impl Rig {
         fs::write(self.config_home.join(name), text).expect("the rig config file writes");
     }
 
+    /// A skill in the rig's config home, as the user's own `skills/` folder
+    /// would hold it.
+    pub(super) fn write_config_skill(&self, name: &str, body: &str) {
+        let dir = self.config_home.join("skills").join(name);
+        fs::create_dir_all(&dir).expect("the skill folder creates");
+        fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: {name}\ndescription: about {name}\n---\n{body}\n"),
+        )
+        .expect("the skill writes");
+    }
+
     /// Settings whose runtime talks to the scripted provider, with job records
     /// under `coding` in the rig's root.
     pub(super) fn settings(&self, coding: &str) -> Settings {

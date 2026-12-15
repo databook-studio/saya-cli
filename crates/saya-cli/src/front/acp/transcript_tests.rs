@@ -117,7 +117,7 @@ pub(super) fn normalised_keeping(
                         entry["frame"].pointer_mut("/result/agentCapabilities/_meta/saya")
                         && let Some(saya) = saya.as_object_mut()
                     {
-                        for key in ["childSessions", "jobs", "grants", "mcp"] {
+                        for key in ["childSessions", "jobs", "grants", "mcp", "team"] {
                             saya.remove(key);
                         }
                     }
