@@ -5,7 +5,7 @@
 use saya_types::AgentId;
 
 use super::Status;
-use crate::commands::coding::NativeCodingJob;
+use crate::commands::coding::{CodingError, NativeCodingJob};
 
 /// What can be done to a running worker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +54,11 @@ impl NativeCodingJob {
     /// Pauses, resumes or cancels worker `agent`; the status it stands in. A
     /// pause is asked for and takes hold at the worker's next step.
     pub(crate) fn team_control(&self, agent: &str, action: Action) -> Result<Status, ControlError> {
+        self.team_act(agent, action).map(|(status, _)| status)
+    }
+
+    /// [`Self::team_control`], and the pause ticket a pause was given.
+    fn team_act(&self, agent: &str, action: Action) -> Result<(Status, Option<u64>), ControlError> {
         let hub = self.handles.team();
         let Some(view) = hub.worker(agent) else {
             let known = hub.workers().into_iter().map(|w| w.id).collect();
@@ -64,9 +69,10 @@ impl NativeCodingJob {
             return Err(finished());
         }
         let mail = hub.mail_of(agent).ok_or_else(finished)?;
+        let mut ticket = None;
         let status = match action {
             Action::Pause => {
-                mail.pause().map_err(|_| finished())?;
+                ticket = Some(mail.pause().map_err(|_| finished())?);
                 Status::Paused
             }
             Action::Resume => {
@@ -85,7 +91,42 @@ impl NativeCodingJob {
             }
         };
         hub.set_status(agent, status);
-        Ok(status)
+        Ok((status, ticket))
+    }
+
+    /// A `/job` verb aimed at a worker of the team, answered by the team's own
+    /// operations; `None` for any other agent, which the verb serves as ever.
+    pub(in crate::commands::coding) fn team_verb(
+        &self,
+        command: &crate::cli::CodingCommand,
+        agent: &str,
+    ) -> Option<Result<serde_json::Value, CodingError>> {
+        use crate::cli::CodingCommand;
+        use serde_json::json;
+        let team = self.handles.team();
+        if !team.knows(agent) {
+            return None;
+        }
+        let refused = |words: String| CodingError::Team(words);
+        Some(match command {
+            CodingCommand::Message { text, .. } => team
+                .send(super::USER, agent, text)
+                .map(|sent| json!({"queued": true, "id": sent.id}))
+                .map_err(|error| refused(error.to_string())),
+            CodingCommand::Pause { .. } => self
+                .team_act(agent, Action::Pause)
+                .map(|(_, ticket)| json!({"pause_requested": ticket, "acknowledged": false}))
+                .map_err(|error| refused(error.to_string())),
+            CodingCommand::Continue { .. } => self
+                .team_control(agent, Action::Resume)
+                .map(|_| json!({"continue_requested": true}))
+                .map_err(|error| refused(error.to_string())),
+            CodingCommand::CancelChild { .. } => self
+                .team_control(agent, Action::Cancel)
+                .map(|_| json!({"cancel_requested": true}))
+                .map_err(|error| refused(error.to_string())),
+            _ => return None,
+        })
     }
 }
 

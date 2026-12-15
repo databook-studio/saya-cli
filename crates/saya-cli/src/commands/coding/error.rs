@@ -23,6 +23,10 @@ pub enum CodingError {
     /// model reads: which name was wrong and which are valid.
     #[error("{0}")]
     HelperChoice(String),
+    /// A team action the session refused (a message, a pause), in the words the
+    /// asker reads.
+    #[error("{0}")]
+    Team(String),
     #[error(transparent)]
     ToolsAllow(#[from] saya_config::ToolsAllowError),
     #[error(
