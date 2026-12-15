@@ -100,8 +100,8 @@ impl NativeCodingJob {
             description.clone(),
             control.clone(),
         );
-        self.team_joined(&id, &description, &kind, &extras, Arc::new(control));
         self.observe_started(&kind, &task_text, &id, &extras);
+        self.team_joined(&id, &description, &kind, &extras, Arc::new(control));
         let owner = Arc::clone(self);
         let task = tokio::spawn(async move { owner.background_wait(agent, waiter).await });
         self.background.attach_task(&id, task);

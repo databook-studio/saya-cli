@@ -21,8 +21,8 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use saya_store::{ParentLink, RedactedSession, RedactedTurn};
 use serde_json::json;
@@ -61,6 +61,22 @@ fn bounded(text: &str, bytes: usize) -> String {
     saya_types::redact(&text[..end])
 }
 
+/// A worker as the host knows it: the engine's id for it, the child session it
+/// is announced as and the title that session carries.
+#[derive(Clone)]
+pub(super) struct Known {
+    pub(super) agent: String,
+    pub(super) child: String,
+    pub(super) title: String,
+}
+
+#[path = "children_team.rs"]
+mod team;
+use team::Live;
+/// The team's methods on the protocol, beside the children they name.
+#[path = "team.rs"]
+pub(super) mod team_wire;
+
 struct Open {
     id: String,
     title: String,
@@ -87,6 +103,8 @@ enum Event {
         cancelled: bool,
         done: oneshot::Sender<()>,
     },
+    /// A fact of the team: a worker changed, or a message was sent.
+    Team(Live),
 }
 
 /// One session's children: the run's view of its helpers, and the host's.
@@ -95,6 +113,10 @@ pub(super) struct Children {
     /// The host cancelled the turn: a helper that ends while this is set was
     /// stopped by it, however the engine words its own report.
     cancelling: Arc<AtomicBool>,
+    /// Every worker announced, by the id the engine and the host each use.
+    known: Arc<Mutex<Vec<Known>>>,
+    /// The session's team, once its run states it.
+    hub: Mutex<Option<Arc<crate::commands::coding::team::TeamHub>>>,
 }
 
 /// The task that turns the run's facts into records and notifications.
@@ -108,6 +130,7 @@ struct Worker {
     made: usize,
     open: HashMap<String, Open>,
     cancelling: Arc<AtomicBool>,
+    known: Arc<Mutex<Vec<Known>>>,
 }
 
 impl Children {
@@ -131,7 +154,9 @@ impl Children {
         template.agent_mode = String::new();
         let (events, queue) = mpsc::unbounded_channel();
         let cancelling = Arc::new(AtomicBool::new(false));
+        let known = Arc::new(Mutex::new(Vec::new()));
         let worker = Worker {
+            known: Arc::clone(&known),
             cancelling: Arc::clone(&cancelling),
             out,
             parent: parent.to_owned(),
@@ -141,7 +166,12 @@ impl Children {
             open: HashMap::new(),
         };
         tokio::task::spawn_local(worker.serve(queue));
-        Self { events, cancelling }
+        Self {
+            events,
+            cancelling,
+            known,
+            hub: Mutex::new(None),
+        }
     }
 
     /// The host cancelled the turn in flight.
@@ -189,6 +219,7 @@ impl Worker {
                     prompt,
                     facts,
                 } => self.started(agent, &description, &prompt, facts).await,
+                Event::Team(live) => self.team_fact(live).await,
                 Event::Finished { agent, end, report } => {
                     if let Some(open) = self.open.remove(&agent) {
                         self.finish(open, end, &report).await;
@@ -246,6 +277,14 @@ impl Worker {
             number: self.made,
             facts,
         };
+        self.known
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(Known {
+                agent: agent.clone(),
+                child: open.id.clone(),
+                title: open.title.clone(),
+            });
         self.write(&open, "").await;
         self.announce(&open, "running", None).await;
         self.open.insert(agent, open);

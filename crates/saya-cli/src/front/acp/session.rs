@@ -230,6 +230,7 @@ impl Session {
         let observer: Arc<dyn crate::commands::coding::HelperObserver> =
             Arc::clone(&self.children) as _;
         job.handles().set_observer(observer);
+        self.children.bind_team(job.handles().team());
         if let Some(mcp) = job.handles().mcp() {
             for name in self.mcp_off.borrow().iter() {
                 mcp.set_enabled(name, false);

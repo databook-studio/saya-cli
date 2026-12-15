@@ -203,7 +203,18 @@ impl ChatFront for AcpFront {
             Some(call) => call,
             None => (self.sink.calls().spare_id(), String::new()),
         };
-        let params = permission::request(&self.session, &id, &tool, question);
+        let mut params = permission::request(&self.session, &id, &tool, question);
+        // A worker's call says whose it is, and the worker says it waits.
+        let children = self.sink.children.get();
+        let worker = children.and_then(|children| children.worker_of(question));
+        let _waiting = children
+            .zip(worker.as_ref())
+            .map(|(children, worker)| children.wait_on(worker));
+        if let Some(worker) = &worker {
+            params["_meta"] = serde_json::json!({
+                "saya": {"worker": {"id": worker.child, "label": worker.title}}
+            });
+        }
         let mut cancelled = self.cancel.subscribe();
         let reply = tokio::select! {
             reply = self.peer.request("session/request_permission", params) => reply,

@@ -17,7 +17,7 @@ pub(super) struct Team {
     pub(super) other: Scripted,
 }
 
-fn launch(extra: Value) -> Reply {
+pub(super) fn launch(extra: Value) -> Reply {
     let mut arguments = json!({
         "description": "look around",
         "prompt": "find the tracked file",
@@ -224,3 +224,6 @@ async fn a_writer_outside_git_is_refused_in_one_sentence() {
 
 #[path = "team_golden_tests.rs"]
 mod team_golden_tests;
+
+#[path = "team_surface_tests.rs"]
+mod team_surface_tests;

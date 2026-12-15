@@ -22,7 +22,7 @@ pub(crate) fn offered_version(params: &Value) -> Result<u64, &'static str> {
 /// Prompt content: text and resource links (the baseline), embedded text
 /// resources and images. Audio is not taken. The server delegates nothing to the client (no `fs/*`, no `terminal/*`) and takes no
 /// client MCP servers, so it advertises exactly that.
-pub(crate) fn initialize_result() -> Value {
+pub(crate) fn initialize_result(max_background: usize) -> Value {
     json!({
         "protocolVersion": PROTOCOL_VERSION,
         "agentCapabilities": {
@@ -34,7 +34,7 @@ pub(crate) fn initialize_result() -> Value {
             },
             "mcpCapabilities": { "http": false, "sse": false },
             "sessionCapabilities": { "list": {}, "close": {} },
-            "_meta": { "saya": saya_capabilities() },
+            "_meta": { "saya": saya_capabilities(max_background) },
         },
         "authMethods": [],
         "agentInfo": {
@@ -49,7 +49,7 @@ pub(crate) fn initialize_result() -> Value {
 /// host that does not know them ignores the key. `contextAttach` is used by
 /// sending `_meta.saya.context` on a prompt; `insertText` is only used when
 /// the client states `clientCapabilities._meta.saya.insertText: true`.
-fn saya_capabilities() -> Value {
+fn saya_capabilities(max_background: usize) -> Value {
     let mut saya = json!({
         "contextAttach": {
             "maxItems": super::context::MAX_ITEMS,
@@ -69,8 +69,10 @@ fn saya_capabilities() -> Value {
         },
         "childSessions": {"maxChildren": super::children::MAX_CHILDREN},
         "team": {
-            "version": 1,
-            "maxBackground": saya_config::ResolvedAgents::default().max_background,
+            "version": 2,
+            "maxBackground": max_background,
+            "maxMessages": super::children::team_wire::MAX_MESSAGES,
+            "maxMessageBytes": crate::commands::coding::team::MAX_TEXT_BYTES,
         },
         "jobs": {
             "maxOutputBytes": super::jobs::MAX_OUTPUT_BYTES,

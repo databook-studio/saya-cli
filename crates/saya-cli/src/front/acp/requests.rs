@@ -51,7 +51,10 @@ impl Server {
             "initialize" => match schema::offered_version(&params) {
                 Ok(_) => {
                     self.offers.set(schema::Offers::of(&params));
-                    Ok(wire::response(id, schema::initialize_result()))
+                    Ok(wire::response(
+                        id,
+                        schema::initialize_result(self.background_cap()),
+                    ))
                 }
                 Err(message) => Err((INVALID_PARAMS, message.to_owned())),
             },
@@ -68,6 +71,10 @@ impl Server {
             "_saya/jobs/list" => return self.list_jobs(id, &params),
             "_saya/jobs/output" => return self.job_output(id, &params),
             "_saya/jobs/stop" => return self.stop_job(id, &params),
+            "_saya/team/list" => return self.team_list(id, &params),
+            "_saya/team/messages" => return self.team_messages(id, &params),
+            "_saya/team/send" => return self.team_send(id, &params),
+            "_saya/team/control" => return self.team_control(id, &params),
             "_saya/setup/status" => return self.setup_status(id),
             "_saya/setup/providers" => return self.setup_providers(id),
             "_saya/setup/plan" => return self.setup_plan(id, &params),

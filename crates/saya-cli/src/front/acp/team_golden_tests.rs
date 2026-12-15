@@ -30,7 +30,29 @@ fn launch(extra: Value) -> Reply {
     }
 }
 
-fn recorded(client: &super::super::super::test_client::Client, id: &str, t: &Team) -> Value {
+/// Time is not part of a transcript: a worker's elapsed time and a message's
+/// moment are fixed, wherever they appear.
+fn timeless(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, inner) in map.iter_mut() {
+                match key.as_str() {
+                    "elapsedMs" => *inner = json!(0),
+                    "at" => *inner = json!("<at>"),
+                    _ => timeless(inner),
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(timeless),
+        _ => {}
+    }
+}
+
+pub(super) fn recorded(
+    client: &super::super::super::test_client::Client,
+    id: &str,
+    t: &Team,
+) -> Value {
     let keep = Keep {
         extensions: true,
         choices: true,
@@ -42,7 +64,9 @@ fn recorded(client: &super::super::super::test_client::Client, id: &str, t: &Tea
         let child = child["childSessionId"].as_str().unwrap().to_owned();
         text = text.replace(&child, "<worker>");
     }
-    without_database_capabilities(serde_json::from_str(&text).unwrap())
+    let mut transcript = without_database_capabilities(serde_json::from_str(&text).unwrap());
+    timeless(&mut transcript);
+    transcript
 }
 
 #[tokio::test]

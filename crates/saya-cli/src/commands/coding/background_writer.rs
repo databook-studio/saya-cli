@@ -68,6 +68,7 @@ impl NativeCodingJob {
         };
         let id = task.agent_id.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
+        self.observe_started(&task.subagent_type, &task.task, &id, &extras);
         self.team_joined(
             &id,
             &description,
@@ -75,7 +76,6 @@ impl NativeCodingJob {
             &extras,
             Arc::new(job.root_steering.clone()),
         );
-        self.observe_started(&task.subagent_type, &task.task, &id, &extras);
         self.background.register_writer(
             place,
             id.clone(),
