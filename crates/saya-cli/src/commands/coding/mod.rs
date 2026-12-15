@@ -33,7 +33,9 @@ mod root_stamp;
 mod session_handles;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
-pub(crate) use helper_choices::{HelperExtras, HelperOffers, MAX_HELPER_SKILLS, ProfileOffer};
+#[cfg(test)]
+pub(crate) use helper_choices::ProfileOffer;
+pub(crate) use helper_choices::{HelperExtras, HelperOffers, MAX_HELPER_SKILLS};
 pub(crate) use helper_observer::{HelperEnd, HelperFacts, HelperObserver};
 mod child_composition;
 mod child_controls;

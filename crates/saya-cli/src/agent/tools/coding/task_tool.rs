@@ -30,6 +30,7 @@ pub(crate) fn definition(agents: &saya_config::HelperAgents) -> ToolDefinition {
 /// a read-only type a background call may name — does the schema carry the
 /// optional `background` argument and the description its one sentence; every
 /// other surface gets the bytes `definition` always produced.
+#[cfg(test)]
 pub(crate) fn definition_for(
     agents: &saya_config::HelperAgents,
     delivers_background: bool,

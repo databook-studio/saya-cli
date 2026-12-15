@@ -79,3 +79,15 @@ fn skills_add_a_bounded_array_only_when_offered() {
         definition_for(&agents(), false).description
     );
 }
+
+#[test]
+fn the_added_bytes_are_bounded() {
+    let plain = bytes(&definition_for(&agents(), true)).len();
+    let mut offers = profiles();
+    offers.skills = vec!["review".into(), "docs".into()];
+    let both = bytes(&definition_with(&agents(), true, &offers)).len();
+    let profiles_only = bytes(&definition_with(&agents(), true, &profiles())).len();
+    eprintln!("MEASURED plain={plain} profiles={profiles_only} profiles+skills={both}");
+    assert!(profiles_only - plain < 600, "{}", profiles_only - plain);
+    assert!(both - plain < 900, "{}", both - plain);
+}
