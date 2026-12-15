@@ -73,6 +73,9 @@ pub(super) struct Known {
 #[path = "children_team.rs"]
 mod team;
 use team::Live;
+/// Review and apply of a writing worker's changes.
+#[path = "team_apply.rs"]
+mod team_apply;
 /// The team's methods on the protocol, beside the children they name.
 #[path = "team.rs"]
 pub(super) mod team_wire;

@@ -12,6 +12,7 @@ mod hub;
 mod mail;
 mod notes;
 mod ops;
+mod review;
 mod send;
 mod view;
 
@@ -19,6 +20,7 @@ pub(crate) use hub::{TeamHub, TeamLink};
 pub(crate) use mail::WorkerMail;
 pub(crate) use notes::{OPEN_ISSUES_INSTRUCTION, note_call, open_issues};
 pub(crate) use ops::{Action, ControlError};
+pub(crate) use review::{ReviewError, WorkerReview};
 pub(crate) use send::SendError;
 
 /// The newest messages the log keeps.
@@ -122,3 +124,7 @@ mod notes_tests;
 #[cfg(all(test, unix))]
 #[path = "ops_tests.rs"]
 mod ops_tests;
+
+#[cfg(all(test, unix))]
+#[path = "review_tests.rs"]
+mod review_tests;

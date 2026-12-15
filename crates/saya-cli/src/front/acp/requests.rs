@@ -75,6 +75,8 @@ impl Server {
             "_saya/team/messages" => return self.team_messages(id, &params),
             "_saya/team/send" => return self.team_send(id, &params),
             "_saya/team/control" => return self.team_control(id, &params),
+            "_saya/team/review" => return self.team_review(id, &params),
+            "_saya/team/apply" => return self.team_apply(id, &params),
             "_saya/setup/status" => return self.setup_status(id),
             "_saya/setup/providers" => return self.setup_providers(id),
             "_saya/setup/plan" => return self.setup_plan(id, &params),

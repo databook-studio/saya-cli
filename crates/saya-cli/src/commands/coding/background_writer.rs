@@ -83,6 +83,7 @@ impl NativeCodingJob {
             description,
             job_id,
             token,
+            job.application(),
         );
         // The id counter is what `helpers` numbers its next helper from.
         self.delegated_children.fetch_add(1, Ordering::AcqRel);
