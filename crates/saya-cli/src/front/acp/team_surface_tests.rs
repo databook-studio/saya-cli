@@ -247,3 +247,40 @@ async fn every_change_and_message_is_a_live_update() {
     assert_eq!(messages.len(), 1, "{events:?}");
     assert_eq!(messages[0]["to"], child.as_str());
 }
+
+#[tokio::test]
+async fn a_session_with_no_worker_never_names_a_team_tool() {
+    let t = team(
+        "team-quiet",
+        vec![Reply::Text("nothing to hand out")],
+        vec![],
+    );
+    let (_, bodies) = run(t.lead.settings("coding"), async |client| {
+        let id = open(client, &t.lead).await;
+        client.call("session/prompt", say(&id)).await;
+        t.lead.provider.bodies()
+    })
+    .await;
+    assert!(!bodies.is_empty());
+    for body in &bodies {
+        assert!(
+            !body.contains("team_status") && !body.contains("team_send"),
+            "{body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_lead_is_offered_the_team_tools_once_a_worker_lives() {
+    let t = team("team-offered", lead(), reader());
+    t.worker.hold_request(0);
+    let (_, bodies) = run(t.lead.settings("coding"), async |client| {
+        let id = open(client, &t.lead).await;
+        client.call("session/prompt", say(&id)).await;
+        t.lead.provider.bodies()
+    })
+    .await;
+    assert!(!bodies[0].contains("team_send"), "no worker yet");
+    assert!(bodies[1].contains("team_send") && bodies[1].contains("team_control"));
+    t.worker.release();
+}

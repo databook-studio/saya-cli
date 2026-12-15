@@ -13,13 +13,23 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **A team of workers that talk.** A session's background workers and the messages between them are one
+  team: the lead (the model) gets `team_status`, `team_send` and `team_control`, each worker gets
+  `team_status` and `team_send` (to the lead or a peer), and the person can message, pause, resume or
+  cancel a worker (`/job message|pause|continue|cancel-child`, or the editor protocol). The tools exist
+  only while a worker lives, so a session with none sends the requests it always did. A message is read at
+  the recipient's next step and shown as "From <sender>"; a worker sends and is sent at most 32. A finished
+  worker's result ends with the files it changed, the tests it ran and what it leaves open. `saya acp`
+  adds `_saya/team/list`, `messages`, `send`, `control`, `review` and `apply` (an apply asks first and
+  keeps the job's staleness check), live `session_info_update` team facts, a worker label on its permission
+  requests, and advertises `team` version 2 with the resolved background cap.
 - **Workers in editor sessions, on any profile.** Background helpers now run in `saya acp` sessions: a
   worker outlives the turn, is announced as a child session (with its profile, provider, model, type,
   skills and whether it writes), and its result is carried into the next prompt. Cancelling a turn
   leaves workers running; closing the session stops them. The `helpers` tool takes an optional
   `profile` (with two or more usable profiles) and `skills` (when skills exist), so the model can run
   a worker on another provider or hand it skills. With neither, the tool is advertised exactly as
-  before. The agent advertises `team` version 1.
+  before. The agent advertises `team`.
 - **Roles reach more of a session.** The side role also serves the memory-learning pass, and helper types
   that say `model = "small"` follow it when its endpoint is on the job's own route. `/reload` moves a
   phase that was following its role to the role the edited file names and says so. `_saya/setup/profiles`

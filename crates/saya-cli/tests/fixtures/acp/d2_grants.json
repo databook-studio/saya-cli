@@ -66,7 +66,9 @@
               },
               "team": {
                 "maxBackground": 3,
-                "version": 1
+                "maxMessageBytes": 2048,
+                "maxMessages": 32,
+                "version": 2
               }
             }
           },

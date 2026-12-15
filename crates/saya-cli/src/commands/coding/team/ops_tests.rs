@@ -42,6 +42,15 @@ async fn a_background_reader_joins_the_team_and_leaves_a_tail() {
     assert_eq!(done.status, Status::Done);
     assert!(done.tail.is_some(), "a finished worker carries its tail");
     assert!(!done.has_changes, "a reader changes nothing");
+    let mut delivered = Vec::new();
+    f.job.background_results().deliver(&mut delivered);
+    assert!(
+        delivered[0]
+            .content
+            .contains(r#""tail":{"files":[],"open":[],"tests":[]}"#),
+        "the delivered result carries the tail: {}",
+        delivered[0].content
+    );
 }
 
 #[tokio::test]

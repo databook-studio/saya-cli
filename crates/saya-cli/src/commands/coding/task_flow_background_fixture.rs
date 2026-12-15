@@ -94,7 +94,18 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
 }
 
 fn helper_name(body: &str) -> String {
-    let Some(start) = body.find("helper-") else {
+    // The first agent id: `helper-` and a number. A context block's own label
+    // (`helper-type-instructions`) is not one.
+    let Some(start) = body
+        .match_indices("helper-")
+        .map(|(start, _)| start)
+        .find(|start| {
+            body[start + "helper-".len()..]
+                .chars()
+                .next()
+                .is_some_and(|ch| ch.is_ascii_digit())
+        })
+    else {
         return "helper-?".into();
     };
     let rest = &body[start..];

@@ -279,3 +279,40 @@ async fn a_worker_sends_to_the_lead_and_to_a_peer() {
         ("helper-1", "lead")
     );
 }
+
+/// What the team tools add to a request is part of the budget: a rise is a
+/// reviewed change with a reason, never a quiet one.
+#[tokio::test]
+async fn the_team_tools_add_a_bounded_number_of_bytes() {
+    let case = fixture::Fixture::new("team-budget", &["tracked.txt"]).await;
+    let team = hub(&case);
+    worker(&team, "helper-1");
+    let sized = |definitions: Vec<saya_agent::ToolDefinition>| -> usize {
+        definitions
+            .iter()
+            .filter(|definition| definition.name.starts_with("team_"))
+            .map(|definition| serde_json::to_string(definition).unwrap().len())
+            .sum()
+    };
+    let lead_bytes = sized(lead(&case).await.advertised_definitions());
+    let link = crate::commands::coding::team::TeamLink {
+        hub: Arc::clone(&team),
+        me: "helper-1".into(),
+    };
+    let worker_bytes = sized(
+        direct(&case, Some(TeamTools::worker(link)))
+            .await
+            .advertised_definitions(),
+    );
+    let tail = crate::commands::coding::team::OPEN_ISSUES_INSTRUCTION.len();
+    eprintln!("TEAM BYTES lead={lead_bytes} worker={worker_bytes} tail_instruction={tail}");
+    assert!(
+        lead_bytes <= 1_350,
+        "the lead's three tools: {lead_bytes} bytes"
+    );
+    assert!(
+        worker_bytes <= 850,
+        "a worker's two tools: {worker_bytes} bytes"
+    );
+    assert!(tail <= 100, "the report instruction: {tail} bytes");
+}

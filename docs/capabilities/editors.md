@@ -117,7 +117,7 @@ they were.
   "forkSession": { "messageIds": "msg-<n>" },
   "rewind": { "scopes": ["conversation", "files", "both"] },
   "childSessions": { "maxChildren": 64 },
-  "team": { "version": 1, "maxBackground": 3 },
+  "team": { "version": 2, "maxBackground": 3, "maxMessages": 32, "maxMessageBytes": 2048 },
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
   "mcp": { "maxServers": 32, "maxErrorChars": 200 },
@@ -330,10 +330,11 @@ say so, naming the parent, and `session/close` forgets it. `session/list` marks 
 
 ### Teams
 
-`agentCapabilities._meta.saya.team = { "version": 1, "maxBackground": <n> }` says the session runs
-background workers; without it, hide any team surface. `maxBackground` is the default cap on workers
-running at once (`[agents] max_background` lowers or raises it; a launch past it is refused in a
-sentence to the model).
+`agentCapabilities._meta.saya.team = { "version": 2, "maxBackground": <n>, "maxMessages": 32,
+"maxMessageBytes": 2048 }` says the session runs background workers and the team surface below;
+without it, hide any team surface. `maxBackground` is the cap on workers running at once: the
+resolved `[agents] max_background`, counted with `[agents] max_children`, as the process's own
+configuration reads it (a launch past it is refused in a sentence to the model).
 
 - **Background workers.** The `helpers` tool offers `background: true` in these sessions. A worker
   outlives the turn that started it and is announced by `_saya/childSession` like any helper, then
@@ -350,6 +351,51 @@ sentence to the model).
   that is not usable is refused with a sentence naming the usable ones.
 - **Skills.** When skills exist the tool also takes `skills` (at most 4 names); their instructions are
   added to the worker's own context, labelled as user context that grants nothing.
+
+#### The team surface (version 2)
+
+A worker is named by its child session id, the one `_saya/childSession` announced; `lead` and `user`
+stand for themselves. Only workers that have a child session are listed (past `childSessions.maxChildren`
+a worker still runs but has no id here).
+
+```json
+{ "id": "<childSessionId>", "label": "look around", "profile": "wone", "provider": "openai",
+  "model": "gpt-x", "agentType": "explore", "skills": [], "allowWrite": false, "background": true,
+  "status": "running", "step": "read src/lib.rs", "files": [], "elapsedMs": 4200,
+  "tokens": null, "hasChanges": false }
+```
+
+`status` is `queued`, `running`, `waiting_approval` (a call of its own waits on `session/request_permission`),
+`paused`, `done`, `failed` or `cancelled`. `step` is its current call in one redacted line of at most 120
+characters; `files` are the files it wrote, edited or deleted (at most 20; a finished writer's are what its
+checkout holds). `tokens` is `null`: the engine does not state a worker's usage. A message is
+`{ "id", "from", "to", "text", "at" }` (`text` at most 2048 bytes, `at` RFC 3339).
+
+- `_saya/team/list {sessionId}` answers `{ workers: [..] }`, the finished ones included.
+- `_saya/team/messages {sessionId, limit?}` answers `{ messages: [..] }`, the newest `limit` (1 to 50, default
+  50), oldest first. The engine keeps the newest 200.
+- `_saya/team/send {sessionId, workerId, text}` sends a message from the person (the worker reads it as "From
+  the user" at its next step) and answers `{ "queued": true }`. A finished worker, a worker already sent 32
+  messages, or one whose inbox is full is `-32002` with a sentence; text over 2048 bytes is `-32602`.
+- `_saya/team/control {sessionId, workerId, action}` with `pause`, `resume` or `cancel` answers `{ "status" }`;
+  a finished worker, an unknown one, or a resume of a worker that is not paused is `-32002`.
+- `_saya/team/review {sessionId, workerId}` answers `{ files: [{path, added, removed}], diff, truncated }` for a
+  finished writing worker (`diff` at most 256 KiB). A worker that is running, or has no checkout or no changes,
+  is `-32002`.
+- `_saya/team/apply {sessionId, workerId}` first sends `session/request_permission` (title "Apply N files from
+  <label>: <paths>", the diff as its content, `_meta.saya.worker`), and on a clear yes brings the files into the
+  folder through the job's own staleness check: `{ "applied": true, "files": [..] }`. A refusal, a stale
+  review or a worker still running is `-32002`; nothing is applied then.
+- Live: `session/update` with `sessionUpdate: "session_info_update"` and `_meta.saya.team` = `{ "worker": {..} }`
+  on every change to a worker (start, step, files, pause, waiting, end) and `{ "message": {..} }` on every message.
+- A `session/request_permission` raised by a worker carries `_meta.saya.worker = { "id", "label" }`. Approvals
+  are always the person's: a worker approves nothing, and neither does the lead.
+
+The model reaches the same team through three tools that exist only while at least one worker lives:
+`team_status`, `team_send` and `team_control` for the lead, `team_status` (its peers) and `team_send` (to
+`lead` or a peer) for each worker. A message to the lead is read with the lead's next turn input and never
+starts a turn. A worker sends at most 32 messages and is sent at most 32 in a run. A finished worker's result
+ends with a short tail: the files it changed, the tests it ran and what it leaves open.
 
 ### Jobs
 
