@@ -81,9 +81,11 @@ impl NativeCodingJob {
             id.clone(),
             task.subagent_type,
             description,
-            job_id,
-            token,
-            job.application(),
+            super::background::writer_state::WriterParts {
+                job: job_id,
+                token,
+                application: job.application(),
+            },
         );
         // The id counter is what `helpers` numbers its next helper from.
         self.delegated_children.fetch_add(1, Ordering::AcqRel);

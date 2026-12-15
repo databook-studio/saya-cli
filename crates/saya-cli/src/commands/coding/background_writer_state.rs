@@ -27,6 +27,14 @@ pub(crate) struct Changes {
     pub(crate) checkout: Option<String>,
 }
 
+/// What a writing helper's job gives the registry: the job, the token that
+/// stops it and the application that owns it.
+pub(crate) struct WriterParts {
+    pub(crate) job: JobId,
+    pub(crate) token: CancellationToken,
+    pub(crate) application: std::sync::Arc<crate::commands::coding::CodingApplication>,
+}
+
 /// One writing helper as the registry keeps it.
 pub(super) struct Writer {
     pub(super) id: AgentId,
@@ -70,10 +78,13 @@ impl BackgroundHelpers {
         id: AgentId,
         kind: String,
         description: String,
-        job: JobId,
-        token: CancellationToken,
-        application: std::sync::Arc<crate::commands::coding::CodingApplication>,
+        parts: WriterParts,
     ) {
+        let WriterParts {
+            job,
+            token,
+            application,
+        } = parts;
         let mut inner = self.lock();
         place.commit(&mut inner);
         inner

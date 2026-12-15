@@ -19,8 +19,10 @@ mod view;
 pub(crate) use hub::{TeamHub, TeamLink};
 pub(crate) use mail::WorkerMail;
 pub(crate) use notes::{OPEN_ISSUES_INSTRUCTION, note_call, open_issues};
-pub(crate) use ops::{Action, ControlError};
-pub(crate) use review::{ReviewError, WorkerReview};
+pub(crate) use ops::Action;
+#[cfg(test)]
+pub(crate) use ops::ControlError;
+pub(crate) use review::WorkerReview;
 pub(crate) use send::SendError;
 
 /// The newest messages the log keeps.
@@ -43,6 +45,9 @@ pub(crate) const USER: &str = "user";
 /// How one worker stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Status {
+    /// Part of the wire's vocabulary; no launch waits for a place today, so
+    /// nothing states it yet.
+    #[allow(dead_code, reason = "a launch past the cap is refused, never queued")]
     Queued,
     Running,
     WaitingApproval,

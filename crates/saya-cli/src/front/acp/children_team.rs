@@ -20,25 +20,26 @@ impl Worker {
     /// A fact of the team, sent after the child notifications the run stated
     /// before it, so a worker's id is known when its first update goes out.
     pub(in crate::front::acp) async fn team_fact(&self, live: Live) {
+        let Some(team) = self.team_json(&live) else {
+            return;
+        };
+        self.out.send(update_frame(&self.parent, team)).await;
+    }
+
+    /// The fact as the protocol states it, or `None` for a worker the host has
+    /// no id for.
+    fn team_json(&self, live: &Live) -> Option<serde_json::Value> {
         let known = self
             .known
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let named = |name: &str| {
-            known
-                .iter()
-                .find(|worker| worker.agent == name)
-                .map_or_else(|| name.to_owned(), |worker| worker.child.clone())
-        };
-        let team = match &live {
-            Live::Worker(view) => match known.iter().find(|worker| worker.agent == view.id) {
-                Some(worker) => json!({"worker": worker_json(view, &worker.child)}),
-                None => return,
-            },
-            Live::Message(message) => json!({"message": message_json(message, named)}),
-        };
-        drop(known);
-        self.out.send(update_frame(&self.parent, team)).await;
+        let child = |name: &str| known.iter().find(|worker| worker.agent == name);
+        Some(match live {
+            Live::Worker(view) => json!({"worker": worker_json(view, &child(&view.id)?.child)}),
+            Live::Message(message) => json!({"message": message_json(message, |name| {
+                child(name).map_or_else(|| name.to_owned(), |worker| worker.child.clone())
+            })}),
+        })
     }
 }
 
