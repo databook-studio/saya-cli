@@ -43,7 +43,8 @@ pub(in crate::front::acp) fn worker_json(view: &WorkerView, child: &str) -> Valu
         "step": view.step,
         "files": view.files,
         "elapsedMs": view.elapsed_ms,
-        "tokens": Value::Null,
+        "tokens": view.tokens.map_or(Value::Null, |(input, output)| json!({"input": input, "output": output})),
+        "seq": view.seq,
         "hasChanges": view.has_changes,
     })
 }

@@ -26,6 +26,7 @@ mod background_writer;
 mod background_writer_operator;
 mod check_slot;
 mod execution_root;
+mod helper_choice_runtime;
 mod helper_choices;
 mod helper_observer;
 mod helper_watch;

@@ -275,6 +275,7 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 1,
                   "skills": [],
                   "status": "running",
                   "step": null,
@@ -377,7 +378,7 @@
       "id": 4,
       "jsonrpc": "2.0",
       "result": {
-        "status": "paused"
+        "status": "running"
       }
     }
   },
@@ -391,42 +392,6 @@
         "action": "resume",
         "sessionId": "<session>",
         "workerId": "<worker-1>"
-      }
-    }
-  },
-  {
-    "dir": "agent",
-    "frame": {
-      "jsonrpc": "2.0",
-      "method": "session/update",
-      "params": {
-        "sessionId": "<session>",
-        "update": {
-          "_meta": {
-            "saya": {
-              "team": {
-                "worker": {
-                  "agentType": "explore",
-                  "allowWrite": false,
-                  "background": true,
-                  "elapsedMs": 0,
-                  "files": [],
-                  "hasChanges": false,
-                  "id": "<worker-1>",
-                  "label": "look around",
-                  "model": "worker-model",
-                  "profile": "wone",
-                  "provider": "openai_compatible",
-                  "skills": [],
-                  "status": "paused",
-                  "step": null,
-                  "tokens": null
-                }
-              }
-            }
-          },
-          "sessionUpdate": "session_info_update"
-        }
       }
     }
   },
@@ -450,42 +415,6 @@
         "action": "cancel",
         "sessionId": "<session>",
         "workerId": "<worker-1>"
-      }
-    }
-  },
-  {
-    "dir": "agent",
-    "frame": {
-      "jsonrpc": "2.0",
-      "method": "session/update",
-      "params": {
-        "sessionId": "<session>",
-        "update": {
-          "_meta": {
-            "saya": {
-              "team": {
-                "worker": {
-                  "agentType": "explore",
-                  "allowWrite": false,
-                  "background": true,
-                  "elapsedMs": 0,
-                  "files": [],
-                  "hasChanges": false,
-                  "id": "<worker-1>",
-                  "label": "look around",
-                  "model": "worker-model",
-                  "profile": "wone",
-                  "provider": "openai_compatible",
-                  "skills": [],
-                  "status": "running",
-                  "step": null,
-                  "tokens": null
-                }
-              }
-            }
-          },
-          "sessionUpdate": "session_info_update"
-        }
       }
     }
   },
@@ -522,42 +451,7 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
-                  "skills": [],
-                  "status": "cancelled",
-                  "step": null,
-                  "tokens": null
-                }
-              }
-            }
-          },
-          "sessionUpdate": "session_info_update"
-        }
-      }
-    }
-  },
-  {
-    "dir": "agent",
-    "frame": {
-      "jsonrpc": "2.0",
-      "method": "session/update",
-      "params": {
-        "sessionId": "<session>",
-        "update": {
-          "_meta": {
-            "saya": {
-              "team": {
-                "worker": {
-                  "agentType": "explore",
-                  "allowWrite": false,
-                  "background": true,
-                  "elapsedMs": 0,
-                  "files": [],
-                  "hasChanges": false,
-                  "id": "<worker-1>",
-                  "label": "look around",
-                  "model": "worker-model",
-                  "profile": "wone",
-                  "provider": "openai_compatible",
+                  "seq": 2,
                   "skills": [],
                   "status": "cancelled",
                   "step": null,
@@ -623,6 +517,7 @@
             "model": "worker-model",
             "profile": "wone",
             "provider": "openai_compatible",
+            "seq": 2,
             "skills": [],
             "status": "cancelled",
             "step": null,

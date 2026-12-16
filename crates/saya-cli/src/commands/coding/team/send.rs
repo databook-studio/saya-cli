@@ -55,6 +55,23 @@ impl std::fmt::Display for SendError {
 impl std::error::Error for SendError {}
 
 impl TeamHub {
+    /// One line for the person: worker `from` wrote to the lead.
+    fn notice_lead_message(&self, from: &str) {
+        let notice = self
+            .notice
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let Some(notice) = notice else { return };
+        let label = self
+            .lock()
+            .recs
+            .iter()
+            .find(|rec| rec.id == from)
+            .map_or_else(|| from.to_owned(), |rec| rec.label.clone());
+        notice(format!("{label} sent you a message"));
+    }
+
     /// How `sender` is named in the recipient's transcript.
     fn named(inner: &Inner, sender: &str) -> String {
         match sender {
@@ -140,6 +157,9 @@ impl TeamHub {
         };
         if let Some(listener) = self.heard() {
             listener.message(&message);
+        }
+        if to == LEAD && from != LEAD && from != USER {
+            self.notice_lead_message(from);
         }
         Ok(message)
     }

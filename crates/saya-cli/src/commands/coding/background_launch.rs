@@ -24,6 +24,7 @@ impl NativeCodingJob {
     /// that owns the run, before the run's tools are composed: from then on the
     /// `helpers` tool offers `background`.
     pub(crate) fn deliver_background_through(&self, notifier: Arc<dyn Fn(String) + Send + Sync>) {
+        self.handles.team().notice_through(Arc::clone(&notifier));
         self.background.deliver_through(notifier);
     }
 

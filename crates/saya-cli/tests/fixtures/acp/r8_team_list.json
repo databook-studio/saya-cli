@@ -275,6 +275,7 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 1,
                   "skills": [],
                   "status": "running",
                   "step": null,
@@ -382,6 +383,7 @@
                   "model": "other-model",
                   "profile": "wtwo",
                   "provider": "openai_compatible",
+                  "seq": 2,
                   "skills": [],
                   "status": "running",
                   "step": null,
@@ -495,6 +497,7 @@
             "model": "worker-model",
             "profile": "wone",
             "provider": "openai_compatible",
+            "seq": 1,
             "skills": [],
             "status": "running",
             "step": null,
@@ -512,6 +515,7 @@
             "model": "other-model",
             "profile": "wtwo",
             "provider": "openai_compatible",
+            "seq": 2,
             "skills": [],
             "status": "running",
             "step": null,
@@ -544,10 +548,54 @@
                   "model": "other-model",
                   "profile": "wtwo",
                   "provider": "openai_compatible",
+                  "seq": 3,
+                  "skills": [],
+                  "status": "running",
+                  "step": null,
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
+                "worker": {
+                  "agentType": "explore",
+                  "allowWrite": false,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [],
+                  "hasChanges": false,
+                  "id": "<worker-2>",
+                  "label": "worker two",
+                  "model": "other-model",
+                  "profile": "wtwo",
+                  "provider": "openai_compatible",
+                  "seq": 4,
                   "skills": [],
                   "status": "done",
                   "step": null,
-                  "tokens": null
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
                 }
               }
             }
@@ -577,6 +625,46 @@
         "status": "done",
         "summary": "looked",
         "title": "worker two"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
+                "worker": {
+                  "agentType": "general",
+                  "allowWrite": true,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [],
+                  "hasChanges": false,
+                  "id": "<worker-1>",
+                  "label": "worker one",
+                  "model": "worker-model",
+                  "profile": "wone",
+                  "provider": "openai_compatible",
+                  "seq": 5,
+                  "skills": [],
+                  "status": "running",
+                  "step": null,
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
       }
     }
   },
@@ -662,10 +750,14 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 6,
                   "skills": [],
                   "status": "waiting_approval",
                   "step": null,
-                  "tokens": null
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
                 }
               }
             }
@@ -698,10 +790,14 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 7,
                   "skills": [],
                   "status": "running",
                   "step": null,
-                  "tokens": null
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
                 }
               }
             }
@@ -734,10 +830,14 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 8,
                   "skills": [],
                   "status": "running",
                   "step": "write made.txt",
-                  "tokens": null
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
                 }
               }
             }
@@ -772,10 +872,14 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 9,
                   "skills": [],
                   "status": "running",
                   "step": "write made.txt",
-                  "tokens": null
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
                 }
               }
             }
@@ -810,10 +914,14 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 10,
                   "skills": [],
                   "status": "running",
                   "step": "write made.txt",
-                  "tokens": null
+                  "tokens": {
+                    "input": 20,
+                    "output": 10
+                  }
                 }
               }
             }
@@ -848,10 +956,56 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 11,
+                  "skills": [],
+                  "status": "running",
+                  "step": "write made.txt",
+                  "tokens": {
+                    "input": 20,
+                    "output": 10
+                  }
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
+                "worker": {
+                  "agentType": "general",
+                  "allowWrite": true,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [
+                    "made.txt"
+                  ],
+                  "hasChanges": true,
+                  "id": "<worker-1>",
+                  "label": "worker one",
+                  "model": "worker-model",
+                  "profile": "wone",
+                  "provider": "openai_compatible",
+                  "seq": 12,
                   "skills": [],
                   "status": "done",
                   "step": "write made.txt",
-                  "tokens": null
+                  "tokens": {
+                    "input": 20,
+                    "output": 10
+                  }
                 }
               }
             }
@@ -916,10 +1070,14 @@
             "model": "worker-model",
             "profile": "wone",
             "provider": "openai_compatible",
+            "seq": 12,
             "skills": [],
             "status": "done",
             "step": "write made.txt",
-            "tokens": null
+            "tokens": {
+              "input": 20,
+              "output": 10
+            }
           },
           {
             "agentType": "explore",
@@ -933,10 +1091,14 @@
             "model": "other-model",
             "profile": "wtwo",
             "provider": "openai_compatible",
+            "seq": 4,
             "skills": [],
             "status": "done",
             "step": null,
-            "tokens": null
+            "tokens": {
+              "input": 10,
+              "output": 5
+            }
           }
         ]
       }

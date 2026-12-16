@@ -52,7 +52,12 @@ pub(crate) struct TeamHub {
     inner: Mutex<Inner>,
     listener: Mutex<Option<Arc<dyn TeamListener>>>,
     pub(super) lead: Mutex<Option<BackgroundResults>>,
+    /// Where the surface is told, in one line, that a worker wrote to the lead.
+    pub(super) notice: Mutex<Option<Notice>>,
 }
+
+/// A surface's line for the person.
+pub(crate) type Notice = Arc<dyn Fn(String) + Send + Sync>;
 
 /// What a worker holds to reach the team: the hub and its own id.
 #[derive(Clone)]
@@ -89,6 +94,11 @@ impl TeamHub {
     /// States the queue the lead's next turn reads its messages from.
     pub(crate) fn bind_lead(&self, results: BackgroundResults) {
         *self.lead.lock().unwrap_or_else(PoisonError::into_inner) = Some(results);
+    }
+
+    /// States where a worker's message to the lead is noticed.
+    pub(crate) fn notice_through(&self, notice: Notice) {
+        *self.notice.lock().unwrap_or_else(PoisonError::into_inner) = Some(notice);
     }
 
     /// States that `agent` is about to be a worker, so its composition gives it

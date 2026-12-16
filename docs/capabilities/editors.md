@@ -362,13 +362,17 @@ a worker still runs but has no id here).
 { "id": "<childSessionId>", "label": "look around", "profile": "wone", "provider": "openai",
   "model": "gpt-x", "agentType": "explore", "skills": [], "allowWrite": false, "background": true,
   "status": "running", "step": "read src/lib.rs", "files": [], "elapsedMs": 4200,
-  "tokens": null, "hasChanges": false }
+  "tokens": null, "hasChanges": false, "seq": 7 }
 ```
 
-`status` is `queued`, `running`, `waiting_approval` (a call of its own waits on `session/request_permission`),
+`status` is `running`, `waiting_approval` (a call of its own waits on `session/request_permission`),
 `paused`, `done`, `failed` or `cancelled`. `step` is its current call in one redacted line of at most 120
 characters; `files` are the files it wrote, edited or deleted (at most 20; a finished writer's are what its
-checkout holds). `tokens` is `null`: the engine does not state a worker's usage. A message is
+checkout holds). `tokens` is `{ "input", "output" }`, the usage the worker's provider reported summed over its requests, and
+`null` while it has reported none. `seq` is a per-session counter that rises on every change to a worker: it is
+on every `{ "worker" }` update and in `_saya/team/list`, and a client ignores a worker update whose `seq` is
+lower than the last one it applied for that worker. A launch past the background cap is refused, never queued
+(a client may still tolerate a `queued` status string). A message is
 `{ "id", "from", "to", "text", "at" }` (`text` at most 2048 bytes, `at` RFC 3339).
 
 - `_saya/team/list {sessionId}` answers `{ workers: [..] }`, the finished ones included.
@@ -377,8 +381,11 @@ checkout holds). `tokens` is `null`: the engine does not state a worker's usage.
 - `_saya/team/send {sessionId, workerId, text}` sends a message from the person (the worker reads it as "From
   the user" at its next step) and answers `{ "queued": true }`. A finished worker, a worker already sent 32
   messages, or one whose inbox is full is `-32002` with a sentence; text over 2048 bytes is `-32602`.
-- `_saya/team/control {sessionId, workerId, action}` with `pause`, `resume` or `cancel` answers `{ "status" }`;
-  a finished worker, an unknown one, or a resume of a worker that is not paused is `-32002`.
+- `_saya/team/control {sessionId, workerId, action}` with `pause`, `resume` or `cancel` answers `{ "status" }`, the
+  worker's status now. A pause is asked for and held at the worker's next boundary, so it answers `running`;
+  `paused` is announced by a `{ "worker" }` update only once the worker actually holds (a resume before that
+  announces nothing). A cancel is announced by one update. A finished worker, an unknown one, or a resume with
+  no pause asked for or held is `-32002`.
 - `_saya/team/review {sessionId, workerId}` answers `{ files: [{path, added, removed}], diff, truncated }` for a
   finished writing worker (`diff` at most 256 KiB). A worker that is running, or has no checkout or no changes,
   is `-32002`.

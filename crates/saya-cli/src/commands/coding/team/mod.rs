@@ -141,6 +141,10 @@ mod notes_tests;
 mod ops_tests;
 
 #[cfg(all(test, unix))]
+#[path = "notice_tests.rs"]
+mod notice_tests;
+
+#[cfg(all(test, unix))]
 #[path = "ops_control_tests.rs"]
 mod ops_control_tests;
 

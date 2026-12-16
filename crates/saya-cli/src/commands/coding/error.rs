@@ -35,10 +35,10 @@ pub enum CodingError {
     )]
     ToolsOutsideSession { names: String, session: String },
     #[error(
-        "a writing background helper needs a Git folder; run it in the foreground or use explore"
+        "a writing background worker needs a Git folder; run it in the foreground or use explore"
     )]
     BackgroundWriter,
-    #[error("{running} background {} already running", if *running == 1 { "helper is" } else { "helpers are" })]
+    #[error("{running} background {} already running", if *running == 1 { "worker is" } else { "workers are" })]
     BackgroundCap { running: usize },
     #[error(
         "child task assignment exceeds the assignment byte cap; every child already receives the operator request verbatim, so reference requirement files by path instead of restating them"

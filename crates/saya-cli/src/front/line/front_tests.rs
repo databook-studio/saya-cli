@@ -103,3 +103,20 @@ fn a_piped_front_denies_a_question_without_asking() {
     });
     assert_eq!(answer, Answer::Deny);
 }
+
+#[test]
+fn a_workers_message_to_the_lead_is_said_as_one_line_on_stderr() {
+    let message = "scout sent you a message".to_owned();
+    let rendered = crate::render_event(
+        &crate::render::TerminalEvent::Error { message },
+        RenderFormat::Text,
+    );
+    assert_eq!(rendered.stderr.trim(), "scout sent you a message");
+    assert!(rendered.stdout.is_empty());
+    // The front takes the notice without ending the turn it arrives in.
+    let front = front();
+    front.emit(ChatEvent::Notice {
+        message: "scout sent you a message".to_owned(),
+    });
+    assert!(front.take_outcome().is_none());
+}

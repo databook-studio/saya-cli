@@ -275,6 +275,7 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 1,
                   "skills": [],
                   "status": "running",
                   "step": null,
@@ -382,6 +383,7 @@
                   "model": "other-model",
                   "profile": "wtwo",
                   "provider": "openai_compatible",
+                  "seq": 2,
                   "skills": [],
                   "status": "running",
                   "step": null,
@@ -548,12 +550,92 @@
           "_meta": {
             "saya": {
               "team": {
+                "worker": {
+                  "agentType": "explore",
+                  "allowWrite": false,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [],
+                  "hasChanges": false,
+                  "id": "<worker-1>",
+                  "label": "worker one",
+                  "model": "worker-model",
+                  "profile": "wone",
+                  "provider": "openai_compatible",
+                  "seq": 3,
+                  "skills": [],
+                  "status": "running",
+                  "step": null,
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
                 "message": {
                   "at": "<at>",
                   "from": "<worker-1>",
                   "id": "m2",
                   "text": "api is ready",
                   "to": "<worker-2>"
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
+                "worker": {
+                  "agentType": "explore",
+                  "allowWrite": false,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [],
+                  "hasChanges": false,
+                  "id": "<worker-1>",
+                  "label": "worker one",
+                  "model": "worker-model",
+                  "profile": "wone",
+                  "provider": "openai_compatible",
+                  "seq": 4,
+                  "skills": [],
+                  "status": "running",
+                  "step": null,
+                  "tokens": {
+                    "input": 20,
+                    "output": 10
+                  }
                 }
               }
             }
@@ -612,10 +694,54 @@
                   "model": "worker-model",
                   "profile": "wone",
                   "provider": "openai_compatible",
+                  "seq": 5,
+                  "skills": [],
+                  "status": "running",
+                  "step": null,
+                  "tokens": {
+                    "input": 30,
+                    "output": 15
+                  }
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
+                "worker": {
+                  "agentType": "explore",
+                  "allowWrite": false,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [],
+                  "hasChanges": false,
+                  "id": "<worker-1>",
+                  "label": "worker one",
+                  "model": "worker-model",
+                  "profile": "wone",
+                  "provider": "openai_compatible",
+                  "seq": 6,
                   "skills": [],
                   "status": "done",
                   "step": null,
-                  "tokens": null
+                  "tokens": {
+                    "input": 30,
+                    "output": 15
+                  }
                 }
               }
             }
@@ -720,10 +846,14 @@
                   "model": "other-model",
                   "profile": "wtwo",
                   "provider": "openai_compatible",
+                  "seq": 7,
                   "skills": [],
                   "status": "running",
-                  "step": "grep nothing-matches-0",
-                  "tokens": null
+                  "step": null,
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
                 }
               }
             }
@@ -756,10 +886,94 @@
                   "model": "other-model",
                   "profile": "wtwo",
                   "provider": "openai_compatible",
+                  "seq": 8,
+                  "skills": [],
+                  "status": "running",
+                  "step": "grep nothing-matches-0",
+                  "tokens": {
+                    "input": 10,
+                    "output": 5
+                  }
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
+                "worker": {
+                  "agentType": "explore",
+                  "allowWrite": false,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [],
+                  "hasChanges": false,
+                  "id": "<worker-2>",
+                  "label": "worker two",
+                  "model": "other-model",
+                  "profile": "wtwo",
+                  "provider": "openai_compatible",
+                  "seq": 9,
+                  "skills": [],
+                  "status": "running",
+                  "step": "grep nothing-matches-0",
+                  "tokens": {
+                    "input": 20,
+                    "output": 10
+                  }
+                }
+              }
+            }
+          },
+          "sessionUpdate": "session_info_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "_meta": {
+            "saya": {
+              "team": {
+                "worker": {
+                  "agentType": "explore",
+                  "allowWrite": false,
+                  "background": true,
+                  "elapsedMs": 0,
+                  "files": [],
+                  "hasChanges": false,
+                  "id": "<worker-2>",
+                  "label": "worker two",
+                  "model": "other-model",
+                  "profile": "wtwo",
+                  "provider": "openai_compatible",
+                  "seq": 10,
                   "skills": [],
                   "status": "done",
                   "step": "grep nothing-matches-0",
-                  "tokens": null
+                  "tokens": {
+                    "input": 20,
+                    "output": 10
+                  }
                 }
               }
             }

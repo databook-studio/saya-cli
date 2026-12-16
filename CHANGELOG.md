@@ -11,6 +11,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   store's endpoint counts accept sixteen entries (was eight), so a plan, build, side, review, fallback
   and escalate setup fits with spares.
 
+- **Worker status tells the truth.** Each worker state carries a rising `seq` (and its provider's reported
+  `tokens`, `null` until one is reported). A pause answers with the status now and says `paused` only once
+  the worker holds at its boundary, a cancel is announced once, `queued` leaves the status vocabulary, and the
+  team's sentences say "worker". A worker's message to the lead shows as one line ("<label> sent you a
+  message") in the terminal fronts; the message itself still reaches the lead's next turn.
+
 ### Added
 
 - **A team of workers that talk.** A session's background workers and the messages between them are one

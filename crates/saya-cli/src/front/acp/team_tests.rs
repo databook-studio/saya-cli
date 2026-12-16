@@ -246,3 +246,6 @@ mod team_review_tests;
 
 #[path = "team_message_tests.rs"]
 mod team_message_tests;
+
+#[path = "team_seq_tests.rs"]
+mod team_seq_tests;

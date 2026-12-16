@@ -213,7 +213,11 @@ async fn pause_resume_and_cancel_move_the_worker() {
             (paused, resumed, cancelled, again, unknown)
         })
         .await;
-    assert_eq!(paused["result"], json!({"status": "paused"}));
+    assert_eq!(
+        paused["result"],
+        json!({"status": "running"}),
+        "a pause is held at the worker's next boundary, not at once"
+    );
     assert_eq!(resumed["result"], json!({"status": "running"}));
     assert_eq!(cancelled["result"], json!({"status": "cancelled"}));
     assert_eq!(again["error"]["code"], -32002, "{again}");

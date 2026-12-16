@@ -241,7 +241,7 @@
           "content": [
             {
               "content": {
-                "text": "failed helpers — a writing background helper needs a Git folder; run it in the foreground or use explore",
+                "text": "failed helpers — a writing background worker needs a Git folder; run it in the foreground or use explore",
                 "type": "text"
               },
               "type": "content"
