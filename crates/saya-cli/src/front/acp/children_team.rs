@@ -12,7 +12,7 @@ use crate::commands::coding::team::{Message, TeamHub, TeamListener, WorkerView};
 
 /// What the team states, in the order it states it.
 pub(in crate::front::acp) enum Live {
-    Worker(WorkerView),
+    Worker(Box<WorkerView>),
     Message(Message),
 }
 
@@ -147,7 +147,9 @@ impl Children {
 
 impl TeamListener for Children {
     fn worker(&self, view: &WorkerView) {
-        let _ = self.events.send(Event::Team(Live::Worker(view.clone())));
+        let _ = self
+            .events
+            .send(Event::Team(Live::Worker(Box::new(view.clone()))));
     }
 
     fn message(&self, message: &Message) {

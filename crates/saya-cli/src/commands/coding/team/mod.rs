@@ -9,6 +9,7 @@
 //! lead's with the next turn's input, never by waking an idle lead.
 
 mod hub;
+mod hub_notes;
 mod mail;
 mod notes;
 mod ops;
