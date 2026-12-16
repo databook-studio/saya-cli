@@ -50,8 +50,10 @@ pub(super) fn option(session: &Session) -> Option<Value> {
         rows.insert(0, json!({"value": ROLE, "name": "Default"}));
     }
     let shown = current.unwrap_or_else(|| ROLE.to_owned());
-    Some(json!({"id": "profile", "name": "Profile", "category": "model",
-        "type": "select", "currentValue": shown, "options": rows}))
+    Some(
+        json!({"id": "profile", "name": "Profile", "category": "model",
+        "type": "select", "currentValue": shown, "options": rows}),
+    )
 }
 
 impl Session {

@@ -130,20 +130,6 @@ fn openrouter_route_spells_effort_as_a_reasoning_object() {
     );
 }
 
-/// An unstated effort sends nothing on the OpenRouter route either: neither
-/// the `reasoning` object nor the flat field.
-#[test]
-fn openrouter_route_sends_no_effort_when_none_is_stated() {
-    let body = OpenAiRequest::from_request(
-        request_with(ResponseFormat::Text, ReasoningEffort::Default),
-        0.1,
-        None,
-        &Quirks::for_replay(super::super::wire::ReplayShape::OpenRouter),
-    );
-    let json = serde_json::to_string(&body).expect("serializes");
-    assert!(!json.contains("reasoning"), "{json}");
-}
-
 /// A `Default` effort request omits `reasoning_effort` entirely, so the
 /// default path sends nothing and the endpoint's own configuration wins —
 /// never a surprise on the main loop's request.

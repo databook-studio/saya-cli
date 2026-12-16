@@ -102,7 +102,8 @@ impl Session {
         tokio::task::spawn_local(async move {
             if session.fetch_live().await {
                 let options = super::config_options(&session);
-                let update = json!({"sessionUpdate": "config_option_update", "configOptions": options});
+                let update =
+                    json!({"sessionUpdate": "config_option_update", "configOptions": options});
                 session.chunks().send(update).await;
             }
         });

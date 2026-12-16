@@ -5,9 +5,9 @@
 
 use serde_json::{Value, json};
 
+use crate::commands::coding::parent_turn_provider::Reply;
 use crate::front::acp::fixture::{MODEL, Rig};
 use crate::front::acp::test_client::{Client, run};
-use crate::commands::coding::parent_turn_provider::Reply;
 
 /// A two-model listing in the OpenRouter spelling: one reasoning model with a
 /// window and a price, one plain model that states neither.
@@ -99,8 +99,11 @@ async fn the_model_option_lists_the_live_models_current_first_with_their_facts()
 #[tokio::test]
 async fn a_listing_longer_than_the_cap_is_cut_with_the_current_model_kept() {
     let rig = Rig::new("live-cap", vec![]);
-    let rows: Vec<Value> = (0..150).map(|n| json!({"id": format!("m/{n:03}")})).collect();
-    rig.provider.serve_models(&json!({"data": rows}).to_string());
+    let rows: Vec<Value> = (0..150)
+        .map(|n| json!({"id": format!("m/{n:03}")}))
+        .collect();
+    rig.provider
+        .serve_models(&json!({"data": rows}).to_string());
     let (_, options) = run(rig.settings("coding"), async |client| {
         open(client, &rig).await;
         options_with(client, "m/000").await

@@ -14,8 +14,12 @@ fn option<'a>(options: &'a Value, id: &str) -> Option<&'a Value> {
 }
 
 fn values(option: &Value) -> Vec<String> {
-    let rows = option["options"].as_array().unwrap_or_else(|| panic!("{option}"));
-    rows.iter().map(|row| row["value"].as_str().unwrap().to_owned()).collect()
+    let rows = option["options"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{option}"));
+    rows.iter()
+        .map(|row| row["value"].as_str().unwrap().to_owned())
+        .collect()
 }
 
 async fn set(client: &mut Client, id: &str, value: &str) -> Value {
@@ -44,7 +48,10 @@ async fn usable_profiles_are_offered_with_the_active_phase_one_current() {
     for name in ["planner", "builder", "sider"] {
         assert!(offered.contains(&name.to_owned()), "{offered:?}");
     }
-    assert!(!offered.contains(&"nokey".to_owned()), "a keyless profile is unusable: {offered:?}");
+    assert!(
+        !offered.contains(&"nokey".to_owned()),
+        "a keyless profile is unusable: {offered:?}"
+    );
     assert!(!offered.contains(&"orchestrator".to_owned()), "{offered:?}");
 }
 
@@ -61,7 +68,11 @@ async fn no_profile_option_without_a_declared_profile() {
 
 #[tokio::test]
 async fn choosing_a_profile_overrides_the_active_phase_and_says_so() {
-    let fleet = fleet_with("prof-set", ROLES, [vec![], vec![Reply::Text("planned")], vec![]]);
+    let fleet = fleet_with(
+        "prof-set",
+        ROLES,
+        [vec![], vec![Reply::Text("planned")], vec![]],
+    );
     let (_, (answer, notes, refused)) = run(real(&fleet.main, &[], &keys()), async |client| {
         let id = open(client, &fleet.main).await;
         let answer = set(client, &id, "planner").await;
@@ -72,8 +83,16 @@ async fn choosing_a_profile_overrides_the_active_phase_and_says_so() {
     })
     .await;
     let shown = &answer["result"]["configOptions"];
-    assert_eq!(option(shown, "profile").unwrap()["currentValue"], "planner", "{answer}");
-    assert_eq!(option(shown, "model").unwrap()["currentValue"], "plan-model", "{answer}");
+    assert_eq!(
+        option(shown, "profile").unwrap()["currentValue"],
+        "planner",
+        "{answer}"
+    );
+    assert_eq!(
+        option(shown, "model").unwrap()["currentValue"],
+        "plan-model",
+        "{answer}"
+    );
     let said = notes.iter().any(|n| {
         let model = &n["params"]["update"]["_meta"]["saya"]["phaseModel"];
         model["reason"] == "override" && model["profile"] == "planner"

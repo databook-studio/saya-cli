@@ -78,7 +78,11 @@ fn offered(session: &Session) -> Vec<String> {
             names.insert(0, current);
         }
     } else {
-        names = live.into_iter().map(|row| row.id).filter(|id| *id != current).collect();
+        names = live
+            .into_iter()
+            .map(|row| row.id)
+            .filter(|id| *id != current)
+            .collect();
         names.insert(0, current);
         names.truncate(OFFERED_MODELS);
     }

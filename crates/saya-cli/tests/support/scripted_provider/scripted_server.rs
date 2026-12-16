@@ -93,6 +93,15 @@ pub(crate) fn spawn_script_server_limit(
                 break;
             };
             let body = drain_provider_request(&mut stream);
+            if body.is_empty() {
+                // A request with no body is a listing (`GET .../models`), not
+                // a turn: it takes no step of the script.
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                );
+                continue;
+            }
             server_bodies.lock().unwrap().push(body);
             let index = server_count.fetch_add(1, Ordering::SeqCst);
             let step = script.get(index).cloned().unwrap_or(ScriptStep::Harmless);
