@@ -124,7 +124,7 @@ impl Session {
 
     /// States the user's own choice for a phase, over the configured role:
     /// `profile` names a declared one, `None` goes back to the role.
-    async fn choose_phase_model(&self, phase: &str, profile: Option<&str>) -> Result<(), Refusal> {
+    pub(in crate::front::acp) async fn choose_phase_model(&self, phase: &str, profile: Option<&str>) -> Result<(), Refusal> {
         let resolved = &self.runtime.resolved;
         let endpoint = match profile {
             Some(name) => {

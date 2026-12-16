@@ -29,6 +29,8 @@ mod setup_plan_v2_tests;
 
 #[path = "options_provider_tests.rs"]
 mod options_provider_tests;
+#[path = "options_profile_tests.rs"]
+mod options_profile_tests;
 
 #[path = "setup_profiles_tests.rs"]
 mod setup_profiles_tests;
