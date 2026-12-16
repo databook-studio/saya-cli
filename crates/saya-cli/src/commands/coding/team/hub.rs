@@ -28,6 +28,12 @@ pub(super) struct Rec {
     pub(super) mail: Arc<dyn WorkerMail>,
     pub(super) sent: usize,
     pub(super) received: usize,
+    /// The session's counter at this worker's last change.
+    pub(super) seq: u64,
+    /// Tokens its provider reported, summed; `None` while it reported none.
+    pub(super) usage: Option<(u64, u64)>,
+    /// The pause asked for and not yet taken back or reached.
+    pub(super) pause: Option<u64>,
 }
 
 #[derive(Default)]
@@ -36,6 +42,8 @@ pub(super) struct Inner {
     pub(super) expected: HashSet<String>,
     pub(super) messages: VecDeque<Message>,
     pub(super) numbered: u64,
+    /// Bumped on every change to any worker.
+    pub(super) seq: u64,
 }
 
 /// The session's team.
@@ -121,6 +129,8 @@ impl TeamHub {
                 };
                 inner.recs.remove(oldest);
             }
+            inner.seq += 1;
+            let seq = inner.seq;
             inner.recs.push(Rec {
                 id: agent.to_owned(),
                 label: line(label, 80),
@@ -137,6 +147,9 @@ impl TeamHub {
                 mail,
                 sent: 0,
                 received: 0,
+                seq,
+                usage: None,
+                pause: None,
             });
         }
         self.changed(agent);
@@ -165,11 +178,22 @@ impl TeamHub {
     fn update(&self, agent: &str, change: impl FnOnce(&mut Rec) -> bool) {
         let moved = {
             let mut inner = self.lock();
-            inner
+            let next = inner.seq + 1;
+            let moved = inner
                 .recs
                 .iter_mut()
                 .find(|rec| rec.id == agent)
-                .is_some_and(change)
+                .is_some_and(|rec| {
+                    let moved = change(rec);
+                    if moved {
+                        rec.seq = next;
+                    }
+                    moved
+                });
+            if moved {
+                inner.seq = next;
+            }
+            moved
         };
         if moved {
             self.changed(agent);
@@ -195,6 +219,62 @@ impl TeamHub {
                 rec.waiting.saturating_sub(1)
             };
             true
+        });
+    }
+
+    /// Tokens one request of the worker's provider reported.
+    pub(crate) fn note_usage(&self, agent: &str, input: u64, output: u64) {
+        self.update(agent, |rec| {
+            if rec.ended.is_some() {
+                return false;
+            }
+            let (so_far_in, so_far_out) = rec.usage.unwrap_or_default();
+            rec.usage = Some((
+                so_far_in.saturating_add(input),
+                so_far_out.saturating_add(output),
+            ));
+            true
+        });
+    }
+
+    /// A pause was asked for as `ticket`; it is held when the worker reaches it.
+    pub(crate) fn pause_asked(&self, agent: &str, ticket: u64) {
+        self.update(agent, |rec| {
+            rec.pause = Some(ticket);
+            false
+        });
+    }
+
+    /// Whether a pause is asked for or held.
+    pub(crate) fn pause_open(&self, agent: &str) -> bool {
+        self.lock()
+            .recs
+            .iter()
+            .find(|rec| rec.id == agent)
+            .is_some_and(|rec| rec.pause.is_some() || rec.status == Status::Paused)
+    }
+
+    /// The worker reached the pause asked for as `ticket`, when it is still
+    /// the one asked for and still held (`still_held` reads the worker).
+    pub(crate) fn pause_held(&self, agent: &str, ticket: u64, still_held: impl FnOnce() -> bool) {
+        self.update(agent, |rec| {
+            let moved = rec.pause == Some(ticket) && rec.status == Status::Running && still_held();
+            if moved {
+                rec.status = Status::Paused;
+            }
+            moved
+        });
+    }
+
+    /// The pause was taken back: a held worker runs again.
+    pub(crate) fn pause_undone(&self, agent: &str) {
+        self.update(agent, |rec| {
+            rec.pause = None;
+            let moved = rec.status == Status::Paused;
+            if moved {
+                rec.status = Status::Running;
+            }
+            moved
         });
     }
 
@@ -267,11 +347,15 @@ impl TeamHub {
             if rec.ended.is_some() {
                 return false;
             }
+            // A worker already stated as `status` (a cancel states itself) is
+            // not stated twice.
+            let stated = rec.status == status;
             rec.status = status;
             rec.ended = Some(Instant::now());
             rec.waiting = 0;
+            rec.pause = None;
             rec.open = open;
-            true
+            !stated
         });
     }
 }

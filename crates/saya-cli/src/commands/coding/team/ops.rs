@@ -70,28 +70,52 @@ impl NativeCodingJob {
         }
         let mail = hub.mail_of(agent).ok_or_else(finished)?;
         let mut ticket = None;
-        let status = match action {
+        match action {
             Action::Pause => {
-                ticket = Some(mail.pause().map_err(|_| finished())?);
-                Status::Paused
+                let asked = mail.pause().map_err(|_| finished())?;
+                ticket = Some(asked);
+                hub.pause_asked(agent, asked);
+                Self::hold_when_reached(hub, agent, asked, mail);
             }
             Action::Resume => {
-                if view.status != Status::Paused {
+                if !hub.pause_open(agent) {
                     return Err(ControlError::NotPaused(agent.to_owned()));
                 }
                 mail.resume().map_err(|_| finished())?;
-                Status::Running
+                hub.pause_undone(agent);
             }
             Action::Cancel => {
                 let id = AgentId::parse(agent).map_err(|_| finished())?;
                 if !self.background.stop_one_as(&id, false) {
                     return Err(finished());
                 }
-                Status::Cancelled
+                hub.set_status(agent, Status::Cancelled);
             }
-        };
-        hub.set_status(agent, status);
+        }
+        let status = hub
+            .worker(agent)
+            .map_or(Status::Cancelled, |view| view.status);
         Ok((status, ticket))
+    }
+
+    /// Says the worker paused once it reaches the boundary the pause waits for;
+    /// a pause taken back first is never said.
+    fn hold_when_reached(
+        hub: &std::sync::Arc<super::TeamHub>,
+        agent: &str,
+        ticket: u64,
+        mail: std::sync::Arc<dyn super::WorkerMail>,
+    ) {
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let hub = std::sync::Arc::clone(hub);
+        let agent = agent.to_owned();
+        runtime.spawn(async move {
+            if mail.wait_paused(ticket).await {
+                hub.pause_held(&agent, ticket, || mail.is_paused(ticket));
+            }
+        });
     }
 
     /// A `/job` verb aimed at a worker of the team, answered by the team's own

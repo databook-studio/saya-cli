@@ -17,7 +17,7 @@ use super::{
     checkout_changes, read_root_checkout, verify_root_checkout,
 };
 use crate::cli::RootMode;
-use saya_agent::{CancellationToken, NoopEventSink};
+use saya_agent::CancellationToken;
 use saya_types::{AgentId, CodingResultOutcome, JobId};
 use serde_json::{Value, json};
 use std::sync::{Arc, atomic::Ordering};
@@ -198,7 +198,8 @@ impl NativeCodingJob {
     /// The waiter of one writing helper: its job's own run, then what it
     /// changed, then its result into the queue.
     async fn writer_wait(self: Arc<Self>, agent: AgentId, job: Arc<NativeCodingJob>) {
-        let run = job.run(&NoopEventSink).await;
+        let usage = super::team::UsageSink::new(Arc::clone(self.handles.team()), agent.as_str());
+        let run = job.run(&usage).await;
         let failure = job.failure();
         let done = run.is_ok() && failure.is_none();
         let answer = job

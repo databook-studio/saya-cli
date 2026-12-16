@@ -121,7 +121,7 @@ async fn cancelling_a_worker_ends_it_without_a_result_for_the_lead() {
 }
 
 #[tokio::test]
-async fn pausing_and_resuming_move_the_status_and_resume_needs_a_pause() {
+async fn resume_needs_a_pause_and_an_unknown_worker_is_named() {
     let provider = reader();
     provider.hold_request(0);
     let f = job("team-pause", &provider, "").await;
@@ -132,16 +132,6 @@ async fn pausing_and_resuming_move_the_status_and_resume_needs_a_pause() {
     assert_eq!(
         f.job.team_control("helper-1", Action::Resume),
         Err(ControlError::NotPaused("helper-1".into()))
-    );
-    assert_eq!(
-        f.job.team_control("helper-1", Action::Pause),
-        Ok(Status::Paused)
-    );
-    let team = f.job.handles().team();
-    assert_eq!(team.worker("helper-1").unwrap().status, Status::Paused);
-    assert_eq!(
-        f.job.team_control("helper-1", Action::Resume),
-        Ok(Status::Running)
     );
     assert!(matches!(
         f.job.team_control("helper-9", Action::Pause),
@@ -257,7 +247,8 @@ async fn the_job_verbs_are_the_team_operations_for_a_reader() {
     f.job.control_command(verb(&f, "pause")).await.unwrap();
     assert_eq!(
         f.job.handles().team().worker("helper-1").unwrap().status,
-        Status::Paused
+        Status::Running,
+        "a pause is held at the worker's next boundary, not at once"
     );
     f.job.control_command(verb(&f, "continue")).await.unwrap();
     assert_eq!(
@@ -288,7 +279,8 @@ async fn the_job_verbs_reach_a_writer_too() {
     f.job.control_command(verb(&f, "pause")).await.unwrap();
     assert_eq!(
         f.job.handles().team().worker("helper-1").unwrap().status,
-        Status::Paused
+        Status::Running,
+        "a pause is held at the worker's next boundary, not at once"
     );
     f.job.control_command(verb(&f, "continue")).await.unwrap();
     provider.release();

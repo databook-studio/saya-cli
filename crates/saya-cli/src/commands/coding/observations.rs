@@ -8,7 +8,7 @@ use saya_agent::{
     AgentEvent, AgentEventSink, AgentMetric, AgentMetricPhase, AnsweringObservation,
     ContextCompaction,
 };
-use saya_harness::coding::coordinator::{ChildEvent, ChildEventKind};
+use saya_harness::coding::coordinator::{ChildEvent, ChildEventKind, ChildProgress};
 use saya_types::{AgentId, InvocationId};
 use serde_json::json;
 use std::sync::atomic::Ordering;
@@ -208,6 +208,17 @@ impl NativeCodingJob {
                 Some(event.agent_id()),
                 Some(event.invocation_id()),
                 diagnostic,
+            );
+        }
+
+        if let ChildEventKind::Progress {
+            progress: ChildProgress::Usage { usage, .. },
+        } = event.kind()
+        {
+            self.handles.team().note_usage(
+                event.agent_id().as_str(),
+                usage.input_tokens,
+                usage.output_tokens,
             );
         }
 

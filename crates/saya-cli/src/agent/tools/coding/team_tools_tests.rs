@@ -19,6 +19,7 @@ use crate::commands::coding::team::{Status, TeamHub, WorkerMail};
 
 #[derive(Default)]
 struct Mail(Mutex<Vec<String>>);
+#[async_trait::async_trait]
 impl WorkerMail for Mail {
     fn send_from(&self, sender: &str, text: &str) -> Result<(), SteeringError> {
         self.0
@@ -32,6 +33,12 @@ impl WorkerMail for Mail {
     }
     fn resume(&self) -> Result<(), SteeringError> {
         Ok(())
+    }
+    fn is_paused(&self, _ticket: u64) -> bool {
+        false
+    }
+    async fn wait_paused(&self, _ticket: u64) -> bool {
+        false
     }
 }
 

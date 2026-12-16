@@ -19,6 +19,7 @@ struct Mail {
     paused: Mutex<Vec<&'static str>>,
 }
 
+#[async_trait::async_trait]
 impl WorkerMail for Mail {
     fn send_from(&self, sender: &str, text: &str) -> Result<(), SteeringError> {
         if *self.full.lock().unwrap() {
@@ -37,6 +38,12 @@ impl WorkerMail for Mail {
     fn resume(&self) -> Result<(), SteeringError> {
         self.paused.lock().unwrap().push("resume");
         Ok(())
+    }
+    fn is_paused(&self, _ticket: u64) -> bool {
+        true
+    }
+    async fn wait_paused(&self, _ticket: u64) -> bool {
+        true
     }
 }
 

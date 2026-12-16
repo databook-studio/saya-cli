@@ -14,6 +14,7 @@ mod notes;
 mod ops;
 mod review;
 mod send;
+mod usage_sink;
 mod view;
 
 pub(crate) use hub::{TeamHub, TeamLink};
@@ -24,6 +25,7 @@ pub(crate) use ops::Action;
 pub(crate) use ops::ControlError;
 pub(crate) use review::WorkerReview;
 pub(crate) use send::SendError;
+pub(crate) use usage_sink::UsageSink;
 
 /// The newest messages the log keeps.
 pub(crate) const MAX_KEPT_MESSAGES: usize = 200;
@@ -48,10 +50,6 @@ pub(crate) const USER: &str = "user";
 /// How one worker stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Status {
-    /// Part of the wire's vocabulary; no launch waits for a place today, so
-    /// nothing states it yet.
-    #[allow(dead_code, reason = "a launch past the cap is refused, never queued")]
-    Queued,
     Running,
     WaitingApproval,
     Paused,
@@ -63,7 +61,6 @@ pub(crate) enum Status {
 impl Status {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
-            Self::Queued => "queued",
             Self::Running => "running",
             Self::WaitingApproval => "waiting_approval",
             Self::Paused => "paused",
@@ -99,6 +96,12 @@ pub(crate) struct WorkerView {
     pub(crate) files: Vec<String>,
     pub(crate) elapsed_ms: u64,
     pub(crate) has_changes: bool,
+    /// The session's change counter when this was read: a reader keeps the
+    /// highest it has seen per worker.
+    pub(crate) seq: u64,
+    /// Input and output tokens the worker's provider reported, summed; `None`
+    /// while it has reported none.
+    pub(crate) tokens: Option<(u64, u64)>,
     pub(crate) tail: Option<Tail>,
 }
 
@@ -126,12 +129,20 @@ pub(crate) trait TeamListener: Send + Sync {
 mod hub_tests;
 
 #[cfg(test)]
+#[path = "hub_seq_tests.rs"]
+mod hub_seq_tests;
+
+#[cfg(test)]
 #[path = "notes_tests.rs"]
 mod notes_tests;
 
 #[cfg(all(test, unix))]
 #[path = "ops_tests.rs"]
 mod ops_tests;
+
+#[cfg(all(test, unix))]
+#[path = "ops_control_tests.rs"]
+mod ops_control_tests;
 
 #[cfg(all(test, unix))]
 #[path = "review_tests.rs"]

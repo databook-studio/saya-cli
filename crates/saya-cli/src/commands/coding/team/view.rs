@@ -44,6 +44,8 @@ pub(super) fn view(rec: &Rec, now: Instant) -> WorkerView {
         )
         .unwrap_or(u64::MAX),
         has_changes: !files.is_empty(),
+        seq: rec.seq,
+        tokens: rec.usage,
         tail: (!status.is_live()).then(|| tail(rec)),
         files,
     }
