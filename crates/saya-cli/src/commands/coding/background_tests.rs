@@ -75,7 +75,7 @@ fn a_launch_over_the_cap_is_refused_and_says_how_many_run() {
     assert!(matches!(refused, CodingError::BackgroundCap { running: 2 }));
     assert_eq!(
         refused.to_string(),
-        "2 background helpers are already running"
+        "2 background workers are already running"
     );
     drop((first, second));
 }
