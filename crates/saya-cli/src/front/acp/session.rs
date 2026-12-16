@@ -66,6 +66,8 @@ pub(super) struct Session {
     /// The escalate endpoint the session's phase moved to, until the user
     /// chooses again.
     pub(super) escalated: RefCell<Option<String>>,
+    /// The provider's live model list and the route it was read for.
+    pub(super) live: RefCell<((String, String), Vec<crate::chat::pick::ListedModel>)>,
 }
 
 /// A prompt composed for the run: what the user said (mentions read, notes

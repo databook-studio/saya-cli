@@ -160,6 +160,7 @@ fn a_listed_window_fills_a_provider_only_row_and_the_catalogue_still_wins() {
     let sized = |id: &str, tokens| ListedModel {
         id: id.to_owned(),
         context_window_tokens: Some(tokens),
+        ..ListedModel::default()
     };
     let list = models(
         &src,

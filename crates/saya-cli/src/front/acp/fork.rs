@@ -63,6 +63,8 @@ impl Server {
             server.opening.set(server.opening.get() - 1);
             let frame = match opened {
                 Ok(forked) => {
+                    let forked = Rc::new(forked);
+                    forked.prepare_live();
                     let result = json!({
                         "sessionId": forked.id,
                         "configOptions": options::config_options(&forked),
@@ -72,7 +74,7 @@ impl Server {
                     server
                         .sessions
                         .borrow_mut()
-                        .insert(forked.id.clone(), Rc::new(forked));
+                        .insert(forked.id.clone(), forked);
                     server.out.send(wire::response(&id, result)).await;
                     chunks.send(commands).await;
                     return;

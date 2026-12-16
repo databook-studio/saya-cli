@@ -10,6 +10,7 @@ use std::time::Duration;
 use saya_config::AiProvider;
 use serde::Deserialize;
 
+use super::fetch_facts as facts;
 use super::{ListedModel, Listing, MAX_ENTRIES};
 
 /// The most body bytes read; a larger answer is refused, not truncated.
@@ -46,11 +47,18 @@ struct OpenAiModel {
     context_window: Option<serde_json::Value>,
     #[serde(default)]
     max_context_length: Option<serde_json::Value>,
+    /// OpenRouter's parameter list and per-token prices (see `fetch_facts`).
+    #[serde(default)]
+    supported_parameters: Option<serde_json::Value>,
+    #[serde(default)]
+    pricing: Option<serde_json::Value>,
 }
 
 impl From<OpenAiModel> for ListedModel {
     fn from(model: OpenAiModel) -> Self {
         Self {
+            reasoning: facts::reasoning(model.supported_parameters.as_ref()),
+            price_micros: facts::price(model.pricing.as_ref()),
             id: model.id,
             context_window_tokens: [
                 &model.context_length,

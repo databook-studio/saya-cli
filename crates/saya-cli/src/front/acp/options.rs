@@ -20,8 +20,16 @@ use crate::chat::pick::{Listing, models};
 use crate::interactive::session::commands::{SessionAction, pick_apply};
 use crate::slash::SlashCommand;
 
+#[path = "options_live.rs"]
+mod live;
+#[path = "options_profile.rs"]
+mod profile;
 #[path = "options_provider.rs"]
 mod provider;
+
+#[cfg(test)]
+#[path = "options_live_tests.rs"]
+mod live_tests;
 
 /// The most models one option lists. A name beyond it that is in the
 /// catalogue is still accepted: the list is what an editor shows.
@@ -50,9 +58,31 @@ fn effort_named(name: &str) -> Option<saya_config::ReasoningEffort> {
     EFFORTS.into_iter().find(|effort| effort.as_str() == name)
 }
 
-/// Whether the catalogue says the model exposes a reasoning-effort control.
-fn supports_effort(model: &str) -> bool {
+/// Whether the catalogue, or the provider's own listing, says the model
+/// exposes a reasoning-effort control.
+fn supports_effort(session: &Session, model: &str) -> bool {
     saya_config::model_info(model).is_some_and(|info| info.reasoning_effort == Some(true))
+        || session.live_reasoning(model) == Some(true)
+}
+
+/// The model names the session offers, the current one first when the list is
+/// live: the provider's listing, else the catalogue.
+fn offered(session: &Session) -> Vec<String> {
+    let current = session.record.borrow().state.model.clone();
+    let live = session.live_rows();
+    let mut names: Vec<String>;
+    if live.is_empty() {
+        names = catalogue(session);
+        names.truncate(OFFERED_MODELS);
+        if !names.contains(&current) {
+            names.insert(0, current);
+        }
+    } else {
+        names = live.into_iter().map(|row| row.id).filter(|id| *id != current).collect();
+        names.insert(0, current);
+        names.truncate(OFFERED_MODELS);
+    }
+    names
 }
 
 /// The effort in force: the session's own choice, else the configured one.
@@ -70,14 +100,16 @@ fn current_effort(session: &Session) -> &'static str {
 /// Every option the session offers, with the value in force.
 pub(super) fn config_options(session: &Session) -> Value {
     let current = session.record.borrow().state.model.clone();
-    let mut names = catalogue(session);
-    names.truncate(OFFERED_MODELS);
-    if !names.contains(&current) {
-        names.insert(0, current.clone());
-    }
-    let model: Vec<Value> = names
+    let live = session.live_rows();
+    let model: Vec<Value> = offered(session)
         .iter()
-        .map(|name| json!({"value": name, "name": name}))
+        .map(|name| {
+            if live.is_empty() {
+                json!({"value": name, "name": name})
+            } else {
+                live::row(name, live.iter().find(|row| row.id == *name))
+            }
+        })
         .collect();
     let mode: Vec<Value> = modes::state(session.mode_id())["availableModes"]
         .as_array()
@@ -94,7 +126,10 @@ pub(super) fn config_options(session: &Session) -> Value {
     if let Some(provider) = provider::option(session) {
         options.push(provider);
     }
-    if supports_effort(&current) {
+    if let Some(profile) = profile::option(session) {
+        options.push(profile);
+    }
+    if supports_effort(session, &current) {
         let efforts: Vec<Value> = EFFORTS
             .iter()
             .map(|effort| json!({"value": effort.as_str(), "name": effort.as_str()}))
@@ -112,9 +147,9 @@ impl Session {
     /// session-command layer's own `/model`, and the run is restated on it
     /// exactly as the line front restates its run. The words said, or why not.
     pub(super) async fn set_model(&self, value: &str) -> Result<String, String> {
-        if !catalogue(self).iter().any(|name| name == value) {
+        if !offered(self).iter().any(|name| name == value) {
             return Err(format!(
-                "model `{value}` is not in this provider's catalogue; /model lists it."
+                "model `{value}` is not in this provider's list; /model lists it."
             ));
         }
         let before = self.record.borrow().state.prompt_overrides();
@@ -143,7 +178,7 @@ impl Session {
     /// the control, and the run is restated on it like a model change.
     pub(super) async fn set_effort(&self, value: &str) -> Result<(), String> {
         let model = self.record.borrow().state.model.clone();
-        if !supports_effort(&model) {
+        if !supports_effort(self, &model) {
             return Err(format!(
                 "config option `effort` is not offered for model `{model}`"
             ));
@@ -168,7 +203,7 @@ impl Server {
         let Some(option) = params.get("configId").and_then(Value::as_str) else {
             return invalid("configId is required".to_owned());
         };
-        if !matches!(option, "mode" | "model" | "effort" | "provider") {
+        if !matches!(option, "mode" | "model" | "effort" | "provider" | "profile") {
             let shown: String = option.chars().take(64).collect();
             return invalid(format!("config option `{shown}` is not supported"));
         }
@@ -214,11 +249,15 @@ impl Server {
             let stated = match option.as_str() {
                 "effort" => session.set_effort(&value).await,
                 "provider" => session.set_provider(&value).await,
+                "profile" => session.set_profile(&value).await,
                 _ => session.set_model(&value).await.map(drop),
             };
             session.busy.set(false);
             let frame = match stated {
                 Ok(_) => {
+                    if option == "provider" || option == "profile" {
+                        session.prepare_live();
+                    }
                     let options = config_options(&session);
                     let update =
                         json!({"sessionUpdate": "config_option_update", "configOptions": options});

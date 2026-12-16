@@ -84,17 +84,21 @@ pub(crate) enum Listing {
 
 /// One model the provider listed: its identifier and, when the listing
 /// stated a usable one, its context window in tokens.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct ListedModel {
     pub(crate) id: String,
     pub(crate) context_window_tokens: Option<u64>,
+    /// Whether the listing says the model reasons, when it says anything.
+    pub(crate) reasoning: Option<bool>,
+    /// Input and output price in micro-USD per million tokens, when stated.
+    pub(crate) price_micros: Option<(u64, u64)>,
 }
 
 impl From<String> for ListedModel {
     fn from(id: String) -> Self {
         Self {
             id,
-            context_window_tokens: None,
+            ..Self::default()
         }
     }
 }

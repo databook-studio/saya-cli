@@ -10,6 +10,7 @@
 //! own model listing fetched ([`fetch`]), only when a picker opens.
 
 mod fetch;
+mod fetch_facts;
 mod list;
 mod text;
 

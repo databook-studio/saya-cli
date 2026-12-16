@@ -104,6 +104,8 @@ impl Server {
     /// The session is open: a load replays its turns first, then every opening
     /// answers with the modes and announces the user's commands.
     pub(super) async fn opened(&self, id: &Value, session: Session, start: Start) {
+        let session = Rc::new(session);
+        session.prepare_live();
         let chunks = session.chunks().clone();
         if start == Start::Load {
             let replayed = session.replay();
@@ -141,7 +143,7 @@ impl Server {
         let commands = content::available_commands(&session.commands);
         self.sessions
             .borrow_mut()
-            .insert(session.id.clone(), Rc::new(session));
+            .insert(session.id.clone(), session);
         self.out.send(wire::response(id, result)).await;
         chunks.send(commands).await;
     }

@@ -71,6 +71,9 @@ pub(crate) struct Scripted {
     held_at: Arc<AtomicUsize>,
     released: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
+    /// What `GET .../models` answers, when a test states a listing; with none
+    /// the request is dropped, as a provider with no listing would.
+    models: Arc<Mutex<Option<String>>>,
     worker: Option<thread::JoinHandle<()>>,
 }
 
@@ -101,6 +104,8 @@ impl Scripted {
             Arc::clone(&stop),
         );
         let script = Arc::new(replies);
+        let listing: Arc<Mutex<Option<String>>> = Arc::default();
+        let listed = Arc::clone(&listing);
         let worker = thread::spawn(move || {
             while !done.load(Ordering::Acquire) {
                 let (mut stream, _) = match listener.accept() {
@@ -115,9 +120,19 @@ impl Scripted {
                 stream
                     .set_read_timeout(Some(Duration::from_secs(30)))
                     .unwrap();
-                let Some(body) = read_request(&mut stream) else {
+                let Some((line, body)) = read_request(&mut stream) else {
                     continue;
                 };
+                if line.starts_with("GET ") {
+                    if let Some(text) = listed.lock().unwrap().clone() {
+                        let _ = write!(
+                            stream,
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+                            text.len()
+                        );
+                    }
+                    continue;
+                }
                 let turn = seen.fetch_add(1, Ordering::AcqRel);
                 captured.lock().unwrap().push(body);
                 if (holding.load(Ordering::Acquire) && turn == 0)
@@ -191,6 +206,7 @@ impl Scripted {
             held_at,
             released,
             stop,
+            models: listing,
             worker: Some(worker),
         }
     }
@@ -210,6 +226,11 @@ impl Scripted {
 
     pub(crate) fn release(&self) {
         self.released.store(true, Ordering::Release);
+    }
+
+    /// States the listing `GET .../models` answers.
+    pub(crate) fn serve_models(&self, body: &str) {
+        *self.models.lock().unwrap() = Some(body.to_owned());
     }
 
     /// How many requests have arrived so far.
@@ -232,7 +253,7 @@ impl Drop for Scripted {
     }
 }
 
-fn read_request(stream: &mut TcpStream) -> Option<String> {
+fn read_request(stream: &mut TcpStream) -> Option<(String, String)> {
     let mut bytes = Vec::new();
     let mut buffer = [0; 4096];
     loop {
@@ -244,13 +265,18 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
         assert!(bytes.len() <= 1024 * 1024, "bounded fixture request");
         if let Some(index) = bytes.windows(4).position(|part| part == b"\r\n\r\n") {
             let header = String::from_utf8_lossy(&bytes[..index]);
-            let length = header.lines().find_map(|line| {
-                line.to_ascii_lowercase()
-                    .strip_prefix("content-length:")
-                    .and_then(|value| value.trim().parse::<usize>().ok())
-            })?;
+            let line = header.lines().next().unwrap_or("").to_owned();
+            let length = header
+                .lines()
+                .find_map(|line| {
+                    line.to_ascii_lowercase()
+                        .strip_prefix("content-length:")
+                        .and_then(|value| value.trim().parse::<usize>().ok())
+                })
+                .or_else(|| line.starts_with("GET ").then_some(0))?;
             if bytes.len() >= index + 4 + length {
-                return String::from_utf8(bytes[index + 4..index + 4 + length].to_vec()).ok();
+                let body = String::from_utf8(bytes[index + 4..index + 4 + length].to_vec()).ok()?;
+                return Some((line, body));
             }
         }
     }
