@@ -97,6 +97,7 @@ fn saya_capabilities(max_background: usize) -> Value {
         },
         "forkSession": {"messageIds": "msg-<n>"},
         "phaseModels": {"version": 2},
+        "modelPicker": {"version": 1},
         "rewind": {"scopes": ["conversation", "files", "both"]},
         "insertText": {
             "targets": crate::plugins::editor::TARGETS,

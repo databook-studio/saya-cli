@@ -156,3 +156,14 @@ async fn effort_follows_the_listing_and_is_withdrawn_when_the_model_changes() {
     assert!(option(&plain["result"]["configOptions"], "effort").is_none());
     assert_eq!(refused["error"]["code"], -32602, "{refused}");
 }
+
+#[tokio::test]
+async fn the_model_picker_is_advertised() {
+    let (_, answer) = run(
+        crate::front::acp::test_client::bare_settings(),
+        async |client| client.initialize().await,
+    )
+    .await;
+    let caps = &answer["result"]["agentCapabilities"]["_meta"]["saya"];
+    assert_eq!(caps["modelPicker"], json!({"version": 1}), "{answer}");
+}

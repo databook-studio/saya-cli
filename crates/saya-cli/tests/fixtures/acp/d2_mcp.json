@@ -54,6 +54,9 @@
                 "maxErrorChars": 200,
                 "maxServers": 32
               },
+              "modelPicker": {
+                "version": 1
+              },
               "phaseModels": {
                 "version": 2
               },

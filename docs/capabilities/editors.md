@@ -240,12 +240,29 @@ session came from (a `current_mode_update` and a `config_option_update` follow);
 an error or any other answer stays in plan mode. Saya's plan mode has no separate "plan finished"
 signal, so the handoff is the end of a turn.
 
+### Model picker (`modelPicker` version 1)
+
+`agentCapabilities._meta.saya.modelPicker` is `{ "version": 1 }`. The `model` option lists the current
+model first, then the session provider's own live model list (at most 100 entries; the list is asked
+for in the background when the session opens or its provider changes, kept ten minutes, and a
+`config_option_update` follows when it arrives). When the provider has no listing, or it cannot be
+read, the catalogue is the list. A row may carry `_meta.saya` with `contextWindow`, `reasoning`,
+`priceIn` and `priceOut` (USD per million tokens), only for the facts the listing or the catalogue
+states. `session/set_config_option` accepts any model the option offers.
+
+A `profile` option (category `model`) appears when at least one `[[ai.endpoints]]` profile is usable.
+Its current value is the profile serving the active phase (`default` when none); choosing one is the
+same per-chat override as `_saya/session/setPhaseModel` for the active phase, announced with
+`phaseModel` reason `override`, and `default` goes back to the configured role.
+
 ### Reasoning effort
 
 For a model the catalogue says exposes a reasoning-effort control (the OpenAI reasoning models
-today), a session offers a fourth config option, `effort` (category `thought_level`), with the values
+today), or whose provider listing says it supports reasoning (OpenRouter's `supported_parameters`), a
+session offers a config option, `effort` (category `thought_level`), with the values
 `adaptive`, `low`, `medium` and `high`, starting at the configured `[ai] reasoning_effort`.
-`session/set_config_option` changes it for that session and the next request carries it. For any
+`session/set_config_option` changes it for that session and the next request carries it (on OpenRouter
+as `reasoning: {effort}`). The option is offered or withdrawn when the model changes. For any
 other model the option is absent and setting it is `-32602`.
 
 ### Message ids, fork and rewind

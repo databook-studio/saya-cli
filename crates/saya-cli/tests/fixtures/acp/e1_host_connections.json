@@ -43,6 +43,9 @@
                   "newCell"
                 ]
               },
+              "modelPicker": {
+                "version": 1
+              },
               "phaseModels": {
                 "version": 2
               },

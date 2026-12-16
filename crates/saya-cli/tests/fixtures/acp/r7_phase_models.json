@@ -35,6 +35,9 @@
                   "newCell"
                 ]
               },
+              "modelPicker": {
+                "version": 1
+              },
               "phaseModels": {
                 "version": 2
               },
@@ -122,6 +125,31 @@
             "id": "model",
             "name": "Model",
             "options": "<elided>",
+            "type": "select"
+          },
+          {
+            "category": "model",
+            "currentValue": "builder",
+            "id": "profile",
+            "name": "Profile",
+            "options": [
+              {
+                "name": "Default",
+                "value": "default"
+              },
+              {
+                "name": "builder",
+                "value": "builder"
+              },
+              {
+                "name": "planner",
+                "value": "planner"
+              },
+              {
+                "name": "sider",
+                "value": "sider"
+              }
+            ],
             "type": "select"
           }
         ],
@@ -280,6 +308,31 @@
               "name": "Model",
               "options": "<elided>",
               "type": "select"
+            },
+            {
+              "category": "model",
+              "currentValue": "planner",
+              "id": "profile",
+              "name": "Profile",
+              "options": [
+                {
+                  "name": "Default",
+                  "value": "default"
+                },
+                {
+                  "name": "builder",
+                  "value": "builder"
+                },
+                {
+                  "name": "planner",
+                  "value": "planner"
+                },
+                {
+                  "name": "sider",
+                  "value": "sider"
+                }
+              ],
+              "type": "select"
             }
           ],
           "sessionUpdate": "config_option_update"
@@ -428,6 +481,31 @@
               "name": "Model",
               "options": "<elided>",
               "type": "select"
+            },
+            {
+              "category": "model",
+              "currentValue": "sider",
+              "id": "profile",
+              "name": "Profile",
+              "options": [
+                {
+                  "name": "Default",
+                  "value": "default"
+                },
+                {
+                  "name": "builder",
+                  "value": "builder"
+                },
+                {
+                  "name": "planner",
+                  "value": "planner"
+                },
+                {
+                  "name": "sider",
+                  "value": "sider"
+                }
+              ],
+              "type": "select"
             }
           ],
           "sessionUpdate": "config_option_update"
@@ -522,6 +600,31 @@
               "id": "model",
               "name": "Model",
               "options": "<elided>",
+              "type": "select"
+            },
+            {
+              "category": "model",
+              "currentValue": "builder",
+              "id": "profile",
+              "name": "Profile",
+              "options": [
+                {
+                  "name": "Default",
+                  "value": "default"
+                },
+                {
+                  "name": "builder",
+                  "value": "builder"
+                },
+                {
+                  "name": "planner",
+                  "value": "planner"
+                },
+                {
+                  "name": "sider",
+                  "value": "sider"
+                }
+              ],
               "type": "select"
             }
           ],

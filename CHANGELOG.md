@@ -19,6 +19,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **A model and effort picker for editors.** A session's `model` option lists the provider's live models
+  (current first, up to 100, with context window, reasoning and price where known) and falls back to the
+  catalogue; a `profile` option switches the active phase to a configured profile for the chat; `effort`
+  is offered for any model whose provider listing says it reasons, and follows a model change. Advertised
+  as `modelPicker` version 1.
+
 - **A team of workers that talk.** A session's background workers and the messages between them are one
   team: the lead (the model) gets `team_status`, `team_send` and `team_control`, each worker gets
   `team_status` and `team_send` (to the lead or a peer), and the person can message, pause, resume or

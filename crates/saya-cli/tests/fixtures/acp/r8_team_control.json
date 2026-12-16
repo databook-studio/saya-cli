@@ -53,6 +53,9 @@
                 "maxErrorChars": 200,
                 "maxServers": 32
               },
+              "modelPicker": {
+                "version": 1
+              },
               "phaseModels": {
                 "version": 2
               },
@@ -146,6 +149,27 @@
             "id": "model",
             "name": "Model",
             "options": "<elided>",
+            "type": "select"
+          },
+          {
+            "category": "model",
+            "currentValue": "default",
+            "id": "profile",
+            "name": "Profile",
+            "options": [
+              {
+                "name": "Default",
+                "value": "default"
+              },
+              {
+                "name": "wone",
+                "value": "wone"
+              },
+              {
+                "name": "wtwo",
+                "value": "wtwo"
+              }
+            ],
             "type": "select"
           }
         ],
