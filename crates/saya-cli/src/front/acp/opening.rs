@@ -128,12 +128,12 @@ impl Server {
             Start::Fresh => {
                 json!({
                     "sessionId": session.id,
-                    "modes": modes::state(session.mode_id()),
+                    "modes": modes::state(session.mode_id(), session.allow_bypass),
                     "configOptions": options::config_options(&session),
                 })
             }
             Start::Load => json!({
-                "modes": modes::state(session.mode_id()),
+                "modes": modes::state(session.mode_id(), session.allow_bypass),
                 "configOptions": options::config_options(&session),
             }),
         };

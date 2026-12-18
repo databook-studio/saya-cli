@@ -37,6 +37,9 @@ pub(super) struct Session {
     /// The configuration the session was opened on.
     pub(super) runtime: Arc<RuntimeConfig>,
     pub(super) cwd: PathBuf,
+    /// Whether `bypass` is offered and accepted: the user's own
+    /// `allow_bypass_in_editors`, read when the session opened.
+    pub(super) allow_bypass: bool,
     /// How each connection the host provided opened, for the open's answer.
     pub(super) connections: Option<serde_json::Value>,
     /// The user's own commands, which a slash line may name.
@@ -216,8 +219,8 @@ impl Session {
         }
         if let Some(cell) = line.mode_cell() {
             *self.mode.borrow_mut() = cell;
-            if let Some(mode) = modes::parse(self.want.get()) {
-                let _ = OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode);
+            if let Some(mode) = modes::parse(self.want.get(), self.allow_bypass) {
+                let _ = self.ops().state_mode(mode);
             }
         }
     }
@@ -248,7 +251,7 @@ impl Session {
     /// States a mode on the run: the id the run now reads as. A switch never
     /// widens a run that is already narrower, so the answer is what is in force.
     pub(super) fn set_mode(&self, id: &str) -> Result<&'static str, String> {
-        let mode = modes::parse(id).ok_or_else(|| format!("mode `{id}` is not offered"))?;
+        let mode = modes::parse(id, self.allow_bypass).ok_or_else(|| format!("mode `{id}` is not offered"))?;
         self.state_mode(mode)?;
         Ok(self.mode_id())
     }
@@ -258,7 +261,7 @@ impl Session {
     /// mode it leaves for. The words the switch answers with.
     pub(super) fn state_mode(&self, mode: saya_agent::PermissionMode) -> Result<String, String> {
         let leaving = self.mode_id();
-        let words = OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode)?;
+        let words = self.ops().state_mode(mode)?;
         self.want.set(modes::id_of(self.mode.borrow().get()));
         self.want_phase(mode);
         if mode == saya_agent::PermissionMode::Plan {
@@ -269,6 +272,12 @@ impl Session {
             self.planning.set(None);
         }
         Ok(words)
+    }
+
+    /// The mode operation over the run's cell, with `bypass` allowed only
+    /// where the user's own config allows it for editors.
+    pub(super) fn ops(&self) -> OpsContext {
+        OpsContext::new(self.mode.borrow().clone(), self.allow_bypass)
     }
 
     pub(super) fn mode_id(&self) -> &'static str {

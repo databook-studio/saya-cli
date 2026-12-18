@@ -247,14 +247,15 @@ impl Session {
     /// `/mode`: bare reads the posture back; a value goes through the one
     /// switch `session/set_mode` uses, and only the three offered modes.
     fn mode_words(&self, request: slash::ModeRequest) -> String {
-        let context = crate::chat::OpsContext::new(self.mode.borrow().clone(), false);
+        let context = self.ops();
         let Some(next) = request.value else {
             return context.mode_words();
         };
-        if !modes::offered(next) {
+        if !modes::offered(next, self.allow_bypass) {
             return format!(
-                "mode {} is not offered over the editor protocol: ask, accept-edits, read-only or plan.",
-                crate::interactive::session::permissions::mode::name(next)
+                "mode {} is not offered over the editor protocol: ask, accept-edits, read-only or plan{}.",
+                crate::interactive::session::permissions::mode::name(next),
+                if self.allow_bypass { "" } else { " (bypass needs allow_bypass_in_editors in your user config)" }
             );
         }
         let stated = self.state_mode(next);

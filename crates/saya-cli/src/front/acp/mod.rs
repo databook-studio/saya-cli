@@ -298,6 +298,9 @@ mod updates_tests;
 mod wire_tests;
 
 #[cfg(test)]
+#[path = "bypass_tests.rs"]
+mod bypass_tests;
+#[cfg(test)]
 #[path = "permission_tests.rs"]
 mod permission_tests;
 

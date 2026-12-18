@@ -67,7 +67,7 @@ impl Server {
             }
         }
         let result = json!({
-            "modes": modes::state(modes::READ_ONLY),
+            "modes": modes::state(modes::READ_ONLY, false),
             "_meta": {"saya": {"readOnly": true, "parentSessionId": parent}},
         });
         self.out.send(wire::response(id, result)).await;

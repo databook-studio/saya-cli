@@ -115,7 +115,7 @@ pub(super) fn config_options(session: &Session) -> Value {
             }
         })
         .collect();
-    let mode: Vec<Value> = modes::state(session.mode_id())["availableModes"]
+    let mode: Vec<Value> = modes::state(session.mode_id(), session.allow_bypass)["availableModes"]
         .as_array()
         .into_iter()
         .flatten()

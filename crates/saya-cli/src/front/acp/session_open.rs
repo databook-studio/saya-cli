@@ -168,7 +168,9 @@ pub(super) async fn open(
     if !offered.contains(&opened_on) {
         offered.insert(0, opened_on);
     }
+    let allow_bypass = crate::config::runtime::allow_bypass_in_editors(&runtime);
     let session = Session {
+        allow_bypass,
         offered,
         id,
         run_base: Cell::new(run_base),
