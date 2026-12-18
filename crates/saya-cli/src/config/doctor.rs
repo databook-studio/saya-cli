@@ -51,14 +51,14 @@ mod ignored_sections_tests;
 #[path = "doctor/tools_deprecation_tests.rs"]
 mod tools_deprecation_tests;
 
-#[cfg(test)]
-#[path = "doctor/openai_api_tests.rs"]
-mod openai_api_tests;
 #[path = "doctor/editor_bypass.rs"]
 mod editor_bypass;
 #[cfg(test)]
 #[path = "doctor/editor_bypass_tests.rs"]
 mod editor_bypass_tests;
+#[cfg(test)]
+#[path = "doctor/openai_api_tests.rs"]
+mod openai_api_tests;
 #[path = "doctor/roles.rs"]
 mod roles;
 #[cfg(test)]

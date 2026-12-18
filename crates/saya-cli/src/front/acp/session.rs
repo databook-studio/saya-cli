@@ -251,7 +251,8 @@ impl Session {
     /// States a mode on the run: the id the run now reads as. A switch never
     /// widens a run that is already narrower, so the answer is what is in force.
     pub(super) fn set_mode(&self, id: &str) -> Result<&'static str, String> {
-        let mode = modes::parse(id, self.allow_bypass).ok_or_else(|| format!("mode `{id}` is not offered"))?;
+        let mode = modes::parse(id, self.allow_bypass)
+            .ok_or_else(|| format!("mode `{id}` is not offered"))?;
         self.state_mode(mode)?;
         Ok(self.mode_id())
     }

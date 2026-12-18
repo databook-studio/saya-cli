@@ -88,12 +88,19 @@ async fn a_project_file_cannot_turn_bypass_on() {
     let settings = rig.settings("coding");
     let loaded = (settings.runtime)(&rig.folder).expect("the runtime loads");
     assert!(
-        loaded.resolved.ignored_project_overrides.iter().any(|n| n == "permissions"),
+        loaded
+            .resolved
+            .ignored_project_overrides
+            .iter()
+            .any(|n| n == "permissions"),
         "the project statement is read, then ignored"
     );
     let (_, (modes, direct)) = run(settings, async |c| {
         let (id, opened) = open(c, &rig).await;
-        (opened["result"]["modes"].clone(), set_mode(c, &id, "bypass").await)
+        (
+            opened["result"]["modes"].clone(),
+            set_mode(c, &id, "bypass").await,
+        )
     })
     .await;
     assert!(!ids(&modes).contains(&"bypass".to_owned()), "{modes}");
@@ -153,7 +160,10 @@ async fn the_mode_config_option_and_a_slash_line_reach_bypass_when_allowed() {
         (option, mode_updates(c))
     })
     .await;
-    assert_eq!(option["result"]["configOptions"][0]["currentValue"], "bypass");
+    assert_eq!(
+        option["result"]["configOptions"][0]["currentValue"],
+        "bypass"
+    );
     assert_eq!(after_slash, ["bypass", "ask", "bypass"]);
 }
 

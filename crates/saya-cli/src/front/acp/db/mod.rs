@@ -29,6 +29,10 @@ mod host_connections_tests;
 mod sql_events_tests;
 
 #[cfg(test)]
+#[path = "sql_bypass_tests.rs"]
+mod sql_bypass_tests;
+
+#[cfg(test)]
 #[path = "sql_wire_tests.rs"]
 mod sql_wire_tests;
 

@@ -244,6 +244,9 @@ mod team_surface_tests;
 #[path = "team_review_tests.rs"]
 mod team_review_tests;
 
+#[path = "team_bypass_tests.rs"]
+mod team_bypass_tests;
+
 #[path = "team_message_tests.rs"]
 mod team_message_tests;
 

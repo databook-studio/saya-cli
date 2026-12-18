@@ -72,6 +72,15 @@ impl Rig {
         fs::write(self.config_home.join(name), text).expect("the rig config file writes");
     }
 
+    /// Adds `text` to a file in the rig's config home (created when absent).
+    pub(super) fn append_config(&self, name: &str, text: &str) {
+        let path = self.config_home.join(name);
+        let mut body = fs::read_to_string(&path).unwrap_or_default();
+        body.push('\n');
+        body.push_str(text);
+        fs::write(path, body).expect("the rig config file writes");
+    }
+
     /// A skill in the rig's config home, as the user's own `skills/` folder
     /// would hold it.
     pub(super) fn write_config_skill(&self, name: &str, body: &str) {

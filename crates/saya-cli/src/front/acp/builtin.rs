@@ -255,7 +255,11 @@ impl Session {
             return format!(
                 "mode {} is not offered over the editor protocol: ask, accept-edits, read-only or plan{}.",
                 crate::interactive::session::permissions::mode::name(next),
-                if self.allow_bypass { "" } else { " (bypass needs allow_bypass_in_editors in your user config)" }
+                if self.allow_bypass {
+                    ""
+                } else {
+                    " (bypass needs allow_bypass_in_editors in your user config)"
+                }
             );
         }
         let stated = self.state_mode(next);
