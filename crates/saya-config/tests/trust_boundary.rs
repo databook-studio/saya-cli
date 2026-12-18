@@ -25,6 +25,8 @@ mod host_commands;
 mod job_program_dir;
 #[path = "trust_boundary/mcp_servers.rs"]
 mod mcp_servers;
+#[path = "trust_boundary/permissions_editors.rs"]
+mod permissions_editors;
 #[path = "trust_boundary/permissions.rs"]
 mod permissions;
 #[path = "trust_boundary/settings.rs"]

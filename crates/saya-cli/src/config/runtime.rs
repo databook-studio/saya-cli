@@ -356,6 +356,15 @@ pub(crate) fn allow_bypass(runtime: &RuntimeConfig) -> bool {
     runtime.resolved.permissions.allow_bypass
 }
 
+/// Whether an editor session may offer and accept `bypass` — the one source
+/// of that answer for the ACP front. The key is
+/// `[permissions] allow_bypass_in_editors`, read from the user layer alone
+/// (the resolver ignores every other layer's statement of it), and distinct
+/// from the terminal's `allow_bypass`. Unset is `false`.
+pub(crate) fn allow_bypass_in_editors(runtime: &RuntimeConfig) -> bool {
+    runtime.resolved.permissions.allow_bypass_in_editors
+}
+
 pub fn format_name(
     options: &GlobalOptions,
     resolved: &saya_config::ResolvedConfig,

@@ -54,6 +54,11 @@ mod tools_deprecation_tests;
 #[cfg(test)]
 #[path = "doctor/openai_api_tests.rs"]
 mod openai_api_tests;
+#[path = "doctor/editor_bypass.rs"]
+mod editor_bypass;
+#[cfg(test)]
+#[path = "doctor/editor_bypass_tests.rs"]
+mod editor_bypass_tests;
 #[path = "doctor/roles.rs"]
 mod roles;
 #[cfg(test)]
@@ -146,6 +151,7 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
         ));
     }
     lines.extend(roles::lines(runtime));
+    lines.extend(editor_bypass::lines(runtime));
     lines.extend(cloud_lines(&runtime.resolved.ai));
     lines.extend(api_lines(&runtime.resolved.ai));
     lines.extend(key_shadow_lines(

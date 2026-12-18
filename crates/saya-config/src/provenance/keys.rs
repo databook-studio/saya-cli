@@ -87,6 +87,10 @@ const USER_FACING_DIAGNOSTICS: &[(&str, &str)] = &[
     ("tools_allow", "tools.allow"),
     ("permissions_allow_bypass", "permissions.allow_bypass"),
     (
+        "permissions_allow_bypass_in_editors",
+        "permissions.allow_bypass_in_editors",
+    ),
+    (
         "limits_run_wall_clock_seconds",
         "limits.run.wall_clock_seconds",
     ),

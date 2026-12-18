@@ -113,6 +113,8 @@ pub(crate) const CLASS_TABLE: &[(&str, Class)] = &[
     // that field, so a session that could not reach `bypass` still cannot
     // until it is started again.
     ("permissions_allow_bypass", Class::NextSession),
+    // Read when an editor session opens, like the gate above.
+    ("permissions_allow_bypass_in_editors", Class::NextSession),
     ("profile_dialect", Class::NextSession),
     ("profile_name", Class::Reseedable(ReseedTarget::Profile)),
     ("provider", Class::Reseedable(ReseedTarget::Provider)),
