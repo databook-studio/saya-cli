@@ -2,7 +2,7 @@
 
 use super::ops_tests::{reader, writer};
 use super::{Action, Status};
-use crate::commands::coding::background_writer_fixture::{call, job, until};
+use crate::commands::coding::background_writer_fixture::{Held, call, job, until};
 
 fn verb(
     f: &crate::commands::coding::background_writer_fixture::Case,
@@ -115,4 +115,13 @@ async fn cancelling_a_writer_stops_its_job_and_ends_it_cancelled() {
         !f.repository().join("made.txt").exists(),
         "the folder is untouched"
     );
+    // The writer's own job really stopped: a cancelled job acts on no reply,
+    // so it makes no second request and writes nothing in its checkout.
+    let held = Held::of(&f);
+    let settle = std::time::Instant::now() + std::time::Duration::from_millis(1500);
+    while std::time::Instant::now() < settle {
+        assert_eq!(provider.arrived(), 1, "no request after the cancel");
+        assert!(!held.checkout.join("made.txt").exists(), "nothing written");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
 }

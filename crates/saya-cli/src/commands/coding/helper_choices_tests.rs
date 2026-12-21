@@ -4,6 +4,7 @@
 #![cfg(unix)]
 
 use super::CodingError;
+use super::helper_choices::HelperExtras;
 use super::helper_choices_support::{RUN, call, endpoint, job, models, task_records, two_profiles};
 use super::parent_turn_provider::Scripted;
 use saya_config::SecretRef;
@@ -116,4 +117,40 @@ async fn an_offer_is_one_line_with_the_description_cut_to_sixty_characters() {
         )
     );
     assert_eq!(lines[1], "`beta`: openai_compatible/beta-model");
+}
+
+#[tokio::test]
+async fn one_usable_profile_beside_an_unusable_one_offers_no_profile() {
+    let (lead, a, c) = (Scripted::start(), Scripted::start(), Scripted::start());
+    let mut keyless = endpoint("gamma", &c, "gamma-model", None);
+    keyless.api_key = Some(SecretRef::Env {
+        env: "SAYA_TEST_S2_NEVER_SET".to_owned(),
+    });
+    let profiles = vec![endpoint("alpha", &a, "alpha-model", None), keyless];
+    let f = job("choice-one-usable", &lead, profiles, None).await;
+    assert!(f.job.helper_offers().profiles.is_empty());
+    let refused = f.job.task_run(call(Some("alpha"), &[])).await.unwrap_err();
+    assert!(refused.to_string().contains("fewer than two"), "{refused}");
+}
+
+#[tokio::test]
+async fn a_calls_profile_model_wins_over_the_types_model() {
+    let (lead, a, b) = (Scripted::start(), Scripted::start(), Scripted::start());
+    let f = job("choice-model", &lead, two_profiles(&a, &b), None).await;
+    let beta = endpoint("beta", &b, "beta-model", None);
+    let named = HelperExtras {
+        profile: Some("beta".to_owned()),
+        skills: Vec::new(),
+    };
+    let type_model = || Some("type-model".to_owned());
+    assert_eq!(
+        f.job.helper_model(&named, &beta, type_model()),
+        "beta-model"
+    );
+    let unnamed = HelperExtras::default();
+    assert_eq!(
+        f.job.helper_model(&unnamed, &beta, type_model()),
+        "type-model"
+    );
+    assert_eq!(f.job.helper_model(&unnamed, &beta, None), "beta-model");
 }
