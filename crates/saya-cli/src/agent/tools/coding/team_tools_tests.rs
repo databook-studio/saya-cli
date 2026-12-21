@@ -1,110 +1,15 @@
 //! The team tools over a working-checkout root: offered only while there is
-//! someone to talk to, appended after every other tool, and each one answers
-//! through the same operation the `/job` verbs and the editor protocol use.
+//! someone to talk to, appended after every other tool, and bounded in bytes.
 #![cfg(any(target_os = "macos", target_os = "linux"))]
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use saya_agent::{SteeringError, ToolExecutor};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::TeamTools;
-use super::direct::RootTools;
-use super::direct_tools::DirectCodingTools;
-use super::owner_denial::DenialTally;
-use super::parent::CodingTools;
+use super::team_tools_fixture::{call, direct, hub, lead, names, worker};
 use crate::agent::tools::child::tests_root_compose_fixture as fixture;
-use crate::commands::coding::HelperFacts;
-use crate::commands::coding::team::{Status, TeamHub, WorkerMail};
-
-#[derive(Default)]
-struct Mail(Mutex<Vec<String>>);
-#[async_trait::async_trait]
-impl WorkerMail for Mail {
-    fn send_from(&self, sender: &str, text: &str) -> Result<(), SteeringError> {
-        self.0
-            .lock()
-            .unwrap()
-            .push(format!("From {sender}: {text}"));
-        Ok(())
-    }
-    fn pause(&self) -> Result<u64, SteeringError> {
-        Ok(1)
-    }
-    fn resume(&self) -> Result<(), SteeringError> {
-        Ok(())
-    }
-    fn is_paused(&self, _ticket: u64) -> bool {
-        false
-    }
-    async fn wait_paused(&self, _ticket: u64) -> bool {
-        false
-    }
-}
-
-fn hub(case: &fixture::Fixture) -> Arc<TeamHub> {
-    Arc::clone(case.delegate_job.handles().team())
-}
-
-fn worker(hub: &TeamHub, id: &str) -> Arc<Mail> {
-    let mail = Arc::new(Mail::default());
-    let facts = HelperFacts {
-        background: true,
-        profile: "wone".into(),
-        provider: "openai_compatible".into(),
-        model: "worker-model".into(),
-        agent_type: "explore".into(),
-        ..HelperFacts::default()
-    };
-    hub.register(id, &format!("task of {id}"), &facts, mail.clone());
-    mail
-}
-
-async fn direct(case: &fixture::Fixture, team: Option<TeamTools>) -> DirectCodingTools {
-    let workspace =
-        super::direct_tests::compose_root_data(case, saya_config::ResolvedTools::default(), None)
-            .await;
-    let mut direct = DirectCodingTools::new(
-        CodingTools {
-            job: Arc::clone(&case.delegate_job),
-            databases: None,
-            denials: DenialTally::default(),
-        },
-        workspace.tools,
-        workspace.definitions,
-        workspace.approval,
-        None,
-        &saya_config::HelperAgents::default(),
-        None,
-        None,
-        None,
-        String::new(),
-        saya_config::ResolvedTools::default(),
-    );
-    if let Some(team) = team {
-        direct.attach_team(team);
-    }
-    direct
-}
-
-fn names(direct: &DirectCodingTools) -> Vec<String> {
-    direct
-        .advertised_definitions()
-        .into_iter()
-        .map(|definition| definition.name)
-        .collect()
-}
-
-async fn lead(case: &fixture::Fixture) -> DirectCodingTools {
-    direct(case, Some(TeamTools::lead(Arc::clone(&case.delegate_job)))).await
-}
-
-async fn call(root: DirectCodingTools, name: &str, args: Value) -> Result<Value, String> {
-    RootTools::WorkingCheckout(Box::new(root))
-        .execute(name, args)
-        .await
-        .map_err(|error| error.to_string())
-}
+use crate::commands::coding::team::Status;
 
 #[tokio::test]
 async fn a_session_with_no_live_worker_advertises_exactly_what_it_always_did() {
@@ -195,96 +100,6 @@ async fn every_team_description_is_at_most_two_hundred_bytes() {
             definition.description.len()
         );
     }
-}
-
-#[tokio::test]
-async fn team_status_lists_each_worker_and_the_last_ten_messages() {
-    let case = fixture::Fixture::new("team-status", &["tracked.txt"]).await;
-    let team = hub(&case);
-    worker(&team, "helper-1");
-    team.note_step("helper-1", "read src/lib.rs");
-    for number in 0..12 {
-        team.send("lead", "helper-1", &format!("note {number}"))
-            .unwrap();
-    }
-    let status = call(lead(&case).await, "team_status", json!({}))
-        .await
-        .unwrap();
-    let first = &status["workers"][0];
-    assert_eq!(first["id"], "helper-1");
-    assert_eq!(first["label"], "task of helper-1");
-    assert_eq!(first["profile"], "wone");
-    assert_eq!(first["provider"], "openai_compatible");
-    assert_eq!(first["model"], "worker-model");
-    assert_eq!(first["type"], "explore");
-    assert_eq!(first["status"], "running");
-    assert_eq!(first["step"], "read src/lib.rs");
-    assert!(first["elapsed_ms"].is_u64());
-    let messages = status["messages"].as_array().unwrap();
-    assert_eq!(messages.len(), 10);
-    assert_eq!(messages[0]["text"], "note 2");
-    assert_eq!(messages[9]["text"], "note 11");
-}
-
-#[tokio::test]
-async fn team_send_reaches_the_worker_and_a_refusal_is_a_sentence() {
-    let case = fixture::Fixture::new("team-send", &["tracked.txt"]).await;
-    let team = hub(&case);
-    let mail = worker(&team, "helper-1");
-    let sent = call(
-        lead(&case).await,
-        "team_send",
-        json!({"to": "helper-1", "text": "use the v2 schema"}),
-    )
-    .await
-    .unwrap();
-    assert_eq!(sent["sent"], true);
-    assert_eq!(
-        mail.0.lock().unwrap().as_slice(),
-        ["From lead: use the v2 schema"]
-    );
-    let refused = call(
-        lead(&case).await,
-        "team_send",
-        json!({"to": "helper-9", "text": "hello"}),
-    )
-    .await
-    .unwrap_err();
-    assert!(refused.contains("no worker named helper-9"), "{refused}");
-}
-
-#[tokio::test]
-async fn a_worker_sends_to_the_lead_and_to_a_peer() {
-    let case = fixture::Fixture::new("team-peer", &["tracked.txt"]).await;
-    let team = hub(&case);
-    worker(&team, "helper-1");
-    let peer = worker(&team, "helper-2");
-    let link = crate::commands::coding::team::TeamLink {
-        hub: Arc::clone(&team),
-        me: "helper-1".into(),
-    };
-    let root = direct(&case, Some(TeamTools::worker(link.clone()))).await;
-    call(
-        root,
-        "team_send",
-        json!({"to": "helper-2", "text": "api is up"}),
-    )
-    .await
-    .unwrap();
-    assert_eq!(
-        peer.0.lock().unwrap().as_slice(),
-        ["From helper-1 (task of helper-1): api is up"]
-    );
-    let root = direct(&case, Some(TeamTools::worker(link))).await;
-    call(root, "team_send", json!({"to": "lead", "text": "blocked"}))
-        .await
-        .unwrap();
-    let messages = team.messages(10);
-    assert_eq!(messages.len(), 2);
-    assert_eq!(
-        (messages[1].from.as_str(), messages[1].to.as_str()),
-        ("helper-1", "lead")
-    );
 }
 
 /// What the team tools add to a request is part of the budget: a rise is a

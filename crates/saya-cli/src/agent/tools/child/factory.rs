@@ -15,6 +15,8 @@ use saya_harness::coding::policy::ChildAuthorityView;
 #[cfg(feature = "databases")]
 use super::plugins;
 use super::{ChildTools, TrustedCheckoutPair, child_toolset, decider};
+#[path = "factory_builders.rs"]
+mod builders;
 #[path = "factory_team.rs"]
 mod team;
 use crate::agent::provider;
@@ -83,119 +85,6 @@ pub(crate) struct CliChildFactory {
     /// The job's own shell-output spool directory, the one place outside the
     /// workspace this helper's `read` and `grep` may reach.
     spool_dir: Option<std::path::PathBuf>,
-}
-
-impl CliChildFactory {
-    /// Narrows this helper to the job's tool set. Called by the composition
-    /// root, which holds the job: a helper never resolves a list of its own.
-    pub(crate) fn with_tools(mut self, tools: saya_config::ResolvedTools) -> Self {
-        self.tools = tools;
-        self
-    }
-
-    /// Puts the job's hook engine in front of this helper's dispatch path.
-    /// `None` — the job configured no hooks, or composed no engine — leaves
-    /// the helper's executor exactly as it was.
-    pub(crate) fn with_hooks(mut self, hooks: Option<Arc<crate::agent::hooks::Hooks>>) -> Self {
-        self.hooks = hooks;
-        self
-    }
-
-    #[cfg(feature = "databases")]
-    pub(crate) fn with_databases(mut self, databases: CodingDatabaseTools) -> Self {
-        self.databases = Some(Arc::new(databases));
-        self
-    }
-
-    pub(crate) fn with_shell(mut self, shell: Option<Arc<ShellTool>>) -> Self {
-        self.shell = shell;
-        self
-    }
-
-    /// Joins this helper's workspace tools to the same read-witness store its
-    /// shell records into.
-    pub(in crate::agent::tools) fn with_read_witnesses(
-        mut self,
-        witnesses: Arc<crate::agent::tools::workspace::ReadWitnesses>,
-    ) -> Self {
-        self.read_witnesses = Some(witnesses);
-        self
-    }
-
-    /// Attaches the job's own shell-output spool directory.
-    pub(crate) fn with_spool_dir(mut self, dir: Option<std::path::PathBuf>) -> Self {
-        self.spool_dir = dir;
-        self
-    }
-
-    pub(crate) fn with_web(mut self, web: Option<Arc<crate::agent::tools::web::WebTools>>) -> Self {
-        self.web = web;
-        self
-    }
-
-    /// Puts the job's MCP lane beside this helper's other egressing tools.
-    /// `None` — the job's mode reaches no server, or none is configured —
-    /// leaves the helper's toolset exactly as it was.
-    pub(crate) fn with_mcp(mut self, mcp: Option<Arc<crate::mcp::client::McpTools>>) -> Self {
-        self.mcp = mcp;
-        self
-    }
-
-    pub(crate) fn with_coding(
-        mut self,
-        operations: Arc<crate::commands::coding::checks::ChildCodingOperations>,
-    ) -> Self {
-        self.coding = Some(operations);
-        self
-    }
-
-    /// Bounds every write this factory composes to the in-place job's
-    /// approved `--write` scope. `None` leaves a managed checkout unbounded.
-    pub(crate) fn with_write_scope(
-        mut self,
-        scope: Option<saya_harness::coding::integration::AssignedPaths>,
-    ) -> Self {
-        self.write_scope = scope;
-        self
-    }
-
-    /// Puts the job's write ask behind every write this factory composes, so a
-    /// helper's call is resolved by the job's mode exactly as the root's is.
-    /// `None` — a detached composition — changes nothing.
-    pub(crate) fn with_write_ask(
-        mut self,
-        ask: Option<Arc<crate::agent::tools::WriteAsk>>,
-    ) -> Self {
-        self.write_ask = ask;
-        self
-    }
-
-    /// Assembles the factory from pieces prepared by `compose_child` in the
-    /// same use-time verification flow.
-    pub(crate) fn new(
-        pair: TrustedCheckoutPair,
-        ai: ResolvedAi,
-        resolver: Arc<dyn SecretResolver>,
-    ) -> Self {
-        Self {
-            pair,
-            ai,
-            resolver,
-            shell: None,
-            web: None,
-            mcp: None,
-            team: None,
-            coding: None,
-            #[cfg(feature = "databases")]
-            databases: None,
-            tools: saya_config::ResolvedTools::default(),
-            hooks: None,
-            write_scope: None,
-            write_ask: None,
-            read_witnesses: None,
-            spool_dir: None,
-        }
-    }
 }
 
 impl CliChildFactory {
