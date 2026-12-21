@@ -19,6 +19,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **No-database engine archives.** Each release also publishes `saya-engine-<version>-<target>`
+  (`.tar.gz`, `.zip` on Windows) for every platform: `saya` built with `--no-default-features`, without
+  database support, checksummed in `SHA256SUMS` like the others. The plain archives, crates.io and
+  Homebrew are unchanged.
+
 - **Bypass permissions for editors, opt-in.** `[permissions] allow_bypass_in_editors = true` in your user
   config makes an editor session offer a `bypass` ("Bypass permissions") mode and accept it from
   `session/set_mode`, the `mode` option and `/mode bypass`; it is flagged dangerous, never listed or accepted

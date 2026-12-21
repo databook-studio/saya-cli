@@ -19,7 +19,10 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.platform }}
+    # `full` is the release the crates.io package and Homebrew ship. `engine` is
+    # the same binary built with `--no-default-features`: no database support, the
+    # engine the SAYA desktop app bundles. Each platform builds both.
+    name: Build ${{ matrix.build }} ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     env:
       # Serialized like the CI verify job: the release runners build the whole
@@ -29,6 +32,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        build: [full, engine]
+        platform:
+          - linux-x86_64
+          - linux-arm64
+          - linux-musl-x86_64
+          - linux-musl-arm64
+          - macos-arm64
+          - macos-x86_64
+          - windows-x86_64
+        # Each entry adds its runner (and target) to that platform's two builds.
         include:
           - os: ubuntu-latest
             platform: linux-x86_64
@@ -67,9 +80,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends musl-tools
+      - name: Refuse database support in the engine build
+        if: matrix.build == 'engine'
+        shell: bash
+        run: |
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then python scripts/check_no_database_deps.py; else python3 scripts/check_no_database_deps.py; fi
       - name: Build release binary
         shell: bash
         run: |
+          # The engine build links no connector and no database driver.
+          FEATURES=()
+          if [ "${{ matrix.build }}" = "engine" ]; then FEATURES=(--no-default-features); fi
           TARGET_DIR="${CARGO_TARGET_DIR:-target}"
           source scripts/release-build-env.sh
           configure_saya_release_build_env "$GITHUB_WORKSPACE"
@@ -78,9 +99,9 @@ jobs:
               *-linux-musl) export "CC_$(echo "${{ matrix.target }}" | tr - _)=musl-gcc" ;;
             esac
             rustup target add "${{ matrix.target }}"
-            cargo build --release --locked -p saya-cli --target "${{ matrix.target }}"
+            cargo build --release --locked -p saya-cli ${FEATURES[@]+"${FEATURES[@]}"} --target "${{ matrix.target }}"
           else
-            cargo build --release --locked -p saya-cli
+            cargo build --release --locked -p saya-cli ${FEATURES[@]+"${FEATURES[@]}"}
           fi
           BIN="$TARGET_DIR/${{ matrix.target }}/release/saya"
           if [ -z "${{ matrix.target }}" ]; then BIN="$TARGET_DIR/release/saya"; fi
@@ -88,7 +109,7 @@ jobs:
           if [ "${{ matrix.os }}" = "windows-latest" ]; then python scripts/check-artifact-content.py binary "$BIN"; else python3 scripts/check-artifact-content.py binary "$BIN"; fi
       - name: Smoke test binary on Unix
         # Skip for cross-compiled targets — the binary's arch may differ from the runner's.
-        if: matrix.os != 'windows-latest' && matrix.target == ''
+        if: matrix.build == 'full' && matrix.os != 'windows-latest' && matrix.target == ''
         shell: bash
         run: |
           BIN="${CARGO_TARGET_DIR:-target}/release/saya"
@@ -109,11 +130,11 @@ jobs:
           fi
       - name: Smoke test musl binary in Alpine
         # The static binary must run where there is no glibc at all.
-        if: endsWith(matrix.target, '-linux-musl')
+        if: matrix.build == 'full' && endsWith(matrix.target, '-linux-musl')
         shell: bash
         run: bash scripts/smoke-musl-alpine.sh "${CARGO_TARGET_DIR:-target}/${{ matrix.target }}/release/saya"
       - name: Smoke test binary on Windows
-        if: matrix.os == 'windows-latest'
+        if: matrix.build == 'full' && matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
@@ -126,8 +147,55 @@ jobs:
             exit 1
           }
           exit 0
+      - name: Smoke test engine binary on Unix
+        # Skip for cross-compiled targets — the binary's arch may differ from the runner's.
+        if: matrix.build == 'engine' && matrix.os != 'windows-latest' && matrix.target == ''
+        shell: bash
+        run: |
+          BIN="${CARGO_TARGET_DIR:-target}/release/saya"
+          "$BIN" --version
+          # Same exit-code rule as the full build's smoke test: 0 or 3 only.
+          set +e
+          "$BIN" --non-interactive config doctor
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
+            echo "config doctor exited $rc; expected 0 (configured) or 3 (nothing configured)" >&2
+            exit 1
+          fi
+          # The database commands must not exist: a usage error (2), not a run.
+          for command in query connection investigate; do
+            set +e
+            "$BIN" --non-interactive "$command" --help >/dev/null 2>&1
+            rc=$?
+            set -e
+            if [ "$rc" -ne 2 ]; then
+              echo "engine build knows the database command '$command' (exit $rc)" >&2
+              exit 1
+            fi
+          done
+      - name: Smoke test engine binary on Windows
+        if: matrix.build == 'engine' && matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
+          & "$targetDir/release/saya.exe" --version
+          & "$targetDir/release/saya.exe" --non-interactive config doctor
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3) {
+            Write-Error "config doctor exited $LASTEXITCODE; expected 0 (configured) or 3 (nothing configured)"
+            exit 1
+          }
+          # The database commands must not exist: a usage error (2), not a run.
+          foreach ($command in "query", "connection", "investigate") {
+            & "$targetDir/release/saya.exe" --non-interactive $command --help *> $null
+            if ($LASTEXITCODE -ne 2) {
+              Write-Error "engine build knows the database command '$command' (exit $LASTEXITCODE)"
+              exit 1
+            }
+          }
+          exit 0
       - name: Package archive on Unix
-        if: matrix.os != 'windows-latest'
+        if: matrix.build == 'full' && matrix.os != 'windows-latest'
         id: package
         shell: bash
         run: |
@@ -149,7 +217,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "archive=${STAGE}.tar.gz" >> "$GITHUB_OUTPUT"
       - name: Package archive on Windows
-        if: matrix.os == 'windows-latest'
+        if: matrix.build == 'full' && matrix.os == 'windows-latest'
         shell: pwsh
         run: |
           $version = (Select-String -Path crates/saya-cli/Cargo.toml -Pattern '^version = "(.*)"').Matches.Groups[1].Value
@@ -163,9 +231,43 @@ jobs:
           $hash = (Get-FileHash "$stage.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
           $sidecar = "$hash  $stage.zip`n"
           [System.IO.File]::WriteAllText("$stage.zip.sha256", $sidecar, [System.Text.UTF8Encoding]::new($false))
+      - name: Package engine archive on Unix
+        if: matrix.build == 'engine' && matrix.os != 'windows-latest'
+        shell: bash
+        run: |
+          VERSION=$(sed -n '/^\[package\]/,/^\[/ s/^version = "\(.*\)"/\1/p' crates/saya-cli/Cargo.toml | head -n 1)
+          if [ -n "${{ matrix.target }}" ]; then
+            TRIPLE="${{ matrix.target }}"
+            BIN="${CARGO_TARGET_DIR:-target}/${{ matrix.target }}/release/saya"
+          else
+            TRIPLE=$(rustc -vV | sed -n 's/^host: //p')
+            BIN="${CARGO_TARGET_DIR:-target}/release/saya"
+          fi
+          STAGE="saya-engine-${VERSION}-${TRIPLE}"
+          mkdir "$STAGE"
+          cp "$BIN" "$STAGE/"
+          cp README.md LICENSE SECURITY.md "$STAGE/"
+          COPYFILE_DISABLE=1 tar -czf "${STAGE}.tar.gz" "$STAGE"
+          python3 scripts/check-artifact-content.py archive "${STAGE}.tar.gz"
+          if command -v shasum >/dev/null 2>&1; then shasum -a 256 "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256"; else sha256sum "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256"; fi
+      - name: Package engine archive on Windows
+        if: matrix.build == 'engine' && matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path crates/saya-cli/Cargo.toml -Pattern '^version = "(.*)"').Matches.Groups[1].Value
+          $targetTriple = (rustc -vV | Select-String '^host: ').ToString().Split(':')[1].Trim()
+          $stage = "saya-engine-$version-$targetTriple"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
+          Copy-Item "$targetDir/release/saya.exe",README.md,LICENSE,SECURITY.md $stage
+          Compress-Archive -Path $stage -DestinationPath "$stage.zip"
+          python scripts/check-artifact-content.py archive "$stage.zip"
+          $hash = (Get-FileHash "$stage.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sidecar = "$hash  $stage.zip`n"
+          [System.IO.File]::WriteAllText("$stage.zip.sha256", $sidecar, [System.Text.UTF8Encoding]::new($false))
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: saya-${{ matrix.platform }}
+          name: ${{ matrix.build == 'engine' && 'saya-engine-' || 'saya-' }}${{ matrix.platform }}
           path: |
             saya-*.tar.gz
             saya-*.tar.gz.sha256

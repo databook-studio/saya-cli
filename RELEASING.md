@@ -7,6 +7,8 @@ pipeline:
   (glibc), Linux x86_64 and arm64 (static musl), macOS arm64, macOS
   x86_64, and Windows x86_64, each with a SHA-256 sidecar plus a `SHA256SUMS`
   manifest.
+  Every platform also gets a no-database `saya-engine-<version>-<target>` archive
+  (`--no-default-features`), checksummed the same way.
 - **crates.io** — `cargo install saya-cli` (from source) and
   `cargo binstall saya-cli` (prebuilt binary).
 - **Homebrew** — `brew install databook-studio/tap/saya` (tap:

@@ -147,6 +147,12 @@ cargo install --locked --git https://github.com/databook-studio/saya-cli.git say
 Prebuilt archives are produced by the release workflow on each version tag and
 attached to the GitHub release alongside a `SHA256SUMS` manifest.
 
+Each release also carries a no-database engine archive per platform,
+`saya-engine-<version>-<target>.tar.gz` (`.zip` on Windows), with the same layout
+and checksums. It is `saya` built with `--no-default-features`: the everyday
+agent without database support, which is the engine the SAYA desktop app bundles.
+Use the plain `saya-<version>-<target>` archive for the database tools.
+
 ## First five minutes
 
 The fastest first run needs no configuration at all: `saya demo` builds a
