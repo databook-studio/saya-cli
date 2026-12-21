@@ -147,20 +147,40 @@ async fn a_running_job_can_be_stopped() {
     assert_eq!(stopped_again["result"], json!({"status": "killed"}));
 }
 
-/// Whether a process whose command line holds `marker` is alive.
-fn alive(marker: &str) -> bool {
-    std::process::Command::new("pgrep")
-        .args(["-f", marker])
-        .output()
-        .is_ok_and(|out| !out.stdout.is_empty())
+/// A long-running job command unique to this run, so no other process matches
+/// the probe: `sleep` on unix, `ping` (a real process under `cmd.exe`) on Windows.
+fn long_job(unique: u32) -> String {
+    if cfg!(windows) {
+        format!("ping -n 31{unique} 127.0.0.1 > NUL")
+    } else {
+        format!("sleep 31.{unique:05}")
+    }
+}
+
+/// Whether the process `long_job(unique)` started is alive.
+fn alive(unique: u32) -> bool {
+    if cfg!(windows) {
+        // The regex's `[1]` keeps the probe's own command line from matching it.
+        let probe = format!(
+            "if (Get-CimInstance Win32_Process -Filter \"Name='ping.exe'\" | \
+             Where-Object {{ $_.CommandLine -match '-n 3[1]{unique} ' }}) {{ exit 0 }} else {{ exit 1 }}"
+        );
+        std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &probe])
+            .status()
+            .is_ok_and(|status| status.success())
+    } else {
+        std::process::Command::new("pgrep")
+            .args(["-f", &format!("sleep 31.{unique:05}")])
+            .output()
+            .is_ok_and(|out| !out.stdout.is_empty())
+    }
 }
 
 #[tokio::test]
 async fn closing_the_session_ends_its_jobs() {
-    // A duration unique to this run, so no other process matches the probe.
-    let command: &'static str =
-        Box::leak(format!("sleep 31.{:05}", std::process::id()).into_boxed_str());
-    let marker = command.to_owned();
+    let unique = std::process::id();
+    let command: &'static str = Box::leak(long_job(unique).into_boxed_str());
     let rig = Rig::new(
         "jobs-close",
         vec![background(command), Reply::Text("started it")],
@@ -174,10 +194,10 @@ async fn closing_the_session_ends_its_jobs() {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         let until = Instant::now() + Duration::from_secs(5);
-        while !alive(&marker) && Instant::now() < until {
+        while !alive(unique) && Instant::now() < until {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        let was_alive = alive(&marker);
+        let was_alive = alive(unique);
         let closed = client.call("session/close", json!({"sessionId": id})).await;
         client.finish(turn).await;
         (was_alive, closed)
@@ -186,10 +206,10 @@ async fn closing_the_session_ends_its_jobs() {
     assert!(was_alive, "the job was running");
     assert!(closed["result"].is_object(), "{closed}");
     let until = Instant::now() + Duration::from_secs(10);
-    while alive(&marker) && Instant::now() < until {
+    while alive(unique) && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert!(!alive(&marker), "the job outlived its session");
+    assert!(!alive(unique), "the job outlived its session");
 }
 
 #[tokio::test]

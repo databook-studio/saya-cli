@@ -52,9 +52,10 @@ async fn rows_the_model_sees_redacted_reach_the_host_raw() {
     let rig = Rig::new(&fresh("sq-raw"), query("SELECT note FROM users"));
     let db = rig.root.join("studio.sqlite3");
     seed_sqlite(&db, 1).await;
-    let pool = sqlx::SqlitePool::connect(&format!("sqlite://{}", db.display()))
-        .await
-        .unwrap();
+    let pool =
+        sqlx::SqlitePool::connect_with(sqlx::sqlite::SqliteConnectOptions::new().filename(&db))
+            .await
+            .unwrap();
     sqlx::query("UPDATE users SET note = 'password=hunter2-raw'")
         .execute(&pool)
         .await
