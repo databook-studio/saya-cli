@@ -281,3 +281,12 @@ async fn read_only_denies_a_write_without_asking() {
     assert_eq!(asked, 0);
     assert!(!rig.folder.join("out.txt").exists());
 }
+
+#[path = "bypass_tests.rs"]
+mod bypass_tests;
+
+#[path = "bypass_policy_tests.rs"]
+mod bypass_policy_tests;
+
+#[path = "setup_bypass_tests.rs"]
+mod setup_bypass_tests;

@@ -7,9 +7,9 @@ use std::sync::Arc;
 use saya_config::MemoryKeyStore;
 use serde_json::{Value, json};
 
-use super::fixture::Rig;
-use super::setup_tests::{config, real};
-use super::test_client::{Client, run};
+use super::super::fixture::Rig;
+use super::super::setup_tests::{config, real};
+use super::super::test_client::{Client, run};
 
 async fn settings(rig: &Rig) -> Value {
     let keys = Arc::new(MemoryKeyStore::new());

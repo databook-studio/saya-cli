@@ -4,8 +4,8 @@
 
 use serde_json::{Value, json};
 
-use super::fixture::Rig;
-use super::test_client::{Client, run};
+use super::super::fixture::Rig;
+use super::super::test_client::{Client, run};
 use crate::commands::coding::parent_turn_provider::Reply;
 
 const OPT_IN: &str = "[permissions]\nallow_bypass_in_editors = true\n";

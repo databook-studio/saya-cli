@@ -15,7 +15,10 @@ fn project_layer_cannot_allow_bypass_in_editors() {
     let resolved = resolve(project_with(KEY)).expect("resolution succeeds");
     assert!(!resolved.permissions.allow_bypass_in_editors);
     assert!(
-        resolved.ignored_project_overrides.iter().any(|name| name == "permissions"),
+        resolved
+            .ignored_project_overrides
+            .iter()
+            .any(|name| name == "permissions"),
         "{:?}",
         resolved.ignored_project_overrides
     );
@@ -71,7 +74,10 @@ fn user_layer_may_allow_it_and_the_default_is_closed() {
     );
     let closed = resolve(user_with("[permissions]\nallow_bypass = true\n")).unwrap();
     assert!(!closed.permissions.allow_bypass_in_editors);
-    let off = resolve(user_with("[permissions]\nallow_bypass_in_editors = false\n")).unwrap();
+    let off = resolve(user_with(
+        "[permissions]\nallow_bypass_in_editors = false\n",
+    ))
+    .unwrap();
     assert!(!off.permissions.allow_bypass_in_editors);
     let default = resolve(ResolutionInput::new(ConnectionsFile::default())).unwrap();
     assert!(!default.permissions.allow_bypass_in_editors);
