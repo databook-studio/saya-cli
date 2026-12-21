@@ -52,6 +52,9 @@ without the key. A **resumed** session whose record says `bypass`
 degrades to `ask` when this process's configuration no longer allows it — a
 record cannot grant a consent the configuration refuses.
 
+Editors over the Agent Client Protocol have their own gate, `[permissions] allow_bypass_in_editors`
+(user config only, default off); see [Editors](../capabilities/editors.md#bypass-permissions).
+
 One operation backs all three spellings, so they cannot disagree. A switch
 sets the shared policy cells, which means a turn already in flight sees the
 new posture at its next approval; the model's *tool list* is read at turn

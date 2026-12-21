@@ -55,7 +55,7 @@ pub(crate) mod protocol {
     //! - `session/set_mode` params `sessionId`, `modeId`; `session/new` result
     //!   `modes {currentModeId, availableModes [{id, name}]}`; the
     //!   `current_mode_update` update carries `currentModeId`. Modes offered:
-    //!   `ask`, `accept-edits`, `read-only`; never `bypass`.
+    //!   `ask`, `accept-edits`, `read-only`, `plan`; `bypass` only with the user's `allow_bypass_in_editors`.
     //! - Errors: `-32700` parse, `-32600` invalid request, `-32601` method not
     //!   found, `-32602` invalid params, `-32603` internal, `-32002` resource not found (a session that is not
     //!   open). `-32000` is the

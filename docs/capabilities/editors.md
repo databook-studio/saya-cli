@@ -52,8 +52,9 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   project rule is never offered. Anything that is not a clear yes (a cancel, an error, a closed
   connection) is a no. Your `--deny` rules and the read-only SQL layer decide before any question
   is asked, so a denied command never reaches the editor.
-- **Modes.** `ask`, `accept-edits` and `read-only`. `bypass` is never offered and cannot be
-  selected over the protocol. A switch never widens a session that is already narrower.
+- **Modes.** `ask`, `accept-edits`, `read-only` and `plan`. `bypass` ("Bypass permissions") is
+  offered only when your own user config says `[permissions] allow_bypass_in_editors = true`; see
+  [Bypass permissions](#bypass-permissions). A switch never widens a session that is already narrower.
 - **Cancel.** `session/cancel` stops the turn in flight, ends any permission request it was
   waiting on, and the prompt answers `cancelled`.
 
@@ -82,7 +83,7 @@ run in the editor, answering as a message and ending the prompt without a reques
 | `/model [name]` | List the catalogue, or switch to a model in it |
 | `/compact` | Summarise older turns now (`--new-session` is refused: the session id stays) |
 | `/clear` | Forget the conversation |
-| `/mode [mode]` | Show the mode, or switch among `ask`, `accept-edits`, `read-only` |
+| `/mode [mode]` | Show the mode, or switch among `ask`, `accept-edits`, `read-only`, `plan` (and `bypass` when allowed) |
 | `/usage` | The session's token and cost figures |
 | `/tasks`, `/skills`, `/connections` | The task list, the loaded skills, the configured connections |
 | `/init`, `/review` | Run as an ordinary turn (`/review` read-only) |
@@ -254,6 +255,28 @@ A `profile` option (category `model`) appears when at least one `[[ai.endpoints]
 Its current value is the profile serving the active phase (`default` when none); choosing one is the
 same per-chat override as `_saya/session/setPhaseModel` for the active phase, announced with
 `phaseModel` reason `override`, and `default` goes back to the configured role.
+
+### Bypass permissions
+
+Off by default. `[permissions] allow_bypass_in_editors = true` in your **user** `config.toml` (the
+key is separate from the terminal's `allow_bypass`) makes the `modes` of a session list a fifth
+mode, `{ "id": "bypass", "name": "Bypass permissions", "_meta": { "saya": { "dangerous": true } } }`,
+and makes `session/set_mode`, the `mode` option and `/mode bypass` accept it. Without the key
+`bypass` is never listed and is refused with `-32602`. A project's `.saya/config.toml`, the
+environment, a command-line flag and a peer cannot turn the key on (even with
+`--trust-project-config`); `saya config doctor` reports it on an `editor bypass:` line.
+`agentCapabilities._meta.saya.bypass` is `{ "allowed": true | false }`.
+
+Bypass is the terminal's bypass posture: edits and commands run without a permission request. It
+does not lift your deny rules, the file privacy rules, the read-only SQL layer or any request
+budget, and applying a worker's changes is still put to you. Team workers started in a bypass chat
+follow the chat's mode, as the terminal's helpers do. Every switch into bypass is announced with a
+`current_mode_update`. The mode belongs to the chat: a new chat, and a resumed one, starts in `ask`.
+
+`_saya/setup/settings` answers `allowBypassInEditors { value, layer, editable }` beside `values`
+(the layer is `default` or `user`; it is always editable), and `_saya/setup/plan` accepts
+`settings.allowBypassInEditors: true | false`, planned, reviewed and applied like any other user
+setting (the change row's path is `permissions.allow_bypass_in_editors`).
 
 ### Reasoning effort
 

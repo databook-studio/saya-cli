@@ -19,6 +19,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Added
 
+- **Bypass permissions for editors, opt-in.** `[permissions] allow_bypass_in_editors = true` in your user
+  config makes an editor session offer a `bypass` ("Bypass permissions") mode and accept it from
+  `session/set_mode`, the `mode` option and `/mode bypass`; it is flagged dangerous, never listed or accepted
+  without the key, and no project file, environment variable or peer can turn the key on. Deny rules, privacy
+  rules and the read-only SQL layer still hold, team workers follow the chat's mode, and a new chat starts in
+  `ask`. `saya config doctor` shows it, the capability is `bypass {allowed}`, and `_saya/setup/settings` and
+  `_saya/setup/plan` read and change it as `allowBypassInEditors`.
+
 - **A model and effort picker for editors.** A session's `model` option lists the provider's live models
   (current first, up to 100, with context window, reasoning and price where known) and falls back to the
   catalogue; a `profile` option switches the active phase to a configured profile for the chat; `effort`

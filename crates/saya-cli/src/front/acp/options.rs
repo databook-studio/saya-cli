@@ -2,8 +2,8 @@
 //! `select` options, and the one operation that changes the model.
 //!
 //! Only what maps onto an existing Saya setting safely is offered. The mode
-//! has the three values `session/set_mode` offers and its rules (never
-//! `bypass`, never wider than the session allows). The model is chosen from
+//! has the values `session/set_mode` offers and its rules (`bypass` only with
+//! the user's `allow_bypass_in_editors`, never wider than the session allows). The model is chosen from
 //! the catalogue for the session's provider, the list the other fronts print
 //! for a bare `/model`; a name outside it is refused, so an editor cannot
 //! point a session at a model the configuration does not offer.
