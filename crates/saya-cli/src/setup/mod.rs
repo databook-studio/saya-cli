@@ -17,6 +17,7 @@ mod render_cloud;
 mod restore;
 mod shown_base_url;
 pub(crate) mod user_ai;
+pub(crate) mod user_permissions;
 pub(crate) mod user_profiles;
 pub(crate) use shown_base_url::shown_base_url;
 mod user_routes;

@@ -90,6 +90,11 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "allowBypassInEditors": {
+          "editable": true,
+          "layer": "default",
+          "value": false
+        },
         "values": [
           {
             "editable": true,
@@ -297,6 +302,11 @@
       "id": 6,
       "jsonrpc": "2.0",
       "result": {
+        "allowBypassInEditors": {
+          "editable": true,
+          "layer": "default",
+          "value": false
+        },
         "values": [
           {
             "editable": true,

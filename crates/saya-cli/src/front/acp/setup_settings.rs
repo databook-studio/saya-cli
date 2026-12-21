@@ -52,7 +52,22 @@ pub(super) fn values(runtime: &RuntimeConfig) -> Value {
             })
         })
         .collect();
-    json!({"values": rows})
+    json!({"values": rows, "allowBypassInEditors": bypass(runtime)})
+}
+
+/// Whether editors may offer Bypass permissions, with the layer that says so.
+/// The key is the user's alone, so it is always editable from here.
+fn bypass(runtime: &RuntimeConfig) -> Value {
+    let layer = runtime
+        .resolved
+        .provenance
+        .get("permissions.allow_bypass_in_editors")
+        .map_or("default", |origin| layer(&origin.source));
+    json!({
+        "value": crate::config::runtime::allow_bypass_in_editors(runtime),
+        "layer": layer,
+        "editable": true,
+    })
 }
 
 impl Server {

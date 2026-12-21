@@ -19,7 +19,11 @@ use crate::setup::cloud_route::CloudChoice;
 use crate::setup::draft::ProviderDraft;
 use crate::setup::prompt_provider::{ProviderAsk, provider_choices};
 use crate::setup::user_ai::{UserAiPlan, Wanted, plan_edits, wanted};
-use crate::setup::user_profiles;
+use crate::setup::{user_permissions, user_profiles};
+
+/// The one setting here that is not an `[ai]` key: whether editors may offer
+/// Bypass permissions (`[permissions] allow_bypass_in_editors`).
+const BYPASS: &str = "allowBypassInEditors";
 
 /// An error code and the words to send with it.
 pub(super) type Refusal = (i64, String);
@@ -119,7 +123,7 @@ fn settings_edits(settings: &Settings, params: &Value) -> Result<Vec<Wanted>, Re
         .filter(|map| !map.is_empty())
         .ok_or_else(|| bad("settings must be an object with at least one setting"))?;
     let mut edits = Vec::new();
-    for (path, value) in map {
+    for (path, value) in map.iter().filter(|(path, _)| *path != BYPASS) {
         let Some((key, kind)) = ai_settings::lookup(path) else {
             let shown: String = path.chars().take(64).collect();
             return Err(bad(format!("{shown} is not a setting a host may change")));
@@ -154,7 +158,8 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<UserAiPlan, Re
     }
     edits.extend(settings_edits(settings, params)?);
     let profiles = profiles::edits(params)?;
-    if edits.is_empty() && profiles.is_empty() {
+    let bypass = bypass_edit(params)?;
+    if edits.is_empty() && profiles.is_empty() && bypass.is_none() {
         return Err(bad(
             "provider and model, settings, profiles or roles are required",
         ));
@@ -165,5 +170,18 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<UserAiPlan, Re
         user_profiles::apply(&settings.config_home, &mut planned, &profiles)
             .map_err(|error| super::setup::refusal(&error))?;
     }
+    if let Some(allow) = bypass {
+        user_permissions::apply(&settings.config_home, &mut planned, allow)
+            .map_err(|error| super::setup::refusal(&error))?;
+    }
     Ok(planned)
+}
+
+/// The requested `allowBypassInEditors`, when the request states one.
+fn bypass_edit(params: &Value) -> Result<Option<bool>, Refusal> {
+    match params.get("settings").and_then(|given| given.get(BYPASS)) {
+        None => Ok(None),
+        Some(Value::Bool(allow)) => Ok(Some(*allow)),
+        Some(_) => Err(bad(format!("{BYPASS} must be true or false"))),
+    }
 }
