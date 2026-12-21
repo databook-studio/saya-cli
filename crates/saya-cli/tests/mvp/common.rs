@@ -107,7 +107,23 @@ pub(crate) fn saya_binary() -> ProcessCommand {
             command.env(name, value);
         }
     }
+    // The user's own configuration is host state too: an empty config home
+    // keeps a developer's `config.toml` (roles, key references) and its OS
+    // key store out of what a test observes. A test that wants a config sets
+    // `SAYA_CONFIG_HOME` itself after this.
+    command.env("SAYA_CONFIG_HOME", empty_config_home());
     command
+}
+
+/// One empty directory per test process, standing in for the user's config home.
+fn empty_config_home() -> &'static Path {
+    static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    HOME.get_or_init(|| {
+        let path =
+            std::env::temp_dir().join(format!("saya-cli-empty-config-{}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        path
+    })
 }
 
 pub(crate) fn saya_process(root: &Path, args: &[&str]) -> Output {
