@@ -234,6 +234,9 @@ pub(crate) mod surface_fixture;
 #[cfg(all(test, unix))]
 #[path = "surface_fixture_launch.rs"]
 pub(crate) mod surface_fixture_launch;
+#[cfg(all(test, unix))]
+#[path = "surface_fixture_runtime.rs"]
+mod surface_fixture_runtime;
 
 // Saves a record into the fixture's own store, lists what the picker offers,
 // and resumes a record the way the picker's `↵` does. The fixture's callers
