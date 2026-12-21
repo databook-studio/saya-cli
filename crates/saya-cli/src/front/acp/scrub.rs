@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use serde_json::Value;
+
 const VERBATIM: &str = r"\\?\";
 
 /// Every way `path` can appear in text: as displayed, without or with the
@@ -35,4 +37,39 @@ pub(super) fn replace_spellings(text: &str, path: &str, placeholder: &str) -> St
     spellings(path).iter().fold(text.to_owned(), |text, form| {
         text.replace(form, placeholder)
     })
+}
+
+/// `value` with `path` replaced by `placeholder` in every string, and the path
+/// tail that follows a placeholder spelled with forward slashes.
+pub(super) fn path_in_value(value: Value, path: &Path, placeholder: &str) -> Value {
+    let scrub = |item| path_in_value(item, path, placeholder);
+    match value {
+        Value::String(text) => {
+            let text = path_in(&text, path, placeholder);
+            Value::String(slashed_tails(&text, placeholder))
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(scrub).collect()),
+        Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, scrub(v))).collect()),
+        other => other,
+    }
+}
+
+/// A tail starts at a separator right after `placeholder` and ends at
+/// whitespace, a quote or the end of the text.
+fn slashed_tails(text: &str, placeholder: &str) -> String {
+    let mut parts = text.split(placeholder);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let end = match part.starts_with(['\\', '/']) {
+            true => part
+                .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\''))
+                .unwrap_or(part.len()),
+            false => 0,
+        };
+        let (tail, rest) = part.split_at(end);
+        out.push_str(placeholder);
+        out.push_str(&tail.replace('\\', "/"));
+        out.push_str(rest);
+    }
+    out
 }

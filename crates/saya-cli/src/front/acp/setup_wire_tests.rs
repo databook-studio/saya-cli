@@ -1,7 +1,9 @@
 //! The wire tests of the setup methods and their recorded transcripts, under
 //! one module so the shared fixtures are named once.
 
-pub(super) use super::{fixture, setup_probe_tests, setup_tests, test_client, transcript_tests};
+pub(super) use super::{
+    fixture, scrub, setup_probe_tests, setup_tests, test_client, transcript_tests,
+};
 
 #[path = "setup_models_tests.rs"]
 mod setup_models_tests;

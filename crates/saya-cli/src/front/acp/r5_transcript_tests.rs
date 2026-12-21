@@ -7,6 +7,7 @@ use saya_config::MemoryKeyStore;
 use serde_json::{Value, json};
 
 use super::fixture::Rig;
+use super::scrub::path_in_value;
 use super::setup_probe_tests::probe_rig;
 use super::setup_tests::real;
 use super::test_client::{Client, run};
@@ -19,10 +20,9 @@ pub(super) fn recorded(client: &Client, rig: &Rig) -> Value {
         setup: true,
         ..Keep::default()
     };
-    let text = normalised_keeping(client, "no-session", &rig.folder, keep)
-        .to_string()
-        .replace(&rig.root.display().to_string(), "<root>");
-    let mut transcript = without_database_capabilities(serde_json::from_str(&text).unwrap());
+    let shown = normalised_keeping(client, "no-session", &rig.folder, keep);
+    let shown = path_in_value(shown, &rig.root, "<root>");
+    let mut transcript = without_database_capabilities(shown);
     for entry in transcript.as_array_mut().unwrap() {
         if let Some(rows) = entry["frame"].pointer_mut("/result/providers") {
             for row in rows.as_array_mut().unwrap() {

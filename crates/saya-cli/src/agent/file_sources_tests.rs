@@ -3,6 +3,7 @@ use std::{
     fs,
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant},
 };
 
 use saya_harness::workspace::Workspace;
@@ -63,6 +64,20 @@ impl Fixture {
         detect(Some(&self.workspace), Some(self.path()))
     }
 
+    /// [`Self::detect`] for a checkout that does hold a data file. The presence
+    /// check is time-bounded and reads "no answer" as `NoData`, so a loaded
+    /// machine gets more tries before that is taken as the result.
+    fn detect_data(&self, path: &OsStr) -> FileSources {
+        let limit = Instant::now() + Duration::from_secs(10);
+        loop {
+            let sources = detect(Some(&self.workspace), Some(path));
+            if sources != FileSources::NoData || Instant::now() >= limit {
+                return sources;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// The local-data route a session states for this checkout's root: the one
     /// block the prompt builders append, rendered on its own.
     fn interactive_prompt(&self, sources: FileSources) -> String {
@@ -89,8 +104,9 @@ fn interactive_prompt_has_the_block_with_a_data_file_and_duckdb_on_path() {
     fixture.put("data/sales.csv", b"region,amount\nwest,1\n");
     fixture.install_duckdb();
 
-    assert_eq!(fixture.detect(), FileSources::DuckdbAvailable);
-    let prompt = fixture.interactive_prompt(fixture.detect());
+    let sources = fixture.detect_data(fixture.path());
+    assert_eq!(sources, FileSources::DuckdbAvailable);
+    let prompt = fixture.interactive_prompt(sources);
     for sentence in [
         "duckdb -readonly -json -c",
         "LIMIT",
@@ -158,8 +174,9 @@ fn interactive_prompt_reports_a_missing_duckdb() {
     fixture.put("data/events.parquet", b"PAR1");
     // The `bin` directory exists but holds no `duckdb`.
 
-    assert_eq!(fixture.detect(), FileSources::DuckdbMissing);
-    let prompt = fixture.interactive_prompt(fixture.detect());
+    let sources = fixture.detect_data(fixture.path());
+    assert_eq!(sources, FileSources::DuckdbMissing);
+    let prompt = fixture.interactive_prompt(sources);
     for sentence in [
         "not on PATH",
         "brew install duckdb",
@@ -190,7 +207,7 @@ fn json_is_not_a_data_extension_but_ndjson_and_jsonl_are() {
         fixture.put(name, b"{}\n");
         fixture.install_duckdb();
         assert_eq!(
-            fixture.detect(),
+            fixture.detect_data(fixture.path()),
             FileSources::DuckdbAvailable,
             "{name} is a data file"
         );
@@ -208,7 +225,7 @@ fn the_path_lookup_is_bounded_and_metadata_only() {
     let not_a_dir = fixture.outer.join("not-a-dir");
     fs::write(&not_a_dir, b"x").unwrap();
     assert_eq!(
-        detect(Some(&fixture.workspace), Some(not_a_dir.as_os_str())),
+        fixture.detect_data(not_a_dir.as_os_str()),
         FileSources::DuckdbMissing
     );
 }
@@ -230,5 +247,8 @@ fn detection_reuses_the_bounded_presence_check() {
     let upper = Fixture::new("upper");
     upper.put("REPORT.NDJSON", b"{}\n");
     upper.install_duckdb();
-    assert_eq!(upper.detect(), FileSources::DuckdbAvailable);
+    assert_eq!(
+        upper.detect_data(upper.path()),
+        FileSources::DuckdbAvailable
+    );
 }

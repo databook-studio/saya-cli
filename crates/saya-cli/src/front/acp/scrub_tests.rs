@@ -1,4 +1,8 @@
-use super::scrub::replace_spellings;
+use std::path::Path;
+
+use serde_json::json;
+
+use super::scrub::{path_in_value, replace_spellings};
 
 const CANONICAL: &str = r"\\?\C:\Users\runneradmin\AppData\Local\Temp\saya-acp-x-1\repo";
 
@@ -41,4 +45,36 @@ fn a_unix_folder_is_replaced_and_other_text_is_left() {
         "<folder>",
     );
     assert_eq!(got, "in <folder> and /tmp/saya/other");
+}
+
+#[test]
+fn a_tail_under_a_windows_folder_reads_with_forward_slashes() {
+    let plain = r"C:\Users\a\repo";
+    for (name, root) in [("canonical", CANONICAL), ("plain", plain)] {
+        let value = json!({"rows": [{"path": format!(r"{root}\config\config.toml"), "n": 1}]});
+        assert_eq!(
+            path_in_value(value, Path::new(root), "<root>"),
+            json!({"rows": [{"path": "<root>/config/config.toml", "n": 1}]}),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn only_the_tails_after_a_placeholder_change_their_backslashes() {
+    let root = Path::new(CANONICAL);
+    let text = format!(r#"a\b {CANONICAL}\x\y c\d "{CANONICAL}\z" e\f {CANONICAL} g\h"#);
+    assert_eq!(
+        path_in_value(json!(text), root, "<root>"),
+        json!(r#"a\b <root>/x/y c\d "<root>/z" e\f <root> g\h"#)
+    );
+}
+
+#[test]
+fn a_unix_tail_only_gains_the_placeholder() {
+    let value = json!(r"/tmp/saya/repo/a/b.db and c\d");
+    assert_eq!(
+        path_in_value(value, Path::new("/tmp/saya/repo"), "<root>"),
+        json!(r"<root>/a/b.db and c\d")
+    );
 }

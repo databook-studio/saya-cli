@@ -115,14 +115,45 @@ async fn mcp_transcript_is_stable() {
     check("d2_mcp", &transcript);
 }
 
+/// The recorded job command, and its `cmd.exe` spelling: no `;` separator
+/// there, and a space before `&&` would be echoed.
+const JOB_COMMAND: &str = "echo job-output; exit 3";
+const CMD_JOB_COMMAND: &str = "echo job-output&&exit 3";
+
+/// Brings what `cmd.exe` was given and printed back to the recorded form.
+fn as_recorded(value: &mut Value) {
+    match value {
+        Value::String(text) => *text = text.replace(CMD_JOB_COMMAND, JOB_COMMAND),
+        Value::Array(items) => items.iter_mut().for_each(as_recorded),
+        Value::Object(map) => {
+            // The job's output, one byte longer for the carriage return.
+            if map.get("text") == Some(&json!("job-output\r\n")) {
+                map.insert("text".to_owned(), json!("job-output\n"));
+                for key in ["totalBytes", "nextOffset"] {
+                    if map.get(key) == Some(&json!(12)) {
+                        map.insert(key.to_owned(), json!(11));
+                    }
+                }
+            }
+            map.values_mut().for_each(as_recorded);
+        }
+        _ => {}
+    }
+}
+
 #[tokio::test]
 async fn jobs_transcript_is_stable() {
+    let command = if cfg!(windows) {
+        CMD_JOB_COMMAND
+    } else {
+        JOB_COMMAND
+    };
     let rig = Rig::new(
         "d2-jobs",
         vec![
             Reply::Call {
                 name: "shell",
-                arguments: json!({"command": "echo job-output; exit 3", "run_in_background": true}),
+                arguments: json!({"command": command, "run_in_background": true}),
             },
             Reply::Text("started it"),
         ],
@@ -148,6 +179,9 @@ async fn jobs_transcript_is_stable() {
             for row in jobs.into_iter().flatten() {
                 row["startedAt"] = json!("<time>");
             }
+        }
+        if cfg!(windows) {
+            as_recorded(&mut transcript);
         }
         transcript
     })

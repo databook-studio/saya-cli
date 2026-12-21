@@ -6,6 +6,7 @@
 use serde_json::{Value, json};
 
 use super::super::fixture::Rig;
+use super::super::scrub::path_in_value;
 use super::super::test_client::{Perm, run};
 use super::super::transcript_tests::{check, normalised};
 use super::support::{fresh, open, say, seed_sqlite, session_id, settings};
@@ -28,10 +29,7 @@ fn stable(transcript: Value, root: &std::path::Path) -> Value {
             _ => {}
         }
     }
-    let text = transcript
-        .to_string()
-        .replace(&root.display().to_string(), "<root>");
-    let mut value: Value = serde_json::from_str(&text).unwrap();
+    let mut value = path_in_value(transcript, root, "<root>");
     timings(&mut value);
     value
 }
