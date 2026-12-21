@@ -22,6 +22,8 @@ use crate::interactive::session::tasks::{SessionTasks, TasksSet};
 mod admission;
 #[path = "executor/dispatch.rs"]
 mod dispatch;
+#[path = "executor/dispatch_workspace.rs"]
+mod dispatch_workspace;
 #[path = "executor/post_edit.rs"]
 mod post_edit;
 

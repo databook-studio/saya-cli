@@ -126,6 +126,14 @@ pub(crate) trait TeamListener: Send + Sync {
 }
 
 #[cfg(test)]
+#[path = "hub_fixture.rs"]
+mod hub_fixture;
+
+#[cfg(test)]
+#[path = "hub_send_tests.rs"]
+mod hub_send_tests;
+
+#[cfg(test)]
 #[path = "hub_tests.rs"]
 mod hub_tests;
 
@@ -140,6 +148,10 @@ mod notes_tests;
 #[cfg(all(test, unix))]
 #[path = "ops_tests.rs"]
 mod ops_tests;
+
+#[cfg(all(test, unix))]
+#[path = "ops_verbs_tests.rs"]
+mod ops_verbs_tests;
 
 #[cfg(all(test, unix))]
 #[path = "notice_tests.rs"]

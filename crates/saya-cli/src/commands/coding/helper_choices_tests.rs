@@ -1,95 +1,13 @@
-//! The lead's choices for one helper: the profile it runs on and the skills it
-//! is given. Each helper runs against scripted providers on loopback, one per
-//! profile, so a test sees which endpoint a request reached.
+//! The lead's choice of profile for one helper. Each helper runs against
+//! scripted providers on loopback, one per profile, so a test sees which
+//! endpoint a request reached.
 #![cfg(unix)]
 
-use super::delegate_direct_fixture::{Fixture, fixture_tweaked};
+use super::CodingError;
+use super::helper_choices::HelperExtras;
+use super::helper_choices_support::{RUN, call, endpoint, job, models, task_records, two_profiles};
 use super::parent_turn_provider::Scripted;
-use super::{CodingError, HelperEnd, HelperFacts, HelperObserver};
-use saya_config::{AiProvider, OpenAiApi, ResolvedEndpoint, SecretRef};
-use serde_json::{Value, json};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
-
-const RUN: Duration = Duration::from_secs(60);
-
-fn endpoint(
-    name: &str,
-    provider: &Scripted,
-    model: &str,
-    description: Option<&str>,
-) -> ResolvedEndpoint {
-    ResolvedEndpoint {
-        name: name.to_owned(),
-        provider: AiProvider::OpenaiCompatible,
-        preset: None,
-        model: model.to_owned(),
-        base_url: Some(provider.endpoint.clone()),
-        api_key: None,
-        api: OpenAiApi::Chat,
-        description: description.map(str::to_owned),
-    }
-}
-
-/// A job whose lead answers on `lead`, with `profiles` configured and `build`
-/// naming the build role's profile, when it does.
-async fn job(
-    label: &str,
-    lead: &Scripted,
-    profiles: Vec<ResolvedEndpoint>,
-    build: Option<&str>,
-) -> Fixture {
-    let build = build.map(str::to_owned);
-    let f = fixture_tweaked(label, &lead.endpoint, &move |runtime| {
-        for profile in &profiles {
-            runtime
-                .resolved
-                .endpoints
-                .insert(profile.name.clone(), profile.clone());
-        }
-        runtime.resolved.roles.build.clone_from(&build);
-    })
-    .await;
-    f.job.ensure_root_checkout().await.unwrap();
-    f
-}
-
-fn call(profile: Option<&str>, skills: &[&str]) -> Value {
-    let mut args = json!({
-        "description": "look around",
-        "prompt": "look around the folder",
-        "subagent_type": "explore",
-        "agent_id": "helper-1",
-    });
-    if let Some(profile) = profile {
-        args["profile"] = json!(profile);
-    }
-    if !skills.is_empty() {
-        args["skills"] = json!(skills);
-    }
-    args
-}
-
-fn models(provider: &Scripted) -> Vec<String> {
-    provider
-        .bodies()
-        .iter()
-        .filter_map(|body| serde_json::from_str::<Value>(body).ok())
-        .filter_map(|body| body["model"].as_str().map(str::to_owned))
-        .collect()
-}
-
-fn task_records(f: &Fixture) -> usize {
-    std::fs::read_to_string(f.job.records.join("tasks.jsonl"))
-        .map_or(0, |text| text.lines().count())
-}
-
-fn two_profiles(a: &Scripted, b: &Scripted) -> Vec<ResolvedEndpoint> {
-    vec![
-        endpoint("alpha", a, "alpha-model", Some("cheap and quick")),
-        endpoint("beta", b, "beta-model", None),
-    ]
-}
+use saya_config::SecretRef;
 
 #[tokio::test]
 async fn a_profile_runs_the_helper_on_that_endpoint() {
@@ -201,137 +119,38 @@ async fn an_offer_is_one_line_with_the_description_cut_to_sixty_characters() {
     assert_eq!(lines[1], "`beta`: openai_compatible/beta-model");
 }
 
-fn write_skill(f: &Fixture, name: &str, body: &str) {
-    let dir = f.root.join("skills").join(name);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("SKILL.md"),
-        format!("---\nname: {name}\ndescription: about {name}\n---\n{body}\n"),
-    )
-    .unwrap();
-}
-
-fn offer_skills(f: &Fixture) {
-    let skills = crate::plugins::skills::Skills::load(&f.root, None);
-    f.job.offer_skills(Arc::new(skills));
+#[tokio::test]
+async fn one_usable_profile_beside_an_unusable_one_offers_no_profile() {
+    let (lead, a, c) = (Scripted::start(), Scripted::start(), Scripted::start());
+    let mut keyless = endpoint("gamma", &c, "gamma-model", None);
+    keyless.api_key = Some(SecretRef::Env {
+        env: "SAYA_TEST_S2_NEVER_SET".to_owned(),
+    });
+    let profiles = vec![endpoint("alpha", &a, "alpha-model", None), keyless];
+    let f = job("choice-one-usable", &lead, profiles, None).await;
+    assert!(f.job.helper_offers().profiles.is_empty());
+    let refused = f.job.task_run(call(Some("alpha"), &[])).await.unwrap_err();
+    assert!(refused.to_string().contains("fewer than two"), "{refused}");
 }
 
 #[tokio::test]
-async fn skills_are_offered_only_when_some_exist() {
-    let lead = Scripted::start();
-    let f = job("choice-skills-none", &lead, vec![], None).await;
-    offer_skills(&f);
-    assert!(f.job.helper_offers().is_empty());
-    write_skill(&f, "review", "Check every changed line.");
-    offer_skills(&f);
-    assert_eq!(f.job.helper_offers().skills, ["review"]);
-}
-
-#[tokio::test]
-async fn a_helper_is_given_its_skills_instructions() {
-    let lead = Scripted::start();
-    let f = job("choice-skills-body", &lead, vec![], None).await;
-    write_skill(&f, "review", "Check every changed line. MARKER-R8E6-BODY");
-    offer_skills(&f);
-    f.job.task_run(call(None, &["review"])).await.unwrap();
-    let sent = lead.bodies().join("\n");
-    assert!(
-        sent.contains("MARKER-R8E6-BODY"),
-        "the skill text rode the request"
-    );
-    assert!(sent.contains("grants no authority"));
-}
-
-#[tokio::test]
-async fn an_unknown_skill_or_too_many_are_refused_in_a_sentence() {
-    let lead = Scripted::start();
-    let f = job("choice-skills-refuse", &lead, vec![], None).await;
-    for name in ["a", "b", "c", "d", "e"] {
-        write_skill(&f, name, "text");
-    }
-    offer_skills(&f);
-    let unknown = f.job.task_run(call(None, &["ghost"])).await.unwrap_err();
-    assert_eq!(
-        unknown.to_string(),
-        "unknown skill `ghost`: the skills are a, b, c, d, e"
-    );
-    let many = f
-        .job
-        .task_run(call(None, &["a", "b", "c", "d", "e"]))
-        .await
-        .unwrap_err();
-    assert_eq!(many.to_string(), "a helper takes at most 4 skills");
-    assert_eq!(task_records(&f), 0);
-    assert_eq!(lead.arrived(), 0);
-}
-
-#[derive(Default)]
-struct Watch(Mutex<Vec<String>>);
-
-impl HelperObserver for Watch {
-    fn started(&self, agent: &str, description: &str, _prompt: &str, facts: &HelperFacts) {
-        self.0
-            .lock()
-            .unwrap()
-            .push(format!("started {agent} {description} {facts:?}"));
-    }
-
-    fn finished(&self, agent: &str, end: HelperEnd, report: &str) {
-        self.0
-            .lock()
-            .unwrap()
-            .push(format!("finished {agent} {end:?} {report}"));
-    }
-}
-
-#[tokio::test]
-async fn the_observer_is_told_what_the_helper_was_composed_as() {
+async fn a_calls_profile_model_wins_over_the_types_model() {
     let (lead, a, b) = (Scripted::start(), Scripted::start(), Scripted::start());
-    let f = job("choice-facts", &lead, two_profiles(&a, &b), None).await;
-    write_skill(&f, "review", "text");
-    offer_skills(&f);
-    let watch = Arc::new(Watch::default());
-    f.job.handles().set_observer(watch.clone());
-    f.job
-        .task_run(call(Some("alpha"), &["review"]))
-        .await
-        .unwrap();
-    let seen = watch.0.lock().unwrap().clone();
-    let facts = HelperFacts {
-        background: false,
-        profile: "alpha".into(),
-        provider: "openai_compatible".into(),
-        model: "alpha-model".into(),
-        agent_type: "explore".into(),
-        skills: vec!["review".into()],
-        allow_write: false,
+    let f = job("choice-model", &lead, two_profiles(&a, &b), None).await;
+    let beta = endpoint("beta", &b, "beta-model", None);
+    let named = HelperExtras {
+        profile: Some("beta".to_owned()),
+        skills: Vec::new(),
     };
-    assert_eq!(seen[0], format!("started helper-1 look around {facts:?}"));
-    assert!(seen[1].starts_with("finished helper-1 Done"), "{seen:?}");
-}
-
-#[tokio::test]
-async fn a_background_helper_is_started_and_ended_to_the_observer() {
-    let (lead, a, b) = (Scripted::start(), Scripted::start(), Scripted::start());
-    let f = job("choice-background", &lead, two_profiles(&a, &b), None).await;
-    f.job.deliver_background_through(Arc::new(|_| {}));
-    let watch = Arc::new(Watch::default());
-    f.job.handles().set_observer(watch.clone());
-    let mut args = call(Some("beta"), &[]);
-    args["background"] = json!(true);
-    f.job.task_run(args).await.unwrap();
-    tokio::time::timeout(RUN, async {
-        while f.job.background_running() > 0 {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("the helper ends");
-    let seen = watch.0.lock().unwrap().clone();
-    assert!(
-        seen[0].contains("background: true") && seen[0].contains("profile: \"beta\""),
-        "{seen:?}"
+    let type_model = || Some("type-model".to_owned());
+    assert_eq!(
+        f.job.helper_model(&named, &beta, type_model()),
+        "beta-model"
     );
-    assert!(seen[1].starts_with("finished helper-1 Done"), "{seen:?}");
-    assert_eq!(models(&b), ["beta-model"]);
+    let unnamed = HelperExtras::default();
+    assert_eq!(
+        f.job.helper_model(&unnamed, &beta, type_model()),
+        "type-model"
+    );
+    assert_eq!(f.job.helper_model(&unnamed, &beta, None), "beta-model");
 }

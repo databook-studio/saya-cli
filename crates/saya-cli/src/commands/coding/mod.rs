@@ -72,6 +72,7 @@ mod in_place_changes;
 mod in_place_start;
 mod in_place_status;
 mod observations;
+mod observations_boundary;
 mod operations;
 mod outcome;
 mod parent;
@@ -168,6 +169,7 @@ mod known_mutation;
 mod owner_failure;
 mod post_edit;
 mod runtime;
+mod runtime_accessors;
 pub use approval::CodingAuthorization;
 pub use host::CodingApplication;
 pub(crate) use known_mutation::{KnownWorkspaceMutation, KnownWorkspaceMutationOperation};
@@ -238,8 +240,16 @@ mod delegate_direct_fixture;
 mod delegate_direct_tests;
 
 #[cfg(all(test, unix))]
+#[path = "helper_choices_support.rs"]
+mod helper_choices_support;
+
+#[cfg(all(test, unix))]
 #[path = "helper_choices_tests.rs"]
 mod helper_choices_tests;
+
+#[cfg(all(test, unix))]
+#[path = "helper_skills_tests.rs"]
+mod helper_skills_tests;
 
 #[cfg(all(test, unix))]
 #[path = "delegate_validation_tests.rs"]

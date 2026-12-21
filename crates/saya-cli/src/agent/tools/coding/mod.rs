@@ -151,6 +151,14 @@ mod tool_order_tests;
 mod tests_lean_advertisement;
 
 #[cfg(test)]
+#[path = "team_tools_fixture.rs"]
+mod team_tools_fixture;
+
+#[cfg(test)]
+#[path = "team_tools_calls_tests.rs"]
+mod team_tools_calls_tests;
+
+#[cfg(test)]
 #[path = "team_tools_tests.rs"]
 mod team_tools_tests;
 use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect};
