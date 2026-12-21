@@ -40,7 +40,7 @@ fn run(name: &str, tamper: bool) -> (i32, String, String) {
                     "---\ndescription: Review it\n---\nBody\n",
                 ),
             ],
-            "0.5.8",
+            "0.5.9",
         )
         .unwrap();
         let dir = Store::new(state.path()).install(&package).unwrap();

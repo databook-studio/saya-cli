@@ -10,8 +10,8 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import check_no_database_deps as check
 
-TREE = """saya-cli v0.5.8 (/work/crates/saya-cli)
-saya-store v0.5.8 (/work/crates/saya-store)
+TREE = """saya-cli v0.5.9 (/work/crates/saya-cli)
+saya-store v0.5.9 (/work/crates/saya-store)
 sqlx v0.8.6
 sqlx-sqlite v0.8.6
 libsqlite3-sys v0.30.1

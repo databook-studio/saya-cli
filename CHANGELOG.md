@@ -3,7 +3,7 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.5.9 — 2026-12-21
 
 ### Changed
 
@@ -56,6 +56,9 @@ All notable changes to SAYA CLI are recorded here. This project follows
   returns each profile's `baseUrl` (scheme, host, port and path only), and a plan that sends it back
   unchanged keeps the stored address.
 
+- **`/escalate` on every front.** `/escalate` moves the session's current phase to the escalate profile
+  at once, in the full-screen terminal, the piped session and editors alike, and is documented in the slash
+  command reference.
 - **Review model, fallback chain and escalation.** `[ai.roles]` gains `review`, `fallback` (at most four,
   used only after a rate limit, overload, server or connection failure has spent its retries) and
   `escalate`; `[ai.review] auto` and `[ai.escalation] when` say when a review follows a build turn and
@@ -190,6 +193,9 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ### Fixed
 
+- **A locked OS key store no longer stalls a launch.** Reading a stored key from the OS key store now
+  gives up after 30 seconds with "the OS key store did not answer in time", so a locked keychain or an
+  unanswered access prompt cannot hold a session start.
 - **MCP tool calls ask the editor (`saya acp`).** A call to an MCP tool used to be refused as
   "approval was not granted" without any request reaching the editor. It is now put to the editor as
   `session/request_permission`, with allow once, allow for this session and reject.
