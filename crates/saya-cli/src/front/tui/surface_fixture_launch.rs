@@ -2,9 +2,7 @@
 //! against a scripted provider, opened by the launch's own opener
 //! (`open_surface`) and wired to the port its commands are performed on.
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use saya_agent::ApprovalPolicy;
@@ -22,6 +20,8 @@ use super::ops_deps::OpsDeps;
 use super::run_cmd_port::{PortParts, SessionPort};
 use super::run_front::Forward;
 use super::surface_fixture::{Fixture, MODEL, RootGuard};
+pub(crate) use super::surface_fixture_runtime::DATABASE;
+use super::surface_fixture_runtime::{Prepared, Profile, prepare};
 use crate::GlobalOptions;
 use crate::chat::ChatOps;
 use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
@@ -29,29 +29,8 @@ use crate::interactive::SessionState;
 use crate::interactive::session::line_chat::open_surface;
 use crate::interactive::session::runtime::SessionRuntime;
 use crate::interactive::session::turn_loop::surface_parts;
-use crate::load_with_sources;
 use crate::render::RenderFormat;
 use crate::slash::user_commands::UserCommands;
-
-/// The profile a database fixture configures.
-pub(crate) const DATABASE: &str = "demo";
-
-/// The profile a database fixture states as the configured default, so the
-/// profile `/connect` names is configured but not the one the run opens on.
-const DEFAULT_PROFILE: &str = "other";
-
-/// Whether the fixture configures a database profile, and whether the session
-/// starts on it: what `/connect` moves, and what `/privacy` changes once the
-/// family is on.
-#[derive(Clone, Copy)]
-enum Profile {
-    None,
-    /// Two profiles, the default one: the session `/connect` starts on.
-    Configured,
-    /// Two profiles, the fixture's database selected: a session whose run
-    /// starts connected.
-    Selected,
-}
 
 /// A surface over a throwaway folder, answering from a scripted provider.
 pub(crate) async fn surface(label: &str) -> Fixture {
@@ -82,24 +61,6 @@ pub(crate) async fn surface_connected(label: &str) -> Fixture {
     surface_with(label, Profile::Selected, Vec::new(), None).await
 }
 
-/// The throwaway database a database fixture's profile points at: a real,
-/// empty SQLite file, so the profile opens rather than being skipped.
-async fn database(root: &Path) -> PathBuf {
-    let path = root.join("data.sqlite3");
-    let options = sqlx::sqlite::SqliteConnectOptions::new()
-        .filename(&path)
-        .create_if_missing(true);
-    let pool = sqlx::SqlitePool::connect_with(options)
-        .await
-        .expect("the fixture database opens");
-    sqlx::query("CREATE TABLE fixture (id INTEGER)")
-        .execute(&pool)
-        .await
-        .expect("the fixture schema writes");
-    pool.close().await;
-    path
-}
-
 /// A surface over a throwaway folder, answering from a scripted provider, with
 /// the database profile `profile` states.
 async fn surface_with(
@@ -109,76 +70,11 @@ async fn surface_with(
     planner: Option<&Scripted>,
 ) -> Fixture {
     let provider = Scripted::start_with_script(script);
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target")
-        .join(format!("tmp-surface-{label}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).expect("the fixture root creates");
-    let root = root.canonicalize().expect("the fixture root resolves");
-    let folder = root.join("repo");
-    fs::create_dir(&folder).expect("the fixture folder creates");
-    let programs = root.join("programs");
-    fs::create_dir(&programs).expect("the fixture program directory creates");
-    let config_home = root.join("config");
-    fs::create_dir_all(&config_home).expect("the fixture config directory creates");
-    // A database fixture states its profiles where the launch reads one: two of
-    // them, so the default the run opens on is not the one `/connect` names —
-    // the runtime resolves a lone profile as the default, which would leave a
-    // `/connect` nothing to move.
-    let options = match profile {
-        Profile::None => GlobalOptions::default(),
-        Profile::Configured | Profile::Selected => {
-            let database = database(&root).await;
-            let connections = config_home.join("connections.toml");
-            let entry = |name: &str| {
-                format!(
-                    "[profiles.{name}]\ntype = 'sqlite'\npath = '{}'\n",
-                    database.display()
-                )
-            };
-            fs::write(
-                &connections,
-                format!("{}{}", entry(DATABASE), entry(DEFAULT_PROFILE)),
-            )
-            .expect("the fixture connections file writes");
-            GlobalOptions {
-                connections: Some(connections),
-                profile: Some(DEFAULT_PROFILE.to_owned()),
-                ..GlobalOptions::default()
-            }
-        }
-    };
-    let mut runtime = load_with_sources(&options, &folder, &config_home, BTreeMap::new())
-        .expect("the fixture resolves a runtime");
-    runtime.resolved.ai.provider = saya_config::AiProvider::OpenaiCompatible;
-    runtime.resolved.ai.model = MODEL.into();
-    runtime.resolved.ai.base_url = Some(provider.endpoint.clone());
-    runtime.resolved.ai.api_key = None;
-    runtime.resolved.ai.retry_delays_ms.clear();
-    runtime.resolved.ai.timeout_seconds = 10;
-    runtime.resolved.ai.idle_timeout_seconds = 10;
-    runtime.resolved.ai.max_output_tokens = Some(4096);
-    runtime.resolved.ai.context_window_tokens = Some(128_000);
-    let effective = runtime
-        .resolved
-        .endpoints
-        .get_mut(saya_config::ORCHESTRATOR_ROLE)
-        .expect("the runtime resolves an orchestrator endpoint");
-    // The endpoint an orchestrating turn reaches: the same scripted server, and
-    // no model of its own — the session's own model is the one a request names,
-    // which is what a `/model` change moves.
-    effective.provider = saya_config::AiProvider::OpenaiCompatible;
-    effective.base_url = Some(provider.endpoint.clone());
-    effective.api_key = None;
-    if let Some(planner) = planner {
-        let mut plan = runtime.resolved.endpoints[saya_config::ORCHESTRATOR_ROLE].clone();
-        plan.name = "planner".into();
-        plan.model = "plan-model".into();
-        plan.base_url = Some(planner.endpoint.clone());
-        runtime.resolved.endpoints.insert("planner".into(), plan);
-        runtime.resolved.roles.plan = Some("planner".into());
-    }
-    let runtime = Arc::new(runtime);
+    let Prepared {
+        root,
+        folder,
+        runtime,
+    } = prepare(label, profile, &provider, planner).await;
     let state_db = SqliteStateStore::new(root.join("state.sqlite3"));
     // One session id per fixture: the job's own name, and the record's.
     let id = format!("surface-{label}");

@@ -19,10 +19,12 @@
 //! [`ResolvedHooks`] holds the validated form — every bound applied at resolve
 //! time so the engine never has to re-check a command it is about to run.
 
+mod event;
 mod merge;
 mod resolve;
 
-pub use resolve::{HookEvent, ResolvedHook, ResolvedHookCommand, ResolvedHooks};
+pub use event::HookEvent;
+pub use resolve::{ResolvedHook, ResolvedHookCommand, ResolvedHooks};
 
 pub(crate) use merge::merge;
 pub(crate) use resolve::resolve;

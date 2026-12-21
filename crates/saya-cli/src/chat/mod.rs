@@ -30,6 +30,7 @@ pub(crate) mod mention_attach;
 pub(crate) mod mention_rank;
 pub(crate) mod mentions;
 mod operator;
+mod operator_facts;
 mod ops;
 mod ops_context;
 mod ops_continue;
@@ -52,6 +53,7 @@ mod session;
 mod session_facts;
 mod transcript;
 mod turn;
+mod turn_run;
 mod workspace_shape;
 mod workspace_summary;
 
@@ -74,7 +76,8 @@ pub(crate) use headless::run_task as run_headless_task;
 #[allow(unused_imports)]
 pub(crate) use link::{Resume, RunFacts, after_prepare, decide};
 #[allow(unused_imports)]
-pub(crate) use operator::{MCP_CALL, SessionOperator};
+pub(crate) use operator::SessionOperator;
+pub(crate) use operator_facts::MCP_CALL;
 #[allow(unused_imports)]
 pub(crate) use ops::{ChatOps, Fate, Op, OpResult};
 #[allow(unused_imports)]
@@ -109,7 +112,9 @@ pub(crate) use session_facts::SessionFacts;
 #[allow(unused_imports)]
 pub(crate) use transcript::{SettledTurn, Transcript};
 #[allow(unused_imports)]
-pub(crate) use turn::{ChatTurn, JobPort};
+pub(crate) use turn::JobPort;
+#[allow(unused_imports)]
+pub(crate) use turn_run::ChatTurn;
 #[allow(unused_imports)]
 pub(crate) use workspace_shape::{Workspace, WorkspaceShape, decide as workspace_shape};
 #[allow(unused_imports)]
