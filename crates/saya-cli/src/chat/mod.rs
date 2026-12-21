@@ -113,6 +113,7 @@ pub(crate) use session_facts::SessionFacts;
 pub(crate) use transcript::{SettledTurn, Transcript};
 #[allow(unused_imports)]
 pub(crate) use turn::JobPort;
+#[allow(unused_imports)]
 pub(crate) use turn_run::ChatTurn;
 #[allow(unused_imports)]
 pub(crate) use workspace_shape::{Workspace, WorkspaceShape, decide as workspace_shape};

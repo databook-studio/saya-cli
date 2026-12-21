@@ -2,9 +2,7 @@
 //! against a scripted provider, opened by the launch's own opener
 //! (`open_surface`) and wired to the port its commands are performed on.
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use saya_agent::ApprovalPolicy;
@@ -31,7 +29,6 @@ use crate::interactive::SessionState;
 use crate::interactive::session::line_chat::open_surface;
 use crate::interactive::session::runtime::SessionRuntime;
 use crate::interactive::session::turn_loop::surface_parts;
-use crate::load_with_sources;
 use crate::render::RenderFormat;
 use crate::slash::user_commands::UserCommands;
 
