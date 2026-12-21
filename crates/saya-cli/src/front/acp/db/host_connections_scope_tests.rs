@@ -75,9 +75,8 @@ async fn a_session_without_the_key_is_what_it_was() {
             }
             let id = session_id(&client.call("session/new", params).await);
             client.call("session/prompt", say(&id, "hello")).await;
-            rig.provider.bodies()[0]
-                .replace(&id, "<session>")
-                .replace(&rig.root.display().to_string(), "<root>")
+            let body = rig.provider.bodies()[0].replace(&id, "<session>");
+            super::super::scrub::path_in(&body, &rig.root, "<root>")
         })
         .await;
         bodies.push(body);

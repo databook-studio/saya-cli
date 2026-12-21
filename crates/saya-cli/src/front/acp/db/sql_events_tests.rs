@@ -51,8 +51,10 @@ pub(super) async fn ran_over(rig: &Rig, db: &Path, caps: Value, allow: bool, _sq
         client
             .call("session/prompt", say(&id, "query the database"))
             .await;
-        let root = rig.root.display().to_string();
-        let strip = |text: String| text.replace(&id, "<session>").replace(&root, "<root>");
+        let strip = |text: String| {
+            let text = text.replace(&id, "<session>");
+            super::super::scrub::path_in(&text, &rig.root, "<root>")
+        };
         Ran {
             notes: client.notes.clone(),
             bodies: rig.provider.bodies().into_iter().map(strip).collect(),

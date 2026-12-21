@@ -253,6 +253,7 @@ async fn review_and_apply_transcript_is_stable() {
         Vec::new(),
     );
     super::team_review_tests::repository(&t.lead.folder);
+    t.worker.hold_request(0);
     let (_, transcript) = run(t.lead.settings("coding"), async |client| {
         use super::super::super::test_client::Perm::Select;
         client.policy.extend([
@@ -262,6 +263,7 @@ async fn review_and_apply_transcript_is_stable() {
         ]);
         let id = open(client, &t.lead).await;
         client.call("session/prompt", say(&id)).await;
+        t.worker.release();
         all_done(client, 1).await;
         let params = json!({"sessionId": id, "workerId": children(client)[0]});
         client.call("_saya/team/review", params.clone()).await;

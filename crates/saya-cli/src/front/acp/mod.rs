@@ -117,6 +117,10 @@ mod record_tests;
 #[cfg(test)]
 mod rewind_tests;
 #[cfg(test)]
+mod scrub;
+#[cfg(test)]
+mod scrub_tests;
+#[cfg(test)]
 mod server_tests;
 #[cfg(test)]
 mod session_close_tests;

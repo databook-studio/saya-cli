@@ -17,6 +17,14 @@ async fn open(client: &mut Client, rig: &Rig) -> String {
     opened["result"]["sessionId"].as_str().unwrap().to_owned()
 }
 
+/// Prints a line and exits 3, in the workspace shell's own syntax: `cmd.exe`
+/// on Windows has no `;` separator.
+const EXIT_THREE: &str = if cfg!(windows) {
+    "echo job-output& exit 3"
+} else {
+    "echo job-output; exit 3"
+};
+
 fn background(command: &'static str) -> Reply {
     Reply::Call {
         name: "shell",
@@ -63,10 +71,7 @@ async fn a_session_that_started_nothing_lists_nothing() {
 
 #[tokio::test]
 async fn a_finished_job_is_listed_with_its_exit_code_and_readable_from_an_offset() {
-    let script = vec![
-        background("echo job-output; exit 3"),
-        Reply::Text("started it"),
-    ];
+    let script = vec![background(EXIT_THREE), Reply::Text("started it")];
     let rig = Rig::new("jobs-list", script);
     let (_, (jobs, output, again)) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
@@ -84,7 +89,7 @@ async fn a_finished_job_is_listed_with_its_exit_code_and_readable_from_an_offset
     })
     .await;
     assert_eq!(jobs.len(), 1, "{jobs:?}");
-    assert_eq!(jobs[0]["command"], "echo job-output; exit 3");
+    assert_eq!(jobs[0]["command"], EXIT_THREE);
     assert_eq!(jobs[0]["status"], "exited");
     assert_eq!(jobs[0]["exitCode"], 3);
     assert!(
@@ -95,7 +100,7 @@ async fn a_finished_job_is_listed_with_its_exit_code_and_readable_from_an_offset
     );
     let result = &output["result"];
     assert!(
-        result["text"].as_str().unwrap().contains("job-output\n"),
+        result["text"].as_str().unwrap().contains("job-output"),
         "{output}"
     );
     assert_eq!(result["status"], "exited");

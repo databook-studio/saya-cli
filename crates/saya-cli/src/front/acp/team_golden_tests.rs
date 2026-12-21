@@ -105,9 +105,13 @@ async fn second_profile_worker_transcript_is_stable() {
     );
     t.lead
         .write_config_skill("review", "Check every changed line.");
+    // The worker's frames and the lead's are two streams; holding the worker
+    // until the lead's prompt has returned fixes where they meet.
+    t.worker.hold_request(0);
     let (_, transcript) = run(t.lead.settings("coding"), async |client| {
         let id = open(client, &t.lead).await;
         client.call("session/prompt", say(&id)).await;
+        t.worker.release();
         until_status(client, "done").await;
         recorded(client, &id, &t)
     })

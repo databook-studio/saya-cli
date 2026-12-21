@@ -56,8 +56,8 @@ pub(super) fn normalised_keeping(
 ) -> Value {
     let text = Value::Array(client.log.clone())
         .to_string()
-        .replace(session, "<session>")
-        .replace(&folder.display().to_string(), "<folder>")
+        .replace(session, "<session>");
+    let text = super::scrub::path_in(&text, folder, "<folder>")
         .replace(env!("CARGO_PKG_VERSION"), "<version>");
     let frames: Vec<Value> = serde_json::from_str(&text).unwrap();
     Value::Array(

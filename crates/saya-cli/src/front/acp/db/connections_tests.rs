@@ -18,8 +18,11 @@ fn params(connections: Value) -> Value {
     json!({"cwd": "/", "_meta": {"saya": {"connections": connections}}})
 }
 
+/// An absolute path on this platform (a drive-less `/a` is relative on Windows).
+const ABS: &str = if cfg!(windows) { "C:/a" } else { "/a" };
+
 fn sqlite(name: &str) -> Value {
-    json!({"name": name, "kind": "sqlite", "path": "/data/a.sqlite3"})
+    json!({"name": name, "kind": "sqlite", "path": ABS})
 }
 
 /// The refusal for `connections`, which must not echo any of `values`.
@@ -81,11 +84,11 @@ fn malformed_connections_are_refused_naming_the_field() {
         (json!("nope"), "_meta.saya.connections"),
         (json!([3]), "connections[0]"),
         (
-            json!([{"kind": "sqlite", "path": "/a"}]),
+            json!([{"kind": "sqlite", "path": ABS}]),
             "connections[0].name",
         ),
         (
-            json!([{"name": "bad name!", "kind": "sqlite", "path": "/a"}]),
+            json!([{"name": "bad name!", "kind": "sqlite", "path": ABS}]),
             "connections[0].name",
         ),
         (json!([{"name": "x"}]), "connections[0].kind"),
@@ -94,7 +97,7 @@ fn malformed_connections_are_refused_naming_the_field() {
             "connections[0].kind",
         ),
         (
-            json!([{"name": "x", "kind": "duckdb", "path": "/a"}]),
+            json!([{"name": "x", "kind": "duckdb", "path": ABS}]),
             "connections[0].kind",
         ),
         (
@@ -106,11 +109,11 @@ fn malformed_connections_are_refused_naming_the_field() {
             "connections[0].path",
         ),
         (
-            json!([{"name": "x", "kind": "sqlite", "path": "/a", "colour": "red"}]),
+            json!([{"name": "x", "kind": "sqlite", "path": ABS, "colour": "red"}]),
             "connections[0].colour",
         ),
         (
-            json!([{"name": "x", "kind": "sqlite", "path": "/a", "read_only": false}]),
+            json!([{"name": "x", "kind": "sqlite", "path": ABS, "read_only": false}]),
             "connections[0].read_only",
         ),
         (
