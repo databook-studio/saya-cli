@@ -22,7 +22,7 @@ pub(crate) use hub::{TeamHub, TeamLink};
 pub(crate) use mail::WorkerMail;
 pub(crate) use notes::{OPEN_ISSUES_INSTRUCTION, note_call, open_issues};
 pub(crate) use ops::Action;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) use ops::ControlError;
 pub(crate) use review::WorkerReview;
 pub(crate) use send::SendError;
