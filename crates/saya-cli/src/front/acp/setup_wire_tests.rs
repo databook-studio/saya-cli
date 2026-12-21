@@ -41,6 +41,9 @@ mod setup_profiles_url_tests;
 #[path = "phase_models_tests.rs"]
 mod phase_models_tests;
 
+#[path = "phase_models_choice_tests.rs"]
+mod phase_models_choice_tests;
+
 #[path = "r7_transcript_tests.rs"]
 mod r7_transcript_tests;
 
@@ -49,3 +52,6 @@ mod setup_review_roles_tests;
 
 #[path = "route_wire_tests.rs"]
 mod route_wire_tests;
+
+#[path = "route_escalation_tests.rs"]
+mod route_escalation_tests;
