@@ -8,6 +8,7 @@
 
 use std::{collections::BTreeMap, sync::Mutex};
 
+mod bounded;
 mod os;
 
 pub use os::{BackendKeyStore, os_key_store};
