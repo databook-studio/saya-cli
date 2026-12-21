@@ -183,3 +183,17 @@ async fn a_new_chat_never_starts_in_bypass() {
     assert!(!first.is_empty());
     assert_eq!(second, "ask");
 }
+
+#[tokio::test]
+async fn the_capability_states_whether_bypass_is_allowed() {
+    let off = Rig::new("byp-cap-off", vec![]);
+    let (_, answer) = run(off.settings("coding"), async |c| c.initialize().await).await;
+    let caps = &answer["result"]["agentCapabilities"]["_meta"]["saya"];
+    assert_eq!(caps["bypass"], json!({"allowed": false}), "{answer}");
+
+    let on = Rig::new("byp-cap-on", vec![]);
+    on.write_config("config.toml", OPT_IN);
+    let (_, answer) = run(on.settings("coding"), async |c| c.initialize().await).await;
+    let caps = &answer["result"]["agentCapabilities"]["_meta"]["saya"];
+    assert_eq!(caps["bypass"], json!({"allowed": true}), "{answer}");
+}

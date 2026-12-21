@@ -23,6 +23,9 @@
                 "maxOptions": 6,
                 "maxQuestionChars": 1000
               },
+              "bypass": {
+                "allowed": false
+              },
               "childSessions": {
                 "maxChildren": 64
               },

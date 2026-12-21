@@ -53,7 +53,7 @@ impl Server {
                     self.offers.set(schema::Offers::of(&params));
                     Ok(wire::response(
                         id,
-                        schema::initialize_result(self.background_cap()),
+                        schema::initialize_result(self.background_cap(), self.bypass_allowed()),
                     ))
                 }
                 Err(message) => Err((INVALID_PARAMS, message.to_owned())),

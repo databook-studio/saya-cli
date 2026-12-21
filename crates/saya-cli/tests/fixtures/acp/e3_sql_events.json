@@ -26,6 +26,9 @@
         "agentCapabilities": {
           "_meta": {
             "saya": {
+              "bypass": {
+                "allowed": false
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,

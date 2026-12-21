@@ -112,6 +112,14 @@ impl Server {
         agents.max_background.min(agents.max_children)
     }
 
+    /// Whether the user's own config lets editors offer Bypass permissions
+    /// (the `bypass` capability); closed where no configuration loads.
+    pub(in crate::front::acp) fn bypass_allowed(&self) -> bool {
+        let cwd = std::env::current_dir().unwrap_or_default();
+        (self.settings.runtime)(&cwd)
+            .is_ok_and(|runtime| crate::config::runtime::allow_bypass_in_editors(&runtime))
+    }
+
     pub(in crate::front::acp) fn team_list(
         self: &Rc<Self>,
         id: &Value,
