@@ -164,7 +164,7 @@ jobs:
             exit 1
           fi
           # The database commands must not exist: a usage error (2), not a run.
-          for command in query connection investigate; do
+          for command in query connection investigation; do
             set +e
             "$BIN" --non-interactive "$command" --help >/dev/null 2>&1
             rc=$?
@@ -186,7 +186,7 @@ jobs:
             exit 1
           }
           # The database commands must not exist: a usage error (2), not a run.
-          foreach ($command in "query", "connection", "investigate") {
+          foreach ($command in "query", "connection", "investigation") {
             & "$targetDir/release/saya.exe" --non-interactive $command --help *> $null
             if ($LASTEXITCODE -ne 2) {
               Write-Error "engine build knows the database command '$command' (exit $LASTEXITCODE)"
