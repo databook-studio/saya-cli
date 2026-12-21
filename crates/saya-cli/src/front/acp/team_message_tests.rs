@@ -232,8 +232,10 @@ async fn list_transcript_is_stable() {
         client
             .call("_saya/team/list", json!({"sessionId": id}))
             .await;
-        t.worker.release();
+        // One at a time: two running workers' frames interleave in no fixed order.
         t.other.release();
+        all_done(client, 1).await;
+        t.worker.release();
         all_done(client, 2).await;
         client
             .call("_saya/team/list", json!({"sessionId": id}))

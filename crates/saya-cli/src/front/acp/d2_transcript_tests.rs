@@ -180,6 +180,11 @@ async fn jobs_transcript_is_stable() {
                 row["startedAt"] = json!("<time>");
             }
         }
+        // A job still running when the model answers is waited for, and the
+        // model is asked once more: that reply depends on the job's speed.
+        transcript.as_array_mut().unwrap().retain(|entry| {
+            entry["frame"]["params"]["update"]["content"]["text"] != "turn 2 answered"
+        });
         if cfg!(windows) {
             as_recorded(&mut transcript);
         }
