@@ -23,9 +23,9 @@ use saya_agent::{AgentEventSink, AgentOutput, NoopEventSink};
 
 use super::ChatOutcome;
 use super::port::{PortError, Prepared, RunPort};
+use super::turn_run::{ChatTurn, Forwarding};
 use crate::commands::coding::{CodingError, NativeCodingJob, TurnInputs};
 use crate::local_metrics::LocalMetrics;
-use crate::metrics_sink::MetricsSink;
 
 /// The job engine behind one session's [`RunPort`].
 pub(crate) struct JobPort {
@@ -93,6 +93,28 @@ impl JobPort {
         self.inputs.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The prompt of the review that follows the turn just run, when
+    /// `[ai.review] auto` asks for one and the turn changed files.
+    fn auto_review_prompt(&self) -> Option<String> {
+        let application = self.job.application();
+        let auto = self.job.runtime_config().resolved.roles.review_auto;
+        let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        let tools = last
+            .as_ref()
+            .map_or(&[][..], |output| &output.tool_metadata);
+        let review_running = self
+            .job
+            .approval_mode()
+            .review_flag()
+            .load(Ordering::Acquire);
+        super::auto_review::decide(
+            auto,
+            tools,
+            review_running,
+            crate::slash::review::request(Some(application.root_path()), ""),
+        )
+    }
+
     /// The engine's error from the last prepare or turn that failed, taken
     /// once by the surface above: the error as the engine stated it.
     pub(crate) fn take_failure(&self) -> Option<CodingError> {
@@ -152,7 +174,22 @@ impl RunPort for JobPort {
             &self.cancelled,
             (&self.last, &self.failed),
         );
-        let outcome = turn.run(sink.as_ref(), &prompt).await;
+        let mut outcome = turn.run(sink.as_ref(), &prompt).await;
+        // `[ai.review] auto`: a build turn that changed files is followed by one
+        // read-only review turn, on the review endpoint when one is named.
+        if matches!(outcome, Ok(ChatOutcome::Answered))
+            && let Some(review) = self.auto_review_prompt()
+        {
+            // The turn's own posture, restored when it ends on every way out.
+            if let Ok(_posture) =
+                super::review_posture::ReviewPosture::enter(&self.job.approval_mode())
+            {
+                outcome = match turn.run(sink.as_ref(), &review).await {
+                    Ok(ChatOutcome::Answered) | Err(_) => outcome,
+                    Ok(ended) => Ok(ended),
+                };
+            }
+        }
         drop(forwarded);
         outcome
     }
@@ -181,100 +218,6 @@ impl RunPort for JobPort {
         // before the run's close: nothing of the session outlives it.
         self.job.stop_background().await;
         self.job.run_close().await;
-    }
-}
-
-/// One turn of a run: the job's `run_next_turn`, read back as a chat turn.
-pub(crate) struct ChatTurn<'a> {
-    job: &'a NativeCodingJob,
-    /// The run's counters, if the session has a scope to record them in.
-    metrics: Option<Arc<LocalMetrics>>,
-    /// The port's memory of the operator's cancel, read once the turn ended: a
-    /// cancelled turn reports a failure of its own, and this says which.
-    cancelled: &'a AtomicBool,
-    /// Where this turn's typed output is left for the surface: the turn's own
-    /// report, kept beside the outcome it settled on.
-    output: &'a Mutex<Option<AgentOutput>>,
-    /// Where the engine's error is left when the turn did not answer.
-    failed: &'a Mutex<Option<CodingError>>,
-}
-
-impl<'a> ChatTurn<'a> {
-    pub(crate) fn new(
-        job: &'a NativeCodingJob,
-        metrics: Option<Arc<LocalMetrics>>,
-        cancelled: &'a AtomicBool,
-        (output, failed): (
-            &'a Mutex<Option<AgentOutput>>,
-            &'a Mutex<Option<CodingError>>,
-        ),
-    ) -> Self {
-        Self {
-            job,
-            metrics,
-            cancelled,
-            output,
-            failed,
-        }
-    }
-
-    /// Runs the turn: `prompt` is the operator's own words, and `sink` is the
-    /// front's stream, which the run's metrics are recorded beside.
-    pub(crate) async fn run(
-        &self,
-        sink: &dyn AgentEventSink,
-        prompt: &str,
-    ) -> Result<ChatOutcome, PortError> {
-        // The front's own sink, with the run's counters recorded beside it: the
-        // metrics reach the surface under the names it already reads.
-        let metrics = MetricsSink::new(sink, self.metrics.clone());
-        match self.job.run_next_turn(&metrics, prompt).await {
-            Ok(output) => {
-                // The turn's own report is kept for the surface above: a
-                // session's compaction states its trigger over this figure.
-                *self.output.lock().unwrap_or_else(PoisonError::into_inner) = Some(output);
-                Ok(self.read())
-            }
-            Err(CodingError::Busy) => Err(PortError::Busy),
-            Err(error) => {
-                let sentence = error.to_string();
-                *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
-                // A turn that ended on its own stop — the operator's cancel, a
-                // guard, a failure — says so in the stop it latched. A refusal
-                // that latched none (a finished run, a managed checkout) is the
-                // engine's own sentence, for the front to show.
-                match self.read() {
-                    ChatOutcome::Answered => Err(PortError::Failed(sentence)),
-                    ended => Ok(ended),
-                }
-            }
-        }
-    }
-
-    /// How this turn ended, as the chat side of it.
-    fn read(&self) -> ChatOutcome {
-        ChatOutcome::from_stop(self.job.turn_stop(), self.cancelled.load(Ordering::Acquire))
-    }
-}
-
-/// One turn's forwarding: the run's stream, read by every helper the turn
-/// launches, cleared when the turn is over — a helper launched by a later turn
-/// joins that turn's stream and never this one's.
-pub(super) struct Forwarding<'a> {
-    job: &'a NativeCodingJob,
-}
-
-impl<'a> Forwarding<'a> {
-    /// States `sink` as the stream this turn's helpers join.
-    pub(super) fn new(job: &'a NativeCodingJob, sink: Arc<dyn AgentEventSink>) -> Self {
-        job.set_helper_forward(Some(sink));
-        Self { job }
-    }
-}
-
-impl Drop for Forwarding<'_> {
-    fn drop(&mut self) {
-        self.job.set_helper_forward(None);
     }
 }
 

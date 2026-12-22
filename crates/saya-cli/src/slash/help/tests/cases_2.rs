@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// `/columns` is a slash command, so it needs a `/help` entry, a listing
 /// line, and a description shared with the popup — and the help must say
 /// that copy still yields the full table (the view filter is paint-only).
@@ -29,6 +30,7 @@ fn columns_has_help_listing_and_copy_guarantee() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/report` is `/export --format md`'s one-release alias: it stays wired at
 /// every touchpoint the cli-application standard names — the registry, the
 /// description (the popup's single source), the `/help` listing, and the
@@ -88,6 +90,7 @@ fn report_is_registered_listed_and_described() {
 // table (it copies the last assistant block only), and the `/export` and
 // `/chart` helps never say the query is run again from a fresh read.
 
+#[cfg(feature = "databases")]
 /// The `/columns` filter is paint-only, and the help must not credit
 /// Ctrl+Y with copying tables: `copy_last_answer` finds only
 /// `BlockKind::Assistant` (`application/input_actions/clipboard.rs`).
@@ -104,6 +107,7 @@ fn the_columns_help_does_not_claim_ctrl_y_copies_tables() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// Removing the false Ctrl+Y half must not drop the true Ctrl+B half:
 /// `copy_transcript` keeps the full untruncated table text outside the
 /// visible window (`ui_snapshot_tables.rs`), so the help still names it.
@@ -116,6 +120,7 @@ fn the_columns_help_still_names_the_path_that_does() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/export` dispatches a fresh `SqlTask` from `lq.sql` (`dispatch/query.rs`),
 /// so the help must say the query is run again and the file reflects that
 /// fresh read, not the displayed table.
@@ -133,6 +138,7 @@ fn export_help_says_the_query_is_run_again() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/chart` dispatches the same fresh `SqlTask` shape as `/export`, so its
 /// help carries the same re-run statement.
 #[test]
@@ -149,6 +155,7 @@ fn chart_help_says_the_query_is_run_again() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// No output help may predict a row count: the count is not known before
 /// the re-run, so a "will copy/export N rows" string would be invented.
 #[test]
@@ -167,6 +174,7 @@ fn no_output_help_promises_a_row_count() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// the listing groups commands under short headings, so 28 described
 /// commands stay scannable and `/connect` lands beside `/include` under one
 /// heading. Grouping is presentation only; it adds, renames, and removes

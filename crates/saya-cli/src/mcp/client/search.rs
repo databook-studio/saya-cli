@@ -48,6 +48,9 @@ struct Entry {
 pub(crate) struct McpSearch {
     entries: Vec<Entry>,
     loaded: Mutex<VecDeque<String>>,
+    /// The lane whose per-session switch hides a server's tools: a tool of a
+    /// switched-off server is neither found nor loaded.
+    lane: Option<std::sync::Arc<super::McpTools>>,
 }
 
 impl McpSearch {
@@ -65,7 +68,22 @@ impl McpSearch {
         Self {
             entries,
             loaded: Mutex::new(VecDeque::new()),
+            lane: None,
         }
+    }
+
+    /// The same catalogue, hiding the tools of any server `lane` has switched
+    /// off, read at each search so a later switch is honoured.
+    pub(crate) fn gated_by(mut self, lane: std::sync::Arc<super::McpTools>) -> Self {
+        self.lane = Some(lane);
+        self
+    }
+
+    /// Whether the session still offers `name`.
+    fn offered(&self, name: &str) -> bool {
+        self.lane
+            .as_ref()
+            .is_none_or(|lane| !lane.is_switched_off(name))
     }
 
     /// The definition of `mcp_search`, built in one place. Local and
@@ -145,6 +163,9 @@ impl McpSearch {
             .iter()
             .enumerate()
             .filter_map(|(index, entry)| {
+                if !self.offered(&entry.name) {
+                    return None;
+                }
                 let score = words
                     .iter()
                     .filter(|word| entry.haystack.contains(word.as_str()))

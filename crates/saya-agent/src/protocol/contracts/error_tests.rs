@@ -47,3 +47,27 @@ fn a_cut_reports_its_own_recovery_reason() {
         ProviderRecoveryReason::StreamEnded
     );
 }
+
+#[test]
+fn only_availability_failures_may_move_a_run_to_another_endpoint() {
+    for error in [
+        ProviderError::Unavailable("provider returned 429".into()),
+        ProviderError::StreamEnded,
+        ProviderError::StreamStalled,
+    ] {
+        assert!(error.is_availability_failure(), "{error:?}");
+    }
+    for error in [
+        ProviderError::Request("provider returned 401".into()),
+        ProviderError::configuration("no key"),
+        ProviderError::InvalidResponse,
+        ProviderError::Cancelled,
+        ProviderError::StreamCut {
+            elapsed_secs: 1,
+            estimated_tokens: 1,
+        },
+        ProviderError::output_truncated(String::new(), Vec::new()),
+    ] {
+        assert!(!error.is_availability_failure(), "{error:?}");
+    }
+}

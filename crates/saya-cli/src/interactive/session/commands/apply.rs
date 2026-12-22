@@ -12,34 +12,8 @@ impl SessionState {
             SlashCommand::ContinueTurn => {
                 SessionAction::Message(crate::chat::NOTHING_TO_CONTINUE.into())
             }
-            SlashCommand::Connect(name) => {
-                if !available.iter().any(|profile| profile == &name) {
-                    return SessionAction::Error(format!("Unknown configured profile: {name}"));
-                }
-                self.profile = Some(name.clone());
-                SessionAction::Message(format!("Selected profile: {name}"))
-            }
-            SlashCommand::Connections => SessionAction::Message(if available.is_empty() {
-                "No configured connection profiles. Add one to .saya/connections.toml \
-                 (see `saya config init`) or pass --connections."
-                    .into()
-            } else {
-                format!("Profiles: {}", available.join(", "))
-            }),
-            SlashCommand::Include(name) => {
-                if !available.iter().any(|profile| profile == &name) {
-                    return SessionAction::Error(format!("Unknown configured profile: {name}"));
-                }
-                if !self.included_profiles.contains(&name) {
-                    self.included_profiles.push(name.clone());
-                }
-                SessionAction::Message(format!("Included profile: {name}"))
-            }
-            SlashCommand::Exclude(name) => {
-                self.included_profiles.retain(|item| item != &name);
-                SessionAction::Message(format!("Excluded profile: {name}"))
-            }
-            SlashCommand::Provider(Some(value)) => pick_apply::set_provider(self, value),
+            SlashCommand::Db(command) => db::apply(self, command, available),
+            SlashCommand::Provider(Some(value)) => self.set_provider_by_hand(value),
             SlashCommand::Provider(None) => pick_apply::provider_list(self),
             SlashCommand::Model(Some(value)) => {
                 self.model = value;
@@ -69,11 +43,6 @@ impl SessionState {
                 Some(_) => SessionAction::Mode(request),
                 None => SessionAction::Message(mode_report(self)),
             },
-            SlashCommand::Schema(refresh) => SessionAction::Schema(refresh),
-            SlashCommand::Sql(query) => SessionAction::Sql(query),
-            SlashCommand::Export(request) => SessionAction::Export(request),
-            SlashCommand::Chart(args) => SessionAction::Chart(args),
-            SlashCommand::Explain(sql) => SessionAction::Explain(sql),
             SlashCommand::Compact(request) => {
                 if request.new_session {
                     SessionAction::Rotate(request)
@@ -159,15 +128,10 @@ impl SessionState {
                     SessionAction::Error(message)
                 }
             }
-            SlashCommand::Columns(_) => {
-                SessionAction::Message("Column selection applies in the interactive TUI.".into())
-            }
             SlashCommand::Help(topic) => SessionAction::Message(crate::slash::help_for(
                 topic.as_deref(),
                 &self.user_commands,
             )),
-            SlashCommand::Contracts(request) => SessionAction::Contracts(request),
-            SlashCommand::Investigation(command) => SessionAction::Investigation(command),
             SlashCommand::Run(args) => {
                 // Plan's escape hatch stays shut here: a run writes through
                 // its own declared capabilities rather than the session's
@@ -215,12 +179,32 @@ impl SessionState {
             }
             // `/init` is a turn, not a state change: the surface that sends
             // turns resolves it (`slash::init::request`) before this layer.
+            SlashCommand::Escalate => SessionAction::Error(
+                "/escalate moves the run to another model, so only a surface that owns the run can do it".into(),
+            ),
             SlashCommand::Init(_) => SessionAction::Error(crate::slash::init::NOT_A_STATE.into()),
             SlashCommand::Review(_) => {
                 SessionAction::Error(crate::slash::review::NOT_A_STATE.into())
             }
             SlashCommand::Exit => SessionAction::Exit,
         }
+    }
+
+    /// `/provider <name>`: a route the user states by hand. The endpoint a
+    /// phase put the session on keeps its key out of it — never sent to a
+    /// route the endpoint did not name — so its route is cleared with it.
+    fn set_provider_by_hand(&mut self, value: String) -> SessionAction {
+        let profile = self.phase.live.take();
+        let said = pick_apply::set_provider(self, value);
+        match (&said, profile) {
+            (SessionAction::Error(_), profile) => self.phase.live = profile,
+            (_, Some(profile)) if self.provider_endpoint == profile.base_url => {
+                self.provider_endpoint = None;
+                self.provider_endpoint_bound = true;
+            }
+            _ => {}
+        }
+        said
     }
 
     pub(crate) fn prompt_overrides(&self) -> PromptOverrides {
@@ -232,6 +216,9 @@ impl SessionState {
             included_profiles: self.included_profiles.clone(),
             endpoint: self.provider_endpoint.clone(),
             endpoint_bound: self.provider_endpoint_bound,
+            reasoning_effort: self.reasoning_effort,
+            endpoint_profile: self.phase.live.clone(),
+            side_endpoint: self.phase.side.clone(),
         }
     }
 }

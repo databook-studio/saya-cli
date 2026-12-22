@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::content;
 use super::schema;
 use super::server::Server;
-use super::session::Session;
+use super::session::{Composed, Session};
 use super::updates::one_line;
 use super::wire::{
     self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, RESOURCE_NOT_FOUND,
@@ -49,7 +49,13 @@ impl Server {
     ) -> Option<String> {
         let answered = match method {
             "initialize" => match schema::offered_version(&params) {
-                Ok(_) => Ok(wire::response(id, schema::initialize_result())),
+                Ok(_) => {
+                    self.offers.set(schema::Offers::of(&params));
+                    Ok(wire::response(
+                        id,
+                        schema::initialize_result(self.background_cap(), self.bypass_allowed()),
+                    ))
+                }
                 Err(message) => Err((INVALID_PARAMS, message.to_owned())),
             },
             "session/new" => return self.new_session(id, &params),
@@ -58,6 +64,36 @@ impl Server {
             "session/set_mode" => return self.set_mode(id, &params),
             "session/list" => return self.list_sessions(id, &params),
             "session/close" => return self.close_session(id, &params),
+            "_saya/forkSession" => return self.fork_session(id, &params),
+            "_saya/rewind" => return self.rewind(id, &params),
+            "_saya/sessionDetails" => return self.session_details(id, &params),
+            "_saya/memory/forget" => return self.forget_memory(id, &params),
+            "_saya/jobs/list" => return self.list_jobs(id, &params),
+            "_saya/jobs/output" => return self.job_output(id, &params),
+            "_saya/jobs/stop" => return self.stop_job(id, &params),
+            "_saya/team/list" => return self.team_list(id, &params),
+            "_saya/team/messages" => return self.team_messages(id, &params),
+            "_saya/team/send" => return self.team_send(id, &params),
+            "_saya/team/control" => return self.team_control(id, &params),
+            "_saya/team/review" => return self.team_review(id, &params),
+            "_saya/team/apply" => return self.team_apply(id, &params),
+            "_saya/setup/status" => return self.setup_status(id),
+            "_saya/setup/providers" => return self.setup_providers(id),
+            "_saya/setup/plan" => return self.setup_plan(id, &params),
+            "_saya/setup/apply" => return self.setup_apply(id, &params),
+            "_saya/setup/settings" => return self.setup_settings(id),
+            "_saya/setup/probe" => return self.setup_probe(id),
+            "_saya/setup/models" => return self.setup_models(id, &params),
+            "_saya/setup/local" => return self.setup_local(id, &params),
+            "_saya/setup/check" => return self.setup_check(id, &params),
+            "_saya/setup/profiles" => return self.setup_profiles(id),
+            "_saya/session/phaseModels" => return self.phase_models(id, &params),
+            "_saya/session/setPhaseModel" => return self.set_phase_model(id, &params),
+            "_saya/session/review" => return self.review_session(id, &params),
+            "_saya/session/escalate" => return self.escalate_session(id, &params),
+            "_saya/mcp/setEnabled" => return self.set_mcp_enabled(id, &params),
+            "_saya/grants/list" => return self.list_grants(id, &params),
+            "_saya/grants/remove" => return self.remove_grant(id, &params),
             "session/set_config_option" => return self.set_config_option(id, &params),
             _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
         };
@@ -71,6 +107,14 @@ impl Server {
             return Err(wire::error(id, INVALID_PARAMS, "sessionId is required"));
         };
         let found = self.sessions.borrow().get(name).cloned();
+        if found.is_none()
+            && let Some(parent) = self.children.borrow().get(name)
+        {
+            let words = format!(
+                "this is a child session, which is read-only: send prompts to its parent session {parent}"
+            );
+            return Err(wire::error(id, INVALID_PARAMS, &words));
+        }
         found.ok_or_else(|| wire::error(id, RESOURCE_NOT_FOUND, "session not found"))
     }
 
@@ -87,8 +131,15 @@ impl Server {
             Ok(current) => current,
             Err(message) => return invalid(&message),
         };
+        let held = session.hold_for_phase();
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
+            // The phase the mode moves to is settled before the answer, so the
+            // next request meets a run already on its endpoint.
+            if held {
+                session.settle_phase().await;
+                session.busy.set(false);
+            }
             server.out.send(wire::response(&id, json!({}))).await;
             let update = json!({"sessionUpdate": "current_mode_update", "currentModeId": current});
             session.chunks().send(update).await;
@@ -115,11 +166,11 @@ impl Server {
             ));
         }
         if let Some(line) = prompt.slash {
-            self.builtin(id, session, line);
+            self.builtin(id, session, line, prompt.attachments_dropped);
             return None;
         }
         match session.compose(prompt) {
-            Ok(text) => self.turn(id, session, text, false),
+            Ok(composed) => self.turn(id, session, composed, false),
             Err(message) => {
                 session.busy.set(false);
                 return invalid(&one_line(&message));
@@ -134,15 +185,42 @@ impl Server {
         self: &Rc<Self>,
         id: &Value,
         session: Rc<Session>,
-        text: String,
+        composed: Composed,
         review: bool,
     ) {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
-            let result = session.prompt(text, review).await;
+            let before = session.record.borrow().state.turns.len();
+            let result = session.prompt(composed, review).await;
+            let after = session.record.borrow().state.turns.len();
+            match &result {
+                Ok("end_turn") => session.offer_plan().await,
+                _ => drop(session.plan.borrow_mut().take()),
+            }
             session.busy.set(false);
             let frame = match result {
-                Ok(reason) => wire::response(&id, json!({ "stopReason": reason })),
+                Ok(reason) => {
+                    let mut result = json!({ "stopReason": reason });
+                    if let Some(meta) = session.front.usage_meta() {
+                        result["_meta"] = meta;
+                    }
+                    if after > before {
+                        let named = super::messages::meta(after);
+                        let slot = result
+                            .pointer_mut("/_meta/saya")
+                            .and_then(Value::as_object_mut);
+                        match slot {
+                            Some(slot) => {
+                                slot.insert(
+                                    "messageId".to_owned(),
+                                    named["saya"]["messageId"].clone(),
+                                );
+                            }
+                            None => result["_meta"] = named,
+                        }
+                    }
+                    wire::response(&id, result)
+                }
                 Err(message) => wire::error(&id, INTERNAL_ERROR, &message),
             };
             server.out.send(frame).await;

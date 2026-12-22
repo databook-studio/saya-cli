@@ -20,6 +20,15 @@ cargo audit --deny warnings                 # when dependencies changed
 
 `cargo-nextest` is the standard runner; plain `cargo test` works too.
 
+`saya-cli` has a `databases` feature, on by default. A change that touches a
+database surface also runs the build without it, which CI runs as well:
+
+```bash
+cargo clippy -p saya-cli --no-default-features --all-targets --locked -- -D warnings
+cargo nextest run -p saya-cli --no-default-features --locked
+python3 scripts/check_no_database_deps.py
+```
+
 ## The essentials
 
 - **Read-only by default.** All SQL goes through the safety layer in

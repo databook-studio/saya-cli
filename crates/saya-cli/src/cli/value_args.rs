@@ -1,5 +1,6 @@
 use clap::ValueEnum;
 
+#[cfg(feature = "databases")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ClaimKindArg {
     Description,
@@ -10,6 +11,7 @@ pub enum ClaimKindArg {
     TimeColumn,
 }
 
+#[cfg(feature = "databases")]
 impl ClaimKindArg {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -24,6 +26,7 @@ impl ClaimKindArg {
     }
 }
 
+#[cfg(feature = "databases")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum ForgetReasonArg {
     UserRequest,
@@ -36,11 +39,13 @@ pub enum ForgetReasonArg {
 /// `coding`. Clap's mirror of `config::doctor_task::DoctorTask`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum DoctorTaskArg {
+    #[cfg(feature = "databases")]
     Query,
     Ai,
     Coding,
 }
 
+#[cfg(feature = "databases")]
 /// The decision a `/confirm`, `/reject`, or `/use` short-reference command
 /// carries, resolved by `run_contracts` against the stored claim the prefix
 /// names. `Confirm` and `Reject` reach the existing mutating ops; `UseOnce`

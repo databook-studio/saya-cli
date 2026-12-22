@@ -1,0 +1,275 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "clientCapabilities": {},
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "bypass": {
+                "allowed": false
+              },
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "modelPicker": {
+                "version": 1
+              },
+              "phaseModels": {
+                "version": 2
+              },
+              "sessionDetails": {
+                "maxDescriptionChars": 200,
+                "maxInstructionFiles": 64,
+                "maxMemoryItems": 50,
+                "maxMemoryTextChars": 200,
+                "maxSkills": 256
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "configOptions": "<elided>",
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
+            }
+          ],
+          "currentModeId": "ask"
+        },
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "prompt": [
+          {
+            "text": "tidy the parser",
+            "type": "text"
+          }
+        ],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "availableCommands": "<elided>",
+          "sessionUpdate": "available_commands_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "fine",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "sessionUpdate": "usage_update",
+          "size": 128000,
+          "used": 10
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "sessionUpdate": "session_info_update",
+          "title": "tidy the parser"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "_meta": {
+          "saya": {
+            "turnUsage": {
+              "inputTokens": 10,
+              "outputTokens": 5
+            }
+          }
+        },
+        "stopReason": "end_turn"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "_saya/sessionDetails",
+      "params": {
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "context": {
+          "parts": [
+            {
+              "estimated": true,
+              "kind": "instructions",
+              "tokens": 3
+            },
+            {
+              "estimated": true,
+              "kind": "skills",
+              "tokens": 5
+            },
+            {
+              "estimated": true,
+              "kind": "messages",
+              "tokens": 5
+            }
+          ],
+          "usedTokens": 10,
+          "windowTokens": 128000
+        },
+        "instructionFiles": [
+          {
+            "bytes": 10,
+            "path": "AGENTS.md"
+          }
+        ],
+        "memory": {
+          "enabled": false,
+          "items": [],
+          "mode": "off"
+        },
+        "skills": [
+          {
+            "description": "Tidies a parser",
+            "name": "tidy"
+          }
+        ]
+      }
+    }
+  }
+]

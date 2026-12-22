@@ -55,12 +55,19 @@ fn declared_module(line: &str) -> Option<&str> {
     plain.then_some(name)
 }
 
-/// The quoted argument of every `#[path = "…"]`, `include!("…")`,
+/// The quoted argument of every `#[path = "…"]` (also inside `cfg_attr`),
+/// `include!("…")`,
 /// `include_str!("…")` and `include_bytes!("…")` in `text` — including the
 /// ones whose argument sits on the next line.
 fn quoted_paths(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
-    for marker in ["#[path = ", "include!(", "include_str!(", "include_bytes!("] {
+    for marker in [
+        "#[path = ",
+        ", path = ",
+        "include!(",
+        "include_str!(",
+        "include_bytes!(",
+    ] {
         for (index, _) in text.match_indices(marker) {
             let rest = &text[index + marker.len()..];
             let Some(start) = rest.find('"') else {

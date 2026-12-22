@@ -3,7 +3,7 @@
 
 use super::super::write_report;
 use super::*;
-use crate::slash::MAX_REPORT_ROWS;
+use crate::slash::db::MAX_REPORT_ROWS;
 use saya_types::{
     EvidenceSource, ExecutionEvidence, ExecutionEvidenceArgs, QueryResult, SqlDialect,
 };

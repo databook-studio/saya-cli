@@ -12,6 +12,13 @@ impl BackgroundHelpers {
     /// runs. Its waiter task still ends it: no result is queued, and the one
     /// notice says who stopped it.
     pub(crate) fn stop_one(&self, id: &AgentId) -> bool {
+        self.stop_one_as(id, true)
+    }
+
+    /// The same stop, at the word of the lead (`by_user` false): its end is
+    /// not announced as the user's, and no result is queued for the lead, which
+    /// asked for it.
+    pub(crate) fn stop_one_as(&self, id: &AgentId, by_user: bool) -> bool {
         let mut inner = self.lock();
         let Some(row) = inner
             .rows
@@ -21,7 +28,7 @@ impl BackgroundHelpers {
             return false;
         };
         row.state = State::Stopped;
-        row.by_user = true;
+        row.by_user = by_user;
         if let Some(control) = row.control.take() {
             control.cancel();
         }

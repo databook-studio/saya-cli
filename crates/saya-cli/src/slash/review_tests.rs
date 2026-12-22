@@ -99,3 +99,12 @@ fn a_session_outside_a_git_workspace_is_refused_in_one_line() {
 fn the_state_layer_names_why_review_is_not_a_state_change() {
     assert!(NOT_A_STATE.contains("/review"), "{NOT_A_STATE}");
 }
+
+/// `/escalate` parses bare, and lists in the catalogue as a session command.
+#[test]
+fn escalate_parses_bare() {
+    assert_eq!(
+        parse_slash_command("/escalate").unwrap(),
+        Some(SlashCommand::Escalate)
+    );
+}

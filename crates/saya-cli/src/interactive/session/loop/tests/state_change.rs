@@ -161,6 +161,7 @@ mod state_change_tests {
         );
     }
 
+    #[cfg(feature = "databases")]
     /// `/connect` after the run has taken a turn: the next request is a turn of
     /// a run composed over the profile the command named, and it still carries
     /// the conversation so far.
@@ -190,6 +191,7 @@ mod state_change_tests {
         );
     }
 
+    #[cfg(feature = "databases")]
     /// `/privacy on` after the run has taken a turn: the next request is a turn
     /// of a run that may send row values, so the query tools appear — and it
     /// still carries the conversation so far.

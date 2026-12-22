@@ -66,3 +66,17 @@ fn budgets_round_trip_through_serde() {
     let back: Budgets = serde_json::from_str(&json).unwrap();
     assert_eq!(run_budgets(), back);
 }
+
+#[test]
+fn per_endpoint_token_ceilings_cover_a_sixteen_profile_pool() {
+    let ceilings = |count: usize| {
+        let mut budgets = Budgets::default();
+        budgets.tokens_per_endpoint = (0..count).map(|n| (format!("ep{n}"), 1_000)).collect();
+        budgets
+    };
+    assert!(ceilings(16).validate().is_ok());
+    assert_eq!(
+        ceilings(17).validate(),
+        Err(RunContractError::TooManyBudgetEndpoints)
+    );
+}

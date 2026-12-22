@@ -114,7 +114,7 @@ async fn a_launch_over_the_cap_is_refused_and_leaves_no_state() {
         .expect_err("the cap is one");
     assert_eq!(
         refused.to_string(),
-        "1 background helper is already running"
+        "1 background worker is already running"
     );
     assert_eq!(task_records(&f), 1, "only the first helper was staged");
     provider.open.store(true, Ordering::Release);

@@ -94,6 +94,35 @@ impl RunState<'_> {
         !self.assistant_replies_in_run && self.consecutive_stream_cuts == 0
     }
 
+    /// Offers the run to the provider's stronger endpoint. `true` when it
+    /// moved: the move is announced and the guards start over, so the stronger
+    /// endpoint is not wound down for the stretch the weaker one spent.
+    pub(in crate::loop_runner::runner) async fn escalate(
+        &mut self,
+        trigger: crate::EscalationTrigger,
+    ) -> bool {
+        let Some(change) = self.provider.escalate(trigger).await else {
+            return false;
+        };
+        crate::loop_runner::emit(
+            &mut self.events,
+            self.sink,
+            crate::AgentEvent::ModelRouteChanged { change },
+        )
+        .await;
+        if let Some(classifier) = self.progress.as_mut() {
+            classifier.clear_stop();
+        }
+        true
+    }
+
+    /// The same call failed several times in a row since the last look.
+    pub(in crate::loop_runner::runner) fn take_failure_streak(&mut self) -> bool {
+        self.progress
+            .as_mut()
+            .is_some_and(ProgressClassifier::take_failure_streak)
+    }
+
     /// Publishes the classifier's current view to the caller's handle.
     pub(in crate::loop_runner::runner) fn publish_progress(&self, stop: Option<ProgressStop>) {
         if let (Some(classifier), Some(handle)) = (&self.progress, &self.progress_report) {

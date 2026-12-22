@@ -5,17 +5,25 @@
 
 use super::runtime::RuntimeConfig;
 
+mod advice;
 pub(crate) mod bedrock;
 mod cloud;
 mod details;
 mod key_shadow;
+mod notes;
 
+use advice::{advice_lines, can_run_query};
 use cloud::cloud_lines;
 #[cfg(test)]
 use details::parse_host_port;
-pub(crate) use details::{profile_secrets, provider_endpoint, vertex_endpoint};
-use details::{provider_lines, secret_lines};
+#[cfg(feature = "databases")]
+pub(crate) use details::profile_secrets;
+use details::provider_lines;
+#[cfg(feature = "databases")]
+use details::secret_lines;
+pub(crate) use details::{provider_endpoint, vertex_endpoint};
 use key_shadow::key_shadow_lines;
+use notes::{check_lines, host_commands_lines, ignored_override_lines, tools_deprecation_lines};
 #[cfg(test)]
 use saya_config::AiProvider;
 
@@ -47,9 +55,19 @@ mod ignored_sections_tests;
 #[path = "doctor/tools_deprecation_tests.rs"]
 mod tools_deprecation_tests;
 
+#[path = "doctor/editor_bypass.rs"]
+mod editor_bypass;
+#[cfg(test)]
+#[path = "doctor/editor_bypass_tests.rs"]
+mod editor_bypass_tests;
 #[cfg(test)]
 #[path = "doctor/openai_api_tests.rs"]
 mod openai_api_tests;
+#[path = "doctor/roles.rs"]
+mod roles;
+#[cfg(test)]
+#[path = "doctor/roles_tests.rs"]
+mod roles_tests;
 #[cfg(test)]
 #[path = "doctor/small_model_tests.rs"]
 mod small_model_tests;
@@ -95,8 +113,11 @@ fn api_lines(ai: &saya_config::ResolvedAi) -> Option<String> {
 pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
     let mut lines = vec![
         format!("config file: {}", path(&runtime.config_path)),
+        #[cfg(feature = "databases")]
         format!("connections file: {}", path(&runtime.connections_path)),
+        #[cfg(feature = "databases")]
         format!("profiles: {}", runtime.connections.profiles.len()),
+        #[cfg(feature = "databases")]
         format!(
             "selected profile: {}",
             runtime.resolved.profile_name.as_deref().unwrap_or("none")
@@ -111,9 +132,14 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
     lines.extend(host_commands_lines(&runtime.resolved.host_commands));
     lines.extend(check_lines(runtime.resolved.coding.check.as_ref()));
     lines.extend(super::limits_report::ignored_section_lines(runtime));
-    let secret_report = secret_lines(runtime);
-    let selected_unresolved = secret_report.selected_unresolved;
-    lines.extend(secret_report.lines);
+    #[cfg(feature = "databases")]
+    let selected_unresolved = {
+        let secret_report = secret_lines(runtime);
+        lines.extend(secret_report.lines);
+        secret_report.selected_unresolved
+    };
+    #[cfg(not(feature = "databases"))]
+    let selected_unresolved = false;
     lines.extend(provider_lines(
         runtime.resolved.ai.provider,
         runtime.resolved.ai.base_url.as_deref(),
@@ -128,6 +154,8 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
             "ai small_model: {small} (side summaries and `small` helpers)"
         ));
     }
+    lines.extend(roles::lines(runtime));
+    lines.extend(editor_bypass::lines(runtime));
     lines.extend(cloud_lines(&runtime.resolved.ai));
     lines.extend(api_lines(&runtime.resolved.ai));
     lines.extend(key_shadow_lines(
@@ -151,111 +179,6 @@ pub(crate) fn report(runtime: &RuntimeConfig) -> DoctorReport {
 /// The TUI's `/doctor` shows the report text; it does not consume the exit code.
 pub(crate) fn summary(runtime: &RuntimeConfig) -> String {
     report(runtime).lines.join("\n")
-}
-
-/// Actionable next steps. The factual lines above stay; this only adds. A first
-/// run that "ends somewhere" needs doctor to say what to do, not just that
-/// something is missing.
-fn advice_lines(runtime: &RuntimeConfig, selected_unresolved: bool) -> Vec<String> {
-    let mut advice: Vec<String> = Vec::new();
-    if runtime.config_path.is_none() && runtime.connections_path.is_none() {
-        advice.push(
-            "  nothing is configured — run `saya config init` to create starter \
-             config in your user directory."
-                .into(),
-        );
-    } else if runtime.config_path.is_none() {
-        advice.push(
-            "  no config.toml found — run `saya config init` to write one to your \
-             user directory."
-                .into(),
-        );
-    } else if runtime.connections_path.is_none() {
-        advice.push(
-            "  no connections.toml found — run `saya config init` to add a starter \
-             profile."
-                .into(),
-        );
-    }
-    if runtime.resolved.profile.is_none()
-        && !advice.iter().any(|line| line.contains("saya config init"))
-    {
-        advice.push(
-            "  no profile is selected — run `saya config init`, or set \
-             `default_profile` in your config."
-                .into(),
-        );
-    }
-    if selected_unresolved {
-        advice.push(
-            "  the selected profile's secret does not resolve — set the referenced \
-             environment variable (or add it to a .env.saya file passed with \
-             --env-file), then re-run."
-                .into(),
-        );
-    }
-    advice
-}
-
-fn can_run_query(runtime: &RuntimeConfig, selected_unresolved: bool) -> bool {
-    runtime.resolved.profile.is_some() && !selected_unresolved
-}
-
-/// Names the security-critical settings the project layer tried to change and
-/// did not get. The one-shot warning is deliberately short, so this is where a
-/// user finds out *which* settings were ignored and what to do about it —
-/// doctor is the "what is wrong with my setup" command, and this is its
-/// subject. Empty when the project layer changed none of them.
-fn ignored_override_lines(ignored: &[String]) -> Vec<String> {
-    if ignored.is_empty() {
-        return Vec::new();
-    }
-    vec![
-        format!(
-            "ignored from project config: {} (the project layer is untrusted)",
-            ignored.join(", ")
-        ),
-        "  these decide where your API key is sent, whether rows leave the machine,".into(),
-        "  and whether read-only enforcement stays on — so a cloned repository does".into(),
-        "  not get to set them. Move them to your user config to have them applied,".into(),
-        "  or pass --trust-project-config to accept this project's values.".into(),
-    ]
-}
-
-/// Names the `[tools] allow` entries that use an old tool spelling. The list
-/// honours them for one release — a stale spelling narrows the surface exactly
-/// as its successor's name does — so doctor is where a user learns which word
-/// to write instead, not where the launch fails. Empty when every stated word
-/// is current.
-fn tools_deprecation_lines(notes: &[String]) -> Vec<String> {
-    notes
-        .iter()
-        .map(|note| format!("[tools] allow: {note}"))
-        .collect()
-}
-
-/// The `[job.check]` line: empty unless a check is configured. Names the
-/// program and bounds only; the arguments stay out of the report.
-fn check_lines(check: Option<&saya_config::ResolvedCheck>) -> Vec<String> {
-    check
-        .map(|check| {
-            vec![format!(
-                "job check: {} ({} args, {}s, {} bytes of output); runs after edits, user config only",
-                check.program(),
-                check.args().len(),
-                check.timeout().as_secs(),
-                check.max_output_bytes()
-            )]
-        })
-        .unwrap_or_default()
-}
-
-/// The `[host_commands]` line: empty unless the section was stated.
-fn host_commands_lines(commands: &saya_config::ResolvedHostCommands) -> Vec<String> {
-    commands
-        .retired_note()
-        .map(|note| vec![note.to_owned()])
-        .unwrap_or_default()
 }
 
 fn path(value: &Option<std::path::PathBuf>) -> String {

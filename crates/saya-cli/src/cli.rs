@@ -9,8 +9,10 @@ pub use agent::{FollowUpCommand, StartCommand};
 pub use coding::CodingCommand;
 pub use coding_root::RootMode;
 pub(crate) use job::refusal as job_lane_refusal;
+#[cfg(feature = "databases")]
 mod connection;
 mod foundation;
+#[cfg(feature = "databases")]
 mod investigation;
 mod overrides;
 mod package;
@@ -24,15 +26,20 @@ mod runtime;
 mod value_args;
 
 pub use command::Command;
+#[cfg(feature = "databases")]
 pub use connection::{ConnectionCommand, ContractsCommand};
 pub use foundation::{ConfigCommand, KeyCommand, McpCommand, PreferencesCommand, SessionsCommand};
+#[cfg(feature = "databases")]
 pub use investigation::InvestigationCommand;
 pub use package::PackageCommand;
 pub use retired::RetiredCoding;
 pub use run::RunCommand;
 pub use runtime::{RuntimeCheckAction, RuntimeCommand};
-pub use value_args::{ClaimKindArg, DoctorTaskArg, ForgetReasonArg, ReviewDecisionArg};
+pub use value_args::DoctorTaskArg;
+#[cfg(feature = "databases")]
+pub use value_args::{ClaimKindArg, ForgetReasonArg, ReviewDecisionArg};
 
+#[cfg(feature = "databases")]
 const AFTER_HELP: &str = "Examples:\n  \
 saya                                   start the interactive REPL\n  \
 saya ask \"count orders per region\"     one-shot question\n  \
@@ -42,11 +49,24 @@ saya query --sql \"SELECT 1\"            bounded read-only SQL\n  \
 saya config doctor                     diagnose setup problems\n  \
 saya completions --shell zsh > completion.zsh\n\nExit codes: 0 ok · 2 usage · 3 connection/config · 4 safety/query · 5 agent · 6 paused · 130 cancelled";
 
+#[cfg(not(feature = "databases"))]
+const AFTER_HELP: &str = "Examples:\n  \
+saya                                   start the interactive REPL\n  \
+saya ask \"summarize the notes in this folder\"  one-shot question\n  \
+saya -p \"fix the failing test\"         one-shot headless task\n  \
+saya config doctor                     diagnose setup problems\n  \
+saya completions --shell zsh > completion.zsh\n\nExit codes: 0 ok · 2 usage · 3 config · 4 safety · 5 agent · 6 paused · 130 cancelled";
+
+#[cfg(feature = "databases")]
+const ABOUT: &str = "Database-aware AI for the terminal";
+#[cfg(not(feature = "databases"))]
+const ABOUT: &str = "Your everyday AI agent for the terminal";
+
 #[derive(Debug, Clone, Parser)]
 #[command(
     name = "saya",
     version,
-    about = "Database-aware AI for the terminal",
+    about = ABOUT,
     after_help = AFTER_HELP
 )]
 pub struct Cli {
@@ -95,8 +115,12 @@ pub struct GlobalOptions {
     /// session can run (session only).
     #[arg(long = "permission-mode", value_name = "MODE")]
     pub permission_mode: Option<String>,
+    #[cfg(feature = "databases")]
     /// Connection profile to use (overrides `default_profile` in config).
     #[arg(long, global = true)]
+    pub profile: Option<String>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
     pub profile: Option<String>,
     /// Override the configured AI model for this invocation.
     #[arg(long, global = true)]
@@ -127,14 +151,26 @@ pub struct GlobalOptions {
     /// config layer reads.
     #[arg(skip)]
     pub max_cost_usd: Option<f64>,
+    #[cfg(feature = "databases")]
     /// Override the configured row cap for query results.
     #[arg(long, value_name = "N", global = true)]
     pub max_rows: Option<usize>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
+    pub max_rows: Option<usize>,
+    #[cfg(feature = "databases")]
     /// Answer with the best of N independent attempts (default 1; each is a full agent run).
     #[arg(long, value_name = "N", global = true)]
     pub candidates: Option<usize>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
+    pub candidates: Option<usize>,
+    #[cfg(feature = "databases")]
     /// Additional profiles to query alongside the active one.
     #[arg(long = "include-profile", global = true)]
+    pub include_profiles: Vec<String>,
+    #[cfg(not(feature = "databases"))]
+    #[arg(skip)]
     pub include_profiles: Vec<String>,
     /// Deprecated alias of `--mode`, removed next release: when tool calls need
     /// approval — ask|read-only|never|bypass (headless default: never, no `shell`).
@@ -162,8 +198,13 @@ pub struct GlobalOptions {
     /// Explicit config.toml path (overrides user/project discovery).
     #[arg(long, global = true)]
     pub config: Option<std::path::PathBuf>,
+    #[cfg(feature = "databases")]
     /// Explicit connections.toml path.
     #[arg(long, global = true)]
+    pub connections: Option<std::path::PathBuf>,
+    /// Accepted and ignored: this build reads no connections file.
+    #[cfg(not(feature = "databases"))]
+    #[arg(long, global = true, hide = true)]
     pub connections: Option<std::path::PathBuf>,
     /// Explicit env file with SAYA_* overrides (never implicit .env).
     #[arg(long, global = true)]
@@ -237,6 +278,7 @@ impl ThemeArg {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The manual Debug impl: the run command's `--param` values never
 /// ride diagnostics.
 #[path = "cli_debug.rs"]

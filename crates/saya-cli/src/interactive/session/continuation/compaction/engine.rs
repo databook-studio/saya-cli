@@ -124,7 +124,15 @@ pub(crate) async fn summarise(
     let Some(plan) = manual::plan(turns, history) else {
         return Pass::Nothing;
     };
-    let ai = crate::agent::turn_config::effective_ai(&runtime.resolved.ai, overrides);
+    let main = crate::agent::turn_config::effective_ai(&runtime.resolved.ai, overrides);
+    // A side role (or the session's own choice of one) summarises on its own
+    // endpoint, over any provider; else the main route, its small model first.
+    let side = crate::agent::endpoint_ai::side_ai(
+        &runtime.resolved,
+        &main,
+        overrides.side_endpoint.as_deref(),
+    );
+    let ai = side.unwrap_or(main);
     let resolver = runtime.secret_resolver();
     let provider = match provider::build(&ai, &resolver) {
         Ok(provider) => provider,

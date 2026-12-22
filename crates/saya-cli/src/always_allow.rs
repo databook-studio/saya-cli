@@ -32,8 +32,13 @@ pub(crate) fn project_root(cwd: &Path) -> PathBuf {
 /// The store of the project `cwd` belongs to, in the user's state directory.
 pub(crate) fn store_for(cwd: &Path) -> SavedRulesStore {
     let state = crate::state_path::state_db_path();
-    let dir = state.parent().unwrap_or(Path::new("."));
-    SavedRulesStore::for_project(dir, &project_root(cwd))
+    store_in(state.parent().unwrap_or(Path::new(".")), cwd)
+}
+
+/// The store of the project `cwd` belongs to, under an explicit state
+/// directory: what a host that carries its own state location reads.
+pub(crate) fn store_in(state_dir: &Path, cwd: &Path) -> SavedRulesStore {
+    SavedRulesStore::for_project(state_dir, &project_root(cwd))
 }
 
 /// The store of the project this process was launched in, `None` when the

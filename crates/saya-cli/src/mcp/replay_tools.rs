@@ -40,7 +40,8 @@ use super::{
     },
     tools,
 };
-use crate::commands::{Replay, capture_output_start, capture_output_take};
+use crate::commands::db::Replay;
+use crate::commands::{capture_output_start, capture_output_take};
 use crate::render::RenderFormat;
 
 pub(crate) async fn investigation_run(

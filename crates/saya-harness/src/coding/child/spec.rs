@@ -18,6 +18,9 @@ pub const MAX_CHILD_FOLLOW_UP_CONTEXT_BYTES: usize = 8 * 1024;
 /// The most bytes of helper-type instructions one child carries: the 8 KiB body
 /// an agent file may hold plus the framing line that says where it came from.
 pub const MAX_CHILD_HELPER_INSTRUCTION_BYTES: usize = 8 * 1024 + 512;
+/// The most bytes of skill text one helper's context carries: the skills' own
+/// bodies (32 KiB across them) and the framing lines.
+pub const MAX_CHILD_HELPER_SKILL_BYTES: usize = 33 * 1024;
 /// Matches the resolved model-name ceiling without adding a config dependency.
 pub const MAX_CHILD_REQUEST_MODEL_CHARS: usize = 2_048;
 
@@ -186,6 +189,24 @@ impl ChildExecutionSpec {
         }
         self.request.context_blocks.push(saya_agent::ContextBlock {
             label: "helper-type-instructions".into(),
+            body,
+            truncated: false,
+        });
+        validate_caller_request(&self.request, self.agent_limits.context_byte_budget)?;
+        validate_assembled_context(&self.request, self.agent_limits.context_byte_budget)?;
+        Ok(self)
+    }
+
+    /// Adds the instructions of the skills the lead handed this helper, as one
+    /// labelled context block. Like the helper type's, it is user context and
+    /// adds no authority; it may be larger, up to
+    /// [`MAX_CHILD_HELPER_SKILL_BYTES`].
+    pub fn with_helper_skills(mut self, body: String) -> Result<Self, ChildSpecError> {
+        if body.len() > MAX_CHILD_HELPER_SKILL_BYTES {
+            return Err(ChildSpecError::HelperInstructionsTooLarge);
+        }
+        self.request.context_blocks.push(saya_agent::ContextBlock {
+            label: "helper-skills".into(),
             body,
             truncated: false,
         });

@@ -20,6 +20,10 @@ impl ChildControl {
     pub fn send(&self, text: &str) -> Result<(), SteeringError> {
         self.steering.send(text)
     }
+    /// A message from `sender`, framed for the child's transcript.
+    pub fn send_from(&self, sender: &str, text: &str) -> Result<(), SteeringError> {
+        self.steering.send_from(sender, text)
+    }
     pub fn pause(&self) -> Result<u64, SteeringError> {
         self.steering.pause()
     }

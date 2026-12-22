@@ -6,8 +6,10 @@
 
 use super::palette::{NO_MATCH, Palette, USAGE};
 use super::palette_fixture::{pane, querying};
+#[cfg(feature = "databases")]
 use super::palette_rows;
 use crate::front::tui::theme::{Charset, Glyph, glyph};
+#[cfg(feature = "databases")]
 use crate::interactive::tui::wrap::cell_width;
 use crate::slash::catalog::{self, Surface};
 
@@ -93,6 +95,7 @@ fn a_query_that_matches_nothing_says_so() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The usage row is the catalogue's own synopsis for the selected row.
 #[test]
 fn the_usage_row_is_the_catalogues_synopsis() {
@@ -122,6 +125,7 @@ fn the_usage_row_is_the_catalogues_synopsis() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The selection moves by one and stops at both ends of the list.
 #[test]
 fn the_selection_stops_at_both_ends() {
@@ -166,6 +170,7 @@ fn the_selected_row_stays_on_screen_in_a_short_pane() {
     assert_eq!(rows.len(), 8, "the pane is the height it was given");
 }
 
+#[cfg(feature = "databases")]
 /// No row of any pane outgrows the cells it was given, at any width the pane
 /// can be asked for and for any query.
 #[test]
@@ -191,6 +196,7 @@ fn no_rendered_row_is_wider_than_the_pane() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// `--ascii` reaches the pane: the same words, in the seven-bit glyph set.
 #[test]
 fn the_ascii_pane_says_the_same_things() {

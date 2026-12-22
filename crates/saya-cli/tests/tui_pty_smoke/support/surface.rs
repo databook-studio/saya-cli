@@ -144,6 +144,7 @@ impl SurfaceTui {
 fn surface_tui(home: &Path, provider: Option<&MockProvider>) -> Result<SurfaceTui, String> {
     surface_over(home, provider, true)
 }
+#[cfg(feature = "databases")]
 /// The same launch with the configured profile pointing at a SQLite file that
 /// is not there: the launch that must still open — as a session with no
 /// database — and say why.

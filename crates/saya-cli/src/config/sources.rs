@@ -13,8 +13,10 @@ mod tests;
 
 pub(crate) struct Paths {
     pub(crate) user_config: Option<PathBuf>,
+    #[cfg(feature = "databases")]
     pub(crate) user_connections: Option<PathBuf>,
     pub(crate) project_config: Option<PathBuf>,
+    #[cfg(feature = "databases")]
     pub(crate) project_connections: Option<PathBuf>,
 }
 
@@ -23,8 +25,10 @@ impl Paths {
         let project = cwd.join(".saya");
         Self {
             user_config: Some(user.join("config.toml")),
+            #[cfg(feature = "databases")]
             user_connections: Some(user.join("connections.toml")),
             project_config: Some(project.join("config.toml")),
+            #[cfg(feature = "databases")]
             project_connections: Some(project.join("connections.toml")),
         }
     }

@@ -92,6 +92,7 @@ pub(crate) fn record_endpoint_fields(
         ("model", fields.model.is_some()),
         ("base_url", fields.base_url.is_some()),
         ("api", fields.api.is_some()),
+        ("description", fields.description.is_some()),
     ] {
         if supplied {
             recorder.record(&format!("{base}.{field}"), source.clone());

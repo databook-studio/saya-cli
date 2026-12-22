@@ -32,6 +32,10 @@ pub struct SessionState {
     #[serde(default)]
     pub provider_endpoint_bound: bool,
     pub allow_data_sharing: bool,
+    /// The reasoning effort a host chose for this session, over the
+    /// configured one. Runtime-only: a resumed session starts on the config.
+    #[serde(skip)]
+    pub(crate) reasoning_effort: Option<saya_config::ReasoningEffort>,
     pub approval_mode: String,
     /// The session's task posture (`AgentMode::as_str` spelling), beside
     /// `approval_mode`: `build` does the work, `plan` investigates read-only.
@@ -102,6 +106,10 @@ pub struct SessionState {
     /// launch and by every reload, never persisted.
     #[serde(skip)]
     pub ready_routes: Vec<crate::agent::cloud_ready::ReadyRoute>,
+    /// The plan/build phases and the per-chat choices over `[ai.roles]`.
+    /// Runtime-only (`#[serde(skip)]`, the `ready_routes` precedent).
+    #[serde(skip)]
+    pub(crate) phase: crate::interactive::session::phase::PhaseState,
     /// The `/compact` summary of the older turns, replayed ahead of the
     /// verbatim tail. Working memory only (`#[serde(skip)]`, the `usage`
     /// precedent): the transcript keeps what was said, compaction rewrites

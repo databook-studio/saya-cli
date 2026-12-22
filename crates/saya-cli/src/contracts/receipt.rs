@@ -27,7 +27,7 @@ use saya_types::{ClaimId, ClaimStatus};
 
 /// The receipt for one recall: what it supplied, what bounds dropped, and
 /// whether recall ran at all. Returned beside the context blocks by
-/// [`crate::agent::recall_context::recall_context_blocks`].
+/// [`crate::agent::db::recall_context::recall_context_blocks`].
 ///
 /// `dropped_by_bounds` counts **claims** dropped by the byte or count caps
 /// after recall's policy filter — distinct from claims a schema-staleness policy

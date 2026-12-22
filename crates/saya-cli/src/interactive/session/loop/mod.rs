@@ -23,6 +23,9 @@ include!("approval.rs");
 include!("headless_context.rs");
 include!("headless_loop.rs");
 include!("prepared_run.rs");
+#[cfg_attr(feature = "databases", path = "db.rs")]
+#[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
+mod db;
 include!("action_context.rs");
 include!("action_outcome.rs");
 include!("action_surface.rs");
@@ -62,6 +65,7 @@ mod session_headless_task_sync_tests;
 #[path = "user_command_turn_tests.rs"]
 mod session_user_command_turn_tests;
 
+#[cfg(feature = "databases")]
 include!("tests/report_outcome.rs");
 include!("tests/turn_file.rs");
 include!("tests/setup_turn.rs");
@@ -71,4 +75,5 @@ include!("tests/capacity_persist.rs");
 include!("tests/plain_env.rs");
 include!("tests/unbound_run.rs");
 include!("tests/bound_run.rs");
+#[cfg(feature = "databases")]
 include!("tests/state_change.rs");

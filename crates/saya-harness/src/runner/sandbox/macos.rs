@@ -78,6 +78,12 @@ pub fn seatbelt_profile(sb: &RunSandbox, program_dirs: &[PathBuf]) -> Result<Str
     // not permitted` unless the device can be reopened by the child. Read
     // only — the device is not a filesystem root and carries no data.
     p.push_str("(allow file-read* (literal \"/dev/null\"))\n");
+    // `/bin/sh` is a dispatcher that opens `/private/var/select/sh` (a
+    // symlink to the selected shell) to find the shell it runs. Denied, it
+    // prints `Error opening /private/var/select/sh` into the child's own
+    // output. One read-only literal: a link, not a tree, and nothing is
+    // writable by it.
+    p.push_str("(allow file-read* (literal \"/private/var/select/sh\"))\n");
     // `(allow process-fork)` is granted only by explicit opt-in with a
     // measured reason (`RunSandbox::with_process_fork`): deny by default
     // measured a forking child as `fork: Operation not permitted`, and the

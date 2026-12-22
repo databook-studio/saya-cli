@@ -3,6 +3,234 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.9 — 2026-12-21
+
+### Changed
+
+- **Up to sixteen model profiles.** The `[[ai.endpoints]]` pool, per-endpoint token ceilings and the run
+  store's endpoint counts accept sixteen entries (was eight), so a plan, build, side, review, fallback
+  and escalate setup fits with spares.
+
+- **Worker status tells the truth.** Each worker state carries a rising `seq` (and its provider's reported
+  `tokens`, `null` until one is reported). A pause answers with the status now and says `paused` only once
+  the worker holds at its boundary, a cancel is announced once, `queued` leaves the status vocabulary, and the
+  team's sentences say "worker". A worker's message to the lead shows as one line ("<label> sent you a
+  message") in the terminal fronts; the message itself still reaches the lead's next turn.
+
+### Added
+
+- **No-database engine archives.** Each release also publishes `saya-engine-<version>-<target>`
+  (`.tar.gz`, `.zip` on Windows) for every platform: `saya` built with `--no-default-features`, without
+  database support, checksummed in `SHA256SUMS` like the others. The plain archives, crates.io and
+  Homebrew are unchanged.
+
+- **Bypass permissions for editors, opt-in.** `[permissions] allow_bypass_in_editors = true` in your user
+  config makes an editor session offer a `bypass` ("Bypass permissions") mode and accept it from
+  `session/set_mode`, the `mode` option and `/mode bypass`; it is flagged dangerous, never listed or accepted
+  without the key, and no project file, environment variable or peer can turn the key on. Deny rules, privacy
+  rules and the read-only SQL layer still hold, team workers follow the chat's mode, and a new chat starts in
+  `ask`. `saya config doctor` shows it, the capability is `bypass {allowed}`, and `_saya/setup/settings` and
+  `_saya/setup/plan` read and change it as `allowBypassInEditors`.
+
+- **A model and effort picker for editors.** A session's `model` option lists the provider's live models
+  (current first, up to 100, with context window, reasoning and price where known) and falls back to the
+  catalogue; a `profile` option switches the active phase to a configured profile for the chat; `effort`
+  is offered for any model whose provider listing says it reasons, and follows a model change. Advertised
+  as `modelPicker` version 1.
+
+- **A team of workers that talk.** A session's background workers and the messages between them are one
+  team: the lead (the model) gets `team_status`, `team_send` and `team_control`, each worker gets
+  `team_status` and `team_send` (to the lead or a peer), and the person can message, pause, resume or
+  cancel a worker (`/job message|pause|continue|cancel-child`, or the editor protocol). The tools exist
+  only while a worker lives, so a session with none sends the requests it always did. A message is read at
+  the recipient's next step and shown as "From <sender>"; a worker sends and is sent at most 32. A finished
+  worker's result ends with the files it changed, the tests it ran and what it leaves open. `saya acp`
+  adds `_saya/team/list`, `messages`, `send`, `control`, `review` and `apply` (an apply asks first and
+  keeps the job's staleness check), live `session_info_update` team facts, a worker label on its permission
+  requests, and advertises `team` version 2 with the resolved background cap.
+- **Workers in editor sessions, on any profile.** Background helpers now run in `saya acp` sessions: a
+  worker outlives the turn, is announced as a child session (with its profile, provider, model, type,
+  skills and whether it writes), and its result is carried into the next prompt. Cancelling a turn
+  leaves workers running; closing the session stops them. The `helpers` tool takes an optional
+  `profile` (with two or more usable profiles) and `skills` (when skills exist), so the model can run
+  a worker on another provider or hand it skills. With neither, the tool is advertised exactly as
+  before. The agent advertises `team`.
+- **Roles reach more of a session.** The side role also serves the memory-learning pass, and helper types
+  that say `model = "small"` follow it when its endpoint is on the job's own route. `/reload` moves a
+  phase that was following its role to the role the edited file names and says so. `_saya/setup/profiles`
+  returns each profile's `baseUrl` (scheme, host, port and path only), and a plan that sends it back
+  unchanged keeps the stored address.
+
+- **`/escalate` on every front.** `/escalate` moves the session's current phase to the escalate profile
+  at once, in the full-screen terminal, the piped session and editors alike, and is documented in the slash
+  command reference.
+- **Review model, fallback chain and escalation.** `[ai.roles]` gains `review`, `fallback` (at most four,
+  used only after a rate limit, overload, server or connection failure has spent its retries) and
+  `escalate`; `[ai.review] auto` and `[ai.escalation] when` say when a review follows a build turn and
+  how a stuck turn reaches the escalate profile (asked, or automatic, once per turn). Every switch is
+  said. Over the editor protocol: `phaseModels` version 2, `review`, `escalate` and `fallback` in the
+  profiles and plan, `_saya/session/review`, `_saya/session/escalate` and a `reason` on every
+  `phaseModel` update.
+- **Models per phase.** `[ai.roles]` (`plan`, `build`, `side`) names the declared endpoint that serves
+  each phase of a session, and `[[ai.endpoints]]` entries gain a one-line `description`. A session opens
+  on its build profile, switches to the plan profile in plan mode and back when it leaves, and sends side
+  requests (compaction summaries) to the side profile on its own endpoint, over any provider with its own
+  key, ahead of `small_model`. A profile that cannot serve is said in one line and the session stays on its
+  model. A model or provider chosen in a phase is that phase's choice for the session only. A project
+  config may set a role only to a profile the trusted layers declared. `saya config doctor` reports each
+  role. Over the editor protocol: `_saya/setup/profiles`, profiles and roles in `_saya/setup/plan`
+  (setup version 3), `_saya/session/phaseModels`, `_saya/session/setPhaseModel` and a
+  `session_info_update` with `_meta.saya.phaseModel` on every switch, advertised as
+  `agentCapabilities._meta.saya.phaseModels`.
+- **Advanced settings, cloud routes and a provider switch over the editor protocol (`saya acp`).**
+  `_saya/setup/settings` lists the allowlisted advanced `[ai]` settings with the value in force and
+  the layer that decides it (editable only for the default and the user file). `_saya/setup/plan`
+  gains `settings` (the same allowlist, checked with the configuration's own bounds), `cloud` (the
+  `[ai.cloud]` answers for Azure OpenAI, Amazon Bedrock and Google Vertex AI) and may leave out the
+  provider and model when only settings change; a key provider without a key name now uses its
+  environment variable. A session offers a `provider` config option to switch to a connected
+  provider, never written to the configuration.
+- **Providers, live models, local runtimes and check-before-save over the editor protocol
+  (`saya acp`).** `_saya/setup/providers` now lists every provider, cloud routes included, with its
+  group, kind, default address, whether a key is optional, what is already connected (active, a stored
+  key, a set variable; never a value) and the cloud questions. New: `_saya/setup/models` (the provider's
+  own list merged with the catalogue's facts, cached for ten minutes, a catalogue answer with a reason
+  when the list cannot be had), `_saya/setup/local` (runtimes on loopback and the models they serve)
+  and `_saya/setup/check` (the probe's request for a candidate nothing has been written for, with a
+  `code` for a wrong key, model, address, a rate limit or a network failure). `probe` gains the same
+  `code`. Advertised as `agentCapabilities._meta.saya.setup.version` 2.
+- **First-run setup over the editor protocol (`saya acp`).** `_saya/setup/status`, `providers`,
+  `plan`, `apply` and `probe` let a host configure Saya before any session exists, with the same
+  operations as `saya setup`, `saya config doctor` and `saya config key`: what is configured and
+  how the key is held, the provider menu, the exact key-level change to the user `config.toml`
+  (nothing written until `apply`, which refuses a plan whose file changed since), and one consented,
+  20-second "ping" of the provider. No key text is ever accepted or returned. Advertised as
+  `agentCapabilities._meta.saya.setup`.
+- **Hooks in the session details (`saya acp`).** `_saya/sessionDetails` lists the user's configured
+  `[hooks]` (event, tool, command cut at 200 characters, source), at most 50, and says nothing when
+  there are none. Advertised as `agentCapabilities._meta.saya.hooks`.
+- **Helpers as child sessions (`saya acp`).** A helper the model starts is announced to the host with
+  `_saya/childSession` (running, then done, failed or cancelled, with a one-line summary) and has a
+  read-only session of its own: `session/load` replays its assignment and report, `session/list`
+  marks it with `_meta.saya.parentSessionId`, and a prompt to it is refused in words. Cancelling the
+  parent's turn cancels its helpers. Advertised as `agentCapabilities._meta.saya.childSessions`.
+- **Jobs over the editor protocol (`saya acp`).** `_saya/jobs/list` shows the commands a session's
+  model started in the background (running ones and the last eight that ended, with exit codes),
+  `_saya/jobs/output` reads what a job wrote from an offset (stdout and stderr together, redacted,
+  the last 256 KiB kept, 64 KiB per answer) without taking it from the model, and
+  `_saya/jobs/stop` stops one. Advertised as `agentCapabilities._meta.saya.jobs`.
+- **MCP servers in the session details (`saya acp`).** `_saya/sessionDetails` lists each configured
+  MCP server with `connected`, `failed` or `disabled`, its tool count and, for a failure, one
+  redacted line; never its command, arguments or any value it was handed. `_saya/mcp/setEnabled`
+  switches a server off or on for that one session: its tools leave the next request and are
+  refused if called, and no configuration file is written. Advertised as
+  `agentCapabilities._meta.saya.mcp`.
+- **Permission rules (`saya acp`).** `_saya/grants/list` shows the session's "allow for this
+  session" answers and the folder's saved "always allow" rules, as `/permissions` does, and
+  `_saya/grants/remove` withdraws one by id. A grant is only ever narrowed from here, never
+  created or widened. Advertised as `agentCapabilities._meta.saya.grants`.
+- **Ask the user, plan approval, effort, fork, rewind and memory items (`saya acp`).** A
+  client that states `_meta.saya.askUser: true` gives the model an `ask_user` tool, added
+  last, that puts a bounded question (1000 characters, six options) to the person through
+  `_saya/askUser`. `plan` is a fourth mode: a turn that ends in it sends the plan as a
+  permission request with "Approve plan" and "Keep planning". A model with a reasoning-effort
+  control gets an `effort` option. Turns are named `msg-<n>`; `_saya/forkSession` opens a new
+  session on the conversation up to a message, and `_saya/rewind` cuts the conversation,
+  restores files through the run's checkpoints, or both, with a dry run. `sessionDetails.memory`
+  lists the folder's project preferences and `_saya/memory/forget` withdraws one. A host that uses
+  none of them sees no change, and the request bytes and the always-on tool list are unchanged.
+- **Attach editor context to a prompt (`saya acp`).** A host may send up to eight
+  items (`cell`, `selection`, `table` or `text`) in `_meta.saya.context` of
+  `session/prompt`. Each is shown to the model as a labelled block of untrusted data
+  ahead of the question, never as the user's own words, and is redacted first. Text over
+  16 KiB, or past 64 KiB in all, is cut with a marker the block carries; a ninth item or
+  a malformed one refuses the prompt. Nothing attached is saved with the session, and a
+  prompt with no context sends the same bytes as before. The agent advertises the
+  bounds in `agentCapabilities._meta.saya.contextAttach`.
+- **Insert text into the host's editor (`saya acp`).** A client that states
+  `clientCapabilities._meta.saya.insertText: true` gives the model one extra tool,
+  `insert_into_editor`, added after every other. A call becomes the request
+  `_saya/insertText` (`sessionId`, `text`, `language`, `target` of `cursor` or
+  `newCell`) and the host answers `{applied}`; a decline, an error or a silent host is
+  reported to the model plainly. It runs nothing and never touches the SQL path. Without
+  the flag the tool list and every request are unchanged, and `[tools] allow` can narrow
+  the tool.
+- **Host-provided connections (`saya acp`).** A host that manages its own connections passes
+  them in `_meta.saya.connections` of `session/new` and `session/load`: up to 16 of
+  `{name, kind, ...}` with the fields a `connections.toml` profile has, kinds `postgresql`,
+  `mysql`, `sqlite`, `snowflake`, `clickhouse` and `bigquery`. A secret is a reference
+  (`{env}`, `{file}` or `{keyring}`, resolved on the same machine) or an inline value; an inline
+  value is held in memory for that session only, never logged, echoed, saved or shown to the
+  model. The host's connections are the session's whole set (the user's saved profiles are not
+  reachable from it), every query still passes the read-only safety layer, and a host cannot ask
+  for a write mode. An unknown kind or field, a wrong type or a count over the limit is refused
+  with `-32602` naming the field, never its value. The `session/new` and `session/load` result
+  reports each connection as `ready` or `failed` (with a redacted one-line reason) in
+  `_meta.saya.connections`. Advertised in
+  `agentCapabilities._meta.saya.hostConnections`. Only in the default build.
+- **Structured SQL events (`saya acp`).** A client that states
+  `clientCapabilities._meta.saya.sqlEvents: true` receives `_meta.saya.sql` on the
+  `tool_call_update` of each `bounded_sql_query`: `{queryId, connection, sql, status, columns,
+  rows, rowCount, truncated, elapsedMs, error?}`, first `running`, then `ok`, `error`,
+  `refused` or `cancelled`. Rows are bounded (50 rows, 256 KiB) and `truncated` says when they
+  were cut; integers a JavaScript host cannot hold are sent as text with the column type
+  `bigint`. The host's rows are the user's own query result: they arrive even when the model's
+  copy was cut or redacted, while SQL text and errors are redacted and the model's view and the
+  data-sharing gate are unchanged. Without the flag no frame changes. Advertised in
+  `agentCapabilities._meta.saya.sqlEvents`. Only in the default build.
+- **Session titles, per-turn usage and session details for hosts (`saya acp`).** After a
+  session's first answered prompt the agent sends a `session_info_update` with the
+  session's `title` (the first question, one redacted line, the words `session/list` already
+  shows; no model call). The `session/prompt` result carries
+  `_meta.saya.turnUsage {inputTokens, outputTokens, cost?}`, the sum of what the provider
+  reported for that prompt's answering calls, and none when it reported nothing. The new
+  request `_saya/sessionDetails {sessionId}` answers the instruction files the session loaded
+  (`path`, `bytes`), its skills (`name`, `description`), the context window with the last
+  measured input tokens and labelled estimates, and the memory mode, bounded to 64 files, 256
+  skills and 200-character descriptions. Advertised in
+  `agentCapabilities._meta.saya.sessionDetails`. Nothing reaches the model.
+- **A `databases` cargo feature, on by default.** `saya-cli` can now be built without database
+  support: `cargo build -p saya-cli --no-default-features` links no connector and no database
+  driver, offers no database tools, commands, slash commands, setup steps or doctor sections, and
+  puts no database text in a request. It is an everyday agent for files, the shell, the web, jobs,
+  skills, MCP servers and plugins. The default build, the crates.io package, Homebrew and the
+  release archives keep the feature and are unchanged.
+
+### Fixed
+
+- **A locked OS key store no longer stalls a launch.** Reading a stored key from the OS key store now
+  gives up after 30 seconds with "the OS key store did not answer in time", so a locked keychain or an
+  unanswered access prompt cannot hold a session start.
+- **MCP tool calls ask the editor (`saya acp`).** A call to an MCP tool used to be refused as
+  "approval was not granted" without any request reaching the editor. It is now put to the editor as
+  `session/request_permission`, with allow once, allow for this session and reject.
+- **A switched-off MCP server is not found by `mcp_search`.** Its tools are neither listed nor
+  loaded while the server is off for the session.
+- **No stray shell line in macOS job output.** The sandboxed shell no longer writes
+  `Error opening /private/var/select/sh` into a job's output; the sandbox allows reading that one
+  link, and nothing more.
+- **Two sessions opened in the same millisecond no longer collide.** Session and job ids are
+  `p<milliseconds>-<pid>`; the millisecond now never repeats within a process, so a second
+  `session/new` is not refused as "already running". The format and the time order are unchanged.
+- **A session that only ran a built-in command is listed.** `session/list` now shows a session
+  that answered only slash built-ins, with its folder and time; a session that ran nothing
+  still leaves no record.
+- **A built-in command sent with attachments says they were not used.** A prompt that is a
+  built-in (`/help`, `/usage`, ...) plus resource links, buffers or images used to drop the
+  attachments silently; the answer now says so first. A command of your own still carries them
+  into its turn.
+- **A build without database support no longer fails on a connection profile.** With
+  `--no-default-features`, a `default_profile` in `config.toml`, `--profile`, `SAYA_PROFILE`
+  or the `SAYA_DB_*` environment used to make every session (`saya acp`, the interactive
+  and one-shot paths) fail with "connection profile ... was not found". Such a build now
+  ignores every way of naming a profile. The default build is unchanged.
+- **A declined permission request is no longer reported as a child-authority refusal.** When an
+  editor rejected (or cancelled, or dropped) a write's `session/request_permission`, the call's
+  failed update and the tool result the model read said "the child authority does not grant this
+  tool". They now carry the approval wording every other front uses ("tool call denied by
+  approval policy", "approval was not granted"). A refusal the authority itself makes keeps its
+  own wording.
+
 ## 0.5.8 — 2026-12-11
 
 ### Added

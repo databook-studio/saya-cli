@@ -29,6 +29,13 @@ impl SessionGrants {
         self.locked().insert(token.to_owned())
     }
 
+    /// Withdraws a grant and reports whether there was one: the narrowing
+    /// direction only, so the next call under it asks again.
+    pub fn revoke(&self, token: &str) -> bool {
+        self.call_lock().remove(token);
+        self.locked().remove(token)
+    }
+
     /// Whether this token is granted for the session.
     pub fn is_granted(&self, token: &str) -> bool {
         self.locked().contains(token)

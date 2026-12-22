@@ -22,7 +22,7 @@ use super::{
     result_wire_bytes,
 };
 use crate::config::runtime::RuntimeConfig;
-use crate::mcp::policy::{MAX_RESPONSE_BYTES, ServePolicy};
+use crate::mcp::host::policy::{MAX_RESPONSE_BYTES, ServePolicy};
 use saya_config::{CliOverrides, ConfigFile, ConnectionsFile, ResolutionInput, resolve};
 
 #[cfg(test)]

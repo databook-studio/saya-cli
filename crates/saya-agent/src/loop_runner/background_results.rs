@@ -126,6 +126,13 @@ impl BackgroundResults {
         state.entries.push_back(entry);
     }
 
+    /// Queues a message for the model, already headed, delivered verbatim at the
+    /// next safe point like a result and bounded the same way: a message from a
+    /// worker to the lead.
+    pub fn push_note(&self, text: String) {
+        self.push_entry(Entry::Check(text));
+    }
+
     /// Queues a check notice, subject to the same bound as a result.
     pub(super) fn push_check(&self, text: String) {
         self.push_entry(Entry::Check(text));
@@ -215,3 +222,7 @@ impl BackgroundResults {
         count
     }
 }
+
+#[cfg(test)]
+#[path = "background_results_tests.rs"]
+mod tests;

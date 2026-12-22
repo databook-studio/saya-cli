@@ -23,10 +23,10 @@
 pub(crate) mod cards_keys;
 pub(crate) mod changes_press;
 pub(crate) mod direct;
-pub(crate) mod direct_chart_args;
-pub(crate) mod direct_export;
+#[cfg_attr(feature = "databases", path = "direct_db.rs")]
+#[cfg_attr(not(feature = "databases"), path = "direct_db_none.rs")]
+pub(crate) mod direct_db;
 pub(crate) mod direct_run;
-pub(crate) mod direct_save;
 mod direct_shell;
 pub(crate) mod direct_trust;
 pub(crate) mod focus;
@@ -97,7 +97,9 @@ pub(crate) mod view;
 #[allow(unused_imports)]
 pub(crate) use cards_keys::{CARD_PAGE_ROWS, CardIntent, card_intent};
 #[allow(unused_imports)]
-pub(crate) use direct::{Direct, DirectOutcome};
+pub(crate) use direct::Direct;
+#[allow(unused_imports)]
+pub(crate) use direct::DirectOutcome;
 #[allow(unused_imports)]
 pub(crate) use direct_run::DirectDeps;
 #[allow(unused_imports)]
@@ -155,10 +157,12 @@ pub(crate) use update::update;
 #[path = "changes_fixture.rs"]
 pub(crate) mod changes_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "a11y_fixture.rs"]
 pub(crate) mod a11y_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "a11y_samples.rs"]
 mod a11y_samples;
@@ -196,10 +200,12 @@ pub(crate) mod run_fixture;
 #[path = "run_fixture_port.rs"]
 pub(crate) mod run_fixture_port;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_fixture.rs"]
 mod direct_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_tests.rs"]
 mod direct_tests;
@@ -228,6 +234,9 @@ pub(crate) mod surface_fixture;
 #[cfg(all(test, unix))]
 #[path = "surface_fixture_launch.rs"]
 pub(crate) mod surface_fixture_launch;
+#[cfg(all(test, unix))]
+#[path = "surface_fixture_runtime.rs"]
+mod surface_fixture_runtime;
 
 // Saves a record into the fixture's own store, lists what the picker offers,
 // and resumes a record the way the picker's `↵` does. The fixture's callers

@@ -71,6 +71,7 @@ fn listing_gives_every_command_a_description() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/connect` and `/include` sit beside each other in the
 /// listing and must read as a contrast: one replaces the active profile, the
 /// other adds a secondary. A user should be able to tell which is which

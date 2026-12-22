@@ -56,12 +56,10 @@ impl SessionPort {
             // prefix and its provider were composed once, at open
             // (`chat::rollover`). The line rolls it into a successor composed
             // from the new state, seeded with the conversation so far.
-            ContextChange::Connect
-            | ContextChange::Include
-            | ContextChange::Exclude
-            | ContextChange::Provider
+            ContextChange::Provider
             | ContextChange::Model
-            | ContextChange::Privacy => {
+            | ContextChange::Privacy
+            | ContextChange::Db(_) => {
                 self.line.restate(self.state().prompt_overrides());
                 self.restated_row();
             }
@@ -72,7 +70,7 @@ impl SessionPort {
     /// the database the session states from now on, not the ones the launch
     /// resolved. The facts are the session's own (`status_segments`, the view the
     /// launch paints its facts from), never a second reading of the command.
-    fn restated_row(&self) {
+    pub(super) fn restated_row(&self) {
         let state = self.state();
         let view = crate::interactive::session_prompt::status_segments(&state);
         self.front.restated(view.model, state.profile.clone());

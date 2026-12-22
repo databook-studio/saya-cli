@@ -104,6 +104,12 @@ impl ShellTool {
         self
     }
 
+    /// The registry of the background runs this shell holds, for a surface
+    /// that lists them.
+    pub(crate) fn background_runs(&self) -> std::sync::Arc<saya_harness::runner::BackgroundRuns> {
+        self.shell.background_registry()
+    }
+
     /// The background runs that ended since the loop last asked, when this
     /// shell advertises the background family at all.
     pub(crate) fn take_background_exits(&self) -> Vec<saya_agent::BackgroundExit> {

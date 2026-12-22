@@ -1,0 +1,573 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "clientCapabilities": {},
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "askUser": {
+                "maxOptions": 6,
+                "maxQuestionChars": 1000
+              },
+              "bypass": {
+                "allowed": false
+              },
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "forkSession": {
+                "messageIds": "msg-<n>"
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "modelPicker": {
+                "version": 1
+              },
+              "phaseModels": {
+                "version": 2
+              },
+              "rewind": {
+                "scopes": [
+                  "conversation",
+                  "files",
+                  "both"
+                ]
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "configOptions": [
+          {
+            "category": "mode",
+            "currentValue": "ask",
+            "id": "mode",
+            "name": "Mode",
+            "options": [
+              {
+                "name": "Ask",
+                "value": "ask"
+              },
+              {
+                "name": "Accept edits",
+                "value": "accept-edits"
+              },
+              {
+                "name": "Read only",
+                "value": "read-only"
+              },
+              {
+                "name": "Plan",
+                "value": "plan"
+              }
+            ],
+            "type": "select"
+          },
+          {
+            "category": "model",
+            "currentValue": "surface-model",
+            "id": "model",
+            "name": "Model",
+            "options": "<elided>",
+            "type": "select"
+          }
+        ],
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
+            }
+          ],
+          "currentModeId": "ask"
+        },
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "prompt": [
+          {
+            "text": "make it one",
+            "type": "text"
+          }
+        ],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "availableCommands": "<elided>",
+          "sessionUpdate": "available_commands_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "newText": "one",
+              "oldText": null,
+              "path": "out.txt",
+              "type": "diff"
+            }
+          ],
+          "kind": "edit",
+          "locations": [
+            {
+              "path": "out.txt"
+            }
+          ],
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "Edit out.txt",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "method": "session/request_permission",
+      "params": {
+        "options": [
+          {
+            "kind": "allow_once",
+            "name": "Allow once",
+            "optionId": "allow_once"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "reject_once"
+          }
+        ],
+        "sessionId": "<session>",
+        "toolCall": {
+          "content": [
+            {
+              "content": {
+                "text": "@@ -0,0 +1,1 @@\n+one\n\\ No newline at end of file",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "kind": "edit",
+          "status": "pending",
+          "title": "path: out.txt",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "result": {
+        "outcome": {
+          "optionId": "allow_once",
+          "outcome": "selected"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "status": "in_progress",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "out.txt written",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "wrote one",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "_meta": {
+          "saya": {
+            "messageId": "msg-1"
+          }
+        },
+        "stopReason": "end_turn"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "prompt": [
+          {
+            "text": "make it two",
+            "type": "text"
+          }
+        ],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "newText": "two",
+              "oldText": null,
+              "path": "out.txt",
+              "type": "diff"
+            }
+          ],
+          "kind": "edit",
+          "locations": [
+            {
+              "path": "out.txt"
+            }
+          ],
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "Edit out.txt",
+          "toolCallId": "call-2"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-2",
+      "jsonrpc": "2.0",
+      "method": "session/request_permission",
+      "params": {
+        "options": [
+          {
+            "kind": "allow_once",
+            "name": "Allow once",
+            "optionId": "allow_once"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "reject_once"
+          }
+        ],
+        "sessionId": "<session>",
+        "toolCall": {
+          "content": [
+            {
+              "content": {
+                "text": "@@ -0,0 +1,1 @@\n+two\n\\ No newline at end of file",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "kind": "edit",
+          "status": "pending",
+          "title": "path: out.txt",
+          "toolCallId": "call-2"
+        }
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-2",
+      "jsonrpc": "2.0",
+      "result": {
+        "outcome": {
+          "optionId": "allow_once",
+          "outcome": "selected"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "status": "in_progress",
+          "toolCallId": "call-2"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "out.txt written",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-2"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "wrote two",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "_meta": {
+          "saya": {
+            "messageId": "msg-2"
+          }
+        },
+        "stopReason": "end_turn"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "_saya/rewind",
+      "params": {
+        "dryRun": true,
+        "messageId": "msg-1",
+        "scope": "files",
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "result": {
+        "dryRun": true,
+        "files": [
+          "out.txt"
+        ],
+        "skipped": [],
+        "turnsRemoved": 0
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "method": "_saya/rewind",
+      "params": {
+        "dryRun": false,
+        "messageId": "msg-1",
+        "scope": "both",
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "result": {
+        "dryRun": false,
+        "files": [
+          "out.txt"
+        ],
+        "skipped": [],
+        "turnsRemoved": 1
+      }
+    }
+  }
+]

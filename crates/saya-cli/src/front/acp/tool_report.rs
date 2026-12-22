@@ -21,9 +21,9 @@ const MAX_RAW: usize = 2 * 1024;
 /// Text beyond this is not even scanned for secrets: it is cut first.
 const SCAN_LIMIT: usize = 16 * 1024;
 
-struct Open {
-    id: String,
-    tool: String,
+pub(super) struct Open {
+    pub(super) id: String,
+    pub(super) tool: String,
     /// The editor allowed it: it is running, not waiting.
     granted: bool,
 }
@@ -32,7 +32,7 @@ struct Open {
 #[derive(Default)]
 pub(super) struct Calls {
     next: u64,
-    open: Vec<Open>,
+    pub(super) open: Vec<Open>,
     diffs: usize,
 }
 
@@ -76,6 +76,10 @@ impl Calls {
         summary: &str,
         output: Option<&str>,
     ) -> Option<Value> {
+        if tool == crate::plugins::editor::NAME {
+            let (status, text) = editor_outcome(summary, output);
+            return self.settle(tool, status, &text);
+        }
         let status = if is_failure_summary(summary) {
             "failed"
         } else {
@@ -154,6 +158,25 @@ impl Calls {
             "oldText": old,
             "newText": saya_types::redact(&after),
         }))
+    }
+}
+
+/// What the host's UI is told about an `insert_into_editor` call: the editor's
+/// real answer (the tool's own notes), not the tool's generic completion line.
+fn editor_outcome(summary: &str, output: Option<&str>) -> (&'static str, String) {
+    let said = output.filter(|text| !text.is_empty()).unwrap_or(summary);
+    if is_failure_summary(summary) {
+        return ("failed", said.to_owned());
+    }
+    if said.contains(crate::plugins::editor::APPLIED_NOTE) {
+        ("completed", "inserted into the editor".to_owned())
+    } else if said.contains(crate::plugins::editor::DECLINED_NOTE) {
+        (
+            "failed",
+            "the editor declined to insert the text".to_owned(),
+        )
+    } else {
+        ("failed", said.to_owned())
     }
 }
 

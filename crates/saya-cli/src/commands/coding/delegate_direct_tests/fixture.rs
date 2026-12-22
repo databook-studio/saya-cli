@@ -173,6 +173,27 @@ pub(super) async fn fixture_with_endpoint_and_operator(
     .await
 }
 
+/// The endpoint fixture over a runtime the test adjusts before the job opens:
+/// profiles added, roles named, keys left unset.
+#[cfg(unix)]
+pub(super) async fn fixture_tweaked(
+    case: &str,
+    endpoint: &str,
+    tweak: &dyn Fn(&mut crate::config::runtime::RuntimeConfig),
+) -> Fixture {
+    fixture_over(
+        case,
+        vec!["tracked.txt".into()],
+        Some(endpoint),
+        None,
+        None,
+        &[],
+        None,
+        Some(tweak),
+    )
+    .await
+}
+
 #[cfg(unix)]
 async fn fixture_with_operator(
     case: &str,
@@ -182,6 +203,31 @@ async fn fixture_with_operator(
     agents_toml: Option<&str>,
     files: &[(saya_config::AgentFileSource, saya_config::AgentMarkdown)],
     operator: Option<Arc<dyn crate::agent::tools::consent::Operator>>,
+) -> Fixture {
+    fixture_over(
+        case,
+        write_paths,
+        endpoint,
+        max_children,
+        agents_toml,
+        files,
+        operator,
+        None,
+    )
+    .await
+}
+
+#[cfg(unix)]
+#[allow(clippy::too_many_arguments)]
+async fn fixture_over(
+    case: &str,
+    write_paths: Vec<String>,
+    endpoint: Option<&str>,
+    max_children: Option<usize>,
+    agents_toml: Option<&str>,
+    files: &[(saya_config::AgentFileSource, saya_config::AgentMarkdown)],
+    operator: Option<Arc<dyn crate::agent::tools::consent::Operator>>,
+    tweak: Option<&dyn Fn(&mut crate::config::runtime::RuntimeConfig)>,
 ) -> Fixture {
     use std::os::unix::fs::PermissionsExt;
     let stamp = SystemTime::now()
@@ -263,6 +309,9 @@ async fn fixture_with_operator(
             .types
             .add_files(*source, std::slice::from_ref(file));
         assert!(notes.is_empty(), "{notes:?}");
+    }
+    if let Some(tweak) = tweak {
+        tweak(&mut runtime);
     }
     let store = SqliteStateStore::new(root.join("state.sqlite3"));
     let application = CodingApplication::open(

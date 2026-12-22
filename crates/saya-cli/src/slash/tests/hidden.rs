@@ -42,6 +42,7 @@ fn hidden_commands_resolve_and_parse_but_are_listed_nowhere() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The `/help` listing prints no line and no heading for a hidden command:
 /// `/run` and `/runs` are the whole `Runs` section, so the empty heading goes
 /// with them, and `/recovery` leaves the `Session` section.
@@ -53,7 +54,7 @@ fn the_help_listing_prints_no_hidden_row() {
             catalog::listed_in(category).map(move |(usage, _)| (category.heading(), usage))
         })
         .collect();
-    assert_eq!(printed.len(), 47, "47 rows print: {} of them", printed.len());
+    assert_eq!(printed.len(), 48, "48 rows print: {} of them", printed.len());
 
     for name in ["run", "runs", "recovery"] {
         let own = format!("/{name} ");

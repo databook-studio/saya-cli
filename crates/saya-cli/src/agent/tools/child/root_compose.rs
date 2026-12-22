@@ -82,6 +82,7 @@ pub(crate) struct RootComposeRequest<'a> {
     /// is built, so the closure captures only what it needs to construct the
     /// `ChildCodingOperations` (the view arrives as its argument).
     pub(crate) coding: Option<CodingOpsFactory<'a>>,
+    #[cfg_attr(not(feature = "databases"), allow(dead_code))]
     pub(crate) databases: Option<crate::commands::coding::database::CodingDatabaseTools>,
     /// The job's `[tools] allow` set, whole — the list the root's own
     /// advertisement is narrowed by, and the one a helper's set is derived
@@ -176,6 +177,7 @@ pub(crate) async fn compose_root_workspace(
     if let Some(coding) = coding {
         factory = factory.with_coding(coding);
     }
+    #[cfg(feature = "databases")]
     if let Some(databases) = input.databases {
         factory = factory.with_databases(databases);
     }

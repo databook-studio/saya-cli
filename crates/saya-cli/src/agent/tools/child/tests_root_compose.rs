@@ -153,6 +153,7 @@ async fn composition_does_not_require_a_sandbox_provable_root() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The direct root advertises the standard read-only database tools for the
 /// profile its own consent selected, and never a `coding_*` alias.
 #[tokio::test]

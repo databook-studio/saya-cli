@@ -185,6 +185,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
                 programs: deny.iter().map(|name| (*name).to_owned()).collect(),
             },
             ignored_project_overrides: Vec::new(),
+            roles: Default::default(),
             provenance: Default::default(),
             endpoints: Default::default(),
         },

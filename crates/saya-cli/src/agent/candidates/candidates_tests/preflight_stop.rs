@@ -74,7 +74,10 @@ impl Recording {
 fn scratch(name: &str) -> PathBuf {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../target")
-        .join(format!("tmp-candidates-preflight-{name}"));
+        .join(format!(
+            "tmp-candidates-preflight-{name}-{}",
+            std::process::id()
+        ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("the fixture root creates");
     root

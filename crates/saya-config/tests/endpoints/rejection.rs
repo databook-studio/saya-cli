@@ -33,17 +33,26 @@ fn a_malformed_endpoint_name_is_rejected() {
     assert!(error.to_string().contains("bad name"));
 }
 
+fn pool(count: usize) -> String {
+    (0..count)
+        .map(|index| format!("[[ai.endpoints]]\nname = 'ep{index}'\n"))
+        .collect()
+}
+
+#[test]
+fn sixteen_endpoints_resolve() {
+    let resolved = resolve_with_user(&pool(16)).expect("sixteen profiles are within the bound");
+    assert!(resolved.endpoints.contains_key("ep15"));
+}
+
 #[test]
 fn the_endpoint_pool_is_bounded() {
-    let mut toml = String::new();
-    for index in 0..9 {
-        toml.push_str(&format!("[[ai.endpoints]]\nname = 'ep{index}'\n"));
-    }
-    let error = resolve_with_user(&toml).unwrap_err();
+    let error = resolve_with_user(&pool(17)).unwrap_err();
     assert!(matches!(
         error,
         ConfigError::SettingAboveMaximum {
             field: "ai.endpoints",
+            max: 16,
             ..
         }
     ));

@@ -23,6 +23,7 @@
 /// list still accepts for one release, and removing them would turn a stale
 /// list into a launch failure the day the alias lookup moved.
 pub const GOVERNED_TOOLS: &[&str] = &[
+    "ask_user",
     "checklist",
     "delete",
     "edit",
@@ -31,6 +32,7 @@ pub const GOVERNED_TOOLS: &[&str] = &[
     "helpers",
     "http_download",
     "http_fetch",
+    "insert_into_editor",
     "list",
     "notebook_edit",
     "read",

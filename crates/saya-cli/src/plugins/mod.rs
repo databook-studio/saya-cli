@@ -6,6 +6,14 @@
 //! and routes its names through it; the chat surface still assembles the same
 //! tools itself, and its wiring through a registry comes later.
 
+pub(crate) mod ask_user;
+#[cfg(feature = "databases")]
 pub(crate) mod database;
+// Without databases the plugin is absent; what a run carries for it is one
+// empty budget, so the sessions and compositions that hold one keep one shape.
+#[cfg(not(feature = "databases"))]
+#[path = "no_database.rs"]
+pub(crate) mod database;
+pub(crate) mod editor;
 pub(crate) mod packages;
 pub(crate) mod skills;

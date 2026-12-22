@@ -11,7 +11,7 @@ use super::super::{
     response_wire_bytes,
 };
 use super::policy;
-use crate::mcp::policy::MAX_RESPONSE_BYTES;
+use crate::mcp::host::policy::MAX_RESPONSE_BYTES;
 
 /// The envelope reserves room for the ACTUAL request id: it grows with the
 /// id's wire size, and an id full of `"` and `\` costs double — its JSON

@@ -45,6 +45,7 @@ fn config_show_help_no_longer_advertises_resolved_or_redacted() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// `contracts approve-all --help` states what the batch
 /// approves, that every item still gets the per-item validation (so some are
 /// refused and every refusal is reported), and that consent is explicit via
@@ -183,6 +184,7 @@ fn job_review_and_apply_help_promise_no_checks() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// `--candidates` parses into `GlobalOptions.candidates`, and its `--help`
 /// text warns that each candidate is a full agent run — the one-line cost
 /// note that stops a user from quietly multiplying their bill. Pins both the

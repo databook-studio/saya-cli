@@ -73,3 +73,12 @@ fn a_notice_with_no_answer_streaming_appears_at_once() {
     update(&mut model, notice("helper-1 finished"));
     assert_eq!(blocks(&model), vec!["note: helper-1 finished"]);
 }
+
+#[test]
+fn a_workers_message_to_the_lead_reads_as_one_notice_line() {
+    let mut model = Model::default();
+    typed(&mut model, "fix it");
+    assert_eq!(update(&mut model, enter()).len(), 1);
+    update(&mut model, notice("scout sent you a message"));
+    assert_eq!(blocks(&model), vec!["note: scout sent you a message"]);
+}

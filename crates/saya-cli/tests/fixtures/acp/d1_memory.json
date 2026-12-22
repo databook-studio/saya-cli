@@ -1,0 +1,275 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "clientCapabilities": {},
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "askUser": {
+                "maxOptions": 6,
+                "maxQuestionChars": 1000
+              },
+              "bypass": {
+                "allowed": false
+              },
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "forkSession": {
+                "messageIds": "msg-<n>"
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "modelPicker": {
+                "version": 1
+              },
+              "phaseModels": {
+                "version": 2
+              },
+              "rewind": {
+                "scopes": [
+                  "conversation",
+                  "files",
+                  "both"
+                ]
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "configOptions": [
+          {
+            "category": "mode",
+            "currentValue": "ask",
+            "id": "mode",
+            "name": "Mode",
+            "options": [
+              {
+                "name": "Ask",
+                "value": "ask"
+              },
+              {
+                "name": "Accept edits",
+                "value": "accept-edits"
+              },
+              {
+                "name": "Read only",
+                "value": "read-only"
+              },
+              {
+                "name": "Plan",
+                "value": "plan"
+              }
+            ],
+            "type": "select"
+          },
+          {
+            "category": "model",
+            "currentValue": "surface-model",
+            "id": "model",
+            "name": "Model",
+            "options": "<elided>",
+            "type": "select"
+          }
+        ],
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
+            }
+          ],
+          "currentModeId": "ask"
+        },
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "_saya/sessionDetails",
+      "params": {
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "availableCommands": "<elided>",
+          "sessionUpdate": "available_commands_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "context": {
+          "parts": [],
+          "windowTokens": 128000
+        },
+        "instructionFiles": [],
+        "memory": {
+          "enabled": false,
+          "items": [
+            {
+              "id": "<pref-1>",
+              "text": "Prefer tabs."
+            },
+            {
+              "id": "<pref-2>",
+              "text": "Run tests first."
+            }
+          ],
+          "mode": "off"
+        },
+        "skills": []
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "_saya/memory/forget",
+      "params": {
+        "id": "<pref-1>",
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "forgotten": true
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "_saya/sessionDetails",
+      "params": {
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "result": {
+        "context": {
+          "parts": [],
+          "windowTokens": 128000
+        },
+        "instructionFiles": [],
+        "memory": {
+          "enabled": false,
+          "items": [
+            {
+              "id": "<pref-2>",
+              "text": "Run tests first."
+            }
+          ],
+          "mode": "off"
+        },
+        "skills": []
+      }
+    }
+  }
+]

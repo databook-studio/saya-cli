@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::contracts::{OverrideFinding, RecallReceipt, detect_overrides};
 
-use super::DatabaseTools;
+use super::super::DatabaseTools;
 
 /// Defense-in-depth: the detector's findings are already bounded by the
 /// receipt's recall caps (≤ supplied claims). This stops a future caller from
@@ -92,8 +92,8 @@ impl DatabaseTools {
         receipt: Option<Arc<RecallReceipt>>,
         override_log: Option<Arc<OverrideLog>>,
     ) -> Self {
-        self.recall_receipt = Mutex::new(receipt);
-        self.override_log = override_log;
+        self.sql.recall_receipt = Mutex::new(receipt);
+        self.sql.override_log = override_log;
         self
     }
 
@@ -103,7 +103,7 @@ impl DatabaseTools {
     /// this cell is that attachment point. Nothing else on the tools changes,
     /// so a plugin that recalls nothing leaves the detector recording nothing.
     pub(crate) fn set_recall_receipt(&self, receipt: Option<Arc<RecallReceipt>>) {
-        let mut slot = match self.recall_receipt.lock() {
+        let mut slot = match self.sql.recall_receipt.lock() {
             Ok(slot) => slot,
             // A poisoned lock still holds the slot: the receipt is a plain
             // value, so write it rather than lose it to an unrelated panic.
@@ -126,11 +126,11 @@ impl DatabaseTools {
         sql: &str,
         dialect: SqlDialect,
     ) {
-        let slot = match self.recall_receipt.lock() {
+        let slot = match self.sql.recall_receipt.lock() {
             Ok(slot) => slot,
             Err(poisoned) => poisoned.into_inner(),
         };
-        let (Some(receipt), Some(log)) = (slot.as_ref(), &self.override_log) else {
+        let (Some(receipt), Some(log)) = (slot.as_ref(), &self.sql.override_log) else {
             return;
         };
         let refs = sql_references(sql, dialect);

@@ -17,25 +17,20 @@ use super::server::Server;
 use super::session::Session;
 use super::updates::one_line;
 use super::wire::{self, INVALID_PARAMS};
+use crate::const_join::join;
 use crate::interactive::session::commands::SessionAction;
 use crate::interactive::session::line_chat::Said;
 use crate::slash::{self, SlashCommand};
 
 /// The built-ins that run here, in the order they are announced. `init` and
 /// `review` state a turn; the rest answer in words.
-pub(super) const RUNNING: [&str; 11] = [
-    "help",
-    "model",
-    "compact",
-    "clear",
-    "mode",
-    "usage",
-    "tasks",
-    "skills",
-    "connections",
-    "init",
-    "review",
-];
+pub(super) const RUNNING: [&str; 10 + slash::db::ANNOUNCED.len()] = join(&[
+    &[
+        "help", "model", "compact", "clear", "mode", "usage", "tasks", "skills",
+    ],
+    slash::db::ANNOUNCED,
+    &["init", "review"],
+]);
 
 /// What a built-in did.
 pub(super) enum Ran {
@@ -45,6 +40,11 @@ pub(super) enum Ran {
     /// read-only until it settles).
     Turn { prompt: String, review: bool },
 }
+
+/// What a built-in says first when the prompt carried attachments: they ride
+/// only a turn, and a built-in is not one.
+const DROPPED: &str = "Note: the attachments sent with this command were not used: \
+    a built-in command takes no attachments. Send them with a message instead.";
 
 fn said(text: impl Into<String>) -> Ran {
     Ran::Said(text.into())
@@ -61,7 +61,7 @@ fn terminal(name: &str) -> Ran {
 pub(super) fn announced(name: &str) -> Value {
     // The shared description lists six modes; three are offered here.
     let description = if name == "mode" {
-        "Set the session's mode: ask, accept-edits or read-only"
+        "Set the session's mode: ask, accept-edits, read-only or plan"
     } else {
         slash::catalog::all()
             .find(|spec| spec.name == name)
@@ -117,6 +117,10 @@ pub(super) async fn run(session: &Session, line: &str) -> Ran {
                 Err(refusal) => said(refusal),
             }
         }
+        SlashCommand::Escalate => said(match session.escalate_now().await {
+            Ok(()) => "escalated: this phase now runs on the escalate model".to_owned(),
+            Err((_, words)) => words,
+        }),
         SlashCommand::Review(extra) => {
             match crate::slash::review::request(Some(&session.cwd), &extra) {
                 Ok(prompt) => Ran::Turn {
@@ -129,9 +133,11 @@ pub(super) async fn run(session: &Session, line: &str) -> Ran {
         // The reads and the list forms the session-command layer answers.
         command @ (SlashCommand::Model(None)
         | SlashCommand::Skills
-        | SlashCommand::Connections
         | SlashCommand::Provider(None)
         | SlashCommand::Privacy(None)) => said(session.apply(command)),
+        SlashCommand::Db(command) if slash::db::answered_here(&command) => {
+            said(session.apply(SlashCommand::Db(command)))
+        }
         SlashCommand::Tasks(tail) => said(session.tasks_words(tail)),
         SlashCommand::Exit => said("close the session from the editor instead."),
         _ => terminal(&name),
@@ -150,7 +156,13 @@ impl Server {
     /// Runs a built-in slash line on `session`, which the caller holds busy.
     /// What it says arrives as a message and the prompt ends its turn; a
     /// built-in that states a turn (`/init`, `/review`) runs it as any prompt.
-    pub(super) fn builtin(self: &Rc<Self>, id: &Value, session: Rc<Session>, line: String) {
+    pub(super) fn builtin(
+        self: &Rc<Self>,
+        id: &Value,
+        session: Rc<Session>,
+        line: String,
+        dropped: bool,
+    ) {
         let (server, id) = (Rc::clone(self), id.clone());
         self.tasks.borrow_mut().spawn_local(async move {
             let (mode, model) = (
@@ -158,7 +170,10 @@ impl Server {
                 session.record.borrow().state.model.clone(),
             );
             match run(&session, &line).await {
-                Ran::Said(words) => {
+                Ran::Said(mut words) => {
+                    if dropped {
+                        words = format!("{DROPPED}\n\n{words}");
+                    }
                     let update = json!({
                         "sessionUpdate": "agent_message_chunk",
                         "content": {"type": "text", "text": words},
@@ -166,6 +181,7 @@ impl Server {
                     session.chunks().send(update).await;
                     session.chunks().flush().await;
                     session.announce_changes(mode, &model).await;
+                    session.keep_record().await;
                     session.busy.set(false);
                     server
                         .out
@@ -176,9 +192,11 @@ impl Server {
                     match session.compose(Prompt {
                         text: prompt,
                         images: Vec::new(),
+                        context: String::new(),
                         slash: None,
+                        attachments_dropped: false,
                     }) {
-                        Ok(text) => server.turn(&id, session, text, review),
+                        Ok(composed) => server.turn(&id, session, composed, review),
                         Err(message) => {
                             session.busy.set(false);
                             let frame = wire::error(&id, INVALID_PARAMS, &one_line(&message));
@@ -229,18 +247,22 @@ impl Session {
     /// `/mode`: bare reads the posture back; a value goes through the one
     /// switch `session/set_mode` uses, and only the three offered modes.
     fn mode_words(&self, request: slash::ModeRequest) -> String {
-        let context = crate::chat::OpsContext::new(self.mode.borrow().clone(), false);
+        let context = self.ops();
         let Some(next) = request.value else {
             return context.mode_words();
         };
-        if !modes::offered(next) {
+        if !modes::offered(next, self.allow_bypass) {
             return format!(
-                "mode {} is not offered over the editor protocol: ask, accept-edits or read-only.",
-                crate::interactive::session::permissions::mode::name(next)
+                "mode {} is not offered over the editor protocol: ask, accept-edits, read-only or plan{}.",
+                crate::interactive::session::permissions::mode::name(next),
+                if self.allow_bypass {
+                    ""
+                } else {
+                    " (bypass needs allow_bypass_in_editors in your user config)"
+                }
             );
         }
-        let stated = context.state_mode(next);
-        self.want.set(modes::id_of(self.mode.borrow().get()));
+        let stated = self.state_mode(next);
         match crate::interactive::session::permissions::mode::with_alias_note(stated, request) {
             Ok(words) | Err(words) => words,
         }

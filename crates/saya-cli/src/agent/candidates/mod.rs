@@ -1,6 +1,6 @@
 //! Runs the agent multiple times and decides which answer to believe.
 //!
-//! Wires [`crate::agent::decide`] into the `ask` path: when `candidates > 1`,
+//! Wires [`crate::agent::db::decide`] into the `ask` path: when `candidates > 1`,
 //! the question is asked `candidates` times in sequence — each attempt one
 //! turn of its own chat session, on a fresh history — the nominated SQL of each
 //! attempt is collected, and [`decide`] votes on result-set fingerprints,
@@ -15,7 +15,11 @@
 //! [`CandidateExecutor`]).
 
 mod live;
+#[cfg(feature = "databases")]
+mod live_vote;
+#[cfg(feature = "databases")]
 mod orchestrate;
+#[cfg(feature = "databases")]
 mod stop;
 
 use super::question_scope::QuestionScope;
@@ -29,6 +33,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use self::live::LiveAttemptRunner;
+#[cfg(feature = "databases")]
 use self::orchestrate::orchestrate;
 
 /// Runs one agent attempt and returns its output. Exists so [`orchestrate`] can
@@ -74,6 +79,7 @@ pub(crate) async fn run_with_candidates(
         return Err(AgentRuntimeError::Agent("request cancelled".into()));
     }
     let receipts = Arc::new(AnsweringReceiptSink::new(sink));
+    #[cfg(feature = "databases")]
     let build_overrides = overrides.clone();
     let runner = LiveAttemptRunner::new(
         runtime,
@@ -87,6 +93,40 @@ pub(crate) async fn run_with_candidates(
         folder,
         format,
     );
+    // Without a database there is nothing to vote on: the question runs once.
+    #[cfg(not(feature = "databases"))]
+    {
+        let _ = candidates;
+        runner.run().await
+    }
+    #[cfg(feature = "databases")]
+    {
+        run_vote(
+            runtime,
+            &runner,
+            build_overrides,
+            can_prompt,
+            scope,
+            receipts,
+            candidates,
+        )
+        .await
+    }
+}
+
+#[cfg(feature = "databases")]
+/// The vote: `candidates` attempts, each nominating a statement, decided on the
+/// result sets they produce.
+async fn run_vote(
+    runtime: &crate::config::runtime::RuntimeConfig,
+    runner: &LiveAttemptRunner<'_>,
+    build_overrides: PromptOverrides,
+    can_prompt: bool,
+    scope: QuestionScope,
+    receipts: Arc<AnsweringReceiptSink>,
+    candidates: usize,
+) -> Result<AgentOutput, AgentRuntimeError> {
+    let cancellation = scope.cancellation();
     if candidates <= 1 {
         return runner.run().await;
     }
@@ -96,7 +136,7 @@ pub(crate) async fn run_with_candidates(
             scope.finish_segment();
             return Err(AgentRuntimeError::Agent("request cancelled".into()));
         }
-        let build = live::build_executor(runtime, &build_overrides, can_prompt, &scope);
+        let build = live_vote::build_executor(runtime, &build_overrides, can_prompt, &scope);
         tokio::pin!(build);
         let result = match deadline {
             Some(duration) => tokio::select! {
@@ -120,7 +160,7 @@ pub(crate) async fn run_with_candidates(
     };
     orchestrate(
         candidates,
-        &runner,
+        runner,
         &executor,
         dialect,
         &receipts,
@@ -130,10 +170,12 @@ pub(crate) async fn run_with_candidates(
     .await
 }
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "candidates_tests.rs"]
 mod tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "receipt_tests.rs"]
 mod receipt_tests;

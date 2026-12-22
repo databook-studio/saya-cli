@@ -76,6 +76,7 @@ fn the_focused_entry_carries_the_mark_at_a_hundred_columns() {
     }
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn the_inspector_line_names_the_focused_results_provenance() {
     // The result preview is the turn's fourth entry, and §2's last block.

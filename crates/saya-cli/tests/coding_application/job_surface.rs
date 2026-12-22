@@ -82,6 +82,7 @@ fn saya_job_parses_every_lifecycle_verb() {
     }
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn saya_start_builds_the_start_request() {
     let tail = [

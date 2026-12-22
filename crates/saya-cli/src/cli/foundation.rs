@@ -3,6 +3,7 @@ use clap::Subcommand;
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum McpCommand {
+    #[cfg(feature = "databases")]
     /// Start the stdio MCP server and serve until stdin closes: `initialize`
     /// and `ping` are answered, `tools/list` names the allowed tools, and
     /// `tools/call` runs them under the same read-only gates the CLI uses.
@@ -48,6 +49,13 @@ pub enum SessionsCommand {
         #[arg(value_name = "SESSION_ID")]
         id: String,
     },
+    #[cfg_attr(
+        not(feature = "databases"),
+        command(
+            about = "Write one saved session as a redacted Markdown transcript: its turns, one-line tool steps and direct-command count. Refuses to replace an existing file unless `--overwrite` is given.",
+            long_about = "Write one saved session as a redacted Markdown transcript: its turns, one-line tool steps and direct-command count. Refuses to replace an existing file unless `--overwrite` is given."
+        )
+    )]
     /// Write one saved session as a redacted Markdown transcript: its turns,
     /// one-line tool steps and direct-command count, never a database row or
     /// a connection string. Refuses to replace an existing file unless
@@ -133,10 +141,24 @@ pub enum ConfigCommand {
         #[arg(long)]
         project: bool,
     },
+    #[cfg_attr(
+        not(feature = "databases"),
+        command(
+            about = "Diagnose configuration: what provider endpoint is configured? Exits non-zero (3) when the setup cannot run, so a script can tell.",
+            long_about = "Diagnose configuration: what provider endpoint is configured? Exits non-zero (3) when the setup cannot run, so a script can tell."
+        )
+    )]
     /// Diagnose configuration: secrets resolve? what provider endpoint is
     /// configured? Exits non-zero (3) when the setup cannot run a query, so a
     /// script can tell.
     Doctor {
+        #[cfg_attr(
+            not(feature = "databases"),
+            arg(
+                help = "Report one task's readiness from the resolved configuration: ai (a provider and its key reference), coding (an AI provider plus a project directory). No network calls.",
+                long_help = "Report one task's readiness from the resolved configuration: ai (a provider and its key reference), coding (an AI provider plus a project directory). No network calls."
+            )
+        )]
         /// Report one task's readiness from the resolved configuration:
         /// query (a database profile), ai (a provider and its key reference),
         /// coding (an AI provider plus a project directory). No network calls.

@@ -287,7 +287,11 @@ pub(super) async fn session_run(
         // A setup failure is worded the way the `ask` has always worded it: an
         // unresolved secret names the step that resolves it, at the one seam
         // both the question and the plain loop pass through.
-        .map_err(|error| crate::agent::turn_config::with_next_step(error).to_string())?;
+        .map_err(|error| {
+            #[cfg(feature = "databases")]
+            let error = crate::agent::turn_config::with_next_step(error);
+            error.to_string()
+        })?;
     let allow_query_data = query_data_allowed_for_endpoint(
         inputs.ai.provider,
         inputs.ai.base_url.as_deref(),
@@ -298,6 +302,7 @@ pub(super) async fn session_run(
     // surface must state: the run is a session with no database, and the
     // operator reads why, once, in the session's own voice — the transcript's
     // line on this surface, the loop's on the other.
+    front.databases_skipped(&inputs.failures);
     let configured = inputs.registry.primary_name().to_owned();
     let skipped = inputs
         .failures
@@ -315,10 +320,13 @@ pub(super) async fn session_run(
     // The provider the run's post-turn learning pass calls: only a session whose
     // memory mode is on has one, so a memory-off run extracts nothing and says
     // nothing.
-    let learning: Option<Arc<dyn saya_agent::ChatProvider>> = match memory {
-        saya_config::MemoryMode::Off => None,
-        _ => Some(Arc::from(inputs.provider)),
-    };
+    let (learning, learning_model) = learning_route(
+        config,
+        &inputs.ai,
+        inputs.provider,
+        &parts.overrides,
+        front.as_ref(),
+    );
     Ok(SessionRun {
         front,
         session: name,
@@ -329,13 +337,47 @@ pub(super) async fn session_run(
         allow_query_data,
         memory,
         memory_reachable: memory_reachable(true, allow_query_data),
+        #[cfg(feature = "databases")]
         capture: None,
         // Memory off learns nothing; with memory on, the run learns through the
-        // plugin's post-turn hook, on its own provider and model.
+        // plugin's post-turn hook, on the side role's endpoint when one is set.
         learning,
+        learning_model,
         tasks: parts.tasks.clone(),
         facts: parts.facts.clone(),
         skipped_primary: skipped.map(|(name, _)| name),
         skills: Arc::clone(&parts.skills),
     })
+}
+
+/// The provider (and model, when the side role moved it) the post-turn
+/// learning pass calls: only a session whose memory mode is on has one, so a
+/// memory-off run extracts nothing and says nothing. `[ai.roles] side` — or
+/// the session's own side choice — moves the pass to that endpoint over any
+/// provider with its own key; an endpoint that cannot be built keeps the pass
+/// on the main route, said once.
+fn learning_route(
+    config: &RuntimeConfig,
+    effective: &saya_config::ResolvedAi,
+    main: Box<dyn saya_agent::ChatProvider>,
+    overrides: &crate::agent::turn_config::PromptOverrides,
+    front: &dyn ChatFront,
+) -> (Option<Arc<dyn saya_agent::ChatProvider>>, Option<String>) {
+    if config.resolved.memory.mode == saya_config::MemoryMode::Off {
+        return (None, None);
+    }
+    let side = crate::agent::endpoint_ai::side_ai(
+        &config.resolved,
+        effective,
+        overrides.side_endpoint.as_deref(),
+    );
+    if let Some(ai) = side {
+        match crate::agent::provider::build(&ai, &config.secret_resolver()) {
+            Ok(provider) => return (Some(Arc::from(provider)), Some(ai.model)),
+            Err(error) => front.emit(crate::chat::ChatEvent::Notice {
+                message: format!("memory learning stays on the main model: {error}"),
+            }),
+        }
+    }
+    (Some(Arc::from(main)), None)
 }

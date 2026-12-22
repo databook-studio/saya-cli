@@ -10,13 +10,13 @@ published on crates.io. Building from source requires Rust 1.89.0 or newer.
 macOS and Linux (x86_64, arm64):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.8/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.sh | sh
 ```
 
 Windows (x86_64), in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.8/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.ps1 | iex
 ```
 
 The scripts are fetched from the tagged ref, so they match the release you
@@ -30,12 +30,12 @@ path they wrote and, when the directory is not on your `PATH`, the line to add.
 To pin a release, download the script and pass the version:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.8/scripts/install.sh
-sh install.sh --version 0.5.8 --dir "$HOME/bin"
+curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.sh
+sh install.sh --version 0.5.9 --dir "$HOME/bin"
 ```
 
 ```powershell
-.\install.ps1 -Version 0.5.8 -InstallDir "$HOME\bin"
+.\install.ps1 -Version 0.5.9 -InstallDir "$HOME\bin"
 ```
 
 On Linux the script installs the glibc build, and the static musl build when the
@@ -43,7 +43,7 @@ machine has no glibc (Alpine) or one older than 2.39. Force a choice with
 `SAYA_LIBC=musl` or `SAYA_LIBC=gnu`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.8/scripts/install.sh | SAYA_LIBC=musl sh
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.sh | SAYA_LIBC=musl sh
 ```
 
 `saya update` keeps the build you run: a musl binary updates to the musl archive.
@@ -146,6 +146,12 @@ cargo install --locked --git https://github.com/databook-studio/saya-cli.git say
 
 Prebuilt archives are produced by the release workflow on each version tag and
 attached to the GitHub release alongside a `SHA256SUMS` manifest.
+
+Each release also carries a no-database engine archive per platform,
+`saya-engine-<version>-<target>.tar.gz` (`.zip` on Windows), with the same layout
+and checksums. It is `saya` built with `--no-default-features`: the everyday
+agent without database support, which is the engine the SAYA desktop app bundles.
+Use the plain `saya-<version>-<target>` archive for the database tools.
 
 ## First five minutes
 

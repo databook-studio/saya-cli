@@ -5,6 +5,7 @@
 //! hard cap. No behavior change: moved verbatim, re-exported through
 //! `system_prompt` so existing call sites keep their paths.
 
+#[cfg(feature = "databases")]
 use saya_agent::ContextBlock;
 
 /// Whether this turn can honour what the memory section promises.
@@ -19,6 +20,7 @@ pub(crate) fn memory_reachable(has_state_store: bool, allow_query_data: bool) ->
     has_state_store && allow_query_data
 }
 
+#[cfg(feature = "databases")]
 /// Hint prose for adapting the most recent executed SQL query. Carried on the
 /// user turn as a [`ContextBlock`] body (see [`last_sql_hint_block`]) — never in
 /// the system prompt, where it would change on every follow-up that ran SQL and
@@ -31,10 +33,12 @@ fn last_sql_hint(sql: &str) -> String {
     )
 }
 
+#[cfg(feature = "databases")]
 /// Label for the last-SQL hint context block, which rides the user turn beside
 /// the recall context block.
 pub(crate) const LAST_SQL_BLOCK_LABEL: &str = "last-sql";
 
+#[cfg(feature = "databases")]
 /// Builds the user-turn context block carrying the most recent SQL, so the
 /// model can adapt it without the hint polluting the session-stable system
 /// prompt. Returns `None` for empty/whitespace SQL. The body is untrusted data

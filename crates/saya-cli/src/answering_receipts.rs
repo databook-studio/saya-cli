@@ -61,6 +61,7 @@ impl AnsweringReceiptSink {
         }
     }
 
+    #[cfg(any(feature = "databases", test))]
     pub(crate) fn take(&self) -> Option<TokenUsage> {
         self.receipts.take()
     }

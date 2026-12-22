@@ -40,6 +40,19 @@ pub fn commit(
     plan: &SetupPlan,
     reload: impl FnOnce() -> Result<(), String>,
 ) -> Result<CommitReport, SetupError> {
+    commit_expecting(dir, plan, &[], reload)
+}
+
+/// [`commit`], bound to the bytes the plan was made against: each `expected`
+/// file must still hold exactly those bytes (`None`: still absent), checked on
+/// the very copy the backup keeps, so what a failure restores is what the
+/// plan saw. A mismatch is [`SetupError::Stale`] and nothing is touched.
+pub fn commit_expecting(
+    dir: &Path,
+    plan: &SetupPlan,
+    expected: &[(&str, Option<&[u8]>)],
+    reload: impl FnOnce() -> Result<(), String>,
+) -> Result<CommitReport, SetupError> {
     if plan.writes.is_empty() {
         return Ok(CommitReport {
             written: Vec::new(),
@@ -54,8 +67,9 @@ pub fn commit(
     let started = now_unix_ms();
     let entries = planned_entries(dir, plan)?;
     recover::write_marker(dir, started, &entries)?;
-    if let Err(error) = backup_targets(dir, &entries) {
+    if let Err(error) = backup_targets(dir, &entries).and_then(|()| verify(dir, expected)) {
         let _ = recover::clear(dir);
+        let _ = atomic::remove_if_present(&dir.join(recover::BACKUP_DIR), true);
         return Err(error);
     }
     for (index, write) in plan.writes.iter().enumerate() {
@@ -87,6 +101,26 @@ pub fn commit(
             }
         }
     }
+}
+
+/// Compares each expected file with the backup taken of it (or, for a file the
+/// plan saw absent, with the directory now).
+fn verify(dir: &Path, expected: &[(&str, Option<&[u8]>)]) -> Result<(), SetupError> {
+    for (file, bytes) in expected {
+        let held = match bytes {
+            Some(_) => atomic::read_optional_bounded(
+                &dir.join(recover::BACKUP_DIR).join(file),
+                MAX_FILE_BYTES,
+            )?,
+            None => atomic::read_optional_bounded(&dir.join(file), MAX_FILE_BYTES)?,
+        };
+        if held.as_deref() != *bytes {
+            return Err(SetupError::Stale {
+                file: (*file).to_owned(),
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Copies every existing target into `.setup-backup/` before any publish.

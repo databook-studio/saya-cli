@@ -31,6 +31,7 @@ use serde_json::Value;
 mod call_guard;
 mod classifier;
 mod classifier_keys;
+mod failure_streak;
 mod handle;
 mod inspection;
 mod repeat;
@@ -234,3 +235,7 @@ mod churn_tests;
 #[cfg(test)]
 #[path = "progress_inspection_tests.rs"]
 mod inspection_tests;
+
+#[cfg(test)]
+#[path = "progress_escalation_tests.rs"]
+mod escalation_tests;

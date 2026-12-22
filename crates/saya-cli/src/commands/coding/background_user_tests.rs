@@ -102,7 +102,7 @@ async fn bg_meets_the_same_cap_as_the_model_path() {
         .expect_err("the cap is one");
     assert_eq!(
         refused.to_string(),
-        "1 background helper is already running"
+        "1 background worker is already running"
     );
     assert_eq!(f.job.background_rows().len(), 1);
 }

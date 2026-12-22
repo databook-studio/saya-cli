@@ -4,7 +4,7 @@
 use std::{
     process::Child,
     sync::{Arc, Mutex, MutexGuard},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use saya_agent::{BackgroundExit, CancellationToken};
@@ -12,80 +12,22 @@ use saya_agent::{BackgroundExit, CancellationToken};
 use crate::{
     proc::{Pipes, kill_process_group, sweep_process_group},
     runner::{
-        output::{OutputRing, StreamCapture, take_capture},
+        output::take_capture,
         spawn::{PUMP_JOIN_DEADLINE, SpawnedBackground},
+        unread::Unread,
     },
 };
+
+use super::history::History;
+
+mod status;
+mod view;
+pub use status::{ReadReport, RunStatus};
+pub use view::{MAX_COMMAND_CHARS, RunOutput, RunView};
 
 /// How often a read re-checks a running child. Short enough that a poll sees
 /// the exit as it happens, long enough not to spin.
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
-
-/// How a background run stands: still going, or the honest account of how it
-/// ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RunStatus {
-    Running,
-    /// The command ended on its own. `None` when a signal ended it.
-    Exited {
-        exit_code: Option<i32>,
-    },
-    /// `shell_kill` ended it.
-    Killed,
-    /// The job's cancellation ended it.
-    Cancelled,
-}
-
-impl RunStatus {
-    /// Whether the run is still going.
-    pub fn is_running(self) -> bool {
-        matches!(self, Self::Running)
-    }
-
-    /// Whether the run has ended. A read that sees this releases the run's
-    /// record: the caller has the status and the last output, and the slot is
-    /// free for the next start.
-    pub fn is_terminal(self) -> bool {
-        !self.is_running()
-    }
-
-    /// The word the tool reports, so the model reads the same status the shell
-    /// recorded.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Running => "running",
-            Self::Exited { .. } => "exited",
-            Self::Killed => "killed",
-            Self::Cancelled => "cancelled",
-        }
-    }
-
-    /// The exit code, where the run ended on its own with one.
-    pub fn exit_code(self) -> Option<i32> {
-        match self {
-            Self::Exited { exit_code } => exit_code,
-            Self::Running | Self::Killed | Self::Cancelled => None,
-        }
-    }
-}
-
-/// What one read reported: the run's status, and the output it wrote since the
-/// last read — redacted, ring-bounded, and reported truncated exactly as a
-/// joined capture is.
-#[derive(Debug, Clone)]
-pub struct ReadReport {
-    pub id: u64,
-    pub status: RunStatus,
-    pub stdout: StreamCapture,
-    pub stderr: StreamCapture,
-}
-
-impl ReadReport {
-    /// Whether either stream's unread bytes outgrew the ring.
-    pub fn truncated(&self) -> bool {
-        self.stdout.truncated || self.stderr.truncated
-    }
-}
 
 /// The state a run's child and pumps live behind: taken together by whoever
 /// ends the run, so a child is reaped exactly once.
@@ -108,8 +50,15 @@ pub(super) struct BackgroundRun {
     id: u64,
     pgid: u32,
     secrets: Arc<[String]>,
-    unread: (Arc<OutputRing>, Arc<OutputRing>),
+    unread: Unread,
+    /// Everything the run wrote, for a surface to read at an offset.
+    history: Arc<History>,
+    /// The command as the call stated it: bounded by the shell's own limit,
+    /// summarised only on the way out.
+    command: String,
     started: Instant,
+    /// The same moment on the wall clock, for a surface that shows a time.
+    started_at: SystemTime,
     state: Mutex<RunState>,
 }
 
@@ -117,15 +66,25 @@ impl BackgroundRun {
     pub(super) fn new(
         id: u64,
         spawned: SpawnedBackground,
-        unread: (Arc<OutputRing>, Arc<OutputRing>),
+        unread: Unread,
+        command: String,
         started: Instant,
     ) -> Self {
+        let history = unread
+            .history()
+            .unwrap_or_else(|| Arc::new(History::new(Arc::clone(&spawned.secrets))));
+        let age = Instant::now().saturating_duration_since(started);
         Self {
             id,
             pgid: spawned.pgid,
             secrets: spawned.secrets,
             unread,
+            history,
+            command,
             started,
+            started_at: SystemTime::now()
+                .checked_sub(age)
+                .unwrap_or(SystemTime::UNIX_EPOCH),
             state: Mutex::new(RunState {
                 child: Some(spawned.child),
                 pipes: Some(spawned.pipes),
@@ -134,6 +93,10 @@ impl BackgroundRun {
                 noticed: false,
             }),
         }
+    }
+
+    pub(super) fn id(&self) -> u64 {
+        self.id
     }
 
     fn status(&self) -> RunStatus {
@@ -166,7 +129,7 @@ impl BackgroundRun {
                 .ended
                 .unwrap_or_else(Instant::now)
                 .saturating_duration_since(self.started),
-            output_lines: self.unread.0.lines() + self.unread.1.lines(),
+            output_lines: self.unread.out.lines() + self.unread.err.lines(),
         })
     }
 
@@ -201,6 +164,7 @@ impl BackgroundRun {
         }
         if let Some(pipes) = pipes {
             pipes.finish_bounded(&self.secrets, PUMP_JOIN_DEADLINE);
+            self.history.flush();
         }
     }
 
@@ -234,6 +198,7 @@ impl BackgroundRun {
         sweep_process_group(self.pgid);
         if let Some(pipes) = pipes {
             pipes.finish_bounded(&self.secrets, PUMP_JOIN_DEADLINE);
+            self.history.flush();
         }
     }
 
@@ -242,8 +207,8 @@ impl BackgroundRun {
         ReadReport {
             id: self.id,
             status: self.status(),
-            stdout: take_capture(&self.unread.0, &self.secrets),
-            stderr: take_capture(&self.unread.1, &self.secrets),
+            stdout: take_capture(&self.unread.out, &self.secrets),
+            stderr: take_capture(&self.unread.err, &self.secrets),
         }
     }
 

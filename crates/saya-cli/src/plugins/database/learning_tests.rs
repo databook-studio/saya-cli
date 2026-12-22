@@ -15,7 +15,7 @@ use super::learning_fixture::{
     scratch, source, tools,
 };
 use super::recall_fixture::{CHAT, chat_plugin};
-use crate::agent::learning::after_turn::{LearnAfterTurnInputs, learn_after_turn};
+use crate::agent::db::learning::after_turn::{LearnAfterTurnInputs, learn_after_turn};
 use crate::agent::tools::OverrideLog;
 use crate::contracts::RecallReceipt;
 

@@ -5,11 +5,14 @@
 
 use serde_json::json;
 
+#[cfg(feature = "databases")]
+use super::reduce_fixture::{ANSWER, d14_events};
 use super::reduce_fixture::{
-    ANSWER, PROMPT, activity, answer, completed, count, d14_events, ended, fold, requested, text,
+    PROMPT, activity, answer, completed, count, ended, fold, requested, text,
 };
 use super::{Entry, TranscriptView, apply};
 
+#[cfg(feature = "databases")]
 #[test]
 fn a_database_turn_is_one_message_one_block_one_answer_one_preview() {
     let view = fold(&d14_events());

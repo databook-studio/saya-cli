@@ -71,7 +71,7 @@ async fn a_non_git_folder_refuses_a_writer_in_the_new_words_and_stages_nothing()
     );
     assert_eq!(
         refused.to_string(),
-        "a writing background helper needs a Git folder; run it in the foreground or use explore"
+        "a writing background worker needs a Git folder; run it in the foreground or use explore"
     );
     assert_eq!(f.job.background_running(), 0);
     assert!(f.job.background_rows().is_empty());

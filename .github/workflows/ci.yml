@@ -499,3 +499,31 @@ jobs:
             echo "expected exactly 1 binding test to run, got ${passed:-0}" >&2
             exit 1
           fi
+
+  # The everyday-agent build: `saya-cli` without the `databases` feature. It
+  # must link no connector and no database driver (the dependency check), lint
+  # clean on its own cfg set, and pass the whole `saya-cli` suite, which includes
+  # the tests that read its tool list, its request bytes and its help for a
+  # database. The default-feature jobs above cover the build with databases.
+  no-databases:
+    name: no-databases build
+    runs-on: ubuntu-latest
+    env:
+      # Serialized: parallel codegen has exhausted a runner's memory before.
+      CARGO_BUILD_JOBS: "1"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          shared-key: "no-databases-${{ runner.os }}"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest
+      - run: python3 -m unittest discover -s scripts/tests -p 'test_no_database_deps.py'
+      - run: cargo clippy -p saya-cli --no-default-features --all-targets --locked -- -D warnings
+      - run: cargo nextest run -p saya-cli --no-default-features --locked --profile ci

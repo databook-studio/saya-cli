@@ -42,7 +42,8 @@ mod server;
 mod tools;
 mod transport;
 
-pub(crate) use tools::McpTools;
+pub(crate) use tools::MAX_ERROR_CHARS;
+pub(crate) use tools::{McpTools, ServerState, ServerStatus};
 
 #[cfg(test)]
 pub(crate) mod fixture;

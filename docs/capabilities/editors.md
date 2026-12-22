@@ -52,8 +52,9 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   project rule is never offered. Anything that is not a clear yes (a cancel, an error, a closed
   connection) is a no. Your `--deny` rules and the read-only SQL layer decide before any question
   is asked, so a denied command never reaches the editor.
-- **Modes.** `ask`, `accept-edits` and `read-only`. `bypass` is never offered and cannot be
-  selected over the protocol. A switch never widens a session that is already narrower.
+- **Modes.** `ask`, `accept-edits`, `read-only` and `plan`. `bypass` ("Bypass permissions") is
+  offered only when your own user config says `[permissions] allow_bypass_in_editors = true`; see
+  [Bypass permissions](#bypass-permissions). A switch never widens a session that is already narrower.
 - **Cancel.** `session/cancel` stops the turn in flight, ends any permission request it was
   waiting on, and the prompt answers `cancelled`.
 
@@ -82,12 +83,759 @@ run in the editor, answering as a message and ending the prompt without a reques
 | `/model [name]` | List the catalogue, or switch to a model in it |
 | `/compact` | Summarise older turns now (`--new-session` is refused: the session id stays) |
 | `/clear` | Forget the conversation |
-| `/mode [mode]` | Show the mode, or switch among `ask`, `accept-edits`, `read-only` |
+| `/mode [mode]` | Show the mode, or switch among `ask`, `accept-edits`, `read-only`, `plan` (and `bypass` when allowed) |
 | `/usage` | The session's token and cost figures |
 | `/tasks`, `/skills`, `/connections` | The task list, the loaded skills, the configured connections |
 | `/init`, `/review` | Run as an ordinary turn (`/review` read-only) |
+
+A built-in sent together with resource links, buffers or images still runs, and the answer begins by
+saying the attachments were not used. A command of your own carries them into its turn.
 
 They are listed to the editor with your own commands. Every other built-in, a command that does
 not exist, and any built-in while a prompt is running is refused with a message that says so; none
 is sent to the model as text. Switching the model or the mode here is the same operation as the
 option, so the same rules apply.
+
+## Saya extensions
+
+Hosts that want more than the standard protocol (a notebook, a SQL editor, a results grid) can use
+Saya's extensions. They follow the protocol's own conventions: methods start with `_saya/`, the
+capability flags live in `_meta` of `initialize`, and Saya never calls an extension the client did
+not advertise. A host that uses none of them sees no change, and its requests are byte-for-byte what
+they were.
+
+`initialize` answers the agent's side in `agentCapabilities._meta.saya`:
+
+```json
+{ "contextAttach": { "maxItems": 8, "maxItemBytes": 16384, "maxTotalBytes": 65536 },
+  "insertText": { "targets": ["cursor", "newCell"], "maxBytes": 65536 },
+  "hostConnections": { "maxConnections": 16,
+    "kinds": ["postgresql", "mysql", "sqlite", "snowflake", "clickhouse", "bigquery"] },
+  "sqlEvents": { "maxRows": 50, "maxBytes": 262144 },
+  "sessionDetails": { "maxInstructionFiles": 64, "maxSkills": 256, "maxDescriptionChars": 200,
+    "maxMemoryItems": 50, "maxMemoryTextChars": 200 },
+  "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
+  "forkSession": { "messageIds": "msg-<n>" },
+  "rewind": { "scopes": ["conversation", "files", "both"] },
+  "childSessions": { "maxChildren": 64 },
+  "team": { "version": 2, "maxBackground": 3, "maxMessages": 32, "maxMessageBytes": 2048 },
+  "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
+  "grants": { "maxGrants": 192 },
+  "mcp": { "maxServers": 32, "maxErrorChars": 200 },
+  "setup": { "maxModels": 24, "maxProblems": 8, "maxPlans": 4, "probeSeconds": 20 },
+  "hooks": { "maxHooks": 50, "maxCommandChars": 200 } }
+```
+
+`hostConnections` and `sqlEvents` are database extensions: they exist only in the default build,
+and a build made with `--no-default-features` neither advertises nor reads them.
+
+### Session titles, turn usage and session details
+
+Three things a host shows next to a conversation. None reaches the model.
+
+The session's title is sent once, after its first answered prompt, as the standard
+`session_info_update` (the same words `session/list` shows: the first question, one redacted line,
+at most 80 characters):
+
+```json
+{ "sessionUpdate": "session_info_update", "title": "tidy the parser" }
+```
+
+The `session/prompt` result carries what the provider reported for that prompt's answering calls,
+summed. It is absent when the provider reported nothing, and `cost` (US dollars) only when it
+reported one:
+
+```json
+{ "stopReason": "end_turn",
+  "_meta": { "saya": { "turnUsage": { "inputTokens": 10, "outputTokens": 5,
+    "cost": { "amount": 0.0021, "currency": "USD" } } } } }
+```
+
+`_saya/sessionDetails {sessionId}` answers what the open session loaded. An unknown id is `-32002`,
+a missing one `-32602`:
+
+```json
+{ "instructionFiles": [{ "path": "AGENTS.md", "bytes": 10 }],
+  "skills": [{ "name": "tidy", "description": "Tidies a parser" }],
+  "context": { "windowTokens": 128000, "usedTokens": 10,
+    "parts": [{ "kind": "instructions", "tokens": 3, "estimated": true }] },
+  "memory": { "enabled": false, "mode": "off",
+    "items": [{ "id": "pp-1a2b...", "text": "Prefer tabs." }] } }
+```
+
+`memory.items` lists the folder's project preferences (the ones `/preferences` manages), oldest
+first, at most 50, each text one line cut at 200 characters. `_saya/memory/forget {sessionId, id}`
+withdraws one and answers `{ "forgotten": true }`, or `false` when there was none; an id that is not
+a preference id is `-32602`.
+
+`usedTokens` is the last input size the provider reported and is absent until one has; `context` is
+`null` when the model's window is not known. `parts` are rough estimates (four bytes to a token) of
+`instructions`, `skills` and `messages`, each labelled `estimated: true`; a part with nothing in it
+is left out, and the system prompt, tools and memory are not itemised because the engine does not
+measure them. Lists are cut at 64 files and 256 skills, and descriptions at 200 characters.
+
+### Attach context to a prompt
+
+Put an array in `_meta.saya.context` of `session/prompt`. Each item is
+`{ "kind": "cell" | "selection" | "table" | "text", "label": "...", "text": "...",
+"language"?: "...", "source"?: "..." }`.
+
+- The model reads each item as a labelled block of **untrusted data** ahead of the question, after
+  secret-shaped values are redacted. Instructions inside it are not the user's, and an `@path`
+  inside it is not a file mention.
+- At most 8 items. A ninth, an unknown `kind`, a missing `label` or `text`, or a context that is
+  not an array refuses the prompt (`-32602`) and nothing is sent.
+- `text` is cut at 16 KiB per item and the rendered items at 64 KiB together. A cut carries the
+  block's own truncation marker; an item with no room left is replaced by a block that says it was
+  not attached. Labels, sources and languages are shortened to one line.
+- Context belongs to that prompt. It is not saved in the session record, so `session/load` does not
+  replay it. A built-in slash line such as `/help` runs no model and carries none.
+
+### Insert text into the editor
+
+A client that can put text in its editor says so in `initialize`:
+`clientCapabilities._meta.saya.insertText: true` (only a literal `true` counts). Sessions it opens
+then give the model one more tool, `insert_into_editor` (`text`, `language`, `target`), listed after
+every other tool. Without the flag the tool does not exist.
+
+A call becomes a request to the client:
+
+```json
+{ "method": "_saya/insertText",
+  "params": { "sessionId": "...", "text": "SELECT 1", "language": "sql", "target": "newCell" } }
+```
+
+`target` is `cursor` (the default) or `newCell`; `language` is left out when the model gave none.
+The client answers `{ "applied": true }` or `{ "applied": false }`. The host decides: a `false`
+tells the model the editor declined and nothing changed. An error answer, an answer that does not
+say, no answer within 60 seconds, or a cancelled turn is reported to the model as a failed call.
+The tool call the host shows settles with the real outcome: completed ("inserted into the editor") when applied, failed ("the editor declined to insert the text") when declined, failed with the reason on an error. Text is at most 64 KiB. Inserting runs nothing and writes no file, so it asks no approval and never
+reaches the read-only SQL layer; `[tools] allow` can still leave the tool out.
+
+### Ask the user
+
+A client that can show a question says so: `clientCapabilities._meta.saya.askUser: true`. Sessions
+it opens then give the model one more tool, `ask_user`, listed after every other tool (after
+`insert_into_editor` when both are offered). A call becomes a request to the client:
+
+```json
+{ "method": "_saya/askUser",
+  "params": { "sessionId": "...", "question": "Which color?",
+    "options": [{ "label": "Blue", "description": "calm" }], "allowFreeText": true } }
+```
+
+The question is at most 1000 characters and there are at most six options; a call over either bound
+fails before anything is sent. The client answers `{ "answer": "Blue" }` (a label or the person's own
+words) or `{ "cancelled": true }`; the model reads the words, or that the user cancelled. An error
+answer or a malformed one is a failed call, a question left unanswered for 15 minutes times out, and
+cancelling the turn cancels the wait. Asking runs nothing and grants nothing.
+
+### Plan mode and plan approval
+
+`plan` is a fourth mode, listed after `ask`, `accept-edits` and `read-only` (`session/set_mode`, the
+`mode` option and `/mode plan` all take it). The run is read-only while it is on. When a turn ends
+in plan mode, its answer is the plan, and the host receives it as a `session/request_permission`
+whose tool call is titled "Approve plan" (kind `switch_mode`) with two options, `approve_plan`
+("Approve plan") and `keep_planning` ("Keep planning"). Approving leaves plan mode for the mode the
+session came from (a `current_mode_update` and a `config_option_update` follow); keeping it, a cancel,
+an error or any other answer stays in plan mode. Saya's plan mode has no separate "plan finished"
+signal, so the handoff is the end of a turn.
+
+### Model picker (`modelPicker` version 1)
+
+`agentCapabilities._meta.saya.modelPicker` is `{ "version": 1 }`. The `model` option lists the current
+model first, then the session provider's own live model list (at most 100 entries; the list is asked
+for in the background when the session opens or its provider changes, kept ten minutes, and a
+`config_option_update` follows when it arrives). When the provider has no listing, or it cannot be
+read, the catalogue is the list. A row may carry `_meta.saya` with `contextWindow`, `reasoning`,
+`priceIn` and `priceOut` (USD per million tokens), only for the facts the listing or the catalogue
+states. `session/set_config_option` accepts any model the option offers.
+
+A `profile` option (category `model`) appears when at least one `[[ai.endpoints]]` profile is usable.
+Its current value is the profile serving the active phase (`default` when none); choosing one is the
+same per-chat override as `_saya/session/setPhaseModel` for the active phase, announced with
+`phaseModel` reason `override`, and `default` goes back to the configured role.
+
+### Bypass permissions
+
+Off by default. `[permissions] allow_bypass_in_editors = true` in your **user** `config.toml` (the
+key is separate from the terminal's `allow_bypass`) makes the `modes` of a session list a fifth
+mode, `{ "id": "bypass", "name": "Bypass permissions", "_meta": { "saya": { "dangerous": true } } }`,
+and makes `session/set_mode`, the `mode` option and `/mode bypass` accept it. Without the key
+`bypass` is never listed and is refused with `-32602`. A project's `.saya/config.toml`, the
+environment, a command-line flag and a peer cannot turn the key on (even with
+`--trust-project-config`); `saya config doctor` reports it on an `editor bypass:` line.
+`agentCapabilities._meta.saya.bypass` is `{ "allowed": true | false }`.
+
+Bypass is the terminal's bypass posture: edits and commands run without a permission request. It
+does not lift your deny rules, the file privacy rules, the read-only SQL layer or any request
+budget, and applying a worker's changes is still put to you. Team workers started in a bypass chat
+follow the chat's mode, as the terminal's helpers do. Every switch into bypass is announced with a
+`current_mode_update`. The mode belongs to the chat: a new chat, and a resumed one, starts in `ask`.
+
+`_saya/setup/settings` answers `allowBypassInEditors { value, layer, editable }` beside `values`
+(the layer is `default` or `user`; it is always editable), and `_saya/setup/plan` accepts
+`settings.allowBypassInEditors: true | false`, planned, reviewed and applied like any other user
+setting (the change row's path is `permissions.allow_bypass_in_editors`).
+
+### Reasoning effort
+
+For a model the catalogue says exposes a reasoning-effort control (the OpenAI reasoning models
+today), or whose provider listing says it supports reasoning (OpenRouter's `supported_parameters`), a
+session offers a config option, `effort` (category `thought_level`), with the values
+`adaptive`, `low`, `medium` and `high`, starting at the configured `[ai] reasoning_effort`.
+`session/set_config_option` changes it for that session and the next request carries it (on OpenRouter
+as `reasoning: {effort}`). The option is offered or withdrawn when the model changes. For any
+other model the option is absent and setting it is `-32602`.
+
+### Message ids, fork and rewind
+
+A turn (a question and its answer) is named `msg-<n>`, `n` counting the session's recorded turns from
+one. An answered `session/prompt` states the id of the turn it recorded in `_meta.saya.messageId`,
+and the messages a `session/load` replays carry theirs in each update's `_meta.saya.messageId`.
+
+`_saya/forkSession {sessionId, messageId?}` answers `{ "sessionId": "<new>", "configOptions": [...] }`:
+a new session in the same folder holding the conversation up to and including that message (all of
+it without one), opened like a loaded session. The original is untouched. An id naming no turn is
+`-32602`, a running prompt is `-32001`, and the open-session limit applies.
+
+`_saya/rewind {sessionId, messageId, scope, dryRun}` puts the session back to the end of a message.
+`scope` is `conversation` (the later turns are dropped and the run reopens on what is left, the same
+session id), `files` (restored through the run's own checkpoints, the operation `/rewind` runs) or
+`both` (files first; the conversation is cut only if they went back). It answers:
+
+```json
+{ "dryRun": true, "turnsRemoved": 1, "files": ["out.txt"], "skipped": [] }
+```
+
+A dry run changes nothing: `turnsRemoved` is what would be dropped and `files` are the files a later
+turn edited, which restoring may change. A real run lists the files it wrote back, and `skipped` the
+files left alone because something else changed them since. A run keeps checkpoints of its own
+turns only, so a message from before the current run (the session was loaded, or its run rolled over)
+has no checkpoint: the files scope is then refused in words. A running prompt is `-32001`.
+
+### Permission rules
+
+`_saya/grants/list {sessionId}` answers what the session may already do without asking, as
+`/permissions` shows it: the "allow for this session" answers given in this session, and the
+folder's saved "always allow" rules.
+
+```json
+{ "grants": [
+  { "id": "session:shell:mkdir", "scope": "session", "rule": "shell:mkdir", "calls": 2 },
+  { "id": "folder:cargo test", "scope": "folder", "rule": "cargo test",
+    "savedAt": "2026-12-04T10:00:00Z", "savedInSession": "..." } ] }
+```
+
+At most 128 session grants and 64 folder rules, each rule one line cut at 200 characters. A
+`diagnostics` array appears only when a saved rule was refused on load. `_saya/grants/remove
+{sessionId, id}` takes an id exactly as listed and answers `{ "removed": true, "effective": "now" }`
+for a session grant (the next call under it asks again) or `{ "removed": true, "effective": "next
+sessions" }` for a folder rule (a session already running keeps the rules it loaded, as in the CLI).
+`removed` is `false` when there was none. This is the only change a host can make: a grant is never
+created or widened here, and an id that is not `session:` or `folder:` with an offerable prefix is
+`-32602`.
+
+### Child sessions
+
+When the model starts a helper (the `helpers` tool), the helper is a session of its own under the one
+that started it, for a host to nest beneath it. The parent announces each one with a notification:
+
+```json
+{ "method": "_saya/childSession",
+  "params": { "sessionId": "<parent>", "parentSessionId": "<parent>",
+              "childSessionId": "<child>", "title": "look around",
+              "status": "running" } }
+```
+
+`status` is `running`, then `done`, `failed` or `cancelled`, the last three with a `summary` (what the
+helper reported, one line cut at 1000 characters). `title` is the helper's description, at most 80
+characters. A turn that ends while a helper is still open ends it: `cancelled` when the host
+cancelled the turn, `failed` otherwise; cancelling the parent's turn stops the helper itself. At most
+64 children are made per session; past that helpers still run and are not announced.
+
+Every announcement also carries, for each new child: `background` (it outlives the call that started
+it), `label` (the same text as `title`), `profile`, `provider` and `model` (what it runs on), `agentType`,
+`skills` (names) and `allowWrite`. A helper on the job's own route names the profile `orchestrator`.
+A host that does not know these keys ignores them.
+
+A child's transcript is one turn, the assignment the model gave and the helper's report, saved when
+the helper starts (so it can be read while it works) and again when it ends. A helper's own tool
+calls are not part of it. `session/load` of a child id replays that turn and answers a result with
+`_meta.saya: { "readOnly": true, "parentSessionId": "<parent>" }`; the session has no run, so
+`session/prompt`, `session/set_mode` and the other requests that act on a session are `-32602` and
+say so, naming the parent, and `session/close` forgets it. `session/list` marks a child row with
+`_meta.saya.parentSessionId`; every other row has no `_meta`. The record is kept like any session's
+(`saya --resume` lists it, read-only).
+
+### Teams
+
+`agentCapabilities._meta.saya.team = { "version": 2, "maxBackground": <n>, "maxMessages": 32,
+"maxMessageBytes": 2048 }` says the session runs background workers and the team surface below;
+without it, hide any team surface. `maxBackground` is the cap on workers running at once: the
+resolved `[agents] max_background`, counted with `[agents] max_children`, as the process's own
+configuration reads it (a launch past it is refused in a sentence to the model).
+
+- **Background workers.** The `helpers` tool offers `background: true` in these sessions. A worker
+  outlives the turn that started it and is announced by `_saya/childSession` like any helper, then
+  again as `done`, `failed` or `cancelled` with its `summary` when it ends, even between turns. Its
+  result is carried into the model's next prompt. `session/cancel` ends the turn only: workers keep
+  running. `session/close` and the engine's exit stop them.
+- **Writers.** A worker that edits runs in a checkout of its own and its changes stay there until the
+  user reviews and applies them (`/job review`, `/job apply`). Outside a Git folder a writing worker is
+  refused with one sentence the model reads; read-only workers run anywhere.
+- **Profiles.** With two or more usable model profiles the `helpers` tool gains an optional `profile`
+  (the usable profile names) and its description lists each as `name: provider/model — description`
+  (description cut at 60 characters). A worker with a `profile` runs on that endpoint, inside the job's
+  permission ceiling; without one it runs on the build role's profile, else the session's own. A name
+  that is not usable is refused with a sentence naming the usable ones.
+- **Skills.** When skills exist the tool also takes `skills` (at most 4 names); their instructions are
+  added to the worker's own context, labelled as user context that grants nothing.
+
+#### The team surface (version 2)
+
+A worker is named by its child session id, the one `_saya/childSession` announced; `lead` and `user`
+stand for themselves. Only workers that have a child session are listed (past `childSessions.maxChildren`
+a worker still runs but has no id here).
+
+```json
+{ "id": "<childSessionId>", "label": "look around", "profile": "wone", "provider": "openai",
+  "model": "gpt-x", "agentType": "explore", "skills": [], "allowWrite": false, "background": true,
+  "status": "running", "step": "read src/lib.rs", "files": [], "elapsedMs": 4200,
+  "tokens": null, "hasChanges": false, "seq": 7 }
+```
+
+`status` is `running`, `waiting_approval` (a call of its own waits on `session/request_permission`),
+`paused`, `done`, `failed` or `cancelled`. `step` is its current call in one redacted line of at most 120
+characters; `files` are the files it wrote, edited or deleted (at most 20; a finished writer's are what its
+checkout holds). `tokens` is `{ "input", "output" }`, the usage the worker's provider reported summed over its requests, and
+`null` while it has reported none. `seq` is a per-session counter that rises on every change to a worker: it is
+on every `{ "worker" }` update and in `_saya/team/list`, and a client ignores a worker update whose `seq` is
+lower than the last one it applied for that worker. A launch past the background cap is refused, never queued
+(a client may still tolerate a `queued` status string). A message is
+`{ "id", "from", "to", "text", "at" }` (`text` at most 2048 bytes, `at` RFC 3339).
+
+- `_saya/team/list {sessionId}` answers `{ workers: [..] }`, the finished ones included.
+- `_saya/team/messages {sessionId, limit?}` answers `{ messages: [..] }`, the newest `limit` (1 to 50, default
+  50), oldest first. The engine keeps the newest 200.
+- `_saya/team/send {sessionId, workerId, text}` sends a message from the person (the worker reads it as "From
+  the user" at its next step) and answers `{ "queued": true }`. A finished worker, a worker already sent 32
+  messages, or one whose inbox is full is `-32002` with a sentence; text over 2048 bytes is `-32602`.
+- `_saya/team/control {sessionId, workerId, action}` with `pause`, `resume` or `cancel` answers `{ "status" }`, the
+  worker's status now. A pause is asked for and held at the worker's next boundary, so it answers `running`;
+  `paused` is announced by a `{ "worker" }` update only once the worker actually holds (a resume before that
+  announces nothing). A cancel is announced by one update. A finished worker, an unknown one, or a resume with
+  no pause asked for or held is `-32002`.
+- `_saya/team/review {sessionId, workerId}` answers `{ files: [{path, added, removed}], diff, truncated }` for a
+  finished writing worker (`diff` at most 256 KiB). A worker that is running, or has no checkout or no changes,
+  is `-32002`.
+- `_saya/team/apply {sessionId, workerId}` first sends `session/request_permission` (title "Apply N files from
+  <label>: <paths>", the diff as its content, `_meta.saya.worker`), and on a clear yes brings the files into the
+  folder through the job's own staleness check: `{ "applied": true, "files": [..] }`. A refusal, a stale
+  review or a worker still running is `-32002`; nothing is applied then.
+- Live: `session/update` with `sessionUpdate: "session_info_update"` and `_meta.saya.team` = `{ "worker": {..} }`
+  on every change to a worker (start, step, files, pause, waiting, end) and `{ "message": {..} }` on every message.
+- A `session/request_permission` raised by a worker carries `_meta.saya.worker = { "id", "label" }`. Approvals
+  are always the person's: a worker approves nothing, and neither does the lead.
+
+The model reaches the same team through three tools that exist only while at least one worker lives:
+`team_status`, `team_send` and `team_control` for the lead, `team_status` (its peers) and `team_send` (to
+`lead` or a peer) for each worker. A message to the lead is read with the lead's next turn input and never
+starts a turn. A worker sends at most 32 messages and is sent at most 32 in a run. A finished worker's result
+ends with a short tail: the files it changed, the tests it ran and what it leaves open.
+
+### Jobs
+
+A job is a command the model started in the background (`shell` with `run_in_background`, or a
+foreground command that outlived its timeout). A host lists them, reads their output and stops them;
+none of it takes anything from the model's own `shell_output`.
+
+`_saya/jobs/list {sessionId}` answers the running jobs and the last eight that ended, newest first
+(at most 12; a session that started none answers `[]`):
+
+```json
+{ "jobs": [ { "id": "<sessionId>:2", "command": "npm run dev", "status": "running",
+              "startedAt": "2026-12-13T09:41:02Z" },
+            { "id": "<sessionId>:1", "command": "make test", "status": "exited", "exitCode": 2,
+              "startedAt": "2026-12-13T09:40:11Z" } ] }
+```
+
+`status` is `running`, `exited` (with `exitCode` unless a signal ended it), `killed` (stopped by a
+host or by the model) or `cancelled` (the session ended it). `command` is the first line, redacted,
+at most 200 characters. A job id names its session, so the two requests below carry no session.
+
+`_saya/jobs/output {jobId, offset?, limit?}` reads what the job wrote, stdout and stderr together in
+the order lines arrived:
+
+```json
+{ "text": "...", "offset": 0, "nextOffset": 812, "totalBytes": 812, "droppedBytes": 0,
+  "status": "exited", "exitCode": 2 }
+```
+
+Offsets count bytes of the output the job wrote and stay valid: read again from `nextOffset` for what
+is new (an empty `text` with the same `nextOffset` means nothing yet). `limit` is 1 to 65536 (the
+default). The engine keeps the last 256 KiB of a job's output; an `offset` before the kept part
+starts at the kept part and `droppedBytes` says how many requested bytes were gone. A window ends on
+a line when one fits, and the text is redacted before it leaves; the unfinished last line of a
+running job is shown once its newline arrives or the job ends. `_saya/jobs/stop {jobId}` kills the
+job as the model's `shell_kill` would and answers `{ "status": "killed" }` (or the status it had
+already reached). A job id that is malformed or names no job is `-32602`; one naming a session that
+is not open is `-32002`. Every job ends with its session.
+
+### MCP servers
+
+`_saya/sessionDetails` also answers `mcpServers`, the servers configured in `[mcp_servers]`, in
+configuration order (at most 32):
+
+```json
+"mcpServers": [
+  { "name": "docs", "status": "connected", "tools": 3 },
+  { "name": "old", "status": "failed", "tools": 0, "error": "could not start ..." } ]
+```
+
+`status` is `connected`, `failed` (with `error`, one redacted line cut at 200 characters) or
+`disabled`; `tools` is how many the server offers this session. A status never carries a server's
+command, arguments, URL or any value it was handed. `[]` means none is configured. A server is
+connected once, when the session opens, and is not retried.
+
+`_saya/mcp/setEnabled {sessionId, name, enabled}` answers `{ "enabled": <state> }` and changes that
+one session only: a disabled server's tools are left out of the next request and are refused if the
+model names one anyway. It writes no configuration file and touches no other session, and enabling a
+server that failed does not reconnect it. A name that is not a configured server is `-32602`.
+A disabled server is also left out of `mcp_search` results.
+
+A call to an MCP tool is put to the editor as `session/request_permission`, like any other call
+that needs approval: the title is the tool and its arguments, and the options are allow once,
+allow for this session (per tool) and reject. A saved "allow for this session" answer is listed
+by `_saya/grants/list` as `mcp:<tool>`.
+
+### Host-provided connections
+
+A host that manages its own connections (a data IDE with a connection manager) passes them for a
+session in `_meta.saya.connections` of `session/new` and `session/load`:
+
+```json
+{ "cwd": "/work", "mcpServers": [],
+  "_meta": { "saya": { "connections": [
+    { "name": "studio", "kind": "sqlite", "path": "/work/data.sqlite3" },
+    { "name": "warehouse", "kind": "postgresql", "host": "db.internal", "port": 5432,
+      "database": "sales", "user": "analyst", "sslmode": "require",
+      "password": { "keyring": "studio/warehouse" } } ] } } }
+```
+
+- Each item is `{name, kind, ...}` with the fields a `connections.toml` profile of that kind has:
+  `postgresql` (`postgres` also reads), `mysql`, `sqlite`, `snowflake`, `clickhouse`, `bigquery`.
+  `name` is 1 to 64 letters, digits, `_`, `-` or `.`, and unique. A `sqlite` `path` is absolute.
+- **The host's set is the session's set.** The first connection is the one the session opens on and
+  the rest are included; the user's own `connections.toml` profiles (and `default_profile`) are not
+  reachable from that session, so a host-driven model never sees connections the host did not
+  hand it. An empty list is a session with no database. Without the key nothing changes.
+- **Secrets.** A secret field (`password`, `ssl_ca`, `private_key`, `passphrase`,
+  `service_account_key`) is either a reference in the engine's own syntax, `{ "env": "NAME" }`,
+  `{ "file": "/path" }` or `{ "keyring": "name" }`, resolved by Saya on the same machine, or an
+  inline string up to 64 KiB. An inline value is kept in memory for that session only. It is never
+  logged, echoed back, saved with the session, written to the audit trail or history, put in a
+  request, or shown to the model, and the model's database section names a connection and its
+  engine only. `session/load` takes the connections again from the host: a record never holds
+  them.
+- **Read-only, always.** Every query on a host connection passes the same read-only SQL safety layer
+  as any other. A host cannot ask for a write mode: a `sqlite` `read_only: false` is refused, and so
+  is Snowflake `auth_type: externalbrowser` (it needs a person at a browser).
+- **Refusals.** An unknown `kind` or field, a wrong type, a missing required field, a duplicate
+  name or more than 16 connections answers `-32602` with a message that names the field
+  (`_meta.saya.connections[0].port: ...`) and never the value. DuckDB is not offered.
+- **How each opened.** The `session/new` and `session/load` result carries
+  `_meta.saya.connections: [{ "name", "status": "ready" | "failed", "error"? }]`, one entry per
+  connection in the order the host sent them. A connection that cannot connect is skipped (the
+  session still opens) and reported `failed` with `error` as one redacted line; an inline secret
+  the host passed is scrubbed from it and never appears. When the first (primary) connection fails
+  the engine opens none of the others, and they are reported `failed` as not opened. A session
+  without `_meta.saya.connections` gets an unchanged result.
+
+### Structured SQL events
+
+A client that wants typed query results (a results grid) says so in `initialize`:
+`clientCapabilities._meta.saya.sqlEvents: true` (only a literal `true`). Then each
+`bounded_sql_query` the model runs puts `_meta.saya.sql` on its tool call:
+
+```json
+{ "sessionUpdate": "tool_call_update", "toolCallId": "call-1",
+  "_meta": { "saya": { "sql": {
+    "queryId": "q1", "connection": "studio", "sql": "SELECT id, name FROM users",
+    "status": "ok",
+    "columns": [{ "name": "id", "type": "integer" }, { "name": "name", "type": "string" }],
+    "rows": [[1, "ada"], [2, "grace"]], "rowCount": 2, "truncated": false, "elapsedMs": 4 } } } }
+```
+
+- Two events per query on the same `queryId`: `running` (carried by an `in_progress` update; empty
+  `columns` and `rows`), then one of `ok`, `error`, `refused` (the read-only safety layer, or the
+  data-sharing gate, said no) or `cancelled`. `error` carries a one-line redacted reason on the
+  last three. Every field is always present.
+- `sql` is the statement, redacted of secret-shaped text and cut at 16 KiB. `connection` is the
+  connection that ran it.
+- `rows` are JSON as the connector decoded them: numbers, strings, `null`, booleans. Decimals,
+  dates, timestamps and bytes arrive as strings. An integer beyond +-2^53 (which a JavaScript host
+  cannot hold exactly) is sent as a string for every value of that column, and the column's `type`
+  is `bigint`. A column's `type` is the kind of its values: `integer`, `bigint`, `number`,
+  `boolean`, `string`, `json`, `mixed` (kinds disagree) or `unknown` (all null). Declared SQL types
+  are not carried by the engine's results yet.
+- **Bounds.** At most `maxRows` (50, the cap the model's own copy is cut at) rows and `maxBytes`
+  (256 KiB) of serialized rows. `rowCount` is the rows sent, and `truncated` is `true` whenever
+  rows were cut, here or by the connector. A cut is never silent. For a larger result, run the
+  query in the host's own editor.
+- **What the model sees is unchanged.** Its result is shaped and redacted exactly as before, and
+  the call is approved exactly as before. The host's event is the user's own query result shown in
+  the user's own application, so its rows arrive even when the model's copy was cut or had
+  secret-shaped values replaced; the rows are sent as the database returned them, while the
+  statement and any error text stay redacted. The data-sharing gate is not bypassed: with data
+  sharing off the model is offered no query tool, and a call that reaches the gate is refused
+  before any database is touched, so the host gets a `refused` event with no rows.
+- Covered: `bounded_sql_query`. The fan-out tool and the shape probes send no event, and a call
+  the user declines in `session/request_permission` or that a permission rule denies is settled
+  by that answer or the failed update, with no SQL event. Without the flag no frame changes.
+
+Recorded transcripts of these, which a host can replay against `saya acp`, are in
+`crates/saya-cli/tests/fixtures/acp/` (`e2_context_attach`, `e4_insert_text`,
+`e1_host_connections`, `e3_sql_events`), beside the core protocol's (`c1` to `c8`: initialize and
+new, streaming, approvals, cancel, config options, list/close/load, plan). The README there gives
+the format and how to replay them.
+
+### First-run setup
+
+`_saya/setup/*` let a host set Saya up before any session exists (they answer straight after
+`initialize`). They are the same operations as `saya setup`, `saya config doctor --task ai` and
+`saya config key`, so the terminal and a host cannot disagree. **No key text ever crosses this
+protocol**: nothing here accepts a key, and no answer contains one. A host stores the key itself by
+running `saya config key set <name>` with the key on stdin, then plans with that entry's `keyName`.
+
+`_saya/setup/status {}` answers what the configuration says now. A configuration that does not load
+is a problem to show, not an error:
+
+```json
+{ "configured": true, "provider": "anthropic", "model": "claude-x",
+  "endpointHost": "api.anthropic.com", "keySource": "keyring", "keyName": "mine",
+  "problems": [] }
+```
+
+`configured` is true when a layer states the provider and every readiness check passes.
+`provider`, `model` and `endpointHost` are left out until a provider is stated; `endpointHost` is a
+host name only (no scheme, port, path or userinfo). `keySource` is `env`, `keyring`, `file` or
+`none`; `keyName` names the variable or entry (never for a `file`, whose path stays out).
+`problems` are redacted one-line facts (at most 8): a missing keyring entry, an unset variable.
+
+`_saya/setup/providers {}` answers `{ "providers": [...] }`, every provider `saya setup` offers, the
+cloud routes included, at most 64. Each row has `id`, `name`, `needsBaseUrl`, `defaultModel`,
+`models` (the catalogue's names, at most 24; left out for the generic OpenAI-compatible gateway),
+`keyEnvVar` (the conventional variable, when the provider uses a key) and, from setup version 2:
+
+- `group`: `popular` (openai, anthropic, gemini, openrouter, ollama), `hosted`, `local`, `custom`
+  (the generic OpenAI-compatible endpoint) or `cloud`.
+- `kind`: `key`, `local`, `compatible` or `cloud`; `keyOptional` is true for Ollama and the generic
+  endpoint; `defaultBaseUrl` is the preset's address, for display.
+- `connection`: `active` (the configured `[ai] provider`), `keyStored` (the key store has an entry
+  under the provider's id) and `envKey` (the provider's variable is set and not empty). These say
+  whether something exists; a key value is never read out.
+- `cloud.fields` (Azure OpenAI, Amazon Bedrock, Google Vertex AI): the `[ai.cloud]` questions
+  `saya setup` asks, as `{ key, label, required, placeholder? }`. The keys are `baseUrl` (Azure's
+  endpoint, sent as the request's `baseUrl`), `region`, `profile`, `project`, `location`,
+  `api_version`, `auth` (`key`, `entra`, `aws` or `adc`), `credentials_env`, `tenant_id`,
+  `client_id` and `client_secret_env`. A credential is only ever the NAME of an environment variable.
+
+The engine advertises `agentCapabilities._meta.saya.setup.version` as `3` (profiles and roles in the
+plan, `_saya/setup/profiles`); an engine without the field has the version 1 shapes, and version 2
+added everything above except those.
+
+`_saya/setup/models {provider, baseUrl?, keyName?, refresh?}` answers
+`{ models, live, fetchedAt?, message? }`. With a provider that lists its models, the list is asked
+for (the same bounded request the model pickers use) with the key the engine resolves from the keyring
+entry `keyName`, else the provider's variable; each row is `{ id, contextWindow?, maxOutput?, images?,
+tools?, reasoning?, price? { input, output, cachedInput? } /* USD per million tokens */, source }`
+with `source: "live"` and the catalogue's facts merged in by id. When the list cannot be had, or the
+protocol has none, the rows are the catalogue's (`source: "catalogue"`), `live` is false and
+`message` is one redacted line. At most 500 rows, 20 seconds; an answer is kept for ten minutes per
+provider and address, and `refresh: true` asks again.
+
+`_saya/setup/local {hosts?}` answers `{ runtimes: [{ id, name, baseUrl, models }], checkedAt }`: the
+local runtimes (`ollama`, `lmstudio`, `llamacpp`, `vllm`) that answer on this machine's loopback
+default ports, with at most 200 model names each. `hosts` (at most 4 `http` or `https` URLs) names
+more addresses to try; an address that is not loopback is refused with `-32602`, so a probe never
+leaves the machine. The bounds are the terminal discovery's: 300 ms to connect, 1.5 s in all, four
+at a time.
+
+`_saya/setup/check {provider, model, baseUrl?, keyName?, cloud?}` sends the same minimal request as
+`probe` for a candidate built in memory; nothing is written. `cloud` is an object of the provider's
+`cloud.fields` keys. The key is resolved in the engine from `keyName` (the host stores it first), else
+the provider's variable; a provider that needs a key and has none answers `auth` without a request.
+It answers `{ ok, code, message }` with `code` one of `ok`, `auth` (401, 403 or no key), `model`
+(404), `endpoint` (404 on an address typed for the generic endpoint), `rate_limit` (429), `network`
+(could not connect, lost, timed out) or `other`, and a redacted one-line `message`. It gives up after
+20 seconds and shares the one probe slot with `probe`.
+
+`_saya/setup/plan {provider?, model?, baseUrl?, keyName?, cloud?, settings?}` plans the change to the **user** config
+(`config.toml` in the user config directory; a project's `.saya/` is never touched) and writes
+nothing. `provider` is an `id` from `providers`. `baseUrl` is required when `needsBaseUrl`, and is
+an `http` or `https` URL without credentials; Ollama's default is filled in. `keyName` (a keyring
+entry name, `[A-Za-z0-9_.-]`, at most 64) names where the key is kept; the plan writes
+`api_key = { keyring = "<keyName>" }`. Without `keyName`, a provider that uses a key (and whose key
+is only in the environment) gets `api_key = { env = "<keyEnvVar>" }`, the variable `providers` names
+as `keyEnvVar`; a local runtime, a compatible endpoint and a cloud route get no `api_key` line. A value that looks like a key (a provider's key prefix, or a
+long mix of letters and digits) is refused as `-32602` without being echoed. The answer is the exact
+key-level change:
+
+```json
+{ "planId": "plan-1", "file": "/home/me/.config/saya/config.toml", "created": false,
+  "changes": [
+    { "path": "ai.provider", "before": "openai", "after": "anthropic" },
+    { "path": "ai.model", "before": "gpt-4o", "after": "claude-x" },
+    { "path": "ai.base_url", "before": "http://gw.example/v1", "after": null },
+    { "path": "ai.api_key", "after": "{ keyring = \"mine\" }" } ] }
+```
+
+Only the `[ai]` keys `provider`, `model`, `base_url` and `api_key` are ever changed; every other
+line of the file stays byte for byte, and a `null` `after` removes the key (an old `base_url` does
+not follow a new provider). A file whose `[ai]` table the edit cannot change with certainty (for
+example one written inline) is refused. `changes` is empty when the file already says this.
+At most 4 plans wait; the oldest is forgotten.
+
+Plan v2 adds three things, all optional:
+
+- `provider` and `model` may be left out when only `settings` change. `model`, `keyName`, `baseUrl`
+  and `cloud` need a `provider`; a request that changes nothing is `-32602`.
+- `cloud: { <field key>: string }` for `azure`, `bedrock` and `vertex` (the `cloud.fields` of the
+  provider row) writes the `[ai.cloud]` table; `provider`, `model` and `cloud` are required for a
+  route. A credential is only ever the name of an environment variable (`credentials_env`,
+  `client_secret_env`). The object is the whole answer: a field of the route left out is removed from
+  the table. Azure's endpoint is stored as `ai.base_url`: send it as `baseUrl`, or as `cloud.baseUrl`,
+  which is accepted as an alias (the two must agree). A field the route does not ask is `-32602`; a
+  required field missing is `-32002` with the reason.
+- `settings: { "<path>": value | null }` changes advanced `[ai]` settings, the paths of
+  `_saya/setup/settings` only (anything else is `-32602`). A value has the setting's type (text,
+  number, whole number, true or false; a wrong type is `-32602`), a text that looks like a key is
+  refused, and `null` removes the key so the default returns. The value is checked with the
+  configuration's own bounds: a value the configuration refuses, or one a stronger layer (the
+  environment, a project file) would override, is `-32002` with the reason. Change rows show values
+  as text (`"0.2"`, `"true"`, `"2048"`), with paths like `ai.temperature` and `ai.cloud.region`.
+
+`_saya/setup/settings {}` answers
+`{ "values": [{ "path": "ai.temperature", "value": 0.2, "layer": "user", "editable": true }] }` for
+the 17 paths `ai.small_model`, `temperature`, `max_output_tokens`, `context_window_tokens`,
+`accepts_images`, `price_input_per_mtok`, `price_output_per_mtok`, `price_cached_input_per_mtok`,
+`api`, `timeout_seconds`, `request_timeout_seconds`, `reasoning_effort`, `show_thinking`,
+`compaction`, `compaction_trigger_percent`, `allow_data_sharing` and `app_attribution`, and no other.
+`value` is the one in force (`null` when none is stated and there is no default); `layer` is
+`default`, `user`, `project`, `env` or `cli`; `editable` is true only when the winner is `default` or
+`user`. It reads the engine's own configuration, so a project file shows only for a folder the engine
+runs in.
+
+`_saya/setup/apply {planId}` writes exactly that plan through the engine `saya setup` commits with
+(private backup, atomic publish, a reload check that rolls the file back if the new configuration
+does not load) and answers `{ "written": ["<path>"] }`, or `[]` when nothing changed. A plan is used
+once. It is refused with `-32003` when `config.toml` is no longer what the plan saw (plan again),
+and with `-32002` when the id is unknown, spent or forgotten. Running sessions keep the
+configuration they started with: restart the engine to use the new one.
+
+`_saya/setup/probe {}` sends one minimal request ("ping", no tools) to the configured provider and
+answers `{ "ok": true, "code": "ok", "message": "provider answered" }`, or `ok: false` with a
+`code` (as in `check`) and a redacted one-line reason. Calling it is the consent; it makes no request when no provider is stated, gives up after 20
+seconds, and a second probe while one runs is `-32001`.
+
+### Switching the provider of a session
+
+When a session has more than one provider to use, `session/new` and `session/load` also offer a
+`provider` config option (category `model`, a select): the provider the session opened on, those with
+a key in the key store or in the environment, and a cloud route the session is configured for. A
+local runtime or a compatible endpoint is offered only when it is the configured provider.
+`session/set_config_option {configId: "provider", value}` switches this session (the same switch as
+`/provider`) and answers every option again, with `model` restated for the new provider (a model it
+does not list gives way to its default; the catalogue's list, not the live one). It is `-32602` for a
+provider not offered, `-32001` while a turn runs, and nothing is written to the configuration.
+
+### Hooks in the session details
+
+`_saya/sessionDetails` answers `hooks` when the user has configured any (`[[hooks.<event>]]` in
+their own config; a repository's `.saya/config.toml` cannot state one): at most 50, in the table's
+order, `event` as the config spells it (`pre_tool_use`, `post_tool_use`, `stop`, `session_start`,
+`session_end`, `permission_request`), `matcher` when the hook watches one tool, `command` as one
+redacted line cut at 200 characters (an argv hook is shown quoted as the shell receives it), and
+`source`, always `user`. The key is left out when there are none.
+
+```json
+"hooks": [{ "event": "pre_tool_use", "matcher": "shell", "command": "./check.sh", "source": "user" }]
+```
+
+## Model profiles and models per phase
+
+A *model profile* is a `[[ai.endpoints]]` entry of the user config; `[ai.roles]` says which profile
+serves the `plan`, `build` and `side` phases (see the
+[configuration reference](../reference/config-providers.md)). Advertised as
+`agentCapabilities._meta.saya.phaseModels` `{ "version": 2 }` (version 1 had no review, fallback or
+escalation), and setup version 3.
+
+`_saya/setup/profiles {}` answers `{ profiles, roles }` (at most 32 profiles, never key text):
+
+```json
+{ "profiles": [{ "name": "planner", "provider": "anthropic", "model": "claude-opus-5",
+    "endpointHost": "gw.example.com", "baseUrl": "https://gw.example.com/v1",
+    "keyName": "anthropic", "description": "deep planning",
+    "layer": "user", "editable": true, "usable": true }],
+  "roles": { "plan": { "profile": "planner", "layer": "user", "editable": true } } }
+```
+
+`endpointHost` is a host (and port) only, never userinfo; `baseUrl` is the address a profile was
+given, as scheme, host, port and path only (no userinfo, query or fragment), and is left out when the
+profile states none; a v3 upsert that sends it back unchanged keeps the stored address; `keyName` or `keyEnvVar` names the
+reference, never the value; `usable` is false with a one-line `problem` when the profile's key does
+not resolve. `layer` is the strongest layer that states the profile (`user`, `project`, `env`,
+`cli`); only `user` is `editable`. A role is left out when no layer sets it.
+
+`_saya/setup/plan` v3 adds, to the plan of the user file, `profiles: { upsert?, remove? }` and
+`roles: { plan?, build?, side? }`:
+
+- `upsert` rows are `{ name, provider, model, baseUrl?, keyName?, description? }`: a new row is
+  appended as a `[[ai.endpoints]]` entry, an existing name is replaced in place. `name` is a short
+  lowercase name (not `orchestrator`); `provider` is a provider id other than the three cloud
+  routes; `keyName` names a keyring entry, and without it a key provider reads its conventional
+  variable as `{ env = "VAR" }` (a local runtime gets no key). At most 16 rows in all.
+- `roles` values name a profile, or `null` to remove the role.
+- Changes are listed as `ai.endpoints.<name>` and `ai.roles.<role>` rows. The same review, apply,
+  backup and stale rules hold. A role naming a profile that does not exist, or removing a profile a
+  role still names (clear the role in the same plan), is `-32002` with the reason; a malformed row
+  or an unknown role is `-32602`.
+
+A session opens on its `build` profile. Entering plan mode (`session/set_mode` or the `mode` option)
+moves it to the `plan` profile and leaving plan (approving the plan, or any other mode) back to
+`build`; each switch is said with a `session_info_update` whose `_meta.saya.phaseModel` is
+`{ "phase": "plan" | "build", "profile": string | null, "provider", "model" }` (plus `problem`, one
+redacted line, when the profile cannot serve and the session stayed on its model), followed by the
+`model` and `provider` options for the new endpoint. A switch asked for during a turn is applied
+when the next prompt starts.
+
+`_saya/session/phaseModels {sessionId}` answers
+`{ active, plan, build, side? }`, each `{ profile, provider, model, overridden }`.
+`_saya/session/setPhaseModel {sessionId, phase: "plan" | "build" | "side", profile: string | null}`
+chooses a profile for one phase for this session only (never written; `null` returns to the
+configured role) and answers the same shape. It is `-32001` while a turn runs, `-32002` for a profile
+that is not declared or cannot serve (with the reason), and `-32602` for another phase. Side
+requests (a compaction summary) use the side profile on its own endpoint.
+
+### Review, fallback and escalation (phaseModels version 2)
+
+- `_saya/setup/profiles` roles also list `review` and `escalate` (`{ profile, layer, editable }`) and
+  `fallback` (`{ profiles: [name], layer, editable }`); the result gains top-level `review`
+  (`{ auto, layer, editable }`) and `escalation` (`{ when, layer, editable }`).
+- `_saya/setup/plan` `roles` also accepts `review`, `escalate` (a name or `null`) and `fallback` (a
+  list of at most 4 names, or `null`), plus `review: { auto: "off" | "after_changes" }` and
+  `escalation: { when: "off" | "ask" | "auto" }`. Changes are listed as `ai.roles.*`,
+  `ai.review.auto` and `ai.escalation.when`.
+- `_saya/session/phaseModels` also answers `review` (the review role's placement) and `escalated`
+  (while the active phase is on the escalate profile).
+- Every model change says `session_info_update` `_meta.saya.phaseModel` with a `reason`: `phase`,
+  `override`, `fallback`, `escalate` or `review` (a review starting on its own endpoint is said with
+  phase `review`).
+- `_saya/session/review {sessionId}` runs the read-only review turn `/review` runs, on the review
+  role, and answers when it ends (`-32002` with the engine sentence when the folder is not a git
+  checkout; `-32001` while a turn runs). `_saya/session/escalate {sessionId}` moves the current phase
+  to the escalate profile now, and answers like `phaseModels` (`-32002` when no escalate role is
+  set or it cannot serve).
+- When a stuck run asks to escalate (`when = "ask"`), the host receives `session/request_permission`
+  with `allow_once` and `reject_once` options and `_meta.saya.escalation = { profile, model, reason }`.

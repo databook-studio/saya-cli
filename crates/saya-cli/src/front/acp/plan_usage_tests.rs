@@ -100,3 +100,28 @@ async fn the_providers_token_counts_are_sent_as_a_usage_update() {
     assert_eq!(last["size"], 128_000, "{last}");
     assert!(last.get("cost").is_none(), "no cost is invented: {last}");
 }
+
+#[tokio::test]
+async fn the_prompt_result_carries_the_turns_measured_usage() {
+    let rig = Rig::new("turn-usage", vec![Reply::Text("fine")]);
+    let (_, answer) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig).await;
+        client.call("session/prompt", prompt(&id, "hi")).await
+    })
+    .await;
+    let usage = &answer["result"]["_meta"]["saya"]["turnUsage"];
+    assert_eq!(usage["inputTokens"], 10, "{answer}");
+    assert_eq!(usage["outputTokens"], 5, "{answer}");
+    assert!(usage.get("cost").is_none(), "no cost is invented: {answer}");
+}
+
+#[tokio::test]
+async fn a_turn_that_reported_nothing_carries_no_usage() {
+    let rig = Rig::new("turn-usage-none", vec![]);
+    let (_, answer) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig).await;
+        client.call("session/prompt", prompt(&id, "/help")).await
+    })
+    .await;
+    assert!(answer["result"].get("_meta").is_none(), "{answer}");
+}

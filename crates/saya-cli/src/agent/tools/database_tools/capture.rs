@@ -16,8 +16,8 @@ use std::sync::Arc;
 use saya_agent::shape_tool_result;
 use saya_types::{QueryResult, SqlDialect};
 
-use super::DatabaseTools;
-use crate::agent::state_tools::ExecutedQuery;
+use super::super::DatabaseTools;
+use crate::agent::db::state_tools::ExecutedQuery;
 use crate::connection::ConnectionEntry;
 use crate::interactive::tui::capture::accounted_bytes_within;
 
@@ -125,19 +125,14 @@ impl DatabaseTools {
         }
         // Cloned out of the cell before it is called: the hook runs without
         // the lock held, so nothing it reaches can wait on this cell.
-        let hook = match self.capture_hook.lock() {
+        let hook = match self.sql.capture_hook.lock() {
             Ok(slot) => slot.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         };
         let Some(hook) = hook else {
             return;
         };
-        let connection = arguments
-            .get("connection")
-            .and_then(serde_json::Value::as_str)
-            .filter(|name| !name.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| self.registry.primary_name().to_owned());
+        let connection = self.connection_name(arguments);
         hook(capture_event(
             sql,
             &connection,

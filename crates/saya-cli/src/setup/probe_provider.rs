@@ -6,15 +6,25 @@
 use std::future::Future;
 use std::time::Duration;
 
-use saya_config::{ResolvedAi, SecretResolver};
+use saya_config::{CloudAuth, ResolvedAi, SecretResolver};
 use saya_types::SecretRef;
 
+use super::cloud_route::CloudDraft;
 use super::draft::ProviderDraft;
 use super::probe::{PROBE_TIMEOUT, ProbeResult};
 
 /// Sends one "ping" request to the drafted provider. A provider build or a
 /// failed request is reported; the reply itself is dropped.
 pub(crate) async fn provider(draft: &ProviderDraft, resolver: &dyn SecretResolver) -> ProbeResult {
+    provider_within(draft, resolver, PROBE_TIMEOUT).await
+}
+
+/// [`provider`] within a window the caller chooses (a host's check has its own).
+pub(crate) async fn provider_within(
+    draft: &ProviderDraft,
+    resolver: &dyn SecretResolver,
+    timeout: Duration,
+) -> ProbeResult {
     let config = resolved_ai(draft);
     let send = || async {
         let built = crate::agent::provider::build(&config, resolver)
@@ -25,7 +35,29 @@ pub(crate) async fn provider(draft: &ProviderDraft, resolver: &dyn SecretResolve
             .map(|_| ())
             .map_err(|error| error.to_string())
     };
-    provider_with(PROBE_TIMEOUT, send).await
+    provider_with(timeout, send).await
+}
+
+/// One "ping" to an already configured provider, within `timeout`: what a
+/// host's consented probe sends. A single attempt (no retry delays), the reply
+/// dropped, the failure reason redacted and bounded.
+pub(crate) async fn configured(
+    ai: &ResolvedAi,
+    resolver: &dyn SecretResolver,
+    timeout: Duration,
+) -> ProbeResult {
+    let mut config = ai.clone();
+    config.retry_delays_ms.clear();
+    let send = || async {
+        let built = crate::agent::provider::build(&config, resolver)
+            .map_err(|error| format!("provider unavailable: {error}"))?;
+        built
+            .complete(ping_request(&config.model))
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    };
+    provider_with(timeout, send).await
 }
 
 /// The provider probe with an injectable send step.
@@ -63,7 +95,10 @@ fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
         preset: draft.provider.preset().map(|row| row.name),
         model: draft.model.clone(),
         small_model: None,
-        cloud: None,
+        cloud: draft
+            .cloud
+            .as_ref()
+            .map(|cloud| resolved_cloud(draft, cloud)),
         api: saya_config::OpenAiApi::Chat,
         base_url: draft.base_url.clone(),
         api_key: draft
@@ -92,5 +127,30 @@ fn resolved_ai(draft: &ProviderDraft) -> ResolvedAi {
         compaction: saya_config::CompactionMode::Auto,
         compaction_trigger_percent: 50,
         retry_delays_ms: Vec::new(),
+    }
+}
+
+/// The `[ai.cloud]` table a draft states, as the provider build reads it. An
+/// unstated mode is the route's own default; a credential is an env reference.
+fn resolved_cloud(draft: &ProviderDraft, cloud: &CloudDraft) -> saya_config::ResolvedCloud {
+    let env = |name: &Option<String>| name.clone().map(|env| SecretRef::Env { env });
+    let default = match draft.provider.as_str() {
+        "bedrock" => CloudAuth::Aws,
+        "vertex" => CloudAuth::Adc,
+        _ => CloudAuth::Key,
+    };
+    saya_config::ResolvedCloud {
+        region: cloud.region.clone(),
+        profile: cloud.profile.clone(),
+        project: cloud.project.clone(),
+        location: cloud.location.clone(),
+        api_version: cloud.api_version.clone(),
+        auth: Some(cloud.auth.unwrap_or(default)),
+        credentials: env(&cloud.credentials_env),
+        tenant_id: cloud.tenant_id.clone(),
+        client_id: cloud.client_id.clone(),
+        client_secret: env(&cloud.client_secret_env),
+        authority_host: None,
+        scope: None,
     }
 }

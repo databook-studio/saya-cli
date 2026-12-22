@@ -62,18 +62,15 @@ impl Line {
         // the run a turn of this surface runs is composed over the session's own
         // runtime, so the change is stated there too, through the one function
         // every turn's inputs are resolved through.
-        let mut parts = self.parts.clone();
-        let mut config = (*parts.runtime).clone();
-        config.resolved.ai = crate::agent::turn_config::effective_ai(&config.resolved.ai, &overrides);
+        let parts = self.parts.over(overrides);
         // A key the new provider needs but the session does not hold is said in
         // its own words, before anything is given up: the next message retries.
-        if let Some(words) =
-            crate::agent::missing_key::unavailable(&config.resolved.ai, &config.secret_resolver())
-        {
+        if let Some(words) = crate::agent::missing_key::unavailable(
+            &parts.runtime.resolved.ai,
+            &parts.runtime.secret_resolver(),
+        ) {
             return Said::Error(words);
         }
-        parts.runtime = Arc::new(config);
-        parts.overrides = overrides;
         if self.settled == 0 {
             self.reopen(parts).await
         } else {
@@ -188,5 +185,24 @@ impl Line {
         } else {
             crate::chat::RolloverCause::Connection
         }
+    }
+}
+
+impl LineSession {
+    /// These parts stated over `overrides`: the runtime the run composes over
+    /// carries the effective AI settings, and the side endpoint the session
+    /// chose rides it, so every trigger of a side request (manual, automatic,
+    /// the turn boundary) reads one answer.
+    pub(crate) fn over(&self, overrides: PromptOverrides) -> LineSession {
+        let mut parts = self.clone();
+        let mut config = (*parts.runtime).clone();
+        config.resolved.ai =
+            crate::agent::turn_config::effective_ai(&config.resolved.ai, &overrides);
+        if let Some(side) = overrides.side_endpoint.as_ref() {
+            config.resolved.roles.side = Some(side.clone());
+        }
+        parts.runtime = Arc::new(config);
+        parts.overrides = overrides;
+        parts
     }
 }

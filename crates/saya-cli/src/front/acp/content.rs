@@ -27,9 +27,17 @@ use crate::slash::user_commands::{UserCommands, UserLine};
 pub(super) struct Prompt {
     pub(super) text: String,
     pub(super) images: Vec<ImageBlock>,
+    /// The host's attached context (`_meta.saya.context`), already rendered as
+    /// untrusted blocks; empty when none. It rides ahead of the composed
+    /// message and is never recorded with the turn.
+    pub(super) context: String,
     /// A slash line no command of the user's names: a built-in, run by the
-    /// built-in layer and never sent to the model. Attachments are dropped.
+    /// built-in layer and never sent to the model. Attachments are dropped, and
+    /// `attachments_dropped` says so.
     pub(super) slash: Option<String>,
+    /// The line was a built-in and the prompt carried attachments (links,
+    /// buffers, images or host context) the built-in cannot use.
+    pub(super) attachments_dropped: bool,
 }
 
 /// Reads `params["prompt"]`; the refusal is a sentence for `-32602`.
@@ -75,6 +83,7 @@ pub(super) fn parse(
             return Err(format!("the prompt is over {cap} bytes"));
         }
     }
+    let context = super::context::render(&super::context::parse(params)?);
     let said = words.join("\n\n");
     if said.trim().is_empty() && mentions.is_empty() && buffers.is_empty() && images.is_empty() {
         return Err("the prompt is empty".to_owned());
@@ -84,10 +93,16 @@ pub(super) fn parse(
         UserLine::Refused(reason) => return Err(reason),
         UserLine::Builtin if said.trim_start().starts_with('/') => {
             let slash = Some(said.trim().to_owned());
+            let attachments_dropped = !(mentions.is_empty()
+                && buffers.is_empty()
+                && images.is_empty()
+                && context.is_empty());
             return Ok(Prompt {
                 text: String::new(),
                 images: Vec::new(),
+                context: String::new(),
                 slash,
+                attachments_dropped,
             });
         }
         UserLine::Builtin => said,
@@ -100,7 +115,9 @@ pub(super) fn parse(
     Ok(Prompt {
         text,
         images,
+        context,
         slash: None,
+        attachments_dropped: false,
     })
 }
 

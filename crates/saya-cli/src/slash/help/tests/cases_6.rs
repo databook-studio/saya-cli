@@ -1,3 +1,4 @@
+#[cfg(feature = "databases")]
 /// K1 pinned the user-visible `/help` listing byte for byte: the catalogue
 /// replaces the four hand-maintained tables, and the bytes the user reads must
 /// not move. K2 folded `/approvals` into `/mode`. K3 is the one deliberate move
@@ -28,6 +29,7 @@ fn help_listing_is_byte_identical() {
     assert_eq!(help_text(), LISTING);
 }
 
+#[cfg(feature = "databases")]
 const LISTING: &str = r#"Slash commands:
 
 Jobs
@@ -82,6 +84,7 @@ Session
   /skills — List the skills this session loaded: your own and the workspace's, and any it skipped
   /help [command] — Show help for slash commands
   /exit  (alias /quit) — Exit the REPL
+  /escalate — Move this phase to the escalate model now, for this session
 
 Memory
   /contracts <list|show|queue|confirm|reject|confirm-all|export|import> — The knowledge store: list every contract, show one object's contract, review and decide the queue, and export or import the context

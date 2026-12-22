@@ -3,6 +3,7 @@
 // five old names folded in as aliases (never listed as commands), and every
 // verb in the listed usage actually parsing.
 
+#[cfg(feature = "databases")]
 /// The one-line description the popup and the listing show for `name`.
 fn popup_description(name: &str) -> Option<&'static str> {
     catalog::entries()
@@ -10,6 +11,7 @@ fn popup_description(name: &str) -> Option<&'static str> {
         .map(|entry| entry.description)
 }
 
+#[cfg(feature = "databases")]
 /// The listed usage line of one canonical command.
 fn listed_usage(name: &str) -> &'static str {
     catalog::all()
@@ -19,6 +21,7 @@ fn listed_usage(name: &str) -> &'static str {
         .unwrap_or_else(|| panic!("/{name} is not listed"))
 }
 
+#[cfg(feature = "databases")]
 /// `/help` lists `/contracts` with its verbs, and no longer lists the five old
 /// spellings as commands of their own.
 #[test]
@@ -44,6 +47,7 @@ fn the_listing_shows_one_contracts_row_with_its_verbs() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The five old spellings are catalogue aliases of `/contracts`, each saying so
 /// in its own popup row; none of them is a canonical row any more.
 #[test]
@@ -70,6 +74,7 @@ fn the_five_old_names_are_aliases_of_contracts() {
     }
 }
 
+#[cfg(feature = "databases")]
 /// The listed usage line is the grammar: every verb word in it parses, so a
 /// reader can copy a verb and run it.
 #[test]
@@ -117,6 +122,7 @@ fn every_verb_in_the_listed_usage_parses() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/remember` and `/forget` are kept as short verbs of their own: canonical
 /// rows, listed, and documented — unchanged by the merge.
 #[test]

@@ -1,0 +1,244 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "bypass": {
+                "allowed": false
+              },
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "hooks": {
+                "maxCommandChars": 200,
+                "maxHooks": 50
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "modelPicker": {
+                "version": 1
+              },
+              "phaseModels": {
+                "version": 2
+              },
+              "setup": {
+                "maxModels": 24,
+                "maxPlans": 4,
+                "maxProblems": 8,
+                "probeSeconds": 20,
+                "version": 3
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "cloud": {
+          "api_version": "2024-10-21",
+          "baseUrl": "https://res.openai.azure.com"
+        },
+        "keyName": "azure",
+        "model": "my-deployment",
+        "provider": "azure"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "changes": [
+          {
+            "after": "azure",
+            "path": "ai.provider"
+          },
+          {
+            "after": "my-deployment",
+            "path": "ai.model"
+          },
+          {
+            "after": "https://res.openai.azure.com",
+            "path": "ai.base_url"
+          },
+          {
+            "after": "{ keyring = \"azure\" }",
+            "path": "ai.api_key"
+          },
+          {
+            "after": "2024-10-21",
+            "path": "ai.cloud.api_version"
+          }
+        ],
+        "created": true,
+        "file": "<root>/config/config.toml",
+        "planId": "plan-1"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "model": "claude-x",
+        "provider": "anthropic"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "changes": [
+          {
+            "after": "anthropic",
+            "path": "ai.provider"
+          },
+          {
+            "after": "claude-x",
+            "path": "ai.model"
+          },
+          {
+            "after": "{ env = \"ANTHROPIC_API_KEY\" }",
+            "path": "ai.api_key"
+          }
+        ],
+        "created": true,
+        "file": "<root>/config/config.toml",
+        "planId": "plan-2"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "cloud": {
+          "location": "us-central1"
+        },
+        "model": "m",
+        "provider": "vertex"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32002,
+        "message": "planned setup content is invalid: planned config.toml is incomplete: ai.cloud.project is not set: Vertex AI needs a project and a location (\"global\" is one)"
+      },
+      "id": 4,
+      "jsonrpc": "2.0"
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "settings": {
+          "ai.compaction_trigger_percent": 150
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32002,
+        "message": "planned setup content is invalid: planned config.toml does not resolve: setting compaction_trigger_percent = 150 must be within 1..=100"
+      },
+      "id": 5,
+      "jsonrpc": "2.0"
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "method": "_saya/setup/plan",
+      "params": {
+        "settings": {
+          "ai.base_url": "https://x.example"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32602,
+        "message": "ai.base_url is not a setting a host may change"
+      },
+      "id": 6,
+      "jsonrpc": "2.0"
+    }
+  }
+]

@@ -14,6 +14,14 @@ use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
 /// either front names the same model.
 pub(super) const MODEL: &str = "surface-model";
 
+/// Tests run in parallel inside one process, so a label (or the process id)
+/// alone does not name a folder: each rig takes the next number too.
+fn unique(label: &str) -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{label}-{}-{number}", std::process::id())
+}
+
 pub(super) struct Rig {
     pub(super) root: PathBuf,
     pub(super) folder: PathBuf,
@@ -27,7 +35,7 @@ pub(super) struct Rig {
 impl Rig {
     pub(super) fn new(label: &str, script: Vec<Reply>) -> Self {
         // Outside the checkout: a job's state must not sit inside a repository.
-        let base = std::env::temp_dir().join(format!("saya-acp-{label}-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("saya-acp-{}", unique(label)));
         Self::at(base, script, true)
     }
 
@@ -36,7 +44,7 @@ impl Rig {
     pub(super) fn in_checkout(label: &str, script: Vec<Reply>) -> Self {
         let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../target")
-            .join(format!("tmp-acp-{label}-{}", std::process::id()));
+            .join(format!("tmp-acp-{}", unique(label)));
         Self::at(base, script, false)
     }
 
@@ -56,6 +64,33 @@ impl Rig {
             config_home,
             workspace,
         }
+    }
+
+    /// A file in the rig's config home: what the user's own `config.toml` or
+    /// `connections.toml` would hold.
+    pub(super) fn write_config(&self, name: &str, text: &str) {
+        fs::write(self.config_home.join(name), text).expect("the rig config file writes");
+    }
+
+    /// Adds `text` to a file in the rig's config home (created when absent).
+    pub(super) fn append_config(&self, name: &str, text: &str) {
+        let path = self.config_home.join(name);
+        let mut body = fs::read_to_string(&path).unwrap_or_default();
+        body.push('\n');
+        body.push_str(text);
+        fs::write(path, body).expect("the rig config file writes");
+    }
+
+    /// A skill in the rig's config home, as the user's own `skills/` folder
+    /// would hold it.
+    pub(super) fn write_config_skill(&self, name: &str, body: &str) {
+        let dir = self.config_home.join("skills").join(name);
+        fs::create_dir_all(&dir).expect("the skill folder creates");
+        fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: {name}\ndescription: about {name}\n---\n{body}\n"),
+        )
+        .expect("the skill writes");
     }
 
     /// Settings whose runtime talks to the scripted provider, with job records
@@ -118,6 +153,7 @@ impl Rig {
             state_root: Some(self.root.join(coding)),
             session_dir: self.root.join("sessions"),
             config_home: self.config_home.clone(),
+            keys: Arc::new(saya_config::MemoryKeyStore::new()),
             close_wait: super::server::CLOSE_WAIT,
             close_gate: None,
         }
@@ -129,3 +165,7 @@ impl Drop for Rig {
         let _ = fs::remove_dir_all(&self.root);
     }
 }
+
+#[cfg(test)]
+#[path = "fixture_tests.rs"]
+mod tests;

@@ -12,6 +12,9 @@ const READ: &str = "2026-12-05";
 // read, so they stay unknown.
 // The page states no price for gpt-4.1-nano, o3-mini or o4-mini, so those stay
 // unpriced.
+// Reasoning effort (`reasoning_effort`): the OpenAI reasoning models (the gpt-5
+// family and the o-series rows below) take the request parameter; the gpt-4
+// rows are not marked, so their effort stays unknown.
 pub(super) const ROWS: &[ModelInfo] = &[
     ModelInfo::window("gpt-4o", 128_000)
         .priced(2_500_000, Some(1_250_000), 10_000_000, READ)
@@ -28,14 +31,23 @@ pub(super) const ROWS: &[ModelInfo] = &[
     ModelInfo::window("gpt-4.1-nano", 1_047_576),
     ModelInfo::window("gpt-5", 400_000)
         .priced(1_250_000, Some(125_000), 10_000_000, READ)
-        .images(true),
+        .images(true)
+        .effort(true),
     ModelInfo::window("gpt-5-mini", 400_000)
         .priced(250_000, Some(25_000), 2_000_000, READ)
-        .images(true),
-    ModelInfo::window("gpt-5-nano", 400_000).priced(50_000, Some(5_000), 400_000, READ),
+        .images(true)
+        .effort(true),
+    ModelInfo::window("gpt-5-nano", 400_000)
+        .priced(50_000, Some(5_000), 400_000, READ)
+        .effort(true),
     ModelInfo::window("o3", 200_000)
         .priced(2_000_000, Some(500_000), 8_000_000, READ)
-        .images(true),
-    ModelInfo::window("o3-mini", 200_000).images(false),
-    ModelInfo::window("o4-mini", 200_000).images(true),
+        .images(true)
+        .effort(true),
+    ModelInfo::window("o3-mini", 200_000)
+        .images(false)
+        .effort(true),
+    ModelInfo::window("o4-mini", 200_000)
+        .images(true)
+        .effort(true),
 ];

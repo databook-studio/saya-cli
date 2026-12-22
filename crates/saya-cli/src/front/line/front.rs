@@ -215,6 +215,18 @@ impl LineFront {
         }
     }
 
+    /// Says one session notice as an error line, through the gate so it never
+    /// lands inside a streaming answer; `print` is where a ready line goes.
+    pub(super) fn say_notice(
+        &self,
+        message: String,
+        print: &mut dyn FnMut(&crate::render::Rendered),
+    ) {
+        let format = self.wording.unwrap_or(RenderFormat::Text);
+        let rendered = render_event(&TerminalEvent::Error { message }, format);
+        self.gate.notice_with(rendered, print);
+    }
+
     fn lock(&self) -> MutexGuard<'_, Shared> {
         self.shared.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -328,17 +340,14 @@ impl ChatFront for LineFront {
             // prepare that failed. Said as an error line: it is a fact the
             // operator must read, and stderr is the loop's diagnostic channel.
             ChatEvent::Notice { message } => {
-                let format = self.wording.unwrap_or(RenderFormat::Text);
-                let rendered = render_event(&TerminalEvent::Error { message }, format);
-                self.gate.notice(rendered);
+                self.say_notice(message, &mut super::notice_gate::print_rendered);
             }
             // The rest is the sink's or the operator's: a question is put
             // through `ask`, a capture is the front's preview, a ready event
             // names a run the plain loop already described at startup.
-            ChatEvent::Ready { .. }
-            | ChatEvent::Question(_)
-            | ChatEvent::QueryCaptured(_)
-            | ChatEvent::Agent(_) => {}
+            #[cfg(feature = "databases")]
+            ChatEvent::QueryCaptured(_) => {}
+            ChatEvent::Ready { .. } | ChatEvent::Question(_) | ChatEvent::Agent(_) => {}
         }
     }
 }

@@ -75,6 +75,7 @@ impl ChatFront for RecordingFront {
             ChatEvent::Notice { message } => format!("notice: {message}"),
             ChatEvent::TurnEnded(outcome) => format!("turn-ended {outcome:?}"),
             ChatEvent::Question(_) => "question".to_owned(),
+            #[cfg(feature = "databases")]
             ChatEvent::QueryCaptured(_) => "query-captured".to_owned(),
             ChatEvent::Agent(_) => "agent".to_owned(),
         };

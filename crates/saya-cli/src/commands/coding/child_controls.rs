@@ -44,6 +44,9 @@ impl NativeCodingJob {
         if id != self.job_id().as_str() {
             return Err(CodingError::NotOwned);
         }
+        if let Some(answer) = self.team_verb(&command, agent) {
+            return answer;
+        }
         if agent == "coordinator" {
             if self.root_mailbox.lock().await.is_some() {
                 return Err(CodingError::NotOwned);

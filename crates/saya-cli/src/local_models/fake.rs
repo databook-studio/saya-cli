@@ -11,7 +11,7 @@ use std::time::Duration;
 
 /// What a path answers.
 #[derive(Clone)]
-pub(super) enum Reply {
+pub(crate) enum Reply {
     Json(String),
     /// A body of this many bytes of valid-looking JSON padding.
     Huge(usize),
@@ -19,8 +19,8 @@ pub(super) enum Reply {
     Stall,
 }
 
-pub(super) struct Fake {
-    pub(super) port: u16,
+pub(crate) struct Fake {
+    pub(crate) port: u16,
     hits: Arc<AtomicUsize>,
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
@@ -28,7 +28,7 @@ pub(super) struct Fake {
 
 impl Fake {
     /// Routes are `"GET /path"` or `"POST /path"`; anything else is a 404.
-    pub(super) fn start(routes: &[(&str, Reply)]) -> Self {
+    pub(crate) fn start(routes: &[(&str, Reply)]) -> Self {
         let routes: BTreeMap<String, Reply> = routes
             .iter()
             .map(|(key, reply)| ((*key).to_owned(), reply.clone()))
@@ -59,7 +59,7 @@ impl Fake {
         }
     }
 
-    pub(super) fn hits(&self) -> usize {
+    pub(crate) fn hits(&self) -> usize {
         self.hits.load(Ordering::SeqCst)
     }
 }
@@ -127,7 +127,7 @@ fn response(status: &str, body: &str) -> String {
 }
 
 /// A port that nothing listens on: bound, noted, and released.
-pub(super) fn closed_port() -> u16 {
+pub(crate) fn closed_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()

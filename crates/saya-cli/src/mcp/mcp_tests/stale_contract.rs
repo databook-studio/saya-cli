@@ -74,7 +74,7 @@ async fn a_stale_contract_is_absent_from_the_contracts_tool_and_counted() {
             source: ClaimOrigin::UserExplicit,
             state: KnowledgeState::Active,
             schema_binding_json: serde_json::to_string(&binding).unwrap(),
-            fingerprint: crate::commands::unobserved_fingerprint(),
+            fingerprint: crate::commands::db::unobserved_fingerprint(),
         })
         .await
         .unwrap();

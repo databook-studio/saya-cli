@@ -8,9 +8,13 @@
 // the rest unused.
 #![cfg_attr(not(unix), allow(dead_code))]
 
+#[path = "parent_turn_wire.rs"]
+mod wire;
+use wire::{answer, answer_chunks, read_request, tool_call};
+
 use std::{
-    io::{Read, Write},
-    net::{TcpListener, TcpStream},
+    io::Write,
+    net::TcpListener,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -22,14 +26,20 @@ use std::{
 /// Load ceiling, not a product bound: how long a held turn waits for its test
 /// before the provider answers anyway.
 const HOLD: Duration = Duration::from_secs(60);
+/// The pause after each piece of a chunked answer: longer than the ACP front's
+/// batching window, so every piece reaches the editor as its own update.
+const CHUNK_GAP: Duration = Duration::from_millis(150);
 
 /// One request's scripted reply, in the order requests arrive: a `write` call
 /// makes the turn change one file of the working checkout, a `read` or a search
 /// call asks for one that changes nothing, and a text ends the turn that asked
 /// for it. A request past the script is answered with text, as an unscripted
 /// provider answers every request.
+#[derive(Clone)]
 pub(crate) enum Reply {
     Text(&'static str),
+    /// A final text streamed as several content chunks, in this order.
+    Chunks(&'static [&'static str]),
     Write {
         path: &'static str,
         content: &'static str,
@@ -47,6 +57,9 @@ pub(crate) enum Reply {
         name: &'static str,
         arguments: serde_json::Value,
     },
+    /// An HTTP error status with no body: a rate limit (429), an overloaded or
+    /// failing server (5xx), an auth failure (401).
+    Status(u16),
 }
 
 /// A local scripted provider: every request is one root turn, answered with a
@@ -62,6 +75,9 @@ pub(crate) struct Scripted {
     held_at: Arc<AtomicUsize>,
     released: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
+    /// What `GET .../models` answers, when a test states a listing; with none
+    /// the request is dropped, as a provider with no listing would.
+    models: Arc<Mutex<Option<String>>>,
     worker: Option<thread::JoinHandle<()>>,
 }
 
@@ -92,6 +108,8 @@ impl Scripted {
             Arc::clone(&stop),
         );
         let script = Arc::new(replies);
+        let listing: Arc<Mutex<Option<String>>> = Arc::default();
+        let listed = Arc::clone(&listing);
         let worker = thread::spawn(move || {
             while !done.load(Ordering::Acquire) {
                 let (mut stream, _) = match listener.accept() {
@@ -106,9 +124,19 @@ impl Scripted {
                 stream
                     .set_read_timeout(Some(Duration::from_secs(30)))
                     .unwrap();
-                let Some(body) = read_request(&mut stream) else {
+                let Some((line, body)) = read_request(&mut stream) else {
                     continue;
                 };
+                if line.starts_with("GET ") {
+                    if let Some(text) = listed.lock().unwrap().clone() {
+                        let _ = write!(
+                            stream,
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+                            text.len()
+                        );
+                    }
+                    continue;
+                }
                 let turn = seen.fetch_add(1, Ordering::AcqRel);
                 captured.lock().unwrap().push(body);
                 if (holding.load(Ordering::Acquire) && turn == 0)
@@ -119,8 +147,21 @@ impl Scripted {
                         thread::sleep(Duration::from_millis(5));
                     }
                 }
+                if let Some(Reply::Status(code)) = script.get(turn) {
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {code} Scripted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    );
+                    let _ = stream.flush();
+                    continue;
+                }
+                let mut pieces = Vec::new();
                 let response = match script.get(turn) {
                     Some(Reply::Text(text)) => answer(text),
+                    Some(Reply::Chunks(parts)) => {
+                        pieces = answer_chunks(parts);
+                        pieces.concat()
+                    }
                     Some(Reply::Write { path, content }) => tool_call(
                         &format!("call-{turn}"),
                         "write",
@@ -142,13 +183,22 @@ impl Scripted {
                     Some(Reply::Call { name, arguments }) => {
                         tool_call(&format!("call-{turn}"), name, arguments)
                     }
+                    Some(Reply::Status(_)) => unreachable!("a status is answered above"),
                     None => answer(&format!("turn {turn} answered")),
                 };
                 let _ = write!(
                     stream,
-                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     response.len()
                 );
+                if pieces.is_empty() {
+                    let _ = stream.write_all(response.as_bytes());
+                }
+                for piece in &pieces {
+                    let _ = stream.write_all(piece.as_bytes());
+                    let _ = stream.flush();
+                    thread::sleep(CHUNK_GAP);
+                }
                 let _ = stream.flush();
             }
         });
@@ -160,6 +210,7 @@ impl Scripted {
             held_at,
             released,
             stop,
+            models: listing,
             worker: Some(worker),
         }
     }
@@ -181,6 +232,11 @@ impl Scripted {
         self.released.store(true, Ordering::Release);
     }
 
+    /// States the listing `GET .../models` answers.
+    pub(crate) fn serve_models(&self, body: &str) {
+        *self.models.lock().unwrap() = Some(body.to_owned());
+    }
+
     /// How many requests have arrived so far.
     pub(crate) fn arrived(&self) -> usize {
         self.arrived.load(Ordering::Acquire)
@@ -199,52 +255,4 @@ impl Drop for Scripted {
             let _ = worker.join();
         }
     }
-}
-
-fn read_request(stream: &mut TcpStream) -> Option<String> {
-    let mut bytes = Vec::new();
-    let mut buffer = [0; 4096];
-    loop {
-        let count = stream.read(&mut buffer).ok()?;
-        if count == 0 {
-            return None;
-        }
-        bytes.extend_from_slice(&buffer[..count]);
-        assert!(bytes.len() <= 1024 * 1024, "bounded fixture request");
-        if let Some(index) = bytes.windows(4).position(|part| part == b"\r\n\r\n") {
-            let header = String::from_utf8_lossy(&bytes[..index]);
-            let length = header.lines().find_map(|line| {
-                line.to_ascii_lowercase()
-                    .strip_prefix("content-length:")
-                    .and_then(|value| value.trim().parse::<usize>().ok())
-            })?;
-            if bytes.len() >= index + 4 + length {
-                return String::from_utf8(bytes[index + 4..index + 4 + length].to_vec()).ok();
-            }
-        }
-    }
-}
-
-fn answer(text: &str) -> String {
-    let delta = serde_json::json!({
-        "choices": [{"index": 0, "delta": {"content": text}, "finish_reason": "stop"}]
-    });
-    format!(
-        "data: {delta}\n\ndata: {}\n\ndata: [DONE]\n\n",
-        serde_json::json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
-    )
-}
-
-/// One tool call as the OpenAI-compatible stream carries it: the arguments are
-/// the serialized object the model sent.
-fn tool_call(id: &str, name: &str, arguments: &serde_json::Value) -> String {
-    let delta = serde_json::json!({
-        "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": id, "type": "function",
-            "function": {"name": name, "arguments": arguments.to_string()}}]},
-            "finish_reason": "tool_calls"}]
-    });
-    format!(
-        "data: {delta}\n\ndata: {}\n\ndata: [DONE]\n\n",
-        serde_json::json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
-    )
 }

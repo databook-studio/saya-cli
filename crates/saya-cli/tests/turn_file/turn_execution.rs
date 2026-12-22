@@ -119,6 +119,7 @@ fn a_completed_turn_exits_zero() {
     let _ = std::fs::remove_dir_all(&env.root);
 }
 
+#[cfg(feature = "databases")]
 /// A successful slash command may have no session-message side effect. Its
 /// turn result must still be completed: exit status is the command outcome,
 /// not an inference from `messages.len()` or `turns.len()`.

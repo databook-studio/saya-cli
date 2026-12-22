@@ -12,6 +12,7 @@ use thiserror::Error;
 pub(crate) enum AgentRuntimeError {
     #[error("{0}")]
     Provider(String),
+    #[cfg(feature = "databases")]
     #[error("{0}")]
     Database(String),
     #[error("{0}")]
@@ -31,6 +32,13 @@ pub(crate) struct PromptOverrides {
     /// an explicit clear distinct from an unset one-shot override.
     pub(crate) endpoint: Option<String>,
     pub(crate) endpoint_bound: bool,
+    /// The reasoning effort the session chose, over the configured one.
+    pub(crate) reasoning_effort: Option<saya_config::ReasoningEffort>,
+    /// The `[[ai.endpoints]]` entry the session's route belongs to (a phase's
+    /// role endpoint): its key reference and protocol ride the request.
+    pub(crate) endpoint_profile: Option<saya_config::ResolvedEndpoint>,
+    /// The side role's endpoint the user chose over the configured one.
+    pub(crate) side_endpoint: Option<String>,
 }
 
 /// Whether result rows may reach the provider when no endpoint URL is known.
@@ -90,6 +98,13 @@ pub(crate) fn is_local_endpoint(provider: AiProvider, base_url: Option<&str>) ->
 /// meaningless — and possibly wrong in a way that silently reaches the wrong
 /// host — when pointed at another.
 pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> ResolvedAi {
+    // A session on a named endpoint runs on that endpoint's route and key;
+    // everything the session states next is relative to it.
+    let on_endpoint = overrides
+        .endpoint_profile
+        .as_ref()
+        .map(|endpoint| super::endpoint_ai::endpoint_ai(base, endpoint));
+    let base = on_endpoint.as_ref().unwrap_or(base);
     let mut ai = base.clone();
     if let Some(provider) = overrides.provider {
         if ai.provider != provider {
@@ -107,6 +122,9 @@ pub(crate) fn effective_ai(base: &ResolvedAi, overrides: &PromptOverrides) -> Re
     }
     if let Some(value) = overrides.allow_data_sharing {
         ai.allow_data_sharing = value;
+    }
+    if let Some(effort) = overrides.reasoning_effort {
+        ai.reasoning_effort = Some(effort);
     }
     // The small model is a name on the configured endpoint: off that endpoint
     // side work falls back to the main model.
@@ -178,6 +196,7 @@ fn leave_preset(base: &ResolvedAi, ai: &mut ResolvedAi) {
         });
 }
 
+#[cfg(feature = "databases")]
 /// The next step a turn-assembly failure is followed by, when one is known.
 ///
 /// An unresolvable secret reference is "what is configured did not work" — the

@@ -1,4 +1,6 @@
-fn append_answer_tools(tools: &mut Vec<ToolDefinition>, allow_query_data: bool) {
+use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect};
+
+pub(super) fn append_answer_tools(tools: &mut Vec<ToolDefinition>, allow_query_data: bool) {
     if allow_query_data {
         tools.push(ToolDefinition {
             name: "designate_answer".into(),

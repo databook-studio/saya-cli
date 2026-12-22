@@ -1,4 +1,5 @@
 use crate::render::{RenderFormat, TerminalEvent, render_event};
+#[cfg(feature = "databases")]
 use saya_types::ConnectionError;
 use std::cell::RefCell;
 
@@ -54,6 +55,7 @@ pub fn result(message: String, format: RenderFormat) -> Result<i32, Box<dyn std:
     Ok(0)
 }
 
+#[cfg(feature = "databases")]
 pub fn failure(
     code: i32,
     error: ConnectionError,

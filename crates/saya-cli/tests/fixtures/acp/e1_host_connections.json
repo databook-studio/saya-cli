@@ -1,0 +1,362 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "clientCapabilities": {},
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "bypass": {
+                "allowed": false
+              },
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "hostConnections": {
+                "kinds": [
+                  "postgresql",
+                  "mysql",
+                  "sqlite",
+                  "snowflake",
+                  "clickhouse",
+                  "bigquery"
+                ],
+                "maxConnections": 16
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "modelPicker": {
+                "version": 1
+              },
+              "phaseModels": {
+                "version": 2
+              },
+              "sqlEvents": {
+                "maxBytes": 262144,
+                "maxRows": 50
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "_meta": {
+          "saya": {
+            "connections": [
+              {
+                "kind": "sqlite",
+                "name": "studio",
+                "path": "<root>/studio.sqlite3"
+              },
+              {
+                "database": "sales",
+                "host": "127.0.0.1",
+                "kind": "postgresql",
+                "name": "warehouse",
+                "password": {
+                  "env": "STUDIO_WAREHOUSE_PASSWORD"
+                },
+                "port": 1,
+                "sslmode": "require",
+                "user": "analyst"
+              }
+            ]
+          }
+        },
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "_meta": {
+          "saya": {
+            "connections": [
+              {
+                "name": "studio",
+                "status": "ready"
+              },
+              {
+                "error": "invalid connection configuration: secret reference env:STUDIO_WAREHOUSE_PASSWORD could not be resolved",
+                "name": "warehouse",
+                "status": "failed"
+              }
+            ]
+          }
+        },
+        "configOptions": "<elided>",
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
+            }
+          ],
+          "currentModeId": "ask"
+        },
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "prompt": [
+          {
+            "text": "list the users in the database",
+            "type": "text"
+          }
+        ],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "availableCommands": "<elided>",
+          "sessionUpdate": "available_commands_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "kind": "other",
+          "locations": [],
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "Query studio: SELECT id, name FROM users ORDER BY id",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "method": "session/request_permission",
+      "params": {
+        "options": [
+          {
+            "kind": "allow_once",
+            "name": "Allow once",
+            "optionId": "allow_once"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "reject_once"
+          }
+        ],
+        "sessionId": "<session>",
+        "toolCall": {
+          "kind": "other",
+          "status": "pending",
+          "title": "on: studio",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "result": {
+        "outcome": {
+          "optionId": "allow_once",
+          "outcome": "selected"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "status": "in_progress",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "read-only database tool completed",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "The users are ada and grace.",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "stopReason": "end_turn"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "_meta": {
+          "saya": {
+            "connections": [
+              {
+                "database": "d",
+                "host": "h",
+                "kind": "mysql",
+                "name": "x",
+                "port": "not-a-port",
+                "user": "u"
+              }
+            ]
+          }
+        },
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "error": {
+        "code": -32602,
+        "message": "_meta.saya.connections[0].port: an integer from 1 to 65535"
+      },
+      "id": 4,
+      "jsonrpc": "2.0"
+    }
+  }
+]

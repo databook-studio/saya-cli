@@ -1,43 +1,47 @@
+#[cfg(feature = "databases")]
 #[test]
 fn test_parse_chart_command() {
     assert_eq!(
         parse_slash_command("/chart"),
-        Ok(Some(SlashCommand::Chart("".into())))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Chart("".into()))))
     );
     assert_eq!(
         parse_slash_command("/chart foo"),
-        Ok(Some(SlashCommand::Chart("foo".into())))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Chart("foo".into()))))
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_parse_explain_command() {
     assert_eq!(
         parse_slash_command("/explain"),
-        Ok(Some(SlashCommand::Explain("".into())))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Explain("".into()))))
     );
     assert_eq!(
         parse_slash_command("/explain SELECT 1"),
-        Ok(Some(SlashCommand::Explain("SELECT 1".into())))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Explain("SELECT 1".into()))))
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_parse_columns_command() {
     assert_eq!(
         parse_slash_command("/columns"),
-        Ok(Some(SlashCommand::Columns(None)))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Columns(None))))
     );
     assert_eq!(
         parse_slash_command("/columns id, total"),
-        Ok(Some(SlashCommand::Columns(Some("id, total".into()))))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Columns(Some("id, total".into())))))
     );
     assert_eq!(
         parse_slash_command("/columns all"),
-        Ok(Some(SlashCommand::Columns(Some("all".into()))))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Columns(Some("all".into())))))
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_unknown_command_suggestion() {
     let err = parse_slash_command("/conect prod").unwrap_err();
@@ -56,7 +60,7 @@ fn test_unknown_command_suggestion() {
 
     assert_eq!(
         parse_slash_command("/connect prod"),
-        Ok(Some(SlashCommand::Connect("prod".into())))
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Connect("prod".into()))))
     );
 }
 

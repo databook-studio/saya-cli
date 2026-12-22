@@ -61,6 +61,7 @@ is not in this table.
 | `/diff` | `[session\|turn]` | What this session changed, net per file; /diff turn is the last turn's pane | — |
 | `/init` | `[guidance]` | Draft this workspace's AGENTS.md: the model reads the project and writes it through the normal edit approvals | — |
 | `/review` | `[guidance]` | Review the working diff read-only: findings ranked by severity with file:line | — |
+| `/escalate` | — | Move this phase to the escalate model now, for this session | — |
 | `/help` | `[command]` | Show help for slash commands | — |
 | `/exit` | — | Exit the REPL | `/quit` |
 
@@ -133,6 +134,23 @@ covering correctness, security, tests and the repository's own conventions
   refuses in one line. A run whose approval is fixed for its lifetime cannot be
   narrowed for the turn and refuses too. The full-screen terminal and the piped
   session behave the same way.
+
+## Switching to a stronger model: `/escalate`
+
+`/escalate` moves the current phase of this session (plan or build) to the
+model of the `escalate` role, `[ai.roles] escalate = "<profile>"`, straight
+away. The switch lasts for the rest of the session or until you choose another
+model; it is announced like any model change.
+
+- It is the manual form of `[ai.escalation] when`: with `ask`, Saya offers the
+  same switch when a run stops making progress or the same command fails three
+  times in a row; with `auto` it switches without asking; with `off` it never
+  does on its own.
+- At most one escalation happens per turn.
+- A session with no `escalate` role, or one whose profile cannot serve (for
+  example, its key is missing), refuses in one line.
+- The full-screen terminal, the piped session and editors behave the same way;
+  editors reach it as `_saya/session/escalate`.
 - A `review.md` in a `commands/` directory (below) replaces the built-in, as
   `commit.md` and `pr.md` do: your file's body is sent instead, `/help review`
   says which one is in force, and the replacement is noted at startup.

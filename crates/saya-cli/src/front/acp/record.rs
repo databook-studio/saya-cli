@@ -18,6 +18,18 @@ use crate::interactive::session::state::SessionState;
 const MAX_REPLAY_TURNS: usize = 20;
 const MAX_REPLAY_BYTES: usize = 8 * 1024;
 
+/// The longest title, in characters.
+const TITLE_CHARS: usize = 80;
+
+/// A session's title: its first question, one redacted line. The one naming
+/// `session/list` and the `session_info_update` share.
+pub(super) fn title(turns: &[RedactedTurn]) -> Option<String> {
+    let first = turns.first()?;
+    let line = super::updates::one_line(&first.user);
+    let line: String = line.chars().take(TITLE_CHARS).collect();
+    (!line.is_empty()).then_some(line)
+}
+
 pub(super) struct Record {
     store: FsSessionStore,
     pub(super) state: SessionState,
@@ -111,6 +123,27 @@ impl Record {
         }
     }
 
+    /// The record of a fork: this session's, under `id`, holding its first
+    /// `turns` turns. It owns no run and no summary of older turns (those no
+    /// longer describe the shorter conversation).
+    pub(super) fn forked(&self, id: &str, turns: usize) -> RedactedSession {
+        let mut record = self.state.redacted();
+        record.id = id.to_owned();
+        record.turns.truncate(turns);
+        record.run = None;
+        record.continuation = None;
+        record.parent = None;
+        record
+    }
+
+    /// Writes a record of another session: a fork, before it is opened.
+    pub(super) async fn write(root: &Path, record: RedactedSession) -> Result<(), String> {
+        FsSessionStore::new(root)
+            .save(record)
+            .await
+            .map_err(|error| error.to_string())
+    }
+
     /// Gives the single-writer lock up.
     pub(super) fn release(&mut self) {
         self.lock = None;
@@ -159,6 +192,13 @@ impl Record {
         self.store.save(record).await.map_err(|e| e.to_string())?;
         self.saved = true;
         Ok(())
+    }
+
+    /// Keeps the session on disk even though no turn answered: a session that
+    /// ran a built-in command is listed, with its folder and time.
+    pub(super) async fn keep(&mut self, link: Option<RunLink>) -> Result<(), String> {
+        self.saved = true;
+        self.persist(link).await
     }
 
     /// Writes the state a command changed outside a turn, when a record of the

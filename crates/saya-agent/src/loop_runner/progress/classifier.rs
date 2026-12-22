@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use super::call_guard::{CallGuard, CallOutcome};
 use super::classifier_keys::repeat_key;
+use super::failure_streak::FailureStreak;
 use super::repeat::{RepeatDetector, RepeatOutcome};
 use super::{
     ProgressCheck, ProgressLimits, ProgressReport, ProgressStop, ProgressStopKind, ToolObservation,
@@ -51,6 +52,7 @@ pub struct ProgressClassifier {
     silent_polls: HashMap<u64, u32>,
     last_checklist_digest: Option<u64>,
     repeat: RepeatDetector,
+    failures: FailureStreak,
     call_guard: CallGuard,
     turns: u64,
     last_progress_turn: Option<u64>,
@@ -82,6 +84,7 @@ impl ProgressClassifier {
             silent_polls: HashMap::new(),
             last_checklist_digest: None,
             repeat: RepeatDetector::default(),
+            failures: FailureStreak::default(),
             call_guard: CallGuard::default(),
             turns: 0,
             last_progress_turn: None,
@@ -111,6 +114,7 @@ impl ProgressClassifier {
         }
         let result_digest = fnv1a64(canonical_json(observation.result).as_bytes());
         let key = repeat_key(observation.name, observation.arguments);
+        self.failures.observe(&key, observation.succeeded);
         let classification = self.classify(observation, result_digest);
         let mut observed = super::Observed {
             progress: classification == Classification::Progress,
@@ -186,6 +190,22 @@ impl ProgressClassifier {
             }
         }
         observed
+    }
+
+    /// Whether the same call has now failed several times in a row, once.
+    pub fn take_failure_streak(&mut self) -> bool {
+        self.failures.take()
+    }
+
+    /// Forgets a stop and the counts behind it: the run moved to a stronger
+    /// endpoint and its guards start over, so it is not wound down for the
+    /// stretch the weaker one spent.
+    pub fn clear_stop(&mut self) {
+        self.pending_stop = None;
+        self.stopped = false;
+        self.turns_without_progress = 0;
+        self.repeat = RepeatDetector::default();
+        self.call_guard = CallGuard::default();
     }
 
     /// Takes the stop a call in the last settled batch fired, if any: the

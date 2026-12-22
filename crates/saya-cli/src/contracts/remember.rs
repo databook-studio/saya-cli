@@ -88,8 +88,8 @@ pub(crate) async fn remember(
             }
             if slot.cardinality().is_single() {
                 let (_old_col, previous) =
-                    crate::agent::recall_context::claim_value(&existing.value);
-                let (_new_col, new_val) = crate::agent::recall_context::claim_value(payload);
+                    crate::agent::db::recall_context::claim_value(&existing.value);
+                let (_new_col, new_val) = crate::agent::db::recall_context::claim_value(payload);
                 if previous != new_val {
                     let id = store_active_item(store, object, &slot, payload, fingerprint).await?;
                     return Ok(RememberOutcome::Replaced { id, previous });

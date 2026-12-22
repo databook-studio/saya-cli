@@ -236,9 +236,10 @@ pub(super) fn is_known_truncation(error: &attempt::AttemptError) -> bool {
 fn controlled_failure(error: ControlledProviderError) -> attempt::AttemptError {
     match error {
         ControlledProviderError::Provider(error) => establishment_failure(error),
-        ControlledProviderError::UnsupportedCoverage | ControlledProviderError::AttemptLimit => {
+        ControlledProviderError::UnsupportedCoverage => {
             attempt::AttemptError::UnsupportedPhysicalCoverage
         }
+        ControlledProviderError::AttemptLimit => attempt::AttemptError::AttemptLimit,
         ControlledProviderError::AdmissionDenied => attempt::AttemptError::AdmissionDenied,
         ControlledProviderError::OwnerFailure(error) => attempt::AttemptError::OwnerFailure(error),
     }

@@ -3,6 +3,9 @@
 //! own operation (the one the line front and the full-screen surface perform),
 //! and each runs only while no prompt does (`busy` is held by the caller).
 
+#[path = "phase_models.rs"]
+pub(super) mod phase_models;
+
 use super::session::Session;
 use super::updates::one_line;
 use crate::agent::turn_config::PromptOverrides;
@@ -49,10 +52,24 @@ impl Session {
     /// current when one exists.
     async fn settle_boundary(&self) {
         self.refresh();
+        self.note_run();
         let link = self.line.borrow().run_link();
         let mut record = self.record.borrow_mut();
         record.state.run.clone_from(&link);
         if let Err(error) = record.persist(link).await {
+            eprintln!(
+                "saya acp: the session record was not saved: {}",
+                one_line(&error)
+            );
+        }
+    }
+
+    /// After a built-in answered in words: the session is written, so a
+    /// session that only ever ran commands still appears in `session/list`.
+    pub(super) async fn keep_record(&self) {
+        let link = self.line.borrow().run_link();
+        let kept = self.record.borrow_mut().keep(link).await;
+        if let Err(error) = kept {
             eprintln!(
                 "saya acp: the session record was not saved: {}",
                 one_line(&error)

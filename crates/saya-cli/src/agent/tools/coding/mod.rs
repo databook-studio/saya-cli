@@ -13,6 +13,7 @@ mod parent;
 pub(crate) mod plan_gate;
 mod readonly;
 mod root_approval;
+#[cfg(feature = "databases")]
 mod root_db_lane;
 mod root_mcp;
 mod root_mcp_search;
@@ -29,10 +30,13 @@ mod routes;
 /// composes a `shell` (a run's per-step toolsets strip the same names).
 pub(crate) mod shell_secrets;
 pub(crate) mod task_tool;
+mod team_defs;
+mod team_tools;
 pub(crate) use direct::RootTools;
 pub(crate) use parent::definitions;
-#[cfg(test)]
+#[cfg(all(test, feature = "databases"))]
 pub(crate) use root_rewind::RootRewind;
+pub(crate) use team_tools::TeamTools;
 
 #[cfg(test)]
 #[path = "direct_allow_tests.rs"]
@@ -42,6 +46,7 @@ mod direct_allow_tests;
 #[path = "direct_mcp_search_tests.rs"]
 mod direct_mcp_search_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_ask_tests.rs"]
 mod direct_ask_tests;
@@ -50,10 +55,12 @@ mod direct_ask_tests;
 #[path = "default_advertisement_tests.rs"]
 mod default_advertisement_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_db_lane_tests.rs"]
 mod direct_db_lane_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(test)]
 #[path = "direct_db_job_tests.rs"]
 mod direct_db_job_tests;
@@ -73,6 +80,9 @@ mod direct_write_ask_tests;
 #[cfg(test)]
 #[path = "background_advertisement_tests.rs"]
 mod background_advertisement_tests;
+
+#[cfg(test)]
+mod helper_offers_tests;
 
 #[cfg(test)]
 #[path = "evidence_append_tests.rs"]
@@ -139,6 +149,18 @@ mod tool_order_tests;
 #[cfg(test)]
 #[path = "tests_lean_advertisement.rs"]
 mod tests_lean_advertisement;
+
+#[cfg(test)]
+#[path = "team_tools_fixture.rs"]
+mod team_tools_fixture;
+
+#[cfg(test)]
+#[path = "team_tools_calls_tests.rs"]
+mod team_tools_calls_tests;
+
+#[cfg(test)]
+#[path = "team_tools_tests.rs"]
+mod team_tools_tests;
 use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect};
 use serde_json::Value;
 

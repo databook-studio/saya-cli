@@ -37,6 +37,7 @@ use saya_types::JobId;
 use super::compose_plugins::{self, PluginSetup};
 use super::workspace_shape::WorkspaceShape;
 use super::{ChatFront, SessionOperator};
+#[cfg(feature = "databases")]
 use crate::agent::tools::CaptureHook;
 use crate::agent::tools::consent::Operator;
 use crate::agent::tools::shell_policy::ModeCell;
@@ -71,11 +72,15 @@ pub(crate) struct SessionRun {
     pub(crate) memory: MemoryMode,
     pub(crate) memory_reachable: bool,
     /// The session's query-capture hook, when the front previews what it runs.
+    #[cfg(feature = "databases")]
     pub(crate) capture: Option<CaptureHook>,
     /// The provider the run's post-turn learning pass calls, for a session whose
     /// memory mode is on. `None` means the run learns nothing: nothing is
     /// extracted after a turn and nothing is announced.
     pub(crate) learning: Option<Arc<dyn saya_agent::ChatProvider>>,
+    /// The model that pass asks for when the side role moved it to its own
+    /// endpoint; `None` keeps the main route's side model.
+    pub(crate) learning_model: Option<String>,
     /// The session's live task list, for a session that states one: the run's
     /// `checklist` writes through it, and its turns render it at the turn's
     /// start instead of the root rendering it mid-turn.
@@ -140,8 +145,10 @@ impl RunComposition {
             allow_query_data,
             memory,
             memory_reachable,
+            #[cfg(feature = "databases")]
             capture,
             learning,
+            learning_model,
             tasks,
             facts,
             skipped_primary,
@@ -151,6 +158,9 @@ impl RunComposition {
         // asks: a front with nobody to ask cannot reach a write-shaped call, so
         // the run advertises none of them (see `saya_agent::mode_advertises`).
         let can_obtain_approval = front.can_obtain_approval();
+        let editor = front.editor();
+        let asker = front.asker();
+        let sql_events = front.sql_events();
         let delivers_background = front.delivers_background();
         let notices = Arc::clone(&front);
         let operator = Arc::new(SessionOperator::new(front));
@@ -192,6 +202,8 @@ impl RunComposition {
                 &crate::always_allow::project_root(&cwd),
             ));
         }
+        // The session's skills are the ones its helpers may be given.
+        job.offer_skills(Arc::clone(&skills));
         let plugins = compose_plugins::run_plugins(
             &application,
             &job,
@@ -200,10 +212,16 @@ impl RunComposition {
                 allow_query_data,
                 memory,
                 memory_reachable,
+                #[cfg(feature = "databases")]
+                #[cfg(feature = "databases")]
                 capture,
                 learning,
+                learning_model,
                 budget,
                 skills,
+                editor,
+                asker,
+                sql_events,
             },
         )
         .await?;
@@ -231,6 +249,7 @@ impl RunComposition {
         job: &NativeCodingJob,
         run: SessionRun,
     ) -> Result<RunPlugins, CodingError> {
+        job.offer_skills(Arc::clone(&run.skills));
         compose_plugins::run_plugins(
             application,
             job,
@@ -239,10 +258,15 @@ impl RunComposition {
                 allow_query_data: run.allow_query_data,
                 memory: run.memory,
                 memory_reachable: run.memory_reachable,
+                #[cfg(feature = "databases")]
                 capture: run.capture,
                 learning: run.learning,
+                learning_model: run.learning_model,
                 budget: run.budget,
                 skills: run.skills,
+                editor: run.front.editor(),
+                asker: run.front.asker(),
+                sql_events: run.front.sql_events(),
             },
         )
         .await

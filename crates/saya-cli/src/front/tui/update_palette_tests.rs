@@ -45,6 +45,7 @@ fn ctrl_k_opens_the_palette_and_tells_the_session_nothing() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn typing_narrows_the_palette_to_the_commands_it_matches() {
     let mut model = Model::default();
@@ -131,6 +132,7 @@ fn enter_runs_the_selected_command_exactly_as_typing_it_would() {
     assert!(!model.is_busy(), "`/status` is the session's, never a turn");
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn a_command_that_asks_for_an_argument_fills_the_composer_instead() {
     let mut model = Model::default();

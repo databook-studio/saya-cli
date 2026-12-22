@@ -7,11 +7,18 @@
 //! Presentation-free: a front decides how any of it looks, so nothing here
 //! names a terminal library, a widget, or the renderer.
 
+pub(crate) mod ask;
+pub(crate) mod auto_review;
 pub(crate) mod bang;
 pub(crate) mod bang_note;
+pub(crate) mod block_fit;
 mod compact;
 mod compose;
 mod compose_plugins;
+#[cfg_attr(feature = "databases", path = "db.rs")]
+#[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
+pub(crate) mod db;
+pub(crate) mod editor;
 mod event;
 mod front;
 mod headless;
@@ -23,6 +30,7 @@ pub(crate) mod mention_attach;
 pub(crate) mod mention_rank;
 pub(crate) mod mentions;
 mod operator;
+mod operator_facts;
 mod ops;
 mod ops_context;
 mod ops_continue;
@@ -45,6 +53,7 @@ mod session;
 mod session_facts;
 mod transcript;
 mod turn;
+mod turn_run;
 mod workspace_shape;
 mod workspace_summary;
 
@@ -52,12 +61,14 @@ mod workspace_summary;
 // session, the turn, the operator and the fronts above them consume it. Nothing
 // in the crate references it yet, so the re-exports read as unused in a lib
 // build — they are the boundary, not dead code.
+pub(crate) use ask::AskHost;
 #[allow(unused_imports)]
 pub(crate) use compact::{Compacted, Compaction};
 #[allow(unused_imports)]
 pub(crate) use compose::{RunComposition, SessionRun};
+pub(crate) use editor::EditorHost;
 #[allow(unused_imports)]
-pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Checkout, Question};
+pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Checkout, EscalationAsk, Question};
 #[allow(unused_imports)]
 pub(crate) use front::ChatFront;
 #[allow(unused_imports)]
@@ -66,6 +77,7 @@ pub(crate) use headless::run_task as run_headless_task;
 pub(crate) use link::{Resume, RunFacts, after_prepare, decide};
 #[allow(unused_imports)]
 pub(crate) use operator::SessionOperator;
+pub(crate) use operator_facts::MCP_CALL;
 #[allow(unused_imports)]
 pub(crate) use ops::{ChatOps, Fate, Op, OpResult};
 #[allow(unused_imports)]
@@ -100,7 +112,9 @@ pub(crate) use session_facts::SessionFacts;
 #[allow(unused_imports)]
 pub(crate) use transcript::{SettledTurn, Transcript};
 #[allow(unused_imports)]
-pub(crate) use turn::{ChatTurn, JobPort};
+pub(crate) use turn::JobPort;
+#[allow(unused_imports)]
+pub(crate) use turn_run::ChatTurn;
 #[allow(unused_imports)]
 pub(crate) use workspace_shape::{Workspace, WorkspaceShape, decide as workspace_shape};
 #[allow(unused_imports)]
@@ -128,6 +142,9 @@ mod compose_helpers_tests;
 #[cfg(all(test, unix))]
 #[path = "default_advertisement_tests.rs"]
 mod default_advertisement_tests;
+#[cfg(all(test, unix, not(feature = "databases")))]
+#[path = "no_database_request_tests.rs"]
+mod no_database_request_tests;
 
 #[cfg(all(test, unix))]
 #[path = "helpers_transcript_tests.rs"]
@@ -157,18 +174,22 @@ mod compose_summary_tests;
 #[path = "learning_provider_fixture.rs"]
 pub(crate) mod learning_provider_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "turn_extraction_wait_tests.rs"]
 mod turn_extraction_wait_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "turn_learning_soft_tests.rs"]
 mod turn_learning_soft_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "turn_learning_usage_tests.rs"]
 mod turn_learning_usage_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_token_wallet_tests.rs"]
 mod compose_token_wallet_tests;
@@ -177,6 +198,7 @@ mod compose_token_wallet_tests;
 #[path = "compose_preflight_stop_tests.rs"]
 mod compose_preflight_stop_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_last_sql_tests.rs"]
 mod compose_last_sql_tests;
@@ -193,6 +215,7 @@ mod compose_preferences_tests;
 #[path = "compose_tests.rs"]
 mod compose_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_ask_tests.rs"]
 mod compose_ask_tests;
@@ -205,40 +228,49 @@ mod compose_mode_tests;
 #[path = "compose_surface_twin_tests.rs"]
 mod compose_surface_twin_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_catalog_tests.rs"]
 mod compose_catalog_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_recall_fixture.rs"]
 mod compose_recall_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_recall_tests.rs"]
 mod compose_recall_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "compose_sql_tests.rs"]
 mod compose_sql_tests;
 
 // The knowledge-event twins: the old turn body's supplied-knowledge and
 // override pins, on a composed session's own turn.
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_fixture.rs"]
 mod knowledge_fixture;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_sinks.rs"]
 mod knowledge_sinks;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_supplied_tests.rs"]
 mod knowledge_supplied_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_outcome_tests.rs"]
 mod knowledge_outcome_tests;
 
+#[cfg(feature = "databases")]
 #[cfg(all(test, unix))]
 #[path = "knowledge_overridden_tests.rs"]
 mod knowledge_overridden_tests;

@@ -3,6 +3,7 @@
 // hide every value text from history, screen, and session files.
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "databases")]
 /// The value the line actually binds: the parser's value zone for the
 /// exact `--param` runs to the next exact run flag, so the attached-looking
 /// `--param=x=y` rides inside the value — `label=hello --param=x=y` binds
@@ -10,6 +11,7 @@
 /// this makes a painted row prove the original line reached execution.
 const MIXED_BOUND_VALUE: &str = "hello --param=x=y";
 
+#[cfg(feature = "databases")]
 /// The mixed spelling on the real TUI: `/investigation run <id> --param label=hello
 /// --param=x=y` must not panic the redactor (a backward slice on this shape
 /// can) or kill the session with exit 101 before anything paints. The

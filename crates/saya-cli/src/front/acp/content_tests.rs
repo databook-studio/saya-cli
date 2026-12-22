@@ -174,3 +174,36 @@ fn an_empty_prompt_and_an_oversize_one_are_refused() {
             .contains("over")
     );
 }
+
+#[test]
+fn a_built_in_with_attachments_is_marked_as_dropping_them() {
+    let cwd = folder("slash-attach");
+    std::fs::write(cwd.join("notes.txt"), "x").unwrap();
+    let list = json!([
+        {"type": "text", "text": "/help"},
+        {"type": "resource_link", "name": "notes", "uri": uri(&cwd.join("notes.txt"))},
+    ]);
+    let prompt = plain(&cwd, list).unwrap();
+    assert_eq!(prompt.slash.as_deref(), Some("/help"));
+    assert!(prompt.attachments_dropped);
+    let bare = plain(&cwd, json!([{"type": "text", "text": "/help"}])).unwrap();
+    assert!(!bare.attachments_dropped);
+}
+
+#[test]
+fn a_user_command_carries_the_attachments_into_its_turn() {
+    let cwd = folder("slash-carry");
+    let dir = cwd.join(".saya/commands");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("look.md"), "Look at: $ARGUMENTS\n").unwrap();
+    std::fs::write(cwd.join("notes.txt"), "x").unwrap();
+    let commands = crate::slash::user_commands::load(&cwd.join("none"), Some(&dir));
+    let list = json!([
+        {"type": "text", "text": "/look this"},
+        {"type": "resource_link", "name": "notes", "uri": uri(&cwd.join("notes.txt"))},
+    ]);
+    let prompt = parse(&blocks(list), &cwd, &commands, 1024).unwrap();
+    assert!(prompt.slash.is_none());
+    assert!(prompt.text.starts_with("Look at: this"), "{}", prompt.text);
+    assert!(prompt.text.ends_with("@notes.txt"), "{}", prompt.text);
+}

@@ -8,6 +8,9 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         merge(&mut file, user, &mut recorder, SettingSource::UserFile);
     }
     let protected = snapshot_protected(&file);
+    // Editors may offer `bypass` only on the user layer's word: a project
+    // file cannot state it even when the launch trusts the project config.
+    let user_allows_bypass_in_editors = file.permissions.allow_bypass_in_editors;
     let provenance_before_project = recorder.snapshot();
     if let Some(project) = input.project.as_ref() {
         require_unique_endpoints(&project.ai.endpoints)?;
@@ -34,6 +37,11 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         );
     }
     let ignored_project_overrides = if input.cli.trust_project_config {
+        // Trusted or not, the project never supplied `allow_bypass_in_editors`.
+        recorder.rollback(
+            &["permissions.allow_bypass_in_editors".to_owned()],
+            &provenance_before_project,
+        );
         Vec::new()
     } else {
         let ignored = revert_untrusted(&mut file, &protected);
@@ -113,7 +121,8 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     let tools = crate::tools::resolve(&file.tools)?;
     let web_search = crate::web_search::resolve(&file.web_search)?;
     let mcp_servers = crate::mcp::resolve(&file.mcp_servers, file.tools.mcp_search_threshold)?;
-    let permissions = crate::permissions::resolve(&file.permissions);
+    let mut permissions = crate::permissions::resolve(&file.permissions);
+    permissions.allow_bypass_in_editors = user_allows_bypass_in_editors.unwrap_or(false);
     let memory = crate::memory::resolve(&file.memory)?;
     let instructions = crate::instructions::resolve(&file.instructions)?;
     let coding = crate::coding::resolve(&file.job)?;
@@ -227,6 +236,12 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         cloud: crate::cloud::resolve(file.ai.cloud.as_ref())?,
     };
     let endpoints = resolve_endpoints(&file.ai, &ai)?;
+    let roles = crate::roles::resolve_roles(
+        &file.ai.roles,
+        &file.ai.review,
+        &file.ai.escalation,
+        &endpoints,
+    )?;
     let mut provenance = recorder.finish();
     apply_user_facing_defaults(&mut provenance, &endpoints);
     apply_job_defaults(&mut provenance);
@@ -263,6 +278,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         instructions,
         ignored_project_overrides,
         endpoints,
+        roles,
         provenance,
     })
 }

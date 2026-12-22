@@ -1,4 +1,6 @@
-fn append_query_tools(
+use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect};
+
+pub(super) fn append_query_tools(
     tools: &mut Vec<ToolDefinition>,
     connection_prop: serde_json::Value,
     allow_query_data: bool,

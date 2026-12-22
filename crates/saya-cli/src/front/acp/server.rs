@@ -19,6 +19,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::{JoinSet, LocalSet};
 
 use super::peer::Peer;
+use super::schema::Offers;
 use super::session::Session;
 use super::wire::{self, INVALID_REQUEST, Inbound, LineReader, Next, PARSE_ERROR, Rejected};
 use crate::config::runtime::RuntimeConfig;
@@ -40,8 +41,13 @@ pub(crate) struct Settings {
     pub(crate) state_root: Option<PathBuf>,
     /// Where session records live.
     pub(crate) session_dir: PathBuf,
-    /// The user's config home: commands and skills are read from here.
+    /// The user's config home: commands and skills are read from here, and
+    /// `_saya/setup/apply` writes its `config.toml`.
     pub(crate) config_home: PathBuf,
+    /// Where `{ keyring = ... }` references resolve: the OS store in the
+    /// process, an in-memory one in tests. Only ever read here: keys are never
+    /// accepted over the protocol.
+    pub(crate) keys: Arc<dyn saya_config::KeyStore>,
     /// How long `session/close` waits for a cancelled turn to stop.
     pub(crate) close_wait: Duration,
     /// A gate the close wait also needs open before it counts the turn as
@@ -115,7 +121,10 @@ where
         out,
         settings: Arc::new(settings),
         sessions: RefCell::default(),
+        children: RefCell::default(),
         opening: Cell::new(0),
+        offers: Cell::new(Offers::default()),
+        setup: RefCell::default(),
         tasks: RefCell::default(),
     });
     let mut lines = LineReader::new(reader);
@@ -179,8 +188,16 @@ pub(super) struct Server {
     pub(super) peer: Arc<Peer>,
     pub(super) settings: Arc<Settings>,
     pub(super) sessions: RefCell<HashMap<String, Rc<Session>>>,
+    /// The child sessions a host loaded for reading, by id, with the parent
+    /// each belongs to. They have no run: nothing can be prompted in them.
+    pub(super) children: RefCell<HashMap<String, String>>,
     /// Sessions being composed: counted against the limit before they exist.
     pub(super) opening: Cell<usize>,
+    /// The extensions the client opted in to
+    /// (`clientCapabilities._meta.saya.*`), as of the last `initialize`.
+    pub(super) offers: Cell<Offers>,
+    /// The setup plans waiting to be applied, and whether a probe is running.
+    pub(super) setup: RefCell<super::setup::SetupState>,
     /// Opens and prompts in flight. They run beside the read loop, which must
     /// stay free to read the next frame (a second prompt, a cancel).
     pub(super) tasks: RefCell<JoinSet<()>>,

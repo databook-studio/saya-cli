@@ -62,6 +62,7 @@ mod local {
         assert!(tools.detail.contains("tool calls not confirmed"));
     }
 
+    #[cfg(feature = "databases")]
     #[test]
     fn discovery_runs_only_with_the_flag_and_a_model_task() {
         let ai = runtime_from("[ai]\nprovider = \"ollama\"\nmodel = \"m\"\n", "", BTreeMap::new());

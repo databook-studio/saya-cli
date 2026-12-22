@@ -96,6 +96,9 @@ pub(crate) struct ChildComposeRequest<'a> {
     /// none is configured. The lane's lifetime is the helper's: it is dropped,
     /// and its servers closed, when this child ends.
     pub(crate) mcp: Option<Arc<crate::mcp::client::McpTools>>,
+    /// The route the helper's requests take: the job's own endpoint, or the
+    /// profile the call chose.
+    pub(crate) endpoint: &'a saya_config::ResolvedEndpoint,
 }
 
 #[derive(Debug, Error)]
@@ -109,8 +112,6 @@ pub(crate) enum ChildComposeError {
     Context(#[from] ChildContextError),
     #[error(transparent)]
     ChildTools(#[from] ChildToolsError),
-    #[error("the orchestrator AI endpoint is unavailable")]
-    EndpointUnavailable,
     #[error("the child request preflight configuration is invalid")]
     InvalidRequestPreflight,
     #[error("the child authority does not match verified checkout ownership")]
@@ -226,13 +227,14 @@ pub(crate) async fn compose_child(
 
     let mut options = input.options;
     options.agent_limits = project_agent_limits(&view, shell.is_some(), options.agent_limits);
-    let endpoint = input
-        .runtime
-        .resolved
-        .endpoints
-        .get(ORCHESTRATOR_ROLE)
-        .ok_or(ChildComposeError::EndpointUnavailable)?;
-    let mut ai: ResolvedAi = input.runtime.resolved.ai.clone();
+    let endpoint = input.endpoint;
+    // A profile is another route: its preset, cloud settings and small model are
+    // its own, never the job's.
+    let mut ai: ResolvedAi = if endpoint.name == ORCHESTRATOR_ROLE {
+        input.runtime.resolved.ai.clone()
+    } else {
+        crate::agent::endpoint_ai::endpoint_ai(&input.runtime.resolved.ai, endpoint)
+    };
     ai.provider = endpoint.provider;
     // The factory uses this exact request model, including trusted caller overrides.
     ai.model = options.model.clone();

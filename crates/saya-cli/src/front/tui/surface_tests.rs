@@ -9,7 +9,9 @@
 #![cfg(unix)]
 
 use super::run_cmd::CmdPort;
-use super::surface_fixture::{DATABASE, surface, surface_connected, surface_profile};
+use super::surface_fixture::surface;
+#[cfg(feature = "databases")]
+use super::surface_fixture::{DATABASE, surface_connected, surface_profile};
 
 /// The phrase the compaction's own request carries: the engine's prompt.
 const SUMMARISE: &str = "Summarise the following earlier conversation turns";
@@ -140,6 +142,7 @@ async fn a_model_change_after_the_first_turn_reaches_the_next_request() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/connect` after the run has taken a turn: the next message is a turn of a
 /// run composed over the profile the command named — its database tools are
 /// advertised — and the conversation so far is replayed into it.
@@ -172,6 +175,7 @@ async fn a_connect_after_the_first_turn_reaches_the_next_request() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// `/privacy on` after the run has taken a turn: the next message is a turn of
 /// a run that may send row values, so the query tools appear — and the
 /// conversation so far is replayed into it.

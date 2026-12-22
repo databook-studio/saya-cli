@@ -109,6 +109,7 @@ fn an_undo_names_the_store_this_session_does_have() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// A context change is the session-command layer's, exactly as on the line
 /// front: the profile moves, the surface says so, and the change is stated as
 /// the rollover the port performs on the live run.
@@ -117,7 +118,10 @@ fn a_connect_moves_the_session_profile() {
     let fixture = Fixture::new("connect");
     match perform(&fixture.deps, command("/connect local")) {
         Asked::Roll { request, said } => {
-            assert_eq!(request.change, ContextChange::Connect);
+            assert_eq!(
+                request.change,
+                ContextChange::Db(crate::chat::db::DbChange::Connect)
+            );
             assert!(
                 said.contains("Selected profile: local"),
                 "the connect names the profile it selected: {said}"
@@ -191,6 +195,7 @@ fn a_usage_limit_is_in_force_when_the_command_returns() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The table never enters the run: every operation above stayed on the
 /// surface's side of the port.
 #[test]

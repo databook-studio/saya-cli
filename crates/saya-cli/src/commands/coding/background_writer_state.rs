@@ -27,11 +27,22 @@ pub(crate) struct Changes {
     pub(crate) checkout: Option<String>,
 }
 
+/// What a writing helper's job gives the registry: the job, the token that
+/// stops it and the application that owns it.
+pub(crate) struct WriterParts {
+    pub(crate) job: JobId,
+    pub(crate) token: CancellationToken,
+    pub(crate) application: std::sync::Arc<crate::commands::coding::CodingApplication>,
+}
+
 /// One writing helper as the registry keeps it.
 pub(super) struct Writer {
     pub(super) id: AgentId,
     pub(super) job: JobId,
     pub(super) token: CancellationToken,
+    /// The application the writer's job was made in: the one that owns the job,
+    /// so the one its changes are reviewed and applied through.
+    pub(super) application: std::sync::Arc<crate::commands::coding::CodingApplication>,
     pub(super) changes: Option<Changes>,
     /// Its changes have not yet been listed at the session's end.
     kept: bool,
@@ -67,9 +78,13 @@ impl BackgroundHelpers {
         id: AgentId,
         kind: String,
         description: String,
-        job: JobId,
-        token: CancellationToken,
+        parts: WriterParts,
     ) {
+        let WriterParts {
+            job,
+            token,
+            application,
+        } = parts;
         let mut inner = self.lock();
         place.commit(&mut inner);
         inner
@@ -79,6 +94,7 @@ impl BackgroundHelpers {
             id,
             job,
             token,
+            application,
             changes: None,
             kept: false,
         });
@@ -115,13 +131,22 @@ impl BackgroundHelpers {
             .clone()
     }
 
-    /// The job the writing helper `id` runs as, for the tests that find its
-    /// checkout while it still runs.
-    #[cfg(all(test, unix))]
+    /// The job the writing helper `id` runs as: where its checkout is reviewed
+    /// and applied from, and what a test finds its checkout by while it runs.
     pub(crate) fn writer_job(&self, id: &AgentId) -> Option<JobId> {
         let inner = self.lock();
         let writer = inner.writers.iter().find(|writer| &writer.id == id)?;
         Some(writer.job.clone())
+    }
+
+    /// The application that owns writing helper `id`'s job.
+    pub(crate) fn writer_application(
+        &self,
+        id: &AgentId,
+    ) -> Option<std::sync::Arc<crate::commands::coding::CodingApplication>> {
+        let inner = self.lock();
+        let writer = inner.writers.iter().find(|writer| &writer.id == id)?;
+        Some(std::sync::Arc::clone(&writer.application))
     }
 
     /// The checkouts still holding changes nobody was told about at the end,

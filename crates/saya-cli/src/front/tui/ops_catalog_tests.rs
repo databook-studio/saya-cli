@@ -76,6 +76,7 @@ fn line_for(name: &str) -> &'static str {
         "recovery" => "/recovery",
         "init" => "/init",
         "review" => "/review",
+        "escalate" => "/escalate",
         "help" => "/help status",
         "exit" => "/exit",
         other => panic!("the guard has no line for the catalogue row `{other}`"),
@@ -183,4 +184,12 @@ fn grammar_is_bare(name: &str) -> bool {
             | "help"
             | "exit"
     )
+}
+
+/// `/escalate` is the session's operation the port performs, not a turn.
+#[test]
+fn escalate_is_asked_of_the_port_not_run_as_a_turn() {
+    let fixture = Fixture::new("escalate");
+    let asked = perform(&fixture.deps, command("/escalate"));
+    assert_eq!(asked, super::ops::Asked::Escalate);
 }

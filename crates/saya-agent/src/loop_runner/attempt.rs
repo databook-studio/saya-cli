@@ -19,6 +19,9 @@ pub(super) enum AttemptError {
     AdmissionDenied,
     OwnerFailure(EffectOwnerFailure),
     UnsupportedPhysicalCoverage,
+    /// The receive's physical-send cap was reached. Ends as unsupported
+    /// coverage unless every earlier send failed on availability.
+    AttemptLimit,
     Retryable {
         error: ProviderError,
         reason: ProviderRecoveryReason,
@@ -35,7 +38,9 @@ impl AttemptError {
             Self::Cancelled => AgentError::Cancelled,
             Self::AdmissionDenied => AgentError::EffectAdmissionDenied,
             Self::OwnerFailure(error) => AgentError::EffectOwnerFailure(error),
-            Self::UnsupportedPhysicalCoverage => AgentError::UnsupportedPhysicalCoverage,
+            Self::UnsupportedPhysicalCoverage | Self::AttemptLimit => {
+                AgentError::UnsupportedPhysicalCoverage
+            }
             Self::Retryable { error, .. } | Self::Terminal { error, .. } => {
                 AgentError::Provider(error)
             }
@@ -45,9 +50,10 @@ impl AttemptError {
     pub(super) fn reason(&self) -> ProviderRecoveryReason {
         match self {
             Self::Cancelled => ProviderRecoveryReason::Cancelled,
-            Self::AdmissionDenied | Self::OwnerFailure(_) | Self::UnsupportedPhysicalCoverage => {
-                ProviderRecoveryReason::ProviderFailure
-            }
+            Self::AdmissionDenied
+            | Self::OwnerFailure(_)
+            | Self::UnsupportedPhysicalCoverage
+            | Self::AttemptLimit => ProviderRecoveryReason::ProviderFailure,
             Self::Retryable { reason, .. } | Self::Terminal { reason, .. } => *reason,
         }
     }
@@ -56,7 +62,9 @@ impl AttemptError {
         match self {
             Self::AdmissionDenied => Err(AgentError::EffectAdmissionDenied),
             Self::OwnerFailure(error) => Err(AgentError::EffectOwnerFailure(error)),
-            Self::UnsupportedPhysicalCoverage => Err(AgentError::UnsupportedPhysicalCoverage),
+            Self::UnsupportedPhysicalCoverage | Self::AttemptLimit => {
+                Err(AgentError::UnsupportedPhysicalCoverage)
+            }
             error => Ok(error),
         }
     }

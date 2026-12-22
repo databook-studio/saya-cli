@@ -79,3 +79,25 @@ fn row_openrouter_anthropic_medium_policy_is_adaptive_and_native_is_not() {
     let native = anthropic_body(None, ReasoningEffort::Medium);
     assert_eq!(native["thinking"]["type"], "enabled");
 }
+
+/// An unstated effort sends nothing on the OpenRouter route: neither the
+/// `reasoning` object nor the flat field; a stated one is the object only.
+#[test]
+fn openrouter_sends_no_effort_when_none_is_stated_and_the_object_when_it_is() {
+    let body = |effort| {
+        let settings = ProviderSettings::new("m", Some(OPENROUTER.to_owned()));
+        let request = ChatRequest {
+            model: "m".into(),
+            messages: vec![ChatMessage::text("user", "hi")],
+            reasoning_effort: effort,
+            ..Default::default()
+        };
+        let built = OpenAiRequest::from_request(request, 0.1, None, &settings.quirks("openai"));
+        serde_json::to_value(&built).expect("serializes")
+    };
+    let none = body(ReasoningEffort::Default);
+    assert!(none.get("reasoning").is_none() && none.get("reasoning_effort").is_none());
+    let low = body(ReasoningEffort::Low);
+    assert_eq!(low["reasoning"], json!({"effort": "low"}));
+    assert!(low.get("reasoning_effort").is_none());
+}

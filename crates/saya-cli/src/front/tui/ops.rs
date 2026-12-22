@@ -23,7 +23,7 @@
 //! port with the launch's own options ([`super::reload`]).
 
 pub(crate) use super::ops_deps::OpsDeps;
-use super::ops_group::{apply, connections_words, read, roll};
+use super::ops_group::{apply, read, roll};
 use super::ops_work::Work;
 use crate::chat::{OpResult, ReadOp, RolloverRequest, SessionOp};
 use crate::slash::{SlashCommand, help_for};
@@ -71,6 +71,9 @@ pub(crate) enum Asked {
     /// `/review` — the built-in review prompt as an ordinary turn, run under
     /// the read-only posture for that turn alone.
     Review(String),
+    /// `/escalate` — the current phase moves to the escalate endpoint now; the
+    /// port performs it (`phase::escalate`) and restates the run on it.
+    Escalate,
     /// A context change the chat layer's rollover performs, and what the
     /// session's own command layer said about it.
     Roll {
@@ -116,6 +119,7 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         OpResult::Session(SessionOp::ContinueTurn) => Asked::Continue,
         // `/init` states a turn too: the one built-in prompt, or the refusal
         // the shared operation words for a session with no workspace.
+        OpResult::Session(SessionOp::Escalate) => Asked::Escalate,
         OpResult::Session(SessionOp::Init(extra)) => {
             match crate::slash::init::request(deps.root.as_deref(), &extra) {
                 Ok(prompt) => Asked::Send(prompt),
@@ -138,11 +142,6 @@ pub(crate) fn perform(deps: &OpsDeps, command: SlashCommand) -> Asked {
         // session's own command table, in the same text the line front prints.
         OpResult::Read(ReadOp::Help(topic)) => {
             Asked::Notice(help_for(topic.as_deref(), &deps.commands))
-        }
-        // `/connections`: a read of the configuration in force, so the answer
-        // follows a reload instead of repeating what the launch resolved.
-        OpResult::Read(ReadOp::Connections) => {
-            Asked::Notice(connections_words(&deps.runtime.current()))
         }
         OpResult::Read(op) => read(deps, command, op),
         OpResult::Rollover(request) => roll(deps, command, request),

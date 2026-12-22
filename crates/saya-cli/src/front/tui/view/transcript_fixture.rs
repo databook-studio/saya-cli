@@ -4,14 +4,15 @@
 use std::time::Duration;
 
 use ratatui::text::Line;
+#[cfg(feature = "databases")]
 use saya_types::QueryResult;
 use serde_json::{Value, json};
 
 use super::transcript::TranscriptFacts;
 use crate::front::tui::theme::{Charset, Scheme};
-use crate::front::view::{
-    Activity, Answer, Entry, ResultPreview, Step, StepState, TurnView, UserMessage,
-};
+#[cfg(feature = "databases")]
+use crate::front::view::ResultPreview;
+use crate::front::view::{Activity, Answer, Entry, Step, StepState, TurnView, UserMessage};
 use crate::interactive::tui::wrap::cell_width;
 
 /// The prompt `02` §2 opens with.
@@ -96,6 +97,7 @@ fn demo_steps() -> Vec<Step> {
     ]
 }
 
+#[cfg(feature = "databases")]
 /// The result one successful query handed the front.
 fn preview(refusal: Option<crate::agent::tools::CaptureRefusalReason>) -> ResultPreview {
     ResultPreview {
@@ -130,6 +132,7 @@ pub(super) fn database_turn(folded: bool) -> TurnView {
     turn.push(Entry::Answer(Answer {
         text: ANSWER.to_owned(),
     }));
+    #[cfg(feature = "databases")]
     turn.push(Entry::ResultPreview(preview(None)));
     turn
 }

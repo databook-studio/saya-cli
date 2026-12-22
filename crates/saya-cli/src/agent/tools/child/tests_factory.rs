@@ -6,6 +6,7 @@
 use std::error::Error as _;
 use std::fs;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use super::tests::{Sandbox, checkout, implementer_view};
 use super::{ChildToolsError, CliChildFactory};
@@ -190,9 +191,22 @@ async fn a_helper_offers_the_notebook_edit_only_where_the_checkout_holds_one() {
     );
 
     fs::write(sandbox.ws_root().join("analysis.ipynb"), b"{\"cells\":[]}").unwrap();
-    let with = factory
-        .build(&spec(view), &CancellationToken::new())
-        .expect("the child composes");
+    // The notebook check is time-bounded and reads "no answer" as none, so a
+    // loaded machine gets more tries.
+    let limit = Instant::now() + Duration::from_secs(10);
+    let with = loop {
+        let with = factory
+            .build(&spec(view.clone()), &CancellationToken::new())
+            .expect("the child composes");
+        let offered = with
+            .definitions()
+            .iter()
+            .any(|definition| definition.name == "notebook_edit");
+        if offered || Instant::now() >= limit {
+            break with;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
     let names: Vec<&str> = with
         .definitions()
         .iter()

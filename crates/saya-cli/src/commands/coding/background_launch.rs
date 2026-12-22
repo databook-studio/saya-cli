@@ -24,6 +24,7 @@ impl NativeCodingJob {
     /// that owns the run, before the run's tools are composed: from then on the
     /// `helpers` tool offers `background`.
     pub(crate) fn deliver_background_through(&self, notifier: Arc<dyn Fn(String) + Send + Sync>) {
+        self.handles.team().notice_through(Arc::clone(&notifier));
         self.background.deliver_through(notifier);
     }
 
@@ -45,20 +46,44 @@ impl NativeCodingJob {
         self: &Arc<Self>,
         mut task: CodingTask,
         auto_id: bool,
+        extras: super::HelperExtras,
     ) -> Result<Value, CodingError> {
         // The id is taken with the place, before anything is created: another
         // launch in the same batch cannot be given it, and a refusal below
         // gives it back with the place.
         let (place, id) = self.background.reserve_id(&task.agent_id, auto_id)?;
         task.agent_id = id.clone();
+        self.handles.choices().keep(id.as_str(), extras.clone());
+        // A worker is told of the team before it is composed, so its tools
+        // include the team's; a refused launch takes that back.
+        let team = self.handles.team();
+        team.bind_lead(self.background.results().clone());
+        team.expect(id.as_str());
+        let launched = self
+            .background_launch_expected(task, place, id.clone(), extras)
+            .await;
+        if launched.is_err() {
+            team.forget_expected(id.as_str());
+        }
+        launched
+    }
+
+    async fn background_launch_expected(
+        self: &Arc<Self>,
+        task: CodingTask,
+        place: super::background::Place<'_>,
+        id: AgentId,
+        extras: super::HelperExtras,
+    ) -> Result<Value, CodingError> {
         if self
             .helper_agents()
             .get(&task.subagent_type)
             .is_some_and(|agent| agent.allow_write)
         {
-            return self.background_launch_writer(task, place).await;
+            return self.background_launch_writer(task, place, extras).await;
         }
         let kind = task.subagent_type.clone();
+        let task_text = task.task.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
         let (agent, waiter) = self
             .delegate(vec![task])
@@ -69,8 +94,15 @@ impl NativeCodingJob {
         let control = self.control(&agent).await?;
         // Registered before the waiter runs, so a helper that ends at once
         // still finds its row.
-        self.background
-            .register(place, id.clone(), kind, description, control);
+        self.background.register(
+            place,
+            id.clone(),
+            kind.clone(),
+            description.clone(),
+            control.clone(),
+        );
+        self.observe_started(&kind, &task_text, &id, &extras);
+        self.team_joined(&id, &description, &kind, &extras, Arc::new(control));
         let owner = Arc::clone(self);
         let task = tokio::spawn(async move { owner.background_wait(agent, waiter).await });
         self.background.attach_task(&id, task);
@@ -96,8 +128,11 @@ impl NativeCodingJob {
             .failure_class
             .and_then(|class| serde_json::to_value(class).ok())
             .and_then(|value| value.as_str().map(str::to_owned));
-        let body = serde_json::to_string(&summary).unwrap_or_default();
+        let mut body = serde_json::to_value(&summary).unwrap_or_default();
+        body["tail"] = self.team_tail(&agent, &summary.summary);
+        let body = body.to_string();
         let finished = self.background.finish(&agent, done, body, class);
+        self.observe_ended(&agent, finished.as_ref(), &summary.summary);
         self.announce(&agent, finished);
         self.release_helpers(1).await;
     }
@@ -167,6 +202,7 @@ impl NativeCodingJob {
     /// longer does, so its row in the panel says so.
     pub(crate) fn note_background_waiting(&self, agent: &str, waiting: bool) {
         self.background.note_waiting(agent, waiting);
+        self.handles.team().note_waiting(agent, waiting);
     }
 
     /// Starts one read-only explore helper in the background at the user's

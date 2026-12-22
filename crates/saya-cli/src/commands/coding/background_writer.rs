@@ -8,17 +8,19 @@
 //! reading background helper has; this file adds the checkout, the job and
 //! what the finished helper says about its changes.
 
-use super::background::writer_state::{Changes, MAX_LISTED_PATHS, file_count};
 use super::background_writer_operator::AsHelper;
 use super::delegate::CodingTask;
-use super::task_merge_record::{ChildSummary, cap_summary};
 use super::{
     CodingApplication, CodingAuthorization, CodingError, CodingJobRequest, Launch, NativeCodingJob,
-    checkout_changes, read_root_checkout, verify_root_checkout,
 };
+#[path = "background_writer_report.rs"]
+mod report;
+pub(super) use report::review_command;
+use report::{writer_body, writer_changes};
+
 use crate::cli::RootMode;
-use saya_agent::{CancellationToken, NoopEventSink};
-use saya_types::{AgentId, CodingResultOutcome, JobId};
+use saya_agent::CancellationToken;
+use saya_types::{AgentId, JobId};
 use serde_json::{Value, json};
 use std::sync::{Arc, atomic::Ordering};
 
@@ -49,6 +51,7 @@ impl NativeCodingJob {
         self: &Arc<Self>,
         task: CodingTask,
         place: super::background::Place<'_>,
+        extras: super::HelperExtras,
     ) -> Result<Value, CodingError> {
         self.validate_delegate_tasks(std::slice::from_ref(&task))?;
         let token = CancellationToken::new();
@@ -57,23 +60,34 @@ impl NativeCodingJob {
         // a start, and only its `Send` result comes back.
         let (job, job_id) = {
             let owner = Arc::clone(self);
-            let (task, token) = (task.clone(), token.clone());
+            let (task, token, extras) = (task.clone(), token.clone(), extras.clone());
             let handle = tokio::runtime::Handle::current();
             tokio::task::spawn_blocking(move || {
-                handle.block_on(async move { owner.writer_job(task, token).await })
+                handle.block_on(async move { owner.writer_job(task, token, extras).await })
             })
             .await
             .map_err(CodingError::owner)??
         };
         let id = task.agent_id.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
+        self.observe_started(&task.subagent_type, &task.task, &id, &extras);
+        self.team_joined(
+            &id,
+            &description,
+            &task.subagent_type,
+            &extras,
+            Arc::new(job.root_steering.clone()),
+        );
         self.background.register_writer(
             place,
             id.clone(),
             task.subagent_type,
             description,
-            job_id,
-            token,
+            super::background::writer_state::WriterParts {
+                job: job_id,
+                token,
+                application: job.application(),
+            },
         );
         // The id counter is what `helpers` numbers its next helper from.
         self.delegated_children.fetch_add(1, Ordering::AcqRel);
@@ -91,9 +105,12 @@ impl NativeCodingJob {
         &self,
         task: CodingTask,
         token: CancellationToken,
+        extras: super::HelperExtras,
     ) -> Result<(Arc<NativeCodingJob>, JobId), CodingError> {
         let slot = super::JobSlot::default();
-        let (application, request) = self.writer_application(&task, &token, &slot).await?;
+        let (application, request) = self
+            .writer_application(&task, &extras, &token, &slot)
+            .await?;
         let (application, proposed, plan, _) = application.plan_for_start(&request, &token).await?;
         if application.is_in_place() {
             return Err(CodingError::BackgroundWriter);
@@ -113,12 +130,14 @@ impl NativeCodingJob {
     async fn writer_application(
         &self,
         task: &CodingTask,
+        extras: &super::HelperExtras,
         token: &CancellationToken,
         slot: &super::JobSlot,
     ) -> Result<(Arc<CodingApplication>, CodingJobRequest), CodingError> {
         let host = &self.application;
+        let runtime = self.helper_runtime(extras)?;
         let (application, fallback) = CodingApplication::open_for_start(
-            host.runtime.clone(),
+            runtime,
             host.store.clone(),
             host.root_path(),
             host.state_root(),
@@ -138,13 +157,28 @@ impl NativeCodingJob {
         }
         let shape = super::helper_shape::helper_shape(
             self.helper_agents(),
-            &self.application.runtime.resolved.ai,
+            &crate::agent::endpoint_ai::helper_ai(&self.application.runtime.resolved),
             &task.subagent_type,
         )?;
+        let mut hook = HelperTypeHook::from(shape);
+        self.apply_choices(&mut hook, extras)?;
+        // A worker of the team: it holds the team's tools and ends its report
+        // with what it leaves open.
+        let link = self.handles.team().link_for(task.agent_id.as_str());
+        if link.is_some() {
+            hook.instructions = Some(match hook.instructions.take() {
+                Some(own) => format!("{own}\n\n{}", super::team::OPEN_ISSUES_INSTRUCTION),
+                None => super::team::OPEN_ISSUES_INSTRUCTION.to_owned(),
+            });
+        }
+        *application
+            .team_link
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = link;
         *application
             .helper_type
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(shape.into());
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(hook);
         let application = Launch::Attached(self.approval_policy()).compose(application);
         let application = match self.operator() {
             Some(operator) => application.with_operator(Arc::new(AsHelper::new(
@@ -166,7 +200,8 @@ impl NativeCodingJob {
     /// The waiter of one writing helper: its job's own run, then what it
     /// changed, then its result into the queue.
     async fn writer_wait(self: Arc<Self>, agent: AgentId, job: Arc<NativeCodingJob>) {
-        let run = job.run(&NoopEventSink).await;
+        let usage = super::team::UsageSink::new(Arc::clone(self.handles.team()), agent.as_str());
+        let run = job.run(&usage).await;
         let failure = job.failure();
         let done = run.is_ok() && failure.is_none();
         let answer = job
@@ -177,111 +212,22 @@ impl NativeCodingJob {
             .unwrap_or_default();
         let changes = writer_changes(&job).await;
         self.background.set_changes(&agent, changes.clone());
+        self.handles
+            .team()
+            .set_changes(agent.as_str(), changes.paths.clone());
+        let tail = self.team_tail(&agent, &answer);
         let class = failure.map(|failure| failure.class.as_str().to_owned());
-        let body = writer_body(&agent, job.job_id(), done, class.clone(), &answer, &changes);
+        let body = writer_body(
+            &agent,
+            job.job_id(),
+            done,
+            class.clone(),
+            &answer,
+            &changes,
+            tail,
+        );
         let finished = self.background.finish(&agent, done, body, class);
+        self.observe_ended(&agent, finished.as_ref(), &answer);
         self.announce(&agent, finished);
     }
-}
-
-/// What the writer's checkout holds now against the snapshot it was cut from.
-/// Read under a token of its own: a writer stopped on purpose has a cancelled
-/// job token, and its partial changes are exactly what must still be listed.
-async fn writer_changes(job: &NativeCodingJob) -> Changes {
-    let fresh = CancellationToken::new();
-    let Ok(Some(id)) = read_root_checkout(&job.records) else {
-        return Changes::default();
-    };
-    let Ok(ownership) = job.ownership(&id) else {
-        return Changes::default();
-    };
-    let Ok(verified) = verify_root_checkout(&ownership, &fresh).await else {
-        return Changes::default();
-    };
-    let checkout = Some(verified.path().as_str().to_owned());
-    let listed = match job.application.checkout_ignored_paths(&verified).await {
-        Ok(ignored) => checkout_changes(&job.application.artifacts, &verified, &ignored, &fresh),
-        Err(error) => Err(error),
-    };
-    let Ok(changes) = listed else {
-        return Changes {
-            checkout,
-            ..Changes::default()
-        };
-    };
-    Changes {
-        files: changes.len(),
-        paths: changes
-            .into_iter()
-            .take(MAX_LISTED_PATHS)
-            .map(|change| change.path)
-            .collect(),
-        checkout,
-    }
-}
-
-/// The review command a writer's changes are brought in through.
-pub(super) fn review_command(job: &JobId) -> String {
-    format!("/job review {job} {job}-review --approve")
-}
-
-/// What the helper's result and the session's end say about its changes, and
-/// how to bring them in. The apply command needs the digest `review` prints,
-/// so it is named by its shape.
-pub(super) fn changes_text(job: &JobId, changes: &Changes) -> String {
-    let more = changes.files.saturating_sub(changes.paths.len());
-    let mut listed = changes.paths.join(", ");
-    if more > 0 {
-        listed.push_str(&format!(" (+{more} more)"));
-    }
-    format!(
-        "{} changed in the helper's own checkout (job {job}): {listed}. \
-         Your folder is unchanged and nothing is applied automatically. \
-         Review: {}; then apply the reviewed candidate with \
-         `/job apply {job} {job}-review --source-sha256 <digest review printed> --approve`.",
-        file_count(changes.files),
-        review_command(job),
-    )
-}
-
-/// The result body a writer queues: the usual summary object, whose
-/// `summary` also carries the changes, plus the changes as data.
-fn writer_body(
-    agent: &AgentId,
-    job: &JobId,
-    done: bool,
-    class: Option<String>,
-    answer: &str,
-    changes: &Changes,
-) -> String {
-    let (mut summary, summary_truncated) = cap_summary(answer);
-    if changes.files > 0 {
-        summary.push_str("\n\n");
-        summary.push_str(&changes_text(job, changes));
-    }
-    let record = ChildSummary {
-        agent: agent.clone(),
-        outcome: if done {
-            CodingResultOutcome::Completed
-        } else {
-            CodingResultOutcome::Failed
-        },
-        failure_class: None,
-        summary,
-        summary_truncated,
-        assignment_added: Vec::new(),
-        authority: "none",
-    };
-    let mut body = serde_json::to_value(&record).unwrap_or_default();
-    if let Some(class) = class {
-        body["failure_class"] = json!(class);
-    }
-    body["changes"] = json!({
-        "files": changes.files,
-        "paths": changes.paths,
-        "paths_truncated": changes.files > changes.paths.len(),
-        "checkout": changes.checkout,
-        "job": job.as_str(),
-    });
-    body.to_string()
 }

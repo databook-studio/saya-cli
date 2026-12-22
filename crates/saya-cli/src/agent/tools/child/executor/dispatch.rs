@@ -2,19 +2,8 @@
 //! mutation. Split from the composition beside it — the same surface's
 //! attachment and admission API — so each half stays one concern.
 
+use super::dispatch_workspace::serves_with_context;
 use super::*;
-
-impl ChildTools {
-    /// The executor that owns `name` among the active plugins, or the
-    /// unknown-tool refusal: a name no active plugin delivers has no route
-    /// here, exactly as a name this surface never advertised has none.
-    fn plugin_route(&self, name: &str) -> Result<Arc<dyn ToolExecutor>, ToolError> {
-        self.plugins
-            .as_ref()
-            .and_then(|plugins| plugins.route(name))
-            .ok_or(ToolError::UnsupportedTool)
-    }
-}
 
 /// Admission happens immediately before the existing anchored mutation; the
 /// checkout id never comes from model arguments; memory tools are
@@ -85,6 +74,13 @@ impl ToolExecutor for ChildTools {
         if !self.admits(name) {
             return Err(ToolError::UnsupportedTool);
         }
+        if let Some(team) = &self.team {
+            if crate::agent::tools::coding::TeamTools::owns(name) {
+                let tools = crate::agent::tools::coding::TeamTools::worker(team.clone());
+                return tools.execute(name, arguments).await;
+            }
+            crate::commands::coding::team::note_call(team, name, &arguments);
+        }
         // The helper's shell is the root's tool, so its lane decision — host
         // versus sandbox, and who is asked — is the shell's own. This executor
         // only routes the call; with no shell attached the name is unknown.
@@ -121,30 +117,10 @@ impl ToolExecutor for ChildTools {
             return mcp.execute_with_context(name, arguments, context).await;
         }
         if matches!(name, "grep" | "glob") {
-            workspace::validate_search(name, &arguments, &context)?;
-            let private_prefixes = if let Some(coding) = &self.coding {
-                coding
-                    .search_private_prefixes(&context.cancellation)
-                    .await?
-            } else {
-                Vec::new()
-            };
-            return workspace::execute_search(
-                &self.tools,
-                name,
-                &arguments,
-                context,
-                private_prefixes,
-            )
-            .await;
+            return self.execute_search(name, arguments, context).await;
         }
         if name == "delete" {
-            self.admit_mutation(&arguments)?;
-            let coding = self
-                .coding
-                .as_ref()
-                .ok_or_else(|| ToolError::NoEffect(Box::new(ToolError::UnsupportedTool)))?;
-            return workspace::delete_owned(coding, arguments, context).await;
+            return self.execute_delete(arguments, context).await;
         }
         if crate::commands::coding::database::routes_here(name) {
             return self
@@ -153,26 +129,7 @@ impl ToolExecutor for ChildTools {
                 .await;
         }
         if workspace::is_tool_name(name) {
-            // The notebook edit is admitted exactly as `edit` is: it is the
-            // same write, over one cell's bytes.
-            let mutation = matches!(name, "write" | "edit" | "notebook_edit");
-            if mutation {
-                self.admit_mutation(&arguments)?;
-            }
-            let cancellation = context.cancellation.clone();
-            let result_cap = context.result_cap;
-            return match workspace::execute_with_context(&self.tools, name, &arguments, context)
-                .await
-            {
-                Ok(result) if matches!(name, "write" | "edit" | "notebook_edit") => {
-                    self.after_workspace_mutation(name, result, &cancellation, result_cap)
-                        .await
-                }
-                Err(error) if mutation && super::super::no_effect::proves_no_effect(&error) => {
-                    Err(ToolError::NoEffect(Box::new(error)))
-                }
-                outcome => outcome,
-            };
+            return self.execute_workspace(name, arguments, context).await;
         }
         self.execute(name, arguments).await
     }
@@ -229,6 +186,12 @@ impl ToolExecutor for ChildTools {
             };
             return mcp.execute(name, arguments).await;
         }
+        if let Some(team) = &self.team
+            && crate::agent::tools::coding::TeamTools::owns(name)
+        {
+            let tools = crate::agent::tools::coding::TeamTools::worker(team.clone());
+            return tools.execute(name, arguments).await;
+        }
         match name {
             "checklist" => self.tasks.execute(name, arguments).await,
             // The ask needs no context, so this door serves it directly,
@@ -254,8 +217,7 @@ impl ToolExecutor for ChildTools {
                     )
                     .await;
             }
-            "delete" | "read" | "list" | "write" | "edit" | "notebook_edit" | "glob" | "grep"
-            | "web_fetch" | "web_search" | "schema_discovery" | "bounded_sql_query" => {
+            name if serves_with_context(name) => {
                 let cancellation = self
                     .coding
                     .as_ref()

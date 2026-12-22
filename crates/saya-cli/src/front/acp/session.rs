@@ -2,28 +2,21 @@
 //! own, driven through the same chat session, with this protocol's front.
 
 use std::cell::{Cell, RefCell};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use saya_agent::ApprovalPolicy;
 use serde_json::json;
 
 use super::content::Prompt;
 use super::front::AcpFront;
-use super::modes;
-use super::peer::Peer;
 use super::record::Record;
-use super::server::{Out, Settings};
 use super::updates::{Chunks, Stop, one_line, stop_of};
 use crate::agent::tools::shell_policy::ModeCell;
-use crate::agent::turn_config::PromptOverrides;
-use crate::chat::{Admission, ChatFront, ChatOutcome, ChatSession, OpsContext};
+use crate::chat::{Admission, ChatOutcome, ChatSession};
 use crate::config::runtime::RuntimeConfig;
 use crate::front::{SettledTurn, TurnRecord, TurnTotals};
-use crate::interactive::session::line_chat::{Line, LineSession, open_surface};
+use crate::interactive::session::line_chat::Line;
 use crate::interactive::session::tasks::SessionTasks;
-use crate::plugins::database::DatabaseBudget;
-use crate::render::RenderFormat;
 use crate::slash::user_commands::UserCommands;
 
 pub(super) struct Session {
@@ -43,126 +36,67 @@ pub(super) struct Session {
     /// The configuration the session was opened on.
     pub(super) runtime: Arc<RuntimeConfig>,
     pub(super) cwd: PathBuf,
+    /// Whether `bypass` is offered and accepted: the user's own
+    /// `allow_bypass_in_editors`, read when the session opened.
+    pub(super) allow_bypass: bool,
+    /// How each connection the host provided opened, for the open's answer.
+    pub(super) connections: Option<serde_json::Value>,
     /// The user's own commands, which a slash line may name.
     pub(super) commands: UserCommands,
+    /// The helpers the run starts, shown as child sessions.
+    pub(super) children: Arc<super::children::Children>,
+    /// The MCP servers the host switched off for this session: restated on
+    /// every run the session rolls over to.
+    pub(super) mcp_off: RefCell<std::collections::BTreeSet<String>>,
+    /// The providers the host may switch the session to, read when it opened.
+    pub(super) offered: Vec<String>,
     /// A prompt is running: the next one is refused rather than queued.
     pub(super) busy: Cell<bool>,
+    /// The title was sent to the host: it is sent once.
+    pub(super) titled: Cell<bool>,
+    /// How many recorded turns came before the current run, and which run that
+    /// is: a run's checkpoints number its own turns from one.
+    pub(super) run_base: Cell<(usize, usize)>,
+    /// The session is in `plan` mode (the run itself reads read-only), and the
+    /// mode it leaves for when a plan is approved.
+    pub(super) planning: Cell<Option<&'static str>>,
+    /// The answer a turn ended with in plan mode: the plan, taken once.
+    pub(super) plan: RefCell<Option<String>>,
+    /// A mode the host stated whose phase has not been applied yet: it waits
+    /// for the run to be between turns (`phase_models`).
+    pub(super) phase_want: Cell<Option<saya_agent::PermissionMode>>,
+    /// The escalate endpoint the session's phase moved to, until the user
+    /// chooses again.
+    pub(super) escalated: RefCell<Option<String>>,
+    /// The provider's live model list and the route it was read for.
+    pub(super) live: RefCell<((String, String), Vec<crate::chat::pick::ListedModel>)>,
 }
 
-/// Whether a session is new or one a record already holds.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Start {
-    Fresh,
-    Load,
-}
-
-/// The facts a session's run is composed from. The mode is `ask`, and calls
-/// that need approval are put to the editor, so this surface can prompt.
-pub(super) fn line_session(
-    settings: &Settings,
-    id: &str,
-    cwd: &Path,
-) -> Result<LineSession, String> {
-    let runtime = (settings.runtime)(cwd)?;
-    let budget = DatabaseBudget::of(&runtime);
-    Ok(LineSession {
-        session: id.to_owned(),
-        folder: Some(cwd.to_path_buf()),
-        runtime: Arc::new(runtime),
-        store: settings.store.clone(),
-        mode: ApprovalPolicy::Ask,
-        overrides: PromptOverrides::default(),
-        format: RenderFormat::Text,
-        sink: None,
-        budget,
-        can_prompt: true,
-        grants: saya_agent::SessionGrants::default(),
-        state_root: settings.state_root.clone(),
-        cancellation: None,
-        tasks: Some(SessionTasks::default()),
-        facts: None,
-        seed: Vec::new(),
-        skills: Arc::new(crate::plugins::skills::Skills::load_with(
-            &settings.config_home,
-            Some(cwd),
-            &crate::plugins::packages::session::headless(&settings.config_home, Some(cwd)),
-        )),
-    })
-}
-
-/// Composes and opens a session over `cwd`, which the caller checked exists.
-/// The session's record is claimed first, as every surface claims one.
-pub(super) async fn open(
-    settings: &Settings,
-    out: Out,
-    peer: Arc<Peer>,
-    id: String,
-    cwd: &Path,
-    start: Start,
-) -> Result<Session, String> {
-    let mut parts = line_session(settings, &id, cwd)?;
-    let mut record = match start {
-        Start::Fresh => Record::fresh(&settings.session_dir, &id, &parts.runtime, cwd).await?,
-        Start::Load => Record::existing(&settings.session_dir, &id, &parts.runtime).await?,
-    };
-    parts.facts = Some(Arc::clone(&record.facts));
-    parts.seed = record.state.replayed_pairs();
-    // Never wider than `ask`: a recorded bypass was clamped by the record.
-    parts.mode = record
-        .state
-        .approval_mode
-        .parse()
-        .unwrap_or(ApprovalPolicy::Ask);
-    let tasks = parts.tasks.clone().unwrap_or_default();
-    tasks.replace(record.state.task_list.clone());
-    record.state.skills = Arc::clone(&parts.skills);
-    let runtime = Arc::clone(&parts.runtime);
-    let thinking = runtime.resolved.ai.show_thinking;
-    let front = Arc::new(AcpFront::new(Chunks::new(out, &id), thinking, peer, &id));
-    front.watch(tasks.clone());
-    front.set_window(crate::chat::window_tokens(&runtime, &record.state.model));
-    let opened = open_surface(
-        parts,
-        &record.opening(),
-        Arc::clone(&front) as Arc<dyn ChatFront>,
-    )
-    .await?;
-    let line = opened.into_line();
-    // The same packages the skills loaded, as the third source of commands;
-    // their notices were already said once, so this read is quiet.
-    let commands = crate::slash::user_commands::load_with(
-        &settings.config_home,
-        Some(&cwd.join(".saya").join("commands")),
-        &crate::plugins::packages::session::quiet(&settings.config_home, Some(cwd)),
-    );
-    let chat = line
-        .chat()
-        .ok_or_else(|| "the session's run could not be opened".to_owned())?;
-    let mode = line
-        .mode_cell()
-        .ok_or_else(|| "the session's run has no mode".to_owned())?;
-    let want = modes::id_of(mode.get());
-    Ok(Session {
-        id,
-        chat: RefCell::new(chat),
-        mode: RefCell::new(mode),
-        want: Cell::new(want),
-        front,
-        line: RefCell::new(line),
-        record: RefCell::new(record),
-        tasks,
-        runtime,
-        cwd: cwd.to_path_buf(),
-        commands,
-        busy: Cell::new(false),
-    })
+/// A prompt composed for the run: what the user said (mentions read, notes
+/// attached), and the host's attached context blocks. The turn is sent as both;
+/// only what the user said is recorded.
+pub(super) struct Composed {
+    pub(super) said: String,
+    pub(super) context: String,
 }
 
 impl Session {
     /// Runs one turn on `text`: the stop reason it answers with, or the
     /// redacted one-line failure. The turn then crosses the boundary every
     /// surface crosses (compaction, rollover) and an answered one is recorded.
-    pub(super) async fn prompt(&self, text: String, review: bool) -> Result<&'static str, String> {
+    pub(super) async fn prompt(
+        &self,
+        composed: Composed,
+        review: bool,
+    ) -> Result<&'static str, String> {
+        let Composed {
+            said: text,
+            context,
+        } = composed;
+        // A mode stated while the last turn ran has its phase applied now.
+        self.settle_phase().await;
+        self.front
+            .set_phase(self.record.borrow().state.phase.active.as_str());
         // `/review` runs read-only until the turn settles, on every way out.
         let _posture = self
             .line
@@ -170,8 +104,17 @@ impl Session {
             .review_posture(review)
             .map_err(str::to_owned)?;
         let chat = Arc::clone(&self.chat.borrow());
-        let admission = chat.send(text.clone()).await;
+        let sent = if context.is_empty() {
+            text.clone()
+        } else {
+            format!("{context}\n\n{text}")
+        };
+        self.front.reset_usage();
+        let admission = chat.send(sent).await;
         let outcome = self.front.take_outcome();
+        // A helper still open when the turn ends ended with it.
+        let cancelled = matches!(outcome, Some(ChatOutcome::Cancelled));
+        self.front.end_children(cancelled).await;
         let answer = self.front.take_answer();
         let chunks = self.front.chunks();
         chunks.flush().await;
@@ -184,6 +127,15 @@ impl Session {
             return Err("the turn ended without an outcome".to_owned());
         };
         self.cross_boundary(&text, &outcome, &answer).await;
+        // An escalation the turn accepted moves the session's phase.
+        self.settle_escalation().await;
+        if self.planning.get().is_some()
+            && outcome == ChatOutcome::Answered
+            && !answer.trim().is_empty()
+        {
+            *self.plan.borrow_mut() = Some(answer.clone());
+        }
+        self.send_title().await;
         match stop_of(&outcome) {
             Stop::Reason(reason, said) => {
                 if let Some(said) = said {
@@ -229,39 +181,31 @@ impl Session {
                 );
             }
         }
+        self.note_run();
     }
 
-    /// Re-reads the run's handles: a compaction replaces the run, and the mode
-    /// the editor asked for is stated on its successor.
-    pub(super) fn refresh(&self) {
-        let line = self.line.borrow();
-        if let Some(chat) = line.chat() {
-            *self.chat.borrow_mut() = chat;
-        }
-        if let Some(cell) = line.mode_cell() {
-            *self.mode.borrow_mut() = cell;
-            if let Some(mode) = modes::parse(self.want.get()) {
-                let _ = OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode);
-            }
+    /// A run the boundary (or a restatement) rolled over starts after the
+    /// turns recorded so far: its checkpoints number its own turns from one.
+    pub(super) fn note_run(&self) {
+        let run = Arc::as_ptr(&*self.chat.borrow()) as usize;
+        if self.run_base.get().1 != run {
+            self.run_base
+                .set((self.record.borrow().state.turns.len(), run));
         }
     }
 
-    /// The turns a loaded session replays to the editor.
-    pub(super) fn replay(&self) -> Vec<saya_store::RedactedTurn> {
-        self.record.borrow().replay()
-    }
-
-    /// States a mode on the run: the id the run now reads as. A switch never
-    /// widens a run that is already narrower, so the answer is what is in force.
-    pub(super) fn set_mode(&self, id: &str) -> Result<&'static str, String> {
-        let mode = modes::parse(id).ok_or_else(|| format!("mode `{id}` is not offered"))?;
-        OpsContext::new(self.mode.borrow().clone(), false).state_mode(mode)?;
-        self.want.set(modes::id_of(self.mode.borrow().get()));
-        Ok(self.mode_id())
-    }
-
-    pub(super) fn mode_id(&self) -> &'static str {
-        modes::id_of(self.mode.borrow().get())
+    /// Tells the host the session's title once it has one: the words
+    /// `session/list` shows, derived from the first question (no model call).
+    async fn send_title(&self) {
+        if self.titled.get() {
+            return;
+        }
+        let title = super::record::title(&self.record.borrow().state.turns);
+        if let Some(title) = title {
+            self.titled.set(true);
+            let update = json!({"sessionUpdate": "session_info_update", "title": title});
+            self.chunks().send(update).await;
+        }
     }
 
     pub(super) fn chunks(&self) -> &Chunks {
@@ -271,15 +215,21 @@ impl Session {
     /// The message the run receives for `prompt`: mentions read, images staged.
     /// A refusal (a model that takes no images, too many images) is the
     /// prompt's own and says so.
-    pub(super) fn compose(&self, prompt: Prompt) -> Result<String, String> {
-        self.line
+    pub(super) fn compose(&self, prompt: Prompt) -> Result<Composed, String> {
+        let said = self
+            .line
             .borrow_mut()
-            .composed_with(prompt.text, prompt.images)
+            .composed_with(prompt.text, prompt.images)?;
+        Ok(Composed {
+            said,
+            context: prompt.context,
+        })
     }
 
     /// The editor cancelled: a question waiting on it is a no, and the turn in
     /// flight stops (its prompt then answers `cancelled`).
     pub(super) async fn cancel(&self) {
+        self.children.cancelling();
         self.front.cancel_questions();
         let chat = Arc::clone(&self.chat.borrow());
         chat.cancel().await;

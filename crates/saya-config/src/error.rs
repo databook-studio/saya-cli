@@ -173,6 +173,15 @@ pub enum ConfigError {
     /// offender inside a map.
     #[error("setting {field} has an invalid endpoint name {key:?}")]
     InvalidEndpointName { field: &'static str, key: String },
+    /// An `[ai.roles]` value names no declared endpoint.
+    #[error("[ai.roles] {role} names {name:?}, which no [[ai.endpoints]] entry declares")]
+    UnknownRoleEndpoint { role: &'static str, name: String },
+    /// An `[ai.roles] fallback` chain longer than the reviewed bound.
+    #[error("[ai.roles] fallback lists {len} endpoints; at most {max} are allowed")]
+    FallbackChainTooLong { max: usize, len: usize },
+    /// An endpoint `description` spans lines or holds control characters.
+    #[error("endpoint {endpoint:?} description must be one line of plain text")]
+    InvalidEndpointDescription { endpoint: String },
     /// Two `[[ai.endpoints]]` entries in one configuration layer carry the
     /// same name. Endpoints are keyed by name at resolution — a run binds a
     /// role to a name — so a duplicate would make "which endpoint serves this

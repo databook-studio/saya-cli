@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use saya_agent::{AgentEvent, BudgetDimension};
 
+#[cfg(feature = "databases")]
 use crate::agent::tools::CaptureEvent;
 use crate::commands::coding::TurnStop;
 
@@ -35,6 +36,7 @@ pub(crate) enum ChatEvent {
     Question(Question),
     /// One turn ended, and how it ended.
     TurnEnded(ChatOutcome),
+    #[cfg(feature = "databases")]
     /// What a successful query handed the surface — the typed result or the
     /// refusal that kept it — for the preview, `/export`, `/chart` and
     /// `/investigation save` to read.
@@ -78,6 +80,39 @@ pub(crate) struct Question {
     /// session was opened in. Read from the value the executor works in, never
     /// computed again; presentation only, no answer reads it.
     pub(crate) checkout: Option<Checkout>,
+}
+
+/// A stuck run's offer to move to the stronger endpoint, put to the person.
+/// Names only: never a key, a URL or a command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EscalationAsk {
+    /// The escalate endpoint's configured name.
+    pub(crate) profile: Option<String>,
+    pub(crate) provider: String,
+    pub(crate) model: String,
+    /// One line saying why it is offered.
+    pub(crate) reason: String,
+}
+
+impl EscalationAsk {
+    /// Who the run would move to, as a person reads it.
+    pub(crate) fn target(&self) -> &str {
+        self.profile.as_deref().unwrap_or(&self.model)
+    }
+
+    /// The question a surface with no special card for it shows.
+    pub(crate) fn question(&self, id: u64) -> Question {
+        Question {
+            id,
+            caller: "escalate".into(),
+            facts: format!(
+                "Switch to {} for this task?\n{}",
+                self.target(),
+                self.reason
+            ),
+            ..Question::default()
+        }
+    }
 }
 
 /// The checkout a call happens in, and who works there.

@@ -58,12 +58,23 @@ impl AgentSteering {
         if text.len() > MAX_STEERING_MESSAGE_BYTES {
             return Err(SteeringError::TooLarge);
         }
-        self.sender
-            .try_send(text.to_owned())
-            .map_err(|error| match error {
-                mpsc::error::TrySendError::Full(_) => SteeringError::Full,
-                mpsc::error::TrySendError::Closed(_) => SteeringError::Closed,
-            })
+        self.enqueue(text.to_owned())
+    }
+    fn enqueue(&self, text: String) -> Result<(), SteeringError> {
+        self.sender.try_send(text).map_err(|error| match error {
+            mpsc::error::TrySendError::Full(_) => SteeringError::Full,
+            mpsc::error::TrySendError::Closed(_) => SteeringError::Closed,
+        })
+    }
+    /// Enqueues a message from `sender` (a name the caller states: the lead, a
+    /// peer, the person), framed `From <sender>: <text>`. The frame is not
+    /// counted against [`MAX_STEERING_MESSAGE_BYTES`], so a message of that
+    /// many bytes still travels whole.
+    pub fn send_from(&self, sender: &str, text: &str) -> Result<(), SteeringError> {
+        if text.len() > MAX_STEERING_MESSAGE_BYTES {
+            return Err(SteeringError::TooLarge);
+        }
+        self.enqueue(format!("From {sender}: {text}"))
     }
     pub fn pause(&self) -> Result<u64, SteeringError> {
         self.change_pause(true)
@@ -161,3 +172,7 @@ impl AgentMailbox {
         Ok(delivered)
     }
 }
+
+#[cfg(test)]
+#[path = "steering_tests.rs"]
+mod tests;

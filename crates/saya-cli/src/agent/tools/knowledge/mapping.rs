@@ -1,6 +1,6 @@
 //! Mapping `crate::contracts::view` results to the agent tool's JSON payload.
 //!
-//! Reuses `crate::commands::contracts::contract_view` — the single identity-
+//! Reuses `crate::commands::db::contracts::contract_view` — the single identity-
 //! dropping `RetrievedContract → ContractView` mapping — so the opaque
 //! `ProfileIdentity` never appears in a tool result (the DTO has no field for
 //! it). The agent sees the profile *name* the registry resolved, never the
@@ -10,7 +10,7 @@
 //! that returns nothing tells the model *why*, so it does not retry the same
 //! unproductive call.
 
-use crate::commands::contract_view;
+use crate::commands::db::contract_view;
 use crate::contracts::RetrievedContract;
 use crate::render::ContractView;
 

@@ -183,9 +183,7 @@ pub(crate) fn surface_parts(
     // all (`session_host`), never one over the folder the process was started
     // in.
     let folder = session.root().map(std::path::Path::to_path_buf);
-    Composed {
-        record: surface_record(state),
-        parts: crate::interactive::session::line_chat::LineSession {
+    let parts = crate::interactive::session::line_chat::LineSession {
             session: state.id.clone(),
             folder,
             runtime: Arc::new(runtime.clone()),
@@ -210,7 +208,18 @@ pub(crate) fn surface_parts(
             )),
             seed: state.replayed_pairs(),
             skills: std::sync::Arc::clone(&state.skills),
-        },
+    };
+    // A session that opened on a phase's endpoint composes its run over that
+    // endpoint's settings, so a compaction reads the route the turns run on.
+    let overrides = state.prompt_overrides();
+    let parts = if overrides.endpoint_profile.is_some() || overrides.side_endpoint.is_some() {
+        parts.over(overrides)
+    } else {
+        parts
+    };
+    Composed {
+        record: surface_record(state),
+        parts,
     }
 }
 

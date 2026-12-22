@@ -8,6 +8,7 @@
 use super::{ReloadInputs, apply_plan, build_candidate, plan_reload};
 use crate::config::runtime::RuntimeConfig;
 use crate::interactive::SessionState;
+use crate::interactive::session::phase;
 
 /// The outcome of one wired reload: the new runtime with the plan's render
 /// text, or the pinned failure sentence with nothing mutated. `new` is boxed
@@ -35,12 +36,29 @@ pub(crate) fn reload_runtime(
             "Reload failed: {error}. The previous configuration is still in use."
         )),
         Ok(new) => {
+            // Read before the re-seed moves the state: was the phase on its
+            // configured role, or somewhere the user put it?
+            let following = phase::follows_role(state, &old.resolved);
+            let had_roles = old.resolved.roles.plan.is_some() || old.resolved.roles.build.is_some();
+            let before = phase::live(state);
             let plan = plan_reload(old, &new, state);
             apply_plan(&plan, state);
             state.ready_routes = crate::agent::cloud_ready::ready_routes(&new);
+            let moved = phase::reapply(
+                state,
+                following,
+                had_roles,
+                &new.resolved,
+                &new.secret_resolver(),
+                &before,
+            );
+            let mut text = plan.render();
+            if let Some(moved) = moved {
+                text.push_str(&format!("\n{}", moved.words()));
+            }
             ReloadOutcome::Reloaded {
                 new: Box::new(new),
-                text: plan.render(),
+                text,
             }
         }
     }
@@ -49,3 +67,7 @@ pub(crate) fn reload_runtime(
 #[cfg(test)]
 #[path = "run_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "run_roles_tests.rs"]
+mod roles_tests;

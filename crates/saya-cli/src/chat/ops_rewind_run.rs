@@ -26,6 +26,31 @@ impl RunCheckpoints {
     }
 }
 
+impl RunCheckpoints {
+    /// The paths the checkpoints newer than `turn` hold, each once, in
+    /// first-seen order: the files a later turn edited, which restoring `turn`
+    /// may change. A dry run states them; nothing is read from the checkout.
+    pub(crate) fn edited_after(&self, turn: u32) -> Result<Vec<String>, String> {
+        let listed = self
+            .job
+            .rewind_store()
+            .list()
+            .map_err(|error| error.to_string())?;
+        let mut paths: Vec<String> = Vec::new();
+        for checkpoint in listed
+            .into_iter()
+            .filter(|checkpoint| checkpoint.turn > turn)
+        {
+            for entry in checkpoint.entries {
+                if !paths.contains(&entry.path) {
+                    paths.push(entry.path);
+                }
+            }
+        }
+        Ok(paths)
+    }
+}
+
 #[async_trait]
 impl Checkpoints for RunCheckpoints {
     async fn checkpoints(&self) -> Result<Vec<Checkpoint>, String> {

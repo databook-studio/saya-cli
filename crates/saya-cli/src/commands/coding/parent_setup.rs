@@ -9,6 +9,7 @@ use super::{CodingError, NativeCodingJob};
 use crate::agent::hooks::{HookApprovalGate, HookCaller, HookGate, Hooks};
 use crate::agent::tools::child::plugins::active_plugins;
 use crate::agent::{provider, tools::coding::RootTools};
+#[cfg(feature = "databases")]
 use crate::plugins::database::approval::DbApprovalLane;
 use saya_agent::{AgentMailbox, ApprovalPolicy, ToolExecutor};
 use saya_types::CodingRunFailure;
@@ -69,6 +70,17 @@ impl NativeCodingJob {
                     saya_types::CodingFailureClass::ProviderError,
                 )))
             })?;
+        // `[ai.roles]` fallback and escalate: the run starts on this provider
+        // and can move between endpoints; with neither named it is unchanged.
+        let provider = crate::agent::route_chain::compose(
+            provider,
+            &ai,
+            config,
+            &self.application.runtime.secret_resolver(),
+            self.application.operator.clone(),
+            self.application.mode.review_flag(),
+        )
+        .provider;
         self.lifecycle().enter("tools");
         let (tools, built_checkout) = RootTools::build(self).await?;
         let mut tools = tools;
@@ -77,6 +89,7 @@ impl NativeCodingJob {
         // attaches none and keeps the decider it composes: the rule is the
         // lane's own, stated once, so it cannot drift from the plugin's
         // activation.
+        #[cfg(feature = "databases")]
         if let Some(supplied) = inputs.plugins.as_ref()
             && let Some(lane) =
                 DbApprovalLane::for_run(self, &supplied.context, supplied.primary.clone())

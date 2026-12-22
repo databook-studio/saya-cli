@@ -2,9 +2,9 @@
 fn test_parse_export_command() {
     assert_eq!(
         parse_slash_command("/export out.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             None, false, "out.csv"
-        ))))
+        )))))
     );
     assert_eq!(
         parse_slash_command("/export"),
@@ -21,42 +21,42 @@ fn test_parse_export_command() {
 fn export_mode_flags_parse_in_any_order() {
     assert_eq!(
         parse_slash_command("/export --snapshot out.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             Some(ExportMode::Snapshot),
             false,
             "out.csv"
-        ))))
+        )))))
     );
     assert_eq!(
         parse_slash_command("/export --refresh out.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             Some(ExportMode::Refresh),
             false,
             "out.csv"
-        ))))
+        )))))
     );
     assert_eq!(
         parse_slash_command("/export --overwrite out.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             None, true, "out.csv"
-        ))))
+        )))))
     );
     // Any order before the path.
     assert_eq!(
         parse_slash_command("/export --overwrite --snapshot out.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             Some(ExportMode::Snapshot),
             true,
             "out.csv"
-        ))))
+        )))))
     );
     assert_eq!(
         parse_slash_command("/export --refresh --overwrite out.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             Some(ExportMode::Refresh),
             true,
             "out.csv"
-        ))))
+        )))))
     );
 }
 
@@ -94,18 +94,18 @@ fn export_flag_mistakes_are_usage_errors() {
 fn export_paths_may_contain_spaces() {
     assert_eq!(
         parse_slash_command("/export my file.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             None,
             false,
             "my file.csv"
-        ))))
+        )))))
     );
     assert_eq!(
         parse_slash_command("/export --snapshot --overwrite my file.csv"),
-        Ok(Some(SlashCommand::Export(export_request(
+        Ok(Some(SlashCommand::Db(crate::slash::db::DbSlash::Export(export_request(
             Some(ExportMode::Snapshot),
             true,
             "my file.csv"
-        ))))
+        )))))
     );
 }

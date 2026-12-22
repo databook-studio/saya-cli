@@ -1,0 +1,425 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "clientCapabilities": {},
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "askUser": {
+                "maxOptions": 6,
+                "maxQuestionChars": 1000
+              },
+              "bypass": {
+                "allowed": false
+              },
+              "childSessions": {
+                "maxChildren": 64
+              },
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "forkSession": {
+                "messageIds": "msg-<n>"
+              },
+              "grants": {
+                "maxGrants": 192
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "jobs": {
+                "maxCommandChars": 200,
+                "maxJobs": 12,
+                "maxOutputBytes": 65536
+              },
+              "mcp": {
+                "maxErrorChars": 200,
+                "maxServers": 32
+              },
+              "modelPicker": {
+                "version": 1
+              },
+              "phaseModels": {
+                "version": 2
+              },
+              "rewind": {
+                "scopes": [
+                  "conversation",
+                  "files",
+                  "both"
+                ]
+              },
+              "team": {
+                "maxBackground": 3,
+                "maxMessageBytes": 2048,
+                "maxMessages": 32,
+                "version": 2
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "configOptions": [
+          {
+            "category": "mode",
+            "currentValue": "ask",
+            "id": "mode",
+            "name": "Mode",
+            "options": [
+              {
+                "name": "Ask",
+                "value": "ask"
+              },
+              {
+                "name": "Accept edits",
+                "value": "accept-edits"
+              },
+              {
+                "name": "Read only",
+                "value": "read-only"
+              },
+              {
+                "name": "Plan",
+                "value": "plan"
+              }
+            ],
+            "type": "select"
+          },
+          {
+            "category": "model",
+            "currentValue": "surface-model",
+            "id": "model",
+            "name": "Model",
+            "options": "<elided>",
+            "type": "select"
+          }
+        ],
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
+            }
+          ],
+          "currentModeId": "ask"
+        },
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "prompt": [
+          {
+            "text": "run it",
+            "type": "text"
+          }
+        ],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "availableCommands": "<elided>",
+          "sessionUpdate": "available_commands_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "kind": "execute",
+          "locations": [],
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "Run echo job-output; exit 3",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "method": "session/request_permission",
+      "params": {
+        "options": [
+          {
+            "kind": "allow_once",
+            "name": "Allow once",
+            "optionId": "allow_once"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "reject_once"
+          }
+        ],
+        "sessionId": "<session>",
+        "toolCall": {
+          "kind": "execute",
+          "status": "pending",
+          "title": "in: .",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "result": {
+        "outcome": {
+          "optionId": "allow_once",
+          "outcome": "selected"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "status": "in_progress",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "workspace command finished",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "started it",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "_meta": {
+          "saya": {
+            "messageId": "msg-1"
+          }
+        },
+        "stopReason": "end_turn"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "method": "_saya/jobs/list",
+      "params": {
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 4,
+      "jsonrpc": "2.0",
+      "result": {
+        "jobs": [
+          {
+            "command": "echo job-output; exit 3",
+            "exitCode": 3,
+            "id": "<session>:1",
+            "startedAt": "<time>",
+            "status": "exited"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "method": "_saya/jobs/output",
+      "params": {
+        "jobId": "<session>:1",
+        "offset": 0
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 5,
+      "jsonrpc": "2.0",
+      "result": {
+        "droppedBytes": 0,
+        "exitCode": 3,
+        "nextOffset": 11,
+        "offset": 0,
+        "status": "exited",
+        "text": "job-output\n",
+        "totalBytes": 11
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "method": "_saya/jobs/stop",
+      "params": {
+        "jobId": "<session>:1"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 6,
+      "jsonrpc": "2.0",
+      "result": {
+        "exitCode": 3,
+        "status": "exited"
+      }
+    }
+  }
+]

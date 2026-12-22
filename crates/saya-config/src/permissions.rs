@@ -58,6 +58,10 @@ pub struct PermissionsFile {
     /// consent and is unaffected: this key governs the session's mode switch,
     /// not a launch that already stated the posture itself.
     pub allow_bypass: Option<bool>,
+    /// Whether an editor (the ACP front) may offer and accept `bypass` for a
+    /// session. `None` — the default — withholds it. User layer only: the
+    /// resolver reads it from the user file and from no other layer.
+    pub allow_bypass_in_editors: Option<bool>,
     /// Command prefixes that run on the host without asking under `ask`.
     pub allow: Option<Vec<String>>,
     /// Command prefixes that are refused in every mode, `bypass` included.
@@ -74,6 +78,8 @@ pub struct PermissionsFile {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ResolvedPermissions {
     pub allow_bypass: bool,
+    /// Whether editors may offer `bypass` (`allow_bypass_in_editors`).
+    pub allow_bypass_in_editors: bool,
     /// The trusted rules, with every refused entry recorded as a diagnostic
     /// rather than a panic.
     pub rules: CommandRules,
@@ -85,6 +91,7 @@ pub(crate) fn resolve(file: &PermissionsFile) -> ResolvedPermissions {
     diagnostics.extend(deny_diagnostics);
     ResolvedPermissions {
         allow_bypass: file.allow_bypass.unwrap_or(false),
+        allow_bypass_in_editors: file.allow_bypass_in_editors.unwrap_or(false),
         rules: CommandRules {
             allow,
             deny,

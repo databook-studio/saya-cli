@@ -1,6 +1,6 @@
 [package]
 name = "saya-cli"
-version = "0.5.8"
+version = "0.5.9"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -16,6 +16,167 @@ exclude = ["tests/fixtures/test_only_*"]
 name = "saya"
 path = "src/main.rs"
 
+# These drive the database commands through the library, so they exist only
+# with the `databases` feature.
+[[test]]
+name = "contracts_cli"
+required-features = ["databases"]
+
+[[test]]
+name = "contracts_in_flow_decide"
+required-features = ["databases"]
+
+[[test]]
+name = "contracts_portable"
+required-features = ["databases"]
+
+[[test]]
+name = "contracts_slash_parity"
+required-features = ["databases"]
+
+[[test]]
+name = "investigation_slash_parity"
+required-features = ["databases"]
+
+[[test]]
+name = "queue_incomplete_ids"
+required-features = ["databases"]
+
+# These build their fixture with `saya demo`, or drive the database commands,
+# the MCP query server or a saved investigation, so they exist only with the
+# `databases` feature.
+[[test]]
+name = "mvp"
+required-features = ["databases"]
+
+[[test]]
+name = "run_core_parity"
+required-features = ["databases"]
+
+[[test]]
+name = "docs_claims"
+required-features = ["databases"]
+
+[[test]]
+name = "turn_file"
+required-features = ["databases"]
+
+[[test]]
+name = "approval_panel_pty"
+required-features = ["databases"]
+
+[[test]]
+name = "tui_screen_smoke"
+required-features = ["databases"]
+
+[[test]]
+name = "update_startup_pty"
+required-features = ["databases"]
+
+[[test]]
+name = "tui_verbose_metrics_pty"
+required-features = ["databases"]
+
+[[test]]
+name = "investigation_run"
+required-features = ["databases"]
+
+[[test]]
+name = "investigation_params"
+required-features = ["databases"]
+
+[[test]]
+name = "investigation_cli"
+required-features = ["databases"]
+
+[[test]]
+name = "investigation_share"
+required-features = ["databases"]
+
+[[test]]
+name = "mcp_stdio"
+required-features = ["databases"]
+
+[[test]]
+name = "mcp_bound"
+required-features = ["databases"]
+
+[[test]]
+name = "ask_session"
+required-features = ["databases"]
+
+[[test]]
+name = "tools_allow"
+required-features = ["databases"]
+
+[[test]]
+name = "correctness"
+required-features = ["databases"]
+
+[[test]]
+name = "first_run_provider"
+required-features = ["databases"]
+
+[[test]]
+name = "agent_budgets"
+required-features = ["databases"]
+
+[[test]]
+name = "terminal_approval_pty"
+required-features = ["databases"]
+
+[[test]]
+name = "demo_cli"
+required-features = ["databases"]
+
+[[test]]
+name = "candidate_vote_stop"
+required-features = ["databases"]
+
+[[test]]
+name = "chart_cleanup"
+required-features = ["databases"]
+
+[[test]]
+name = "coding_controls_pty"
+required-features = ["databases"]
+
+[[test]]
+name = "docs_links"
+required-features = ["databases"]
+
+[[test]]
+name = "sqlite_cli"
+required-features = ["databases"]
+
+[[test]]
+name = "chat_session_line_e2e"
+required-features = ["databases"]
+
+[[test]]
+name = "coding_capabilities"
+required-features = ["databases"]
+
+[[test]]
+name = "mixed_task"
+required-features = ["databases"]
+
+[[test]]
+name = "setup_cli"
+required-features = ["databases"]
+
+[[test]]
+name = "stage2_tool_ergonomics"
+required-features = ["databases"]
+
+[[test]]
+name = "verbose_metrics"
+required-features = ["databases"]
+
+[[test]]
+name = "approval_wait_metrics_pty"
+required-features = ["databases"]
+
 # cargo-binstall: download the prebuilt binary from GitHub Releases instead of
 # compiling. Archive layout: saya-<version>-<target>/{saya, README.md, ...}.
 [package.metadata.binstall]
@@ -29,23 +190,32 @@ pkg-fmt = "zip"
 [lints]
 workspace = true
 
+[features]
+default = ["databases"]
+# Database support: the connectors, the database plugin and tools, the
+# connection and SQL commands, the setup and doctor database sections. On by
+# default; `--no-default-features` builds the everyday agent without any of it.
+databases = ["dep:saya-connectors", "dep:rmcp"]
+
 [dependencies]
 async-trait.workspace = true
 clap.workspace = true
 clap_complete = "4.6.12"
 futures-util.workspace = true
-saya-agent = { path = "../saya-agent", version = "0.5.8" }
-saya-config = { path = "../saya-config", version = "0.5.8" }
-saya-connectors = { path = "../saya-connectors", version = "0.5.8" }
-saya-harness = { path = "../saya-harness", version = "0.5.8" }
-saya-store = { path = "../saya-store", version = "0.5.8" }
-saya-types = { path = "../saya-types", version = "0.5.8" }
+saya-agent = { path = "../saya-agent", version = "0.5.9" }
+saya-config = { path = "../saya-config", version = "0.5.9" }
+saya-connectors = { path = "../saya-connectors", version = "0.5.9", optional = true }
+saya-harness = { path = "../saya-harness", version = "0.5.9" }
+saya-store = { path = "../saya-store", version = "0.5.9" }
+saya-types = { path = "../saya-types", version = "0.5.9" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 toml.workspace = true
-tokio.workspace = true
+# `io-std` for the ACP server's stdio; it came in through rmcp's stdio transport
+# before that became part of the `databases` feature.
+tokio = { workspace = true, features = ["io-std"] }
 sha2.workspace = true
 reqwest.workspace = true
 # Release archives unpack in memory; already in Cargo.lock through the
@@ -56,7 +226,7 @@ ratatui.workspace = true
 # MCP stdio server (ADR 0008): pinned exactly, minimal features — `server`
 # (handler + service, which carries schemars transitively) and `transport-io`
 # (the stdio transport). No macros: the handler is hand-written.
-rmcp.workspace = true
+rmcp = { workspace = true, optional = true }
 base64.workspace = true
 url.workspace = true
 terminal-colorsaurus.workspace = true

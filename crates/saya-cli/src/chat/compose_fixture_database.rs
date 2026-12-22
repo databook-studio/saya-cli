@@ -11,14 +11,6 @@ use saya_types::{DatabaseProfile, SqlDialect};
 
 use crate::connection::{ConnectionEntry, ConnectionRegistry};
 
-/// One resolved ceiling as the finite limit the configuration carries: no
-/// fixture states zero, and zero is not a limit the parser accepts.
-pub(crate) fn limit(value: u64) -> saya_config::BudgetLimit {
-    saya_config::BudgetLimit::Finite(
-        std::num::NonZeroU64::new(value).expect("a stated fixture ceiling is nonzero"),
-    )
-}
-
 /// One seeded SQLite connection, named `primary` — the name a chat grants its
 /// "yes for this run" under.
 pub(crate) async fn sqlite_connection(root: &Path) -> ConnectionRegistry {

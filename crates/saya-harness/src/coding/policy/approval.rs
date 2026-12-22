@@ -29,18 +29,10 @@ pub struct ChildApprovalDecider {
 }
 
 impl ChildApprovalDecider {
-    /// Narrows to exactly what the already-narrowed view grants.
-    pub fn from_view(view: &ChildAuthorityView) -> Self {
-        Self {
-            database_reads: !view.database_profiles().is_empty(),
-            workspace_writes: view.workspace_write(),
-        }
-    }
-}
-
-#[async_trait]
-impl ApprovalDecider for ChildApprovalDecider {
-    async fn approve(&self, tool: &ToolDefinition, _arguments: &serde_json::Value) -> bool {
+    /// Whether the view's capabilities admit this tool at all: the whole of
+    /// [`approve`](ApprovalDecider::approve), so the refusal wording can tell a
+    /// refusal this gate made from one a later ask made.
+    fn admits(&self, tool: &ToolDefinition) -> bool {
         if tool.effect.external_side_effect {
             return false;
         }
@@ -68,12 +60,30 @@ impl ApprovalDecider for ChildApprovalDecider {
         false
     }
 
+    /// Narrows to exactly what the already-narrowed view grants.
+    pub fn from_view(view: &ChildAuthorityView) -> Self {
+        Self {
+            database_reads: !view.database_profiles().is_empty(),
+            workspace_writes: view.workspace_write(),
+        }
+    }
+}
+
+#[async_trait]
+impl ApprovalDecider for ChildApprovalDecider {
+    async fn approve(&self, tool: &ToolDefinition, _arguments: &serde_json::Value) -> bool {
+        self.admits(tool)
+    }
+
+    /// Worded only for a refusal this gate made. A call it admits and something
+    /// later declined (the operator's answer) is not the authority's refusal,
+    /// so it carries no detail and the loop's approval wording stands.
     fn refusal_detail(
         &self,
-        _tool: &ToolDefinition,
+        tool: &ToolDefinition,
         _arguments: &serde_json::Value,
     ) -> Option<String> {
-        Some("the child authority does not grant this tool".to_string())
+        (!self.admits(tool)).then(|| "the child authority does not grant this tool".to_string())
     }
 }
 

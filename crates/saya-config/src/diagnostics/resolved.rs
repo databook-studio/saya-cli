@@ -121,6 +121,8 @@ pub struct ResolvedDiagnostics {
     /// always known, and the protected table means a project layer's attempt
     /// never reaches it.
     pub permissions_allow_bypass: bool,
+    /// Whether editors may offer `bypass` (user layer only).
+    pub permissions_allow_bypass_in_editors: bool,
     pub output_format: OutputFormat,
     pub output_color: ColorChoice,
     pub ui_theme: ThemeChoice,
@@ -242,6 +244,7 @@ impl ResolvedConfig {
             query_timeout_seconds: self.query_timeout_seconds,
             tools_allow: self.tools.allow.as_ref().map(|allow| allow.joined()),
             permissions_allow_bypass: self.permissions.allow_bypass,
+            permissions_allow_bypass_in_editors: self.permissions.allow_bypass_in_editors,
             output_format: self.output_format,
             output_color: self.output_color,
             ui_theme: self.ui_theme,

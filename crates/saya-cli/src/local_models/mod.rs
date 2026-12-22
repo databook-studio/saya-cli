@@ -14,7 +14,7 @@ mod warn;
 #[cfg(test)]
 mod discover_tests;
 #[cfg(test)]
-mod fake;
+pub(crate) mod fake;
 #[cfg(test)]
 mod identify_tests;
 #[cfg(test)]

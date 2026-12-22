@@ -100,6 +100,12 @@ can reach the mode; entering it is still an explicit act, and the activation
 line prints when it happens. See
 [commands.md](../using/approvals-and-modes.md#switching-the-sessions-consent-mode-mode-shifttab---mode).
 
+`allow_bypass_in_editors` (default `false`) is the separate gate for editors over the Agent Client
+Protocol: only with it true does an editor session list and accept `bypass`. It is read from your
+user config alone: a project file, the environment and `--trust-project-config` cannot set it.
+Deny rules, privacy rules and the read-only SQL layer still apply under it. See
+[Editors](../capabilities/editors.md#bypass-permissions).
+
 The key governs the session's mode switch only. A launch that states the
 posture itself — `--approval-mode bypass` — is this process's own consent and
 is unaffected. A `saya run` never takes bypass whatever this key says.

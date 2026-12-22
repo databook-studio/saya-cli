@@ -26,13 +26,27 @@ mod background_writer;
 mod background_writer_operator;
 mod check_slot;
 mod execution_root;
+mod helper_choice_runtime;
+mod helper_choices;
+mod helper_observer;
+mod helper_watch;
 mod root_stamp;
+mod session_handles;
+pub(crate) mod team;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
+#[cfg(test)]
+pub(crate) use helper_choices::ProfileOffer;
+pub(crate) use helper_choices::{HelperExtras, HelperOffers, MAX_HELPER_SKILLS};
+pub(crate) use helper_observer::{HelperEnd, HelperFacts, HelperObserver};
 mod child_composition;
 mod child_controls;
 mod controls;
 mod create;
+#[cfg(feature = "databases")]
+pub(crate) mod database;
+#[cfg(not(feature = "databases"))]
+#[path = "no_database.rs"]
 pub(crate) mod database;
 mod delegate;
 mod delegate_batch;
@@ -58,6 +72,7 @@ mod in_place_changes;
 mod in_place_start;
 mod in_place_status;
 mod observations;
+mod observations_boundary;
 mod operations;
 mod outcome;
 mod parent;
@@ -154,6 +169,7 @@ mod known_mutation;
 mod owner_failure;
 mod post_edit;
 mod runtime;
+mod runtime_accessors;
 pub use approval::CodingAuthorization;
 pub use host::CodingApplication;
 pub(crate) use known_mutation::{KnownWorkspaceMutation, KnownWorkspaceMutationOperation};
@@ -222,6 +238,18 @@ mod delegate_direct_fixture;
 #[cfg(all(test, unix))]
 #[path = "delegate_direct_tests.rs"]
 mod delegate_direct_tests;
+
+#[cfg(all(test, unix))]
+#[path = "helper_choices_support.rs"]
+mod helper_choices_support;
+
+#[cfg(all(test, unix))]
+#[path = "helper_choices_tests.rs"]
+mod helper_choices_tests;
+
+#[cfg(all(test, unix))]
+#[path = "helper_skills_tests.rs"]
+mod helper_skills_tests;
 
 #[cfg(all(test, unix))]
 #[path = "delegate_validation_tests.rs"]

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use saya_config::{ConfigFile, ConnectionsFile, ResolutionInput, resolve};
+use saya_config::{ConfigError, ConfigFile, ConnectionsFile, ResolutionInput, resolve};
 
 use super::{
     CONFIG_FILE, CONNECTIONS_FILE, MAX_FILE_BYTES, SetupError, atomic,
@@ -47,7 +47,7 @@ pub fn plan(dir: &Path, draft: &SetupDraft) -> Result<SetupPlan, SetupError> {
     if draft.provider.is_some() {
         plan_config(dir, draft.provider.as_ref(), &mut writes, &mut notes)?;
     }
-    validate_writes(&writes, draft)?;
+    validate_writes(dir, &writes, draft)?;
     Ok(SetupPlan { writes, notes })
 }
 
@@ -98,7 +98,7 @@ fn plan_config(
 ) -> Result<(), SetupError> {
     let path = dir.join(CONFIG_FILE);
     let section = config_sections(provider)?;
-    validate_config_content(&section, provider)?;
+    validate_config_content(&section, provider, &connections_seen(dir, writes)?)?;
     match atomic::read_optional_bounded(&path, MAX_FILE_BYTES)? {
         None => writes.push(PlannedWrite {
             file: CONFIG_FILE.into(),
@@ -122,17 +122,49 @@ fn config_sections(provider: Option<&ProviderDraft>) -> Result<String, SetupErro
     Ok(sections.join("\n"))
 }
 
-fn validate_config_content(
+/// The connections a later load will see: the content this plan writes when
+/// it writes `connections.toml`, else the sibling file in the same config home
+/// (bounded read; absent is the default, as the normal load treats it).
+pub(super) fn connections_seen(
+    dir: &Path,
+    writes: &[PlannedWrite],
+) -> Result<ConnectionsFile, SetupError> {
+    let path = dir.join(CONNECTIONS_FILE);
+    let text = match writes.iter().find(|write| write.file == CONNECTIONS_FILE) {
+        Some(write) => write.content.clone(),
+        None => match atomic::read_optional_bounded(&path, MAX_FILE_BYTES)? {
+            None => return Ok(ConnectionsFile::default()),
+            Some(bytes) => String::from_utf8(bytes).map_err(|_| {
+                SetupError::Existing(format!("{} is not valid UTF-8", path.display()))
+            })?,
+        },
+    };
+    ConnectionsFile::from_toml(&text).map_err(|error| {
+        SetupError::Existing(format!("{} does not parse: {error}", path.display()))
+    })
+}
+
+pub(super) fn validate_config_content(
     content: &str,
     provider: Option<&ProviderDraft>,
+    connections: &ConnectionsFile,
 ) -> Result<(), SetupError> {
     let parsed = ConfigFile::from_toml(content).map_err(|error| {
         SetupError::InvalidResult(format!("planned config.toml does not parse: {error}"))
     })?;
-    let resolved = resolve(ResolutionInput::new(ConnectionsFile::default()).with_user(parsed))
-        .map_err(|error| {
-            SetupError::InvalidResult(format!("planned config.toml does not resolve: {error}"))
-        })?;
+    // Several profiles with none chosen is the user's choice at run time
+    // (`--profile`), not a flaw of the planned content: judge that case
+    // without the profiles, as every other check here is unaffected by them.
+    let attempt = resolve(ResolutionInput::new(connections.clone()).with_user(parsed.clone()));
+    let resolved = match attempt {
+        Err(ConfigError::MissingProfile) => {
+            resolve(ResolutionInput::new(ConnectionsFile::default()).with_user(parsed))
+        }
+        other => other,
+    }
+    .map_err(|error| {
+        SetupError::InvalidResult(format!("planned config.toml does not resolve: {error}"))
+    })?;
     if provider.is_some_and(|draft| draft.cloud.is_some())
         && let Some(problem) = super::cloud_route::first_problem(&resolved.ai)
     {
@@ -152,7 +184,11 @@ fn validate_config_content(
 
 /// Belt and suspenders: every planned content parses with the real parser it
 /// will be read back with, and carries what the draft asked for.
-fn validate_writes(writes: &[PlannedWrite], draft: &SetupDraft) -> Result<(), SetupError> {
+fn validate_writes(
+    dir: &Path,
+    writes: &[PlannedWrite],
+    draft: &SetupDraft,
+) -> Result<(), SetupError> {
     for write in writes {
         if write.file == CONNECTIONS_FILE {
             let parsed = ConnectionsFile::from_toml(&write.content).map_err(|error| {
@@ -169,7 +205,11 @@ fn validate_writes(writes: &[PlannedWrite], draft: &SetupDraft) -> Result<(), Se
                 )));
             }
         } else if write.file == CONFIG_FILE {
-            validate_config_content(&write.content, draft.provider.as_ref())?;
+            validate_config_content(
+                &write.content,
+                draft.provider.as_ref(),
+                &connections_seen(dir, writes)?,
+            )?;
         }
     }
     Ok(())

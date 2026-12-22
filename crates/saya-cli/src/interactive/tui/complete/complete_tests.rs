@@ -4,17 +4,18 @@ fn profiles() -> Vec<String> {
     vec!["dev".to_string(), "prod".to_string()]
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn descriptions_cover_exactly_the_catalogue() {
     // the popup reads its rows from the catalogue — one table, no local
     // copy — so this asserts the catalogue's names and descriptions are the
     // popup's: every name is unique, every name carries a description, and
-    // the count is today's 67 (46 commands and their 21 alias spellings —
+    // the count is today's 68 (47 commands and their 21 alias spellings —
     // /report and /grants folded into their commands by K7, the six job
     // controls and /follow-up folded into /job by K4, and the three hidden
-    // rows of K8 offered nowhere).
+    // rows of K8 offered nowhere; /escalate added in round 7b).
     let entries: Vec<_> = crate::slash::catalog::entries().collect();
-    assert_eq!(entries.len(), 67);
+    assert_eq!(entries.len(), 68);
     for entry in &entries {
         assert!(
             entry.surfaces.covers(crate::slash::catalog::Surface::Tui),
@@ -56,11 +57,12 @@ fn test_hidden_commands_are_never_offered() {
     }
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_slash_only() {
     let (start, end, candidates) = slash_candidates("/", &profiles()).unwrap();
     assert_eq!((start, end), (0, 1));
-    assert_eq!(candidates.len(), 67); // catalogue size: every offered name with a description
+    assert_eq!(candidates.len(), 68); // catalogue size: every offered name with a description
     // An empty query scores every command equally, so the stable sort keeps
     // registry order and the registry's first entry leads.
     assert_eq!(candidates[0].value, "/start");
@@ -81,6 +83,7 @@ fn test_slash_only() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_command_prefix() {
     let (start, end, candidates) = slash_candidates("/co", &profiles()).unwrap();
@@ -106,6 +109,7 @@ fn test_command_prefix() {
     );
 }
 
+#[cfg(feature = "databases")]
 #[test]
 fn test_command_prefix_case_insensitive() {
     let (start, end, candidates) = slash_candidates("/CO", &profiles()).unwrap();

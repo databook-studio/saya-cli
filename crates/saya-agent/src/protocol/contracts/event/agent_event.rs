@@ -65,6 +65,12 @@ pub enum AgentEvent {
     Steered {
         count: u32,
     },
+    /// The run moved to another endpoint mid-turn: a fallback after the
+    /// serving one stayed unavailable, or an escalation when the run was stuck.
+    /// Content-free: the endpoint's names only.
+    ModelRouteChanged {
+        change: crate::RouteChange,
+    },
     /// Finished background helpers' results reached the model: `count` entries
     /// joined the conversation at this safe point and an accepted request
     /// carried them. Content-free: the surface already holds the text.

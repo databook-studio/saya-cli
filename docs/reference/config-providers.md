@@ -445,7 +445,7 @@ api_key = { env = "SAYA_PLANNER_KEY" }
 
 `name` is required and must have the run-scoped name shape: non-empty, at most
 128 characters, no whitespace or control characters. Two entries with the same
-name in one file are a typed error, not last-wins; more than eight entries are
+name in one file are a typed error, not last-wins; more than sixteen entries are
 rejected; an unknown key inside an entry is a parse error naming the key.
 Across layers, an entry whose name a trusted layer already declared overlays
 that endpoint field-wise — an absent field leaves the lower layer's value.
@@ -469,3 +469,77 @@ endpoint (`ai.endpoints["planner"].base_url`); every command prints a one-line
 warning and `config doctor` lists which settings were ignored. An endpoint's
 `provider` and `model` are ordinary settings, like `[ai] model`: they name
 which model answers, not where the request goes.
+
+### `description`
+
+An entry may carry `description`, one line of plain text (at most 200
+characters, no line breaks or control characters) saying what the profile is
+for. It is shown beside the name in an editor's model-profile list and in
+`saya config doctor`; it changes nothing about a request. Never put a secret in
+it.
+
+## Models per phase: `[ai.roles]`
+
+`[ai.roles]` names which declared endpoint (a *model profile*) serves each
+phase of a session. Each value is the `name` of a `[[ai.endpoints]]` entry, or
+`orchestrator` for the plain `[ai]` block. All three keys are optional.
+
+```toml
+[ai.roles]
+plan  = "planner"   # while the session is in plan mode
+build = "builder"   # outside plan mode (the session's main model)
+side  = "fast"      # summaries, compaction and other side requests
+```
+
+- A session opens on `build` (else `[ai]`). Entering plan mode moves it to
+  `plan`; approving the plan, or leaving plan mode, moves it back to `build`.
+  The switch is said in the transcript (and to an editor as a
+  `session_info_update`). A role with no key keeps today's behaviour for its
+  phase.
+- If a role's endpoint cannot serve (its key is missing, say), the session stays
+  on the model it has and says why in one line; nothing is sent to it.
+- `side` serves side requests on its own endpoint, over any provider with its
+  own key, and wins over `[ai] small_model`. Unset, side requests use
+  `small_model`, else the main model. The memory-learning pass after a turn
+  runs on it too. A helper type that says `model = "small"` follows it when its
+  endpoint rides the job's own provider, address and key (a helper runs on the
+  job's route); a side endpoint on another route leaves `small` on
+  `small_model`.
+- `/reload` re-applies the roles: a phase that was following its role moves to
+  the role the edited file names and the reload report says so; a phase you moved
+  by hand stays where you put it.
+- Roles may cross providers, unlike a helper's `[agents.*] model`.
+- A model or provider you choose in a phase (`/model`, `/provider`, or an
+  editor's phase choice) is that phase's choice for the session only, kept
+  until the session ends and never written to a file.
+- An unknown role key, or a role naming a profile no layer declared, is a
+  configuration error naming it. `saya config doctor` prints an `ai role <phase>`
+  line for each role, with the reason when its endpoint cannot serve.
+
+A project's `.saya/config.toml` may set a role, but only to a name the trusted
+layers declared: it cannot add an endpoint, so it can say "plan with
+`planner`" and never add a destination or a key. Selecting a profile only
+chooses among destinations you already approved.
+
+### Review, fallback and escalation
+
+```toml
+[ai.roles]
+review   = "reviewer"          # serves /review (else the build model)
+fallback = ["backup", "local"] # tried in order, at most 4
+escalate = "strong"            # takes over a stuck task
+[ai.review]
+auto = "off"                   # "off" | "after_changes"
+[ai.escalation]
+when = "ask"                   # "off" | "ask" | "auto"; "ask" when escalate is set
+```
+
+- `/review` runs read-only on `review` (a model-less slash command; no tool is added). With `auto = "after_changes"` one review follows a build turn
+  that changed files; its text lands in the chat and the build model does not act on it unless you ask.
+- `fallback` is used only after a request's own retries are spent on a rate limit, overloaded or failing
+  server, or lost connection. A key, model or request error is shown, never routed around. The switch
+  lasts for the rest of that turn and is said; the next turn starts on the phase's own model.
+- `escalate` moves a stuck turn (no progress, or the same step failing three times) to that profile:
+  with `ask` you are asked first, with `auto` it moves. Once per turn. Over the editor protocol `_saya/session/escalate` moves now.
+- A project config may name only profiles the trusted layers declared; `auto` and `when` choose when,
+  never where. `saya config doctor` lists each role and skips an endpoint that cannot serve.

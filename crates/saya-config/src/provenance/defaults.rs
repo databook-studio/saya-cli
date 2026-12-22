@@ -76,6 +76,7 @@ pub(crate) const USER_FACING: &[&str] = &[
     "session_commands.deny",
     "tools.allow",
     "permissions.allow_bypass",
+    "permissions.allow_bypass_in_editors",
     "permissions.read_only_commands",
 ];
 

@@ -22,6 +22,8 @@ use crate::interactive::session::tasks::{SessionTasks, TasksSet};
 mod admission;
 #[path = "executor/dispatch.rs"]
 mod dispatch;
+#[path = "executor/dispatch_workspace.rs"]
+mod dispatch_workspace;
 #[path = "executor/post_edit.rs"]
 mod post_edit;
 
@@ -57,6 +59,9 @@ pub(crate) struct ChildTools {
     /// job's configured servers. Its consent rule is the lane's own, not this
     /// executor's; this surface only routes the names the lane owns.
     mcp: Option<Arc<crate::mcp::client::McpTools>>,
+    /// The team this helper works in, when it is a background worker: its
+    /// `team_status` and `team_send`, and the steps its calls state to the team.
+    team: Option<crate::commands::coding::team::TeamLink>,
     /// The plugins active for this surface: the database plugin the factory
     /// registered over the job's own toolset. A name a plugin declares is the
     /// plugin's to serve, so the executor routes it to the plugin's executor
@@ -128,6 +133,7 @@ pub(crate) fn child_toolset(
         definitions: definitions.clone(),
         web: None,
         mcp: None,
+        team: None,
         coding: None,
         plugins: None,
         tasks: TasksSet::new(SessionTasks::default()),
@@ -236,6 +242,7 @@ impl ChildTools {
         (self.notebook_edit || name != "notebook_edit")
             && (!shell_policy::reaches_background(name)
                 || self.background_started.load(Ordering::Acquire))
+            && (!crate::agent::tools::coding::TeamTools::owns(name) || self.team.is_some())
             && crate::agent::tools::admits(&self.tools_allow, name)
             && crate::agent::tools::advertisement::advertised(
                 &self.evidence,
@@ -286,6 +293,7 @@ impl ChildTools {
     /// definitions they deliver are appended to the advertised list by the
     /// composer; this is the executor half, so dispatch and advertisement come
     /// from one owner.
+    #[cfg(feature = "databases")]
     pub(crate) fn attach_plugins(&mut self, plugins: ActivePlugins) {
         self.plugins = Some(plugins);
     }
@@ -351,6 +359,19 @@ impl ChildTools {
     ) -> Vec<ToolDefinition> {
         let definitions = mcp.definitions();
         self.mcp = Some(mcp);
+        definitions
+    }
+
+    /// Attaches the team link of a background worker and returns the team
+    /// tools to advertise: appended last, so a foreground helper's list, which
+    /// has none, is the list it always was.
+    pub(crate) fn attach_team(
+        &mut self,
+        link: crate::commands::coding::team::TeamLink,
+    ) -> Vec<ToolDefinition> {
+        let definitions =
+            crate::agent::tools::coding::TeamTools::worker(link.clone()).definitions();
+        self.team = Some(link);
         definitions
     }
 }

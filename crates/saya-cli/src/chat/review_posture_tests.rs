@@ -71,3 +71,31 @@ fn a_frozen_cell_refuses_the_review() {
     assert_eq!(refusal, FROZEN);
     assert_eq!(cell.get(), ApprovalPolicy::Ask);
 }
+
+/// The review flag the provider chain reads is raised for the turn and dropped
+/// on every way out, even when the cell was left as it was.
+#[test]
+fn the_review_flag_is_raised_for_the_turn_and_dropped_after() {
+    for held in [ApprovalPolicy::Ask, ApprovalPolicy::Never] {
+        let cell = cell(held);
+        let flag = cell.review_flag();
+        assert!(!flag.load(std::sync::atomic::Ordering::Acquire));
+        let guard = ReviewPosture::enter(&cell).expect("switchable");
+        assert!(flag.load(std::sync::atomic::Ordering::Acquire), "{held:?}");
+        drop(guard);
+        assert!(!flag.load(std::sync::atomic::Ordering::Acquire), "{held:?}");
+    }
+}
+
+/// A capped view of the cell shares the flag, so a chain composed over any
+/// view of the run's cell sees the review.
+#[test]
+fn a_capped_view_shares_the_review_flag() {
+    let cell = cell(ApprovalPolicy::Ask);
+    let view = cell.capped_at(ApprovalPolicy::ReadOnly);
+    let _guard = ReviewPosture::enter(&cell).expect("switchable");
+    assert!(
+        view.review_flag()
+            .load(std::sync::atomic::Ordering::Acquire)
+    );
+}

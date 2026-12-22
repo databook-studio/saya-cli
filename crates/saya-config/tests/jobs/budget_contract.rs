@@ -92,7 +92,7 @@ fn a_zero_token_ceiling_is_rejected() {
 /// resolve.
 #[test]
 fn more_than_the_contract_endpoint_count_is_rejected() {
-    let entries = (0..9)
+    let entries = (0..17)
         .map(|i| format!("endpoint-{i} = 1000"))
         .collect::<Vec<_>>()
         .join("\n");
@@ -106,12 +106,12 @@ fn more_than_the_contract_endpoint_count_is_rejected() {
         matches!(
             error,
             ConfigError::SettingAboveMaximum {
-                value: 9,
-                max: 8,
+                value: 17,
+                max: 16,
                 ..
             }
         ),
-        "expected SettingAboveMaximum for nine endpoints, got {error:?}"
+        "expected SettingAboveMaximum for seventeen endpoints, got {error:?}"
     );
 }
 

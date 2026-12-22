@@ -29,6 +29,7 @@ mod provenance;
 mod provider_auto;
 mod provider_name;
 mod resolve;
+mod roles;
 mod secret;
 mod sensitive;
 mod small_model;
@@ -51,7 +52,9 @@ pub use coding::{
     ResolvedCoding,
 };
 pub use diagnostics::{EndpointDiagnostics, RedactedDiagnostics, ResolvedDiagnostics};
-pub use endpoints::{MAX_ENDPOINT_STRING_CHARS, ORCHESTRATOR_ROLE, ResolvedEndpoint};
+pub use endpoints::{
+    MAX_ENDPOINT_DESCRIPTION_CHARS, MAX_ENDPOINT_STRING_CHARS, ORCHESTRATOR_ROLE, ResolvedEndpoint,
+};
 pub use env_file::parse_explicit_env_file;
 pub use error::ConfigError;
 pub use hooks::{
@@ -102,6 +105,10 @@ pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facin
 pub use provider_auto::{KEYS, ProviderKey, key_for_env, provider_keys_in_env};
 pub use provider_name::{ProviderName, accepted_names};
 pub use resolve::{ResolvedAi, ResolvedConfig, resolve};
+pub use roles::{
+    EscalationFile, EscalationWhen, MAX_FALLBACK_CHAIN, ROLE_NAMES, ResolvedRoles, ReviewAuto,
+    ReviewFile, RolesFile,
+};
 pub use saya_types::{CodingBudgetMode, SecretRef};
 pub use secret::{MapSecretResolver, ResolvedSecret, SecretResolver};
 pub use sensitive::sensitive_path;

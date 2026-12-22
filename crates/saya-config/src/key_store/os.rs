@@ -8,6 +8,7 @@ use std::sync::{Arc, OnceLock};
 
 use keyring_core::{CredentialStore, Entry, Error};
 
+use super::bounded::{READ_LIMIT, within};
 use super::{KEYRING_SERVICE, KeyStore, KeyStoreError, validate_key_name};
 
 /// A [`KeyStore`] over any `keyring-core` credential store. `backend: None`
@@ -38,7 +39,8 @@ impl BackendKeyStore {
 
 impl KeyStore for BackendKeyStore {
     fn get(&self, name: &str) -> Result<String, KeyStoreError> {
-        self.entry(name)?.get_password().map_err(map_error)
+        let entry = self.entry(name)?;
+        within(READ_LIMIT, move || entry.get_password().map_err(map_error))
     }
 
     fn set(&self, name: &str, value: &str) -> Result<(), KeyStoreError> {

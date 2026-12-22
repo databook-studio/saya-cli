@@ -10,6 +10,9 @@ use tokio::io::{AsyncWriteExt, DuplexStream};
 use super::server::{Settings, serve};
 use super::wire::{LineReader, Next};
 
+#[path = "test_client_answers.rs"]
+mod answers;
+
 /// How the scripted client answers the next permission request the server puts.
 #[derive(Clone, Debug)]
 pub(super) enum Perm {
@@ -18,6 +21,31 @@ pub(super) enum Perm {
     Cancelled,
     /// A JSON-RPC error answer with this code.
     Error(i64),
+    /// Never answer: the turn waits on the client.
+    Hold,
+}
+
+/// How the scripted client answers the next `_saya/insertText` the server puts.
+#[derive(Clone, Debug)]
+pub(super) enum Insert {
+    Applied(bool),
+    /// A JSON-RPC error answer.
+    Error,
+    /// A result that does not say whether the text was applied.
+    Malformed,
+}
+
+/// How the scripted client answers the next `_saya/askUser` the server puts.
+#[derive(Clone, Debug)]
+pub(super) enum Ask {
+    /// The user's words (a chosen option's label, or free text).
+    Answer(&'static str),
+    /// The user dismissed the question.
+    Cancelled,
+    /// A JSON-RPC error answer.
+    Error,
+    /// A result that carries neither an answer nor a cancel.
+    Malformed,
     /// Never answer: the turn waits on the client.
     Hold,
 }
@@ -31,7 +59,22 @@ pub(super) struct Client {
     pub(super) asked: Vec<Value>,
     /// What the next asks are answered with; an empty queue rejects.
     pub(super) policy: std::collections::VecDeque<Perm>,
+    /// Every `_saya/insertText` the server put, in order.
+    pub(super) inserted: Vec<Value>,
+    /// Every frame, in order, as `{"dir": "client" | "agent", "frame": ...}`:
+    /// what a recorded transcript is made of.
+    pub(super) log: Vec<Value>,
+    /// What the next inserts are answered with; an empty queue applies them.
+    pub(super) inserts: std::collections::VecDeque<Insert>,
+    /// Every `_saya/askUser` the server put, in order.
+    pub(super) questions: Vec<Value>,
+    /// What the next questions are answered with; an empty queue is cancelled.
+    pub(super) answers: std::collections::VecDeque<Ask>,
     next_id: u64,
+    /// Requests begun with [`Client::begin`] and not yet finished: a response
+    /// to one of them that arrives while another call waits is kept, in order.
+    pending: Vec<u64>,
+    parked: Vec<Value>,
 }
 
 impl Client {
@@ -40,6 +83,7 @@ impl Client {
     }
 
     pub(super) async fn send(&mut self, value: Value) {
+        self.log.push(json!({"dir": "client", "frame": value}));
         self.send_raw(&format!("{value}\n")).await;
     }
 
@@ -50,6 +94,7 @@ impl Client {
                 let value: Value = serde_json::from_slice(&line)
                     .unwrap_or_else(|_| panic!("stdout carried a non-JSON line: {line:?}"));
                 assert_eq!(value["jsonrpc"], "2.0", "a frame without jsonrpc: {value}");
+                self.log.push(json!({"dir": "agent", "frame": value}));
                 Some(value)
             }
             Next::Oversize => panic!("the server wrote an oversize line"),
@@ -76,44 +121,65 @@ impl Client {
         }
     }
 
-    /// Answers a request the server made of this client, per the policy.
-    async fn answer_server_request(&mut self, frame: &Value) {
-        let id = frame["id"].clone();
-        if frame["method"] != "session/request_permission" {
-            let error = json!({"code": -32601, "message": "not supported"});
-            self.send(json!({"jsonrpc": "2.0", "id": id, "error": error}))
-                .await;
-            return;
-        }
-        self.asked.push(frame.clone());
-        let reply = match self
-            .policy
-            .pop_front()
-            .unwrap_or(Perm::Select("reject_once"))
-        {
-            Perm::Select(option) => json!({"outcome": {"outcome": "selected", "optionId": option}}),
-            Perm::Cancelled => json!({"outcome": {"outcome": "cancelled"}}),
-            Perm::Error(code) => {
-                let error = json!({"code": code, "message": "no"});
-                self.send(json!({"jsonrpc": "2.0", "id": id, "error": error}))
-                    .await;
-                return;
-            }
-            Perm::Hold => return,
-        };
-        self.send(json!({"jsonrpc": "2.0", "id": id, "result": reply}))
-            .await;
-    }
-
     /// One request and its answer; notifications met on the way are kept.
     pub(super) async fn call(&mut self, method: &str, params: Value) -> Value {
         self.next_id += 1;
         let id = self.next_id;
         self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
             .await;
-        let answer = self.answer().await;
-        assert_eq!(answer["id"], id, "answered a different request: {answer}");
-        answer
+        loop {
+            let answer = self.answer().await;
+            if answer["id"] == id {
+                return answer;
+            }
+            let other = answer["id"].as_u64();
+            assert!(
+                other.is_some_and(|other| self.pending.contains(&other)),
+                "answered a different request: {answer}"
+            );
+            self.parked.push(answer);
+        }
+    }
+
+    /// Sends a request and returns its id without waiting for the answer: for
+    /// a prompt that keeps running while the script makes other requests.
+    pub(super) async fn begin(&mut self, method: &str, params: Value) -> u64 {
+        self.next_id += 1;
+        let id = self.next_id;
+        self.pending.push(id);
+        self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
+            .await;
+        id
+    }
+
+    /// Reads one frame the server sent unasked: a notification is kept, a
+    /// request of the server's is answered, a response to a request begun with
+    /// [`Client::begin`] is parked.
+    pub(super) async fn pump(&mut self) {
+        let frame = self.frame().await.expect("the server closed early");
+        if frame.get("method").is_some() && frame.get("id").is_some() {
+            self.answer_server_request(&frame).await;
+        } else if frame.get("method").is_some() {
+            self.notes.push(frame);
+        } else {
+            self.parked.push(frame);
+        }
+    }
+
+    /// The answer to a request begun with [`Client::begin`].
+    pub(super) async fn finish(&mut self, id: u64) -> Value {
+        let found = loop {
+            if let Some(at) = self.parked.iter().position(|frame| frame["id"] == id) {
+                break self.parked.remove(at);
+            }
+            let answer = self.answer().await;
+            if answer["id"] == id {
+                break answer;
+            }
+            self.parked.push(answer);
+        };
+        self.pending.retain(|pending| *pending != id);
+        found
     }
 
     pub(super) async fn notify(&mut self, method: &str, params: Value) {
@@ -123,6 +189,13 @@ impl Client {
 
     pub(super) async fn initialize(&mut self) -> Value {
         self.call("initialize", json!({"protocolVersion": 1})).await
+    }
+
+    /// `initialize` as a host that states `capabilities` (the client's
+    /// `clientCapabilities` object).
+    pub(super) async fn initialize_with(&mut self, capabilities: Value) -> Value {
+        let params = json!({"protocolVersion": 1, "clientCapabilities": capabilities});
+        self.call("initialize", params).await
     }
 
     /// Reads frames until `count` notifications are held, then returns them all.
@@ -150,6 +223,7 @@ pub(super) fn bare_settings() -> Settings {
         state_root: None,
         session_dir: std::env::temp_dir().join("saya-acp-bare-sessions"),
         config_home: std::env::temp_dir().join("saya-acp-bare-config"),
+        keys: Arc::new(saya_config::MemoryKeyStore::new()),
         close_wait: super::server::CLOSE_WAIT,
         close_gate: None,
     }
@@ -170,7 +244,14 @@ pub(super) async fn run<T>(
         notes: Vec::new(),
         asked: Vec::new(),
         policy: Default::default(),
+        inserted: Vec::new(),
+        log: Vec::new(),
+        inserts: Default::default(),
+        questions: Vec::new(),
+        answers: Default::default(),
         next_id: 0,
+        pending: Vec::new(),
+        parked: Vec::new(),
     };
     let server = serve(server_in, server_out, settings);
     let script = async move {

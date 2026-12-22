@@ -66,9 +66,9 @@ use saya_agent::{
     ToolDefinition, ToolExecutor, TurnOutcome, TurnPolicy,
 };
 
-use crate::agent::knowledge_event::knowledge_supplied_event;
+use crate::agent::db::knowledge_event::knowledge_supplied_event;
 use crate::agent::tools::workspace::is_tool_name;
-use crate::agent::tools::{CaptureHook, DatabaseTools, clarification};
+use crate::agent::tools::{CaptureHook, DatabaseTools, SqlEventHook, clarification};
 use crate::contracts::RecallReceipt;
 
 pub(crate) use family::{Bound, Family};
@@ -121,6 +121,9 @@ pub(crate) struct DatabasePlugin {
     /// preview, so that arm never installs it. `None` — every caller that
     /// passes no hook — installs nothing and captures nothing.
     capture: Option<CaptureHook>,
+    /// The host's hook for structured SQL events, installed on the chat
+    /// surface's tools beside the capture hook. `None` installs nothing.
+    sql_events: Option<SqlEventHook>,
     /// What `context()` recalls from, when the run configured memory.
     recall: Option<RecallSource>,
     /// What `on_turn_finish()` learns from, when the run configured memory.
@@ -321,6 +324,9 @@ impl RunPlugin for DatabasePlugin {
             Surface::Chat(ChatSurface { tools, .. }) => {
                 Some(Arc::clone(self.executor.get_or_init(|| {
                     tools.set_capture_hook(self.capture_hook());
+                    if let Some(hook) = &self.sql_events {
+                        tools.set_sql_events(Arc::clone(hook));
+                    }
                     Arc::new(family_executor::UseDatabase::new(
                         tools.clone(),
                         Arc::clone(&self.family),

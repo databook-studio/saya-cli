@@ -50,6 +50,31 @@ pub trait ChatProvider: Send + Sync {
     fn configured_reasoning_effort(&self) -> Option<ReasoningEffort> {
         None
     }
+    /// A run (one agent turn sequence) is starting. A provider that moves
+    /// between endpoints within a run goes back to its own here, so a fallback
+    /// or escalation never outlives the run it served; it says where the run
+    /// starts when that is not its own (a review turn). The default holds no
+    /// such state.
+    fn begin_run(&self) -> Option<crate::RouteChange> {
+        None
+    }
+    /// Whether [`Self::advance_route`] has somewhere left to go. Read without
+    /// moving, so the loop can tell a cap that should end as before from one a
+    /// fallback may take over.
+    fn has_route_left(&self) -> bool {
+        false
+    }
+    /// The receive loop gave up on `error` after its retries. A provider with
+    /// somewhere else to go moves there and says where; the loop then re-sends
+    /// the request. The default has nowhere to go.
+    fn advance_route(&self, _error: &ProviderError) -> Option<crate::RouteChange> {
+        None
+    }
+    /// The run is stuck. A provider with a stronger endpoint may move to it
+    /// (after asking, when it is set to) and say where. The default has none.
+    async fn escalate(&self, _trigger: crate::EscalationTrigger) -> Option<crate::RouteChange> {
+        None
+    }
     async fn complete(&self, request: ChatRequest) -> Result<ChatResponse, ProviderError>;
     async fn stream(
         &self,

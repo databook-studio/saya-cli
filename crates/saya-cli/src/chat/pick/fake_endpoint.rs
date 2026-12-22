@@ -20,6 +20,16 @@ pub(crate) fn serve(reply: Vec<u8>, stall: bool) -> (String, JoinHandle<String>)
             }
             head.push(byte[0]);
         }
+        // Read the body too: closing a socket with unread bytes resets the
+        // connection on Windows and drops the reply the client has not read.
+        let head_text = String::from_utf8_lossy(&head).to_lowercase();
+        let length = head_text
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length:"))
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .unwrap_or(0);
+        let mut body = vec![0u8; length];
+        let _ = stream.read_exact(&mut body);
         if stall {
             thread::sleep(Duration::from_millis(800));
         } else {

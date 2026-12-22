@@ -163,6 +163,7 @@ impl RootTools {
         // and the configuration names none.
         job.lifecycle().enter("mcp");
         let mcp = super::root_mcp::build(job).await;
+        job.handles().note_mcp(mcp.as_ref());
         job.lifecycle().enter("toolset");
         // The root's plan gate: present only for a job started plan-first, and
         // then closed until the operator answers a submitted plan. A job
@@ -185,6 +186,13 @@ impl RootTools {
         // Attached here and nowhere else: helpers compose their own child
         // toolset, so it advertises none.
         direct.attach_rewind(super::root_rewind::RootRewind::new(Arc::clone(job)));
+        // The team's tools, last: a worker's own root holds a worker's two, any
+        // other root the lead's three. The advertisement offers them only while
+        // there is someone to talk to.
+        direct.attach_team(match job.team_link() {
+            Some(link) => super::TeamTools::worker(link),
+            None => super::TeamTools::lead(Arc::clone(job)),
+        });
         // The job's `[tools] allow` list, applied after the composition above
         // so it can only ever take a tool away. `direct.defs` is both the
         // advertisement and the dispatch gate (`advertises`), so one filter
@@ -267,6 +275,7 @@ impl ToolExecutor for RootTools {
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);
+                direct.note_team_call(name, &arguments);
                 let seen = super::root_change::before(&direct.coordinator.job, name).await;
                 let outcome = direct
                     .executor_for(name)
@@ -290,6 +299,7 @@ impl ToolExecutor for RootTools {
                 }
                 let started =
                     crate::agent::tools::shell_policy::starts_background(name, &arguments);
+                direct.note_team_call(name, &arguments);
                 let seen = super::root_change::before(&direct.coordinator.job, name).await;
                 let outcome = direct.executor_for(name).execute(name, arguments).await;
                 super::root_change::after(&direct.coordinator.job, seen).await;

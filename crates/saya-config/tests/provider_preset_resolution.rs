@@ -104,6 +104,7 @@ fn each_protocol_name_resolves_to_exactly_what_it_did_before() {
                 base_url: None,
                 api_key: None,
                 api: saya_config::OpenAiApi::Chat,
+                description: None,
             },
             "{}",
             protocol.as_str()

@@ -3,30 +3,27 @@
 pub(crate) mod candidates;
 pub(crate) mod cloud_ready;
 pub(crate) mod context;
-pub(crate) mod decide;
-pub(crate) mod extraction_trace;
+#[cfg_attr(feature = "databases", path = "db/mod.rs")]
+#[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
+pub(crate) mod db;
+pub(crate) mod endpoint_ai;
 pub(crate) mod file_sources;
 pub(crate) mod hooks;
-pub(crate) mod knowledge_event;
-pub(crate) mod learning;
 pub(crate) mod limits;
 pub(crate) mod missing_key;
 pub(crate) mod preflight_config;
-pub(crate) mod profile;
 pub(crate) mod provider;
+pub(crate) mod route_chain;
 // The old surface was this seam's only caller; X1 deleted it. The code here
 // is X2/X3's to remove, kept compiled rather than deleted twice.
 #[allow(dead_code)]
 pub(crate) mod question_scope;
-pub(crate) mod recall_context;
-pub(crate) mod recall_turn;
 #[allow(dead_code)]
 // mechanism only — not yet wired into the agent loop; a later change decides when it runs
 pub(crate) mod roundtrip;
 // The session wiring for checkpoint recovery: the one line the
 // per-turn `DatabaseTools` build gains.
 pub(crate) mod session_facts;
-pub(crate) mod state_tools;
 pub(crate) mod tools;
 pub(crate) mod turn_config;
 pub(crate) mod turn_context;

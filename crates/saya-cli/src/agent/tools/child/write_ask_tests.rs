@@ -198,3 +198,29 @@ async fn the_factory_carries_the_jobs_write_ask_to_a_helpers_decider() {
     );
     assert_eq!(operator.subjects(), vec![HELPER_LINE.to_owned()]);
 }
+
+/// A write the capability admits and the operator declines carries no
+/// capability wording: the refusal is the approval's, so the loop's own
+/// "approval" text stands. A write the capability refuses still says so.
+#[tokio::test]
+async fn a_declined_write_does_not_claim_the_capability_refused_it() {
+    let sandbox = Sandbox::new("helper-write-declined");
+    let (edit, view, checkout) = edit(&sandbox, "helper-write-declined");
+    let call = json!({"path": "src/lib.rs", "old_text": "a", "new_text": "b"});
+    let declined = approval(
+        &view,
+        &checkout,
+        Recording::new(Answer::Deny),
+        ApprovalPolicy::Ask,
+    );
+    assert!(!declined.approve(&edit, &call).await);
+    assert_eq!(declined.refusal_detail(&edit, &call), None);
+
+    let escape = json!({"path": "../escape.txt", "old_text": "a", "new_text": "b"});
+    assert!(!declined.approve(&edit, &escape).await);
+    assert!(
+        declined
+            .refusal_detail(&edit, &escape)
+            .is_some_and(|detail| detail.contains("child authority"))
+    );
+}

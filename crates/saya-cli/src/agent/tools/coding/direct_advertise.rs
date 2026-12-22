@@ -30,16 +30,33 @@ impl DirectCodingTools {
         if self.mcp_search_withholds(name) {
             return false;
         }
+        // A server the host switched off for this session offers nothing, and
+        // serves nothing: the same predicate gates both.
+        if self
+            .mcp
+            .as_ref()
+            .is_some_and(|mcp| mcp.is_switched_off(name))
+        {
+            return false;
+        }
         let evidence = self.evidence();
         self.defs.iter().any(|definition| {
             definition.name == name
                 && (name != "notebook_edit" || self.advertises_notebook())
                 && (!shell_policy::reaches_background(name)
                     || self.background_started.load(Ordering::Acquire))
+                && (!super::TeamTools::owns(name) || self.team_offered())
                 && self.plan_permits(definition)
                 && self.mode_permits(definition)
                 && crate::agent::tools::advertisement::advertised(&evidence, &self.tools, name)
         })
+    }
+
+    /// Whether the team tools are offered now: the lead's while a worker lives,
+    /// a worker's while it runs. Composed last, and withheld until then, so a
+    /// session with no worker sends the request it always did.
+    fn team_offered(&self) -> bool {
+        self.team.as_ref().is_some_and(super::TeamTools::offered)
     }
 
     /// The evidence the optional tools are advertised from, as the run holds it

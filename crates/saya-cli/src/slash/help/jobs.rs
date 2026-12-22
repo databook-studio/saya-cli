@@ -1,8 +1,6 @@
 fn command_help_jobs(name: &str) -> Option<&'static str> {
     match name {
-        "start" => Some(
-            "start [--id <id>] <task> [--write path] [--database-profile name] [--tools name,...] [--plan] [--in-place] [--checkout] [--approve]\nStarts a bounded job in this session's workspace for long or background work; ordinary work is just a message. The task is the whole remaining text, with the flags above removed wherever they appear (put `--` before task text that begins with `--`). The id is generated unless `--id` states one, and the start names the id it chose. With no `--write`, the job may edit the whole workspace (`.`); an explicit `--write` narrows it. Each job needs fresh scope approval. A job runs in this folder, alongside the session; `--checkout` runs it in a separate checkout of the repository, which needs a Git working tree, and its changes reach the folder only when you apply them. Helpers work in the job's one managed working checkout, or in place over a plain folder with `--in-place`.",
-        ),
+        "start" => Some(db::START_HELP),
         "work" => Some(
             "work\nLists the running work: every background helper still running and the finished ones kept for five minutes (the last 20), with the jobs this session started. Ctrl+J opens the same list in the full-screen terminal; the line surface prints the rows. Each helper row names its id, its type, its state (running, waiting for your approval, done, stopped or failed) and its task.",
         ),

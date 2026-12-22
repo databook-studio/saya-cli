@@ -123,6 +123,8 @@ pub struct RedactedDiagnostics {
     /// the mode, but "nobody said" and "someone said no" are different
     /// answers to the question this view asks.
     pub permissions_allow_bypass: Option<bool>,
+    /// The declared `[permissions] allow_bypass_in_editors`, or `None`.
+    pub permissions_allow_bypass_in_editors: Option<bool>,
     pub output_format: Option<OutputFormat>,
     pub output_color: Option<ColorChoice>,
     pub ui_theme: Option<ThemeChoice>,
@@ -213,6 +215,7 @@ impl RedactedDiagnostics {
             query_timeout_seconds: file.run.query_timeout_seconds,
             tools_allow: file.tools.allow.clone(),
             permissions_allow_bypass: file.permissions.allow_bypass,
+            permissions_allow_bypass_in_editors: file.permissions.allow_bypass_in_editors,
             output_format: file.output.format,
             output_color: file.output.color,
             ui_theme: file.ui.theme,

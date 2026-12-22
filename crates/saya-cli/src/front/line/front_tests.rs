@@ -103,3 +103,20 @@ fn a_piped_front_denies_a_question_without_asking() {
     });
     assert_eq!(answer, Answer::Deny);
 }
+
+#[test]
+fn a_workers_message_to_the_lead_is_said_as_one_line_on_stderr() {
+    let front = front();
+    let mut printed = Vec::new();
+    front.say_notice("scout sent you a message".to_owned(), &mut |rendered| {
+        printed.push((rendered.stdout.clone(), rendered.stderr.clone()));
+    });
+    assert_eq!(printed.len(), 1, "one line, said at once");
+    assert_eq!(printed[0].1.trim(), "scout sent you a message");
+    assert!(printed[0].0.is_empty());
+    // The front takes the notice without ending the turn it arrives in.
+    front.emit(ChatEvent::Notice {
+        message: "scout sent you a message".to_owned(),
+    });
+    assert!(front.take_outcome().is_none());
+}

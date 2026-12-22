@@ -8,6 +8,7 @@ use super::transcript_fixture as fixture;
 use super::transcript_fixture::{ELAPSED, rendered};
 use super::{transcript, transcript_rows};
 
+#[cfg(feature = "databases")]
 /// The turn of `02` §2 at 100x30, row for row: the message, the group's
 /// summary over a line per step, and the answer with the result it rests on.
 #[test]
@@ -45,6 +46,7 @@ fn the_hundred_column_turn_reads_as_02_section_2() {
     );
 }
 
+#[cfg(feature = "databases")]
 /// The same turn at 80x24: the answer wraps where the content column ends, and
 /// every step still names what it ran.
 #[test]

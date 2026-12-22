@@ -14,6 +14,13 @@ pub(crate) fn merge(
         base.allow_bypass = layer.allow_bypass;
         recorder.record("permissions.allow_bypass", source("allow_bypass"));
     }
+    if layer.allow_bypass_in_editors.is_some() {
+        base.allow_bypass_in_editors = layer.allow_bypass_in_editors;
+        recorder.record(
+            "permissions.allow_bypass_in_editors",
+            source("allow_bypass_in_editors"),
+        );
+    }
     if layer.allow.is_some() {
         base.allow = layer.allow.clone();
         recorder.record("permissions.allow", source("allow"));

@@ -60,6 +60,12 @@ impl ModelInfo {
         self
     }
 
+    /// The same row with the vendor's statement on a reasoning-effort control.
+    pub(crate) const fn effort(mut self, exposes: bool) -> Self {
+        self.reasoning_effort = Some(exposes);
+        self
+    }
+
     /// The same row with a list price read from the vendor's pricing page.
     pub(crate) const fn priced(
         mut self,
