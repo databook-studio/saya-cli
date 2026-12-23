@@ -58,6 +58,35 @@ fn a_network_path_is_taken_only_on_the_session_folders_own_share() {
 }
 
 #[test]
+fn the_verbatim_folder_an_older_engine_gave_a_host_is_still_read() {
+    for uri in [
+        r"file://\\?\C:\work\a.rs",
+        "file:////?/C:/work/a.rs",
+        "file://%5C%5C%3F%5CC:%5Cwork%5Ca.rs",
+    ] {
+        assert_eq!(windows(uri).as_deref(), Some(r"\\?\C:\work\a.rs"), "{uri}");
+    }
+    let on = |uri, folder| file_uri_path(uri, Platform::Windows, folder).ok();
+    let uri = r"file://\\?\UNC\server\share\w\a.rs";
+    for folder in [r"\\?\UNC\Server\Share\w", r"\\server\share"] {
+        assert_eq!(
+            on(uri, folder).as_deref(),
+            Some(r"\\?\UNC\server\share\w\a.rs")
+        );
+    }
+    for folder in [WORK, r"\\?\UNC\server\other"] {
+        assert_eq!(on(uri, folder), None, "{folder}");
+    }
+    for device in [
+        r"file://\\?\Volume{1}\a",
+        r"file://\\.\C:\a",
+        r"file://\\?\C:a",
+    ] {
+        assert_eq!(windows(device), None, "{device}");
+    }
+}
+
+#[test]
 fn unix_reads_a_uri_as_it_always_has() {
     let unix = |uri| file_uri_path(uri, Platform::Unix, "/work").ok();
     for (uri, path) in [

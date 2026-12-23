@@ -4,7 +4,7 @@
 use saya_store::{FsSessionStore, RedactedSession, RedactedTurn, SessionStore};
 use serde_json::{Value, json};
 
-use super::fixture::Rig;
+use super::fixture::{Rig, shown};
 use super::test_client::{Client, bare_settings, run};
 use crate::commands::coding::parent_turn_provider::Reply;
 
@@ -59,7 +59,7 @@ async fn an_answered_session_is_listed_with_the_schema_fields() {
     assert_eq!(sessions.len(), 1, "{answer}");
     let row = &sessions[0];
     assert_eq!(row["sessionId"], id);
-    assert_eq!(row["cwd"], rig.folder.display().to_string());
+    assert_eq!(row["cwd"], shown(&rig.folder));
     assert_eq!(row["title"], "tidy the parser");
     let stamp = row["updatedAt"].as_str().expect("an ISO 8601 stamp");
     assert!(stamp.ends_with('Z') && stamp.contains('T'), "{stamp}");
@@ -135,7 +135,7 @@ async fn a_session_that_only_ran_a_built_in_is_listed_with_its_folder_and_time()
     let sessions = answer["result"]["sessions"].as_array().expect("an array");
     assert_eq!(sessions.len(), 1, "{answer}");
     assert_eq!(sessions[0]["sessionId"], id);
-    assert_eq!(sessions[0]["cwd"], rig.folder.display().to_string());
+    assert_eq!(sessions[0]["cwd"], shown(&rig.folder));
     assert!(sessions[0]["updatedAt"].is_string(), "{answer}");
 }
 
@@ -202,8 +202,8 @@ async fn without_a_cwd_every_folders_sessions_are_listed_newest_first() {
         assert_eq!(
             listed,
             [
-                (json!("seeded-new"), json!(there)),
-                (json!("seeded-old"), json!(here)),
+                (json!("seeded-new"), json!(shown(&other))),
+                (json!("seeded-old"), json!(shown(&rig.folder))),
             ],
             "{answer}"
         );

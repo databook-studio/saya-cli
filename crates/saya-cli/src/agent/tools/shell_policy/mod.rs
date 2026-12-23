@@ -275,6 +275,8 @@ pub(crate) use poll::WallClock;
 // a live path in a non-test build; callers still name them through this module.
 #[cfg(test)]
 pub(crate) use policy::Lane;
+#[cfg(all(test, unix))]
+pub(crate) use policy::READ_ONLY_REFUSAL;
 #[allow(unused_imports)]
 pub(crate) use policy::{HOST_APPROVAL_UNAVAILABLE, SANDBOX_DOWNGRADE_NOTICE, ShellPolicy};
 pub(crate) use prompt::{SANDBOX_FACT, prompt};

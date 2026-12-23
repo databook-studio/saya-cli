@@ -1,6 +1,7 @@
 //! `_saya/skills/list`: the session's skills and what the loader skipped.
 
 use std::fs;
+use std::path::Path;
 
 use serde_json::json;
 
@@ -46,15 +47,15 @@ async fn the_list_names_each_skill_its_scope_and_file_and_each_skipped_one() {
     assert_eq!(row("deploy")["description"], "about deploy");
     assert_eq!(row("tidy")["scope"], "project");
     let path = row("tidy")["path"].as_str().unwrap();
-    assert!(path.ends_with(".saya/skills/tidy/SKILL.md"), "{path}");
+    // By component: Windows states the path with backslashes.
+    assert!(
+        Path::new(path).ends_with(".saya/skills/tidy/SKILL.md"),
+        "{path}"
+    );
     let skipped = listed["result"]["skipped"].as_array().unwrap();
     assert_eq!(skipped.len(), 1, "{listed}");
-    assert!(
-        skipped[0]["path"]
-            .as_str()
-            .unwrap()
-            .ends_with("broken/SKILL.md")
-    );
+    let broken = Path::new(skipped[0]["path"].as_str().unwrap());
+    assert!(broken.ends_with("broken/SKILL.md"), "{listed}");
     assert!(skipped[0]["reason"].as_str().is_some_and(|r| !r.is_empty()));
     assert_eq!(missing["error"]["code"], -32602, "{missing}");
 }

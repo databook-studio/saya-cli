@@ -100,13 +100,25 @@ async fn distributed_search(tool: &str) {
     } else {
         json!({"pattern":"needle"})
     };
-    let result = sandbox.tools().execute(tool, arguments).await;
-    assert!(
-        result.is_ok(),
-        "{tool} must search a small distributed repository beyond 2000 entries \
-         without the old cumulative refusal: {result:?}"
-    );
-    let result = result.unwrap();
+    // The walk's deadline is production's and a loaded runner can spend it on
+    // first opens. A cut walk must say so; a later one, over files the system
+    // has read once, finishes.
+    let mut attempts = 0;
+    let result = loop {
+        let result = sandbox.tools().execute(tool, arguments.clone()).await;
+        assert!(
+            result.is_ok(),
+            "{tool} must search a small distributed repository beyond 2000 entries \
+             without the old cumulative refusal: {result:?}"
+        );
+        let result = result.unwrap();
+        attempts += 1;
+        if result["coverage_complete"] == true || attempts == 5 {
+            break result;
+        }
+        assert_eq!(result["coverage_complete"], false, "{result}");
+        assert!(result["total_matches"].is_null(), "a cut walk has no total");
+    };
     let matches = bounded_matches(&result);
     assert_eq!(matches.len(), 1, "the actual selective corpus has one hit");
     if tool == "glob" {

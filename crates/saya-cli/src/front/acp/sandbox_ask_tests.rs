@@ -1,13 +1,16 @@
 //! `ask` over the wire: a sandboxed command that can change files is put to
-//! the editor first.
+//! the editor first. A host that proves no sandbox runs such a call on the
+//! host, so there it is asked as any host call is.
 #![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::fs;
 
+use saya_agent::ApprovalPolicy;
 use serde_json::{Value, json};
 
 use super::fixture::Rig;
 use super::test_client::{Client, Perm, run};
+use crate::agent::tools::shell_policy;
 use crate::commands::coding::parent_turn_provider::Reply;
 
 fn boxed(command: &str) -> Reply {
@@ -47,6 +50,10 @@ async fn drive(rig: &Rig, mode: &str, answers: &[&'static str], turns: usize) ->
     asked
 }
 
+fn proves(rig: &Rig) -> bool {
+    shell_policy::prove(&rig.folder, ApprovalPolicy::Ask).is_some()
+}
+
 fn rig(label: &str, commands: &[&str]) -> Rig {
     let script = commands
         .iter()
@@ -61,12 +68,14 @@ async fn ask_asks_before_a_sandboxed_write_and_a_refusal_writes_nothing() {
     let asked = drive(&rig, "ask", &["reject_once"], 1).await;
     assert_eq!(asked.len(), 1, "{asked:?}");
     let request = &asked[0]["params"]["toolCall"];
-    assert_eq!(request["rawInput"]["sandbox"], true, "{request}");
-    let text = request["content"][0]["content"]["text"].as_str().unwrap();
-    assert!(
-        text.contains("runs in the sandbox: can change files in this project, no network"),
-        "{text}"
-    );
+    if proves(&rig) {
+        assert_eq!(request["rawInput"]["sandbox"], true, "{request}");
+        let text = request["content"][0]["content"]["text"].as_str().unwrap();
+        assert!(
+            text.contains("runs in the sandbox: can change files in this project, no network"),
+            "{text}"
+        );
+    }
     assert!(!rig.folder.join("made.txt").exists());
 }
 
@@ -84,7 +93,7 @@ async fn allow_for_this_chat_runs_it_and_does_not_ask_again() {
             name.to_string_lossy().starts_with("made.")
         })
         .count();
-    assert_eq!(made, 2, "both calls ran in the sandbox");
+    assert_eq!(made, 2, "both calls ran");
 }
 
 #[tokio::test]
@@ -98,6 +107,13 @@ async fn a_read_only_command_and_accept_edits_do_not_ask() {
     assert!(init.success());
     assert!(drive(&read, "ask", &[], 1).await.is_empty());
     let edits = rig("sandbox-ask-edits", &["echo made > made.txt"]);
-    assert!(drive(&edits, "accept-edits", &[], 1).await.is_empty());
-    assert!(edits.folder.join("made.txt").exists());
+    if proves(&edits) {
+        assert!(drive(&edits, "accept-edits", &[], 1).await.is_empty());
+        assert!(edits.folder.join("made.txt").exists());
+    } else {
+        // A host command asks under accept-edits, and a refusal writes nothing.
+        let asked = drive(&edits, "accept-edits", &["reject_once"], 1).await;
+        assert_eq!(asked.len(), 1, "{asked:?}");
+        assert!(!edits.folder.join("made.txt").exists());
+    }
 }

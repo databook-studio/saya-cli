@@ -5,7 +5,7 @@ use std::path::Path;
 use saya_store::{FsSessionStore, RedactedSession, RedactedTurn, SessionStore};
 use serde_json::{Value, json};
 
-use super::fixture::Rig;
+use super::fixture::{Rig, shown};
 use super::test_client::{Client, run};
 
 async fn save(
@@ -75,7 +75,7 @@ async fn words_are_found_in_both_sides_and_titles_across_folders() {
     assert_eq!(answer["result"]["truncated"], false);
     let hits = answer["result"]["hits"].as_array().unwrap();
     assert_eq!(hits[0]["title"], "Parser work");
-    assert_eq!(hits[0]["cwd"], rig.folder.display().to_string());
+    assert_eq!(hits[0]["cwd"], shown(&rig.folder));
     assert!(hits[0]["updatedAt"].is_string());
     let snippet = hits[1]["snippet"].as_str().unwrap();
     assert!(snippet.contains("the Parser broke"), "{snippet}");

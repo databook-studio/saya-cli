@@ -53,8 +53,21 @@ fn windows_path(rest: &str, folder: &str) -> Result<String, &'static str> {
         (false, _) => format!(r"\\{rest}"),
         (true, None) => return Err(NOT_ABSOLUTE),
     };
+    // The verbatim forms a canonical path carries: a host that kept the folder
+    // an older engine showed it still sends them. A drive names no server; a
+    // share is judged like any other. Other devices are refused below.
+    let verbatim = network.strip_prefix(r"\\?\");
+    if let Some(rest) = verbatim
+        && drive_path(rest).is_ok()
+    {
+        return Ok(network);
+    }
+    let server_path = match verbatim.and_then(|rest| rest.strip_prefix(r"UNC\")) {
+        Some(rest) => format!(r"\\{rest}"),
+        None => network.clone(),
+    };
     match (
-        share(&network),
+        share(&server_path),
         share(&host_path(folder, Platform::Windows)),
     ) {
         (Some(named), Some(ours)) if named == ours => Ok(network),

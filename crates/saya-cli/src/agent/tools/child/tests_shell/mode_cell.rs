@@ -3,10 +3,12 @@
 //! as it decides the root's — and a helper type that cannot write stays
 //! read-only however wide the cell moves.
 
-use saya_agent::{ApprovalDecider, ApprovalPolicy};
+use saya_agent::{ApprovalDecider, ApprovalPolicy, ToolError};
 
 use super::super::tests::Sandbox;
-use super::support::{RecordingOperator, call, helper_shell_following_mode, sandbox_call};
+use super::support::{
+    RecordingOperator, call, helper_shell_following_mode, host_call, sandbox_call,
+};
 use crate::agent::tools::shell_policy;
 
 /// The defect these tests pin: a helper's shell copied the job's mode at child
@@ -243,10 +245,13 @@ async fn a_read_only_type_composes_a_sandbox_nothing_can_write() {
 }
 
 /// The defect on disk: a helper composed under `ask` whose job switches to
-/// `read-only` kept the writable sandbox it was composed with.
+/// `read-only` kept the writable sandbox it was composed with. Where this host
+/// proves no sandbox, a read-only shell has no lane at all, so every call is
+/// refused.
 #[tokio::test]
 async fn a_helper_writes_nothing_once_the_job_is_read_only() {
     let sandbox = Sandbox::new("helper-mode-cell-write");
+    let proven = shell_policy::prove(&sandbox.ws_root(), ApprovalPolicy::Ask).is_some();
     let mode = shell_policy::ModeCell::new(ApprovalPolicy::Ask);
     let Some(shell) = helper_shell_following_mode(&sandbox, &mode, ApprovalPolicy::Bypass, None)
     else {
@@ -255,10 +260,22 @@ async fn a_helper_writes_nothing_once_the_job_is_read_only() {
     mode.set(ApprovalPolicy::ReadOnly)
         .expect("an unfrozen cell takes a change");
 
-    let ran = shell
-        .run_call(&sandbox_call("touch created.txt"))
-        .await
-        .expect("the sandbox lane runs the call");
-    assert_ne!(ran["exit_code"], 0, "read-only denies the write: {ran}");
-    assert!(!sandbox.ws_root().join("created.txt").exists());
+    for arguments in [
+        sandbox_call("touch created.txt"),
+        host_call("touch created.txt"),
+        call("touch created.txt"),
+    ] {
+        match shell.run_call(&arguments).await {
+            Ok(ran) => {
+                assert!(proven, "nothing runs without a sandbox: {ran}");
+                assert_ne!(ran["exit_code"], 0, "read-only denies the write: {ran}");
+            }
+            Err(ToolError::Runner(reason)) => {
+                assert!(!proven, "the sandbox lane runs the call: {reason}");
+                assert_eq!(reason, shell_policy::READ_ONLY_REFUSAL);
+            }
+            Err(other) => panic!("{other:?}"),
+        }
+        assert!(!sandbox.ws_root().join("created.txt").exists());
+    }
 }
