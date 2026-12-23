@@ -62,6 +62,18 @@ fn remember(route: Route, rows: &[ListedModel]) {
 }
 
 impl Session {
+    /// `model`'s context window: the declared one, the built-in table's or the
+    /// listing's.
+    pub(in crate::front::acp) fn window_of(&self, model: &str) -> Option<u64> {
+        crate::chat::window_with_listing(&self.runtime, model, &self.live_rows())
+    }
+
+    /// Tells the usage meter the window of the model in force.
+    pub(in crate::front::acp) fn state_window(&self) {
+        let model = self.record.borrow().state.model.clone();
+        self.front.set_window(self.window_of(&model));
+    }
+
     /// The live rows, only while they are for the route in force.
     pub(super) fn live_rows(&self) -> Vec<ListedModel> {
         let held = self.live.borrow();
@@ -86,6 +98,7 @@ impl Session {
         match cached(&route) {
             Some(rows) => {
                 *self.live.borrow_mut() = (route, rows);
+                self.state_window();
                 true
             }
             None => false,
@@ -136,6 +149,7 @@ impl Session {
         }
         remember(route.clone(), &rows);
         *self.live.borrow_mut() = (route, rows);
+        self.state_window();
         true
     }
 }
@@ -162,6 +176,9 @@ pub(super) fn row(name: &str, live: Option<&ListedModel>) -> Value {
         let price = info?.price?;
         Some((price.input_micros_per_mtok, price.output_micros_per_mtok))
     });
+    if live.and_then(|row| row.chat) == Some(false) {
+        facts.insert("chat".into(), json!(false));
+    }
     if let Some((input, output)) = price {
         facts.insert("priceIn".into(), json!(usd(input)));
         facts.insert("priceOut".into(), json!(usd(output)));
@@ -170,4 +187,23 @@ pub(super) fn row(name: &str, live: Option<&ListedModel>) -> Value {
         return json!({"value": name, "name": name});
     }
     json!({"value": name, "name": name, "_meta": {"saya": facts}})
+}
+
+#[cfg(test)]
+mod row_tests {
+    use super::*;
+
+    #[test]
+    fn a_model_that_writes_no_text_says_so_in_its_facts() {
+        let listed = ListedModel {
+            id: "painter".into(),
+            chat: Some(false),
+            ..ListedModel::default()
+        };
+        assert_eq!(
+            row("painter", Some(&listed))["_meta"]["saya"]["chat"],
+            false
+        );
+        assert!(row("painter", None).get("_meta").is_none());
+    }
 }

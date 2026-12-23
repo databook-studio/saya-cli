@@ -36,7 +36,7 @@ use saya_types::JobId;
 
 use super::compose_plugins::{self, PluginSetup};
 use super::workspace_shape::WorkspaceShape;
-use super::{ChatFront, SessionOperator};
+use super::{ChatFront, SessionOperator, folder_access};
 #[cfg(feature = "databases")]
 use crate::agent::tools::CaptureHook;
 use crate::agent::tools::consent::Operator;
@@ -51,6 +51,8 @@ use crate::plugins::database::DatabaseBudget;
 /// A session's run, as the session states it: the facts the composition builds
 /// the run's request, inputs, mode cell and operator from.
 pub(crate) struct SessionRun {
+    /// Shared with the providers composed ahead of the run.
+    pub(crate) hold: Arc<crate::data_hold::DataHold>,
     /// The surface the run's questions are put to.
     pub(crate) front: Arc<dyn ChatFront>,
     /// The session's name: the run's job id and the label its request states.
@@ -96,6 +98,9 @@ pub(crate) struct SessionRun {
     /// The skills this session loaded: the plugin that offers them is part of
     /// the run's registry only when there is at least one.
     pub(crate) skills: Arc<crate::plugins::skills::Skills>,
+    /// What the person types, for a session with somebody at it: the run may
+    /// then `remember`.
+    pub(crate) typed: Option<Arc<crate::plugins::memory::TypedWords>>,
 }
 
 /// One session's composed run: the job that runs it, what its one open is given,
@@ -112,6 +117,8 @@ pub(crate) struct RunComposition {
     /// The configured profile this run opened without, when it could not be
     /// opened at all.
     skipped_primary: Option<String>,
+    /// Why the run may not write its folder, when its shape said so.
+    held: Option<&'static str>,
 }
 
 impl RunComposition {
@@ -133,9 +140,10 @@ impl RunComposition {
     pub(crate) async fn compose_seeded(
         application: Arc<CodingApplication>,
         run: SessionRun,
-        seed: Vec<(String, String)>,
+        seed: Vec<crate::chat::SettledTurn>,
     ) -> Result<Self, CodingError> {
         let SessionRun {
+            hold,
             front,
             session,
             mode,
@@ -153,13 +161,14 @@ impl RunComposition {
             facts,
             skipped_primary,
             skills,
+            typed,
         } = run;
         // The surface's own fact, stated beside the operator that answers its
         // asks: a front with nobody to ask cannot reach a write-shaped call, so
         // the run advertises none of them (see `saya_agent::mode_advertises`).
         let can_obtain_approval = front.can_obtain_approval();
         let editor = front.editor();
-        let asker = front.asker();
+        let asker = super::compose_memory::listening(front.asker(), typed.as_ref());
         let sql_events = front.sql_events();
         let delivers_background = front.delivers_background();
         let notices = Arc::clone(&front);
@@ -167,19 +176,34 @@ impl RunComposition {
         let application = Launch::Attached(mode).compose(application);
         application.with_approval_surface(can_obtain_approval);
         let application = application.with_operator(Arc::clone(&operator) as Arc<dyn Operator>);
-        // The one `[tools] allow` list narrows this run exactly as it narrows
-        // every other surface's: the request states it, so the root advertises
-        // only the names the list keeps (minus the database plugin's, which
-        // follow their connection).
-        let request = request(&session, &shape, application.snapshot_taken(&session))?
-            .with_tools_allow(application.stated_tools(&[])?)?;
-        // The session's mode is the consent to open: the approval is scoped to
-        // the exact request built here, so no question is put to anybody.
-        let proposal = application.propose(&request).await?;
-        let approval = CodingAuthorization::scoped(&proposal)?;
-        let job = application
-            .create(request, &approval, CancellationToken::new())
-            .await?;
+        let mut shape = shape;
+        let job = loop {
+            // The one `[tools] allow` list narrows this run exactly as it
+            // narrows every other surface's: the request states it, so the root
+            // advertises only the names the list keeps (minus the database
+            // plugin's, which follow their connection).
+            let request = request(&session, &shape, application.snapshot_taken(&session))?
+                .with_tools_allow(application.stated_tools(&[])?)?;
+            // The session's mode is the consent to open: the approval is scoped
+            // to the exact request built here, so no question is put to anybody.
+            let proposal = application.propose(&request).await?;
+            let approval = CodingAuthorization::scoped(&proposal)?;
+            let token = CancellationToken::new();
+            match application.create(request, &approval, token).await {
+                // The folder was taken after its shape was read: the session
+                // still opens, reading it.
+                Err(CodingError::InPlaceRootBusy) if shape == WorkspaceShape::Writable => {
+                    shape = WorkspaceShape::ReadOnlyFiles {
+                        reason: "the folder was taken while the run opened".to_owned(),
+                    };
+                }
+                created => break created?,
+            }
+        };
+        hold.tell_front(&notices);
+        job.adopt_data_hold(hold);
+        let held = matches!(shape, WorkspaceShape::ReadOnlyFiles { .. })
+            .then(|| folder_access::held_reason(&application));
         // A front that can deliver later takes the background helpers' notices
         // and, with that, the `background` argument of `helpers`.
         if delivers_background {
@@ -202,6 +226,7 @@ impl RunComposition {
                 &crate::always_allow::project_root(&cwd),
             ));
         }
+        let remembering = super::compose_memory::remembering(&application, &shape, typed);
         // The session's skills are the ones its helpers may be given.
         job.offer_skills(Arc::clone(&skills));
         let plugins = compose_plugins::run_plugins(
@@ -221,6 +246,7 @@ impl RunComposition {
                 skills,
                 editor,
                 asker,
+                remembering,
                 sql_events,
             },
         )
@@ -238,6 +264,7 @@ impl RunComposition {
             operator,
             mode,
             skipped_primary,
+            held,
         })
     }
 
@@ -265,7 +292,8 @@ impl RunComposition {
                 budget: run.budget,
                 skills: run.skills,
                 editor: run.front.editor(),
-                asker: run.front.asker(),
+                asker: super::compose_memory::listening(run.front.asker(), run.typed.as_ref()),
+                remembering: super::compose_memory::remembering(application, &run.shape, run.typed),
                 sql_events: run.front.sql_events(),
             },
         )
@@ -302,6 +330,11 @@ impl RunComposition {
     /// opened: what a surface says instead of naming it.
     pub(crate) fn skipped_primary(&self) -> Option<&str> {
         self.skipped_primary.as_deref()
+    }
+
+    /// Why the run may not write its folder, when its shape said so.
+    pub(crate) fn held_reason(&self) -> Option<&'static str> {
+        self.held
     }
 
     fn inputs(&self) -> MutexGuard<'_, Option<TurnInputs>> {

@@ -82,6 +82,8 @@ mod worker;
 struct Open {
     id: String,
     title: String,
+    /// The record's short name, from the task.
+    name: Option<String>,
     prompt: String,
     number: usize,
     facts: HelperFacts,
@@ -124,6 +126,8 @@ pub(super) struct Children {
 /// The task that turns the run's facts into records and notifications.
 struct Worker {
     out: Out,
+    /// The host asked for titles: a child is named from its task.
+    titles: bool,
     parent: String,
     session_dir: PathBuf,
     /// The parent's own facts (provider, model, folder) a child's record
@@ -139,7 +143,7 @@ impl Children {
     /// The session's children. The task that serves them runs on the current
     /// local set and ends with the session.
     pub(super) fn new(
-        out: Out,
+        (out, titles): (Out, bool),
         parent: &str,
         session_dir: PathBuf,
         mut template: RedactedSession,
@@ -151,6 +155,7 @@ impl Children {
         template.continuation = None;
         template.compaction_summary = None;
         template.direct_commands = 0;
+        template.title = None;
         // A child opened by another surface is read-only there too.
         template.approval_mode = "read-only".to_owned();
         template.agent_mode = String::new();
@@ -158,6 +163,7 @@ impl Children {
         let cancelling = Arc::new(AtomicBool::new(false));
         let known = Arc::new(Mutex::new(Vec::new()));
         let worker = Worker {
+            titles,
             known: Arc::clone(&known),
             cancelling: Arc::clone(&cancelling),
             out,

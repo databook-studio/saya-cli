@@ -274,7 +274,7 @@ impl WorkspaceShell {
         let (validated, cwd) = self.validated_call(&call)?;
         if !self.detach_on_timeout {
             let outcome = spawn::run_shell(
-                self.exec_target(sandboxed),
+                self.exec_target(sandboxed, call.confinement.as_ref()),
                 validated,
                 &cwd,
                 &self.cancellation,
@@ -286,7 +286,7 @@ impl WorkspaceShell {
         let timeout = validated.timeout;
         let unread = crate::runner::unread::Unread::new(self.capture_cap);
         match detach::run(
-            self.exec_target(sandboxed),
+            self.exec_target(sandboxed, call.confinement.as_ref()),
             validated,
             &cwd,
             &self.cancellation,

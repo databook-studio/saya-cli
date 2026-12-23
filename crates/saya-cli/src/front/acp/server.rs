@@ -54,6 +54,8 @@ pub(crate) struct Settings {
     /// stopped: `None` in the process, held by tests that need a turn which
     /// provably has not settled.
     pub(crate) close_gate: Option<Arc<AtomicBool>>,
+    /// Holds a session operation part-way: `None` in the process.
+    pub(crate) holds: Option<Arc<super::hold::Holds>>,
 }
 
 /// How long `session/close` waits for a cancelled turn to stop.
@@ -126,6 +128,7 @@ where
         offers: Cell::new(Offers::default()),
         setup: RefCell::default(),
         tasks: RefCell::default(),
+        searches: Arc::default(),
     });
     let mut lines = LineReader::new(reader);
     let code = loop {
@@ -201,6 +204,8 @@ pub(super) struct Server {
     /// Opens and prompts in flight. They run beside the read loop, which must
     /// stay free to read the next frame (a second prompt, a cancel).
     pub(super) tasks: RefCell<JoinSet<()>>,
+    /// The number of the newest search: an older one stops.
+    pub(super) searches: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Server {

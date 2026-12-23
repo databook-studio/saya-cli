@@ -45,17 +45,17 @@ fn command_help_session(name: &str) -> Option<&'static str> {
                  `./saya-session-<id>.md`; never over an existing file unasked), and bare `/sessions` opens a picker in \
                  the TUI. Example: /sessions list",
         ),
-        "preferences" => Some(
-            "preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all] — explicit, \
-             per-worktree guidance you confirmed yourself: never permissions, and stored \
-             separately from /remember and the typed contract knowledge. Bare or `list` \
-             prints this worktree's preferences, `add <text>` confirms one, `edit <id> \
-             <text>` replaces one, `forget <id>` removes one, and `forget-all` removes \
-             every preference in this worktree. The worktree is this session's bound \
-             workspace root; a session with none bound refuses every form. Never prompts. \
-             Example: /preferences add prefer tabs over spaces   or   /preferences list   \
-             or   /preferences edit pp-… <new text>   or   /preferences forget pp-…   or   \
-             /preferences forget-all",
+        "preferences" | "memory" => Some(
+            "preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all] — the choices \
+             you asked Saya to remember, kept in MEMORY.md in its data folder: never permissions, \
+             and stored separately from /remember and the typed contract knowledge. Bare or `list` \
+             prints \
+             what applies here and the file's path, `add <text>` keeps one for this project and \
+             `add --everywhere <text>` for every project, `edit <id> <text>` replaces one, \
+             `forget <id>` removes one, and `forget-all` removes this project's. /memory is the \
+             same command. Never prompts. Example: /preferences add prefer tabs over spaces   or   \
+             /preferences list   or   /preferences edit pp-… <new text>   or   \
+             /preferences forget pp-…   or   /preferences forget-all",
         ),
         "context" => Some(
             "context — deprecated alias of /status, removed in the next release: it opens the \

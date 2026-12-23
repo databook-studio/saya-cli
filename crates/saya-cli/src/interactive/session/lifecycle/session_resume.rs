@@ -88,6 +88,7 @@ pub(crate) fn state_from_redacted(
     // never re-derived from the resume cwd. A session written without a
     // workspace root carries none and resumes unbound.
     state.workspace_root = value.workspace_root;
+    state.title = value.title;
     // The task list rides the record the same way, restored behind its own
     // `validate()` gate. A record without the field resumes with an empty
     // list (`#[serde(default)]`, the `agent_mode` precedent). A record whose

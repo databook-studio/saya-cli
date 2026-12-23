@@ -6,12 +6,11 @@
 //! its lifetime; the descriptor is close-on-exec, so a child forked while the
 //! lock was held keeps it only until it execs. Read verbs never take it.
 //!
-//! A session's own run is the one owner whose children are expected: the lease
-//! names the session, and a job that session opens over the same folder is
-//! admitted as its dependent — the way a subagent works in its parent's working
-//! directory. A dependent holds no second descriptor; releasing it closes
-//! nothing, and the session's run keeps the lock until it ends. Every other
-//! caller gets today's refusal.
+//! Two kinds of run are admitted beside a holder of this process, as
+//! dependents ([`super::lease_registry`]): a job the holding session opened
+//! over the same folder, and the run of another chat session. A dependent holds
+//! no second descriptor; releasing it closes nothing, and the lock is handed to
+//! it when the holder ends. Another process is always refused.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -19,99 +18,96 @@ use std::sync::{Arc, Mutex};
 use saya_harness::coding::local::JobBaseline;
 use saya_harness::coding::local::before_image::BeforeImageStore;
 
-use super::CodingError;
+use super::lease_registry::{self, Claim, LeaseKind};
+use super::{CodingError, CodingJobRequest, JobOrigin};
 
 /// One job's lease slot: the lease while the job holds or is admitted beside
 /// one, empty once it has given the folder up. An `Arc` so the process's
-/// dependent registry can hand the folder's descriptor into it without closing
-/// it.
+/// lease registry can hand the folder's lock into it without closing it.
 pub(crate) type LeaseCell = Arc<Mutex<Option<InPlaceLease>>>;
 
-/// The parts an in-place job carries for edit-time recovery: its shared
-/// before-image store and, when `take_lease` is set, the root lease. A
-/// managed baseline needs neither; a lifecycle verb keeps the store but
-/// never takes the lease.
+/// The open, locked lock file: closing it releases the lock.
+#[cfg(unix)]
+pub(super) type LockHandle = std::os::fd::OwnedFd;
+#[cfg(windows)]
+pub(super) type LockHandle = std::fs::File;
+#[cfg(all(not(unix), not(windows)))]
+pub(super) type LockHandle = std::convert::Infallible;
+
+/// The root lease a job takes, when `take` asks for one and the job works in
+/// place. It is taken before anything about the job is recorded, so a refusal
+/// leaves nothing behind.
 ///
-/// `owner` is the name the lease states: a session's run names its session, and
-/// a job that states that same `parent` is admitted as its dependent.
-pub(super) fn job_parts(
+/// The lease names the `parent` session the surface stated, else the job
+/// itself; a job opened by a session's own run shares the folder with the other
+/// sessions of this process.
+pub(super) fn take_lease(
+    take: bool,
+    plan: &JobBaseline,
+    state_root: &Path,
+    request: &CodingJobRequest,
+    parent: Option<&str>,
+) -> Result<Option<LeaseCell>, CodingError> {
+    let JobBaseline::InPlace(baseline) = plan else {
+        return Ok(None);
+    };
+    if !take {
+        return Ok(None);
+    }
+    let job = request.job_id().as_str();
+    let claim = Claim {
+        name: parent.unwrap_or(job),
+        parent,
+        kind: match request.origin() {
+            JobOrigin::Session => LeaseKind::Session,
+            JobOrigin::Cli => LeaseKind::Job,
+        },
+        job,
+    };
+    InPlaceLease::admit(state_root, baseline.repository_id().as_str(), &claim).map(Some)
+}
+
+/// The before-image store an in-place job records its edits in, for edit-time
+/// recovery. A managed baseline needs none.
+pub(super) fn before_images(
     plan: &JobBaseline,
     records: &Path,
-    state_root: &Path,
-    take_lease: bool,
-    owner: &str,
-    parent: Option<&str>,
-    job_id: &str,
-) -> Result<(Option<Arc<BeforeImageStore>>, Option<LeaseCell>), CodingError> {
+) -> Result<Option<Arc<BeforeImageStore>>, CodingError> {
     match plan {
-        JobBaseline::InPlace(baseline) => {
+        JobBaseline::InPlace(_) => {
             let store = BeforeImageStore::open(records).map_err(CodingError::owner)?;
-            let lease = take_lease
-                .then(|| {
-                    InPlaceLease::acquire(
-                        state_root,
-                        baseline.repository_id().as_str(),
-                        owner,
-                        parent,
-                        job_id,
-                    )
-                })
-                .transpose()?;
-            Ok((Some(Arc::new(store)), lease))
+            Ok(Some(Arc::new(store)))
         }
-        JobBaseline::Git(_) => Ok((None, None)),
+        JobBaseline::Git(_) => Ok(None),
     }
 }
 
-/// One held in-place root lease. Dropping it closes the descriptor and
-/// releases the lock — unless it is the session's dependent, whose own drop
-/// closes nothing.
+/// One held in-place root lease. Dropping it gives the lock to the next run
+/// admitted beside it, or releases it — unless it is such a dependent's, whose
+/// own drop closes nothing.
 pub(crate) struct InPlaceLease {
     /// The root this lease is over, so the process-local record of what it
     /// holds names the same folder the lock file does.
     root_id: String,
     /// Whether this lease is the one that holds the lock. A dependent's is not:
-    /// the session's run keeps the folder until it ends.
+    /// the holder keeps the folder until it ends.
     holds_lock: bool,
-    /// Whether dropping this lease offers the folder to a dependent job. A
-    /// holder starts `true`; the transient copy a handover moves is `false`
-    /// until a dependent adopts it, so an offer that nobody takes closes the
-    /// descriptor instead of offering it again.
-    handover: bool,
-    #[cfg(unix)]
-    _lock: Option<std::os::fd::OwnedFd>,
-    #[cfg(windows)]
-    _lock: Option<std::fs::File>,
+    _lock: Option<LockHandle>,
 }
 
 impl Drop for InPlaceLease {
     fn drop(&mut self) {
-        if !self.holds_lock {
-            return;
+        if self.holds_lock {
+            lease_registry::give_up(&self.root_id, self._lock.take());
         }
-        // A dependent job still running is the folder's next holder: the
-        // descriptor moves into its slot, so the lock is never given up between
-        // the session that held it and the job that carries on.
-        if self.handover
-            && let Some(lease) = self.take_lock()
-            && super::live_runs::hand_over(&self.root_id, lease)
-        {
-            return;
-        }
-        super::live_runs::released(&self.root_id);
     }
 }
 
 impl InPlaceLease {
-    /// Whether this lease is a dependent's: admitted beside the session's run,
-    /// holding no descriptor of its own.
-    pub(crate) fn is_dependent(&self) -> bool {
+    /// Whether this lease is a dependent's: admitted beside a holder, holding
+    /// no descriptor of its own.
+    pub(super) fn is_dependent(&self) -> bool {
         !self.holds_lock
-    }
-
-    /// Lets the lease a dependent adopted offer the folder onward when it ends.
-    pub(crate) fn adopt_handover(&mut self) {
-        self.handover = true;
     }
 
     /// The lock's descriptor, for a test that holds a copy of it the way a
@@ -122,35 +118,30 @@ impl InPlaceLease {
         self._lock.as_ref().map(AsRawFd::as_raw_fd)
     }
 
-    /// The same lease with its descriptor taken out for a handover, or `None`
-    /// when there is nothing to move. The descriptor stays open in the returned
-    /// value: the caller hands it to a dependent or lets it close.
-    #[cfg(any(unix, windows))]
-    fn take_lock(&mut self) -> Option<Self> {
-        let lock = self._lock.take()?;
-        Some(Self {
-            root_id: self.root_id.clone(),
+    /// The lease a dependent holds once the lock is handed to it.
+    pub(super) fn holder(root_id: &str, lock: LockHandle) -> Self {
+        Self {
+            root_id: root_id.to_owned(),
             holds_lock: true,
-            handover: false,
             _lock: Some(lock),
-        })
+        }
     }
 
-    #[cfg(not(any(unix, windows)))]
-    fn take_lock(&mut self) -> Option<Self> {
-        None
+    /// One dependent lease: admitted beside the holder, holding no lock and
+    /// releasing nothing.
+    pub(super) fn dependent(root_id: &str) -> Self {
+        Self {
+            root_id: root_id.to_owned(),
+            holds_lock: false,
+            _lock: None,
+        }
     }
 }
 
 impl InPlaceLease {
-    /// Takes the lease for `root_id` under `<state_root>/inplace-leases/`, and
-    /// records it as this process's own under `owner`.
-    ///
-    /// A second live job over the same root gets [`CodingError::InPlaceRootBusy`]
-    /// — unless it states the `parent` this process already leases the root for,
-    /// in which case it is that session's dependent and takes no lock of its own.
-    /// The dependent's slot is registered under `job_id`, so if the session ends
-    /// while the job still runs the folder is handed to it rather than released.
+    /// Takes the lease for `root_id` under `<state_root>/inplace-leases/` for a
+    /// job, naming `owner`.
+    #[cfg(all(test, unix))]
     pub(crate) fn acquire(
         state_root: &Path,
         root_id: &str,
@@ -158,30 +149,24 @@ impl InPlaceLease {
         parent: Option<&str>,
         job_id: &str,
     ) -> Result<LeaseCell, CodingError> {
-        match super::live_runs::lease_owner(root_id) {
-            Some(lease_owner) if parent == Some(lease_owner.as_str()) => {
-                let cell: LeaseCell = Arc::new(Mutex::new(Some(Self::dependent(root_id))));
-                super::live_runs::dependent(root_id, job_id, &cell);
-                Ok(cell)
-            }
-            Some(_) => Err(CodingError::InPlaceRootBusy),
-            None => {
-                let lease = Self::lock(state_root, root_id)?;
-                super::live_runs::leased(&lease.root_id, owner);
-                Ok(Arc::new(Mutex::new(Some(lease))))
-            }
-        }
+        let claim = Claim {
+            name: owner,
+            parent,
+            kind: LeaseKind::Job,
+            job: job_id,
+        };
+        Self::admit(state_root, root_id, &claim)
     }
 
-    /// One dependent lease: admitted beside the session's run, holding no lock
-    /// and releasing nothing.
-    fn dependent(root_id: &str) -> Self {
-        Self {
-            root_id: root_id.to_owned(),
-            holds_lock: false,
-            handover: false,
-            _lock: None,
-        }
+    /// Takes the lease, or admits `claim` beside this process's holder of it.
+    /// Anything else gets [`CodingError::InPlaceRootBusy`]: see
+    /// [`lease_registry::claim`].
+    pub(super) fn admit(
+        state_root: &Path,
+        root_id: &str,
+        claim: &Claim<'_>,
+    ) -> Result<LeaseCell, CodingError> {
+        lease_registry::claim(root_id, claim, || Self::lock(state_root, root_id))
     }
 
     /// The lock itself.
@@ -209,12 +194,7 @@ impl InPlaceLease {
                 }
                 return Err(CodingError::owner(error));
             }
-            Ok(Self {
-                root_id: root_id.to_owned(),
-                holds_lock: true,
-                handover: true,
-                _lock: Some(file.into()),
-            })
+            Ok(Self::holder(root_id, file.into()))
         }
         #[cfg(windows)]
         {
@@ -241,12 +221,7 @@ impl InPlaceLease {
                 return Err(CodingError::StateDirectory);
             }
             match file.try_lock() {
-                Ok(()) => Ok(Self {
-                    root_id: root_id.to_owned(),
-                    holds_lock: true,
-                    handover: true,
-                    _lock: Some(file),
-                }),
+                Ok(()) => Ok(Self::holder(root_id, file)),
                 Err(TryLockError::WouldBlock) => Err(CodingError::InPlaceRootBusy),
                 Err(TryLockError::Error(error)) => Err(CodingError::owner(error)),
             }
@@ -285,7 +260,7 @@ const RELEASE_POLL: std::time::Duration = std::time::Duration::from_millis(2);
 pub(crate) fn leased(state_root: &Path, root_id: &str) -> Result<bool, CodingError> {
     #[cfg(unix)]
     {
-        if super::live_runs::take_release(root_id) {
+        if lease_registry::take_release(root_id) {
             let deadline = std::time::Instant::now() + RELEASE_HANDOFF_WAIT;
             loop {
                 if !read_lease(state_root, root_id)? {

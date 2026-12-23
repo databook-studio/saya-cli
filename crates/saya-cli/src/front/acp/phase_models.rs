@@ -111,8 +111,7 @@ impl Session {
         if let Err(words) = self.restate(overrides).await {
             problem = Some(words);
         }
-        self.front
-            .set_window(crate::chat::window_tokens(&self.runtime, &switch.model));
+        self.front.set_window(self.window_of(&switch.model));
         self.chunks()
             .send(update(&switch, problem.as_deref(), "phase"))
             .await;
@@ -201,8 +200,7 @@ impl Session {
             .map_err(|words| (RESOURCE_NOT_FOUND, one_line(&words)))?;
         let name = switch.profile.clone().unwrap_or_default();
         *self.escalated.borrow_mut() = Some(name);
-        self.front
-            .set_window(crate::chat::window_tokens(&self.runtime, &switch.model));
+        self.front.set_window(self.window_of(&switch.model));
         self.say_switch("escalate").await;
         let options = crate::front::acp::options::config_options(self);
         self.chunks()
@@ -266,8 +264,8 @@ impl Server {
                 "a prompt is running on this session: choose when it ends",
             ));
         }
-        let (server, id, phase) = (Rc::clone(self), id.clone(), phase.to_owned());
-        self.tasks.borrow_mut().spawn_local(async move {
+        let (id, phase) = (id.clone(), phase.to_owned());
+        self.answering(id.clone(), Some(Rc::clone(&session)), async move |reply| {
             let done = session.choose_phase_model(&phase, profile.as_deref()).await;
             session.busy.set(false);
             let changed = done.is_ok();
@@ -275,7 +273,7 @@ impl Server {
                 Ok(()) => wire::response(&id, session.phase_answer()),
                 Err((code, words)) => wire::error(&id, code, &words),
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
             if changed {
                 let options = crate::front::acp::options::config_options(&session);
                 let update =

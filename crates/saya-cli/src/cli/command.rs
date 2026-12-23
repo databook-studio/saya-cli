@@ -75,13 +75,12 @@ pub enum Command {
     #[cfg_attr(
         not(feature = "databases"),
         command(
-            about = "Manage explicit project preferences: per-worktree guidance you confirmed yourself. Preferences are guidance, never permissions.",
-            long_about = "Manage explicit project preferences: per-worktree guidance you confirmed yourself. Preferences are guidance, never permissions."
+            about = "Manage the choices Saya remembers for you (MEMORY.md). They are guidance, never permissions.",
+            long_about = "Manage the choices Saya remembers for you (MEMORY.md). They are guidance, never permissions."
         )
     )]
-    /// Manage explicit project preferences: per-worktree guidance you
-    /// confirmed yourself, stored separately from database knowledge.
-    /// Preferences are guidance, never permissions.
+    /// Manage the choices Saya remembers for you (MEMORY.md), kept apart from
+    /// database knowledge. They are guidance, never permissions.
     Preferences {
         #[command(subcommand)]
         command: PreferencesCommand,

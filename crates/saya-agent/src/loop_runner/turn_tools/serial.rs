@@ -160,13 +160,11 @@ pub(super) async fn run_serial_call(
             },
         )
         .await;
+        let tool_policy::ExecutionDecision::Deny(denial) = decision else {
+            unreachable!("a non-executed call has a denial decision")
+        };
         ToolOutcome::refused(
-            match refusal_detail {
-                Some(detail) => {
-                    serde_json::json!({"error":format!("tool call denied by approval policy: {detail}")})
-                }
-                None => serde_json::json!({"error":"tool call denied by approval policy"}),
-            },
+            serde_json::json!({"error": denial.told(refusal_detail.as_deref())}),
             "read-only database tool denied".to_owned(),
         )
     };

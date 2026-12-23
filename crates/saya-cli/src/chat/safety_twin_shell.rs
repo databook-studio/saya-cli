@@ -67,16 +67,16 @@ async fn a_host_shell_call_the_front_refuses_is_denied_and_never_runs() {
     );
 }
 
-/// The same turn with the call naming the sandbox: the confinement is the
-/// consent, so the surface is never asked and the call runs. Skipped where this
+/// The same turn with the call naming the sandbox: under `ask` the surface is
+/// asked, and its refusal stops the call. Skipped where this
 /// host proves no sandbox — the composition's own probe decides, as it did on
 /// the old path.
 #[tokio::test]
-async fn a_sandboxed_shell_call_runs_without_asking() {
+async fn a_sandboxed_shell_call_is_put_to_the_surface() {
     let provider = Scripted::start_with_script(vec![
         Reply::Call {
             name: "shell",
-            arguments: json!({"command": "true", "sandbox": true}),
+            arguments: json!({"command": "touch made-in-sandbox", "sandbox": true}),
         },
         Reply::Text("done"),
     ]);
@@ -91,23 +91,15 @@ async fn a_sandboxed_shell_call_runs_without_asking() {
     )
     .await;
     if !shell_proves(&root.checkout_root(), ApprovalPolicy::Ask) {
-        eprintln!("skipping `a_sandboxed_shell_call_runs_without_asking`: no sandbox");
+        eprintln!("skipping `a_sandboxed_shell_call_is_put_to_the_surface`: no sandbox");
         return;
     }
 
-    let output = turn(&composition, "run it").await;
+    turn(&composition, "run it").await;
 
-    assert_eq!(
-        front.seen(),
-        0,
-        "the sandbox lane needs no approval surface"
-    );
+    assert_eq!(front.seen(), 1, "the surface is asked first");
     assert!(
-        output.events.iter().any(|event| matches!(
-            event,
-            AgentEvent::ToolCompleted { name, .. } if name == "shell"
-        )),
-        "the sandboxed shell call ran: {:?}",
-        output.events
+        !root.checkout_root().join("made-in-sandbox").exists(),
+        "a refused call never ran"
     );
 }

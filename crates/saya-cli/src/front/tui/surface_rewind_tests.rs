@@ -35,6 +35,8 @@ struct FakeRun {
     folder: PathBuf,
     changed_elsewhere: Vec<String>,
     restored: Mutex<Vec<u32>>,
+    /// The latest turn moved no file.
+    idle: bool,
 }
 
 impl FakeRun {
@@ -46,6 +48,7 @@ impl FakeRun {
                 .map(|path| (*path).to_owned())
                 .collect(),
             restored: Mutex::new(Vec::new()),
+            idle: false,
         }
     }
 
@@ -62,13 +65,19 @@ impl Checkpoints for FakeRun {
                 turn: 1,
                 files: 1,
                 first_words: Some("the first note".to_owned()),
+                run_turn: None,
             },
             Checkpoint {
                 turn: 2,
                 files: 1,
                 first_words: Some("the second note".to_owned()),
+                run_turn: None,
             },
         ])
+    }
+
+    fn last_turn_edited(&self) -> bool {
+        !self.idle
     }
 
     async fn restore(&self, turn: u32) -> Result<Restored, String> {
@@ -174,6 +183,22 @@ async fn a_resend_rewinds_the_previous_turns_edits_and_drops_the_turn() {
         line.contains("undid the last turn's edits") && line.contains("notes.txt"),
         "the confirmation line says what was undone: {line}"
     );
+}
+
+#[tokio::test]
+async fn a_resend_after_a_turn_that_edited_nothing_restores_nothing() {
+    let scratch = Scratch::new("rewind-idle");
+    fs::write(scratch.0.join("notes.txt"), "two\n").unwrap();
+    let mut run = FakeRun::new(scratch.0.clone(), &[]);
+    run.idle = true;
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let front = super::run_front::Forward::new(tx);
+    let mut transcript = transcript();
+
+    Line::rewind_last(&mut transcript, Some(&run), &front).await;
+
+    assert_eq!(run.restored(), Vec::<u32>::new(), "an older turn's file");
+    assert_eq!(transcript.turns().len(), 1);
 }
 
 #[tokio::test]

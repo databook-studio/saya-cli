@@ -3,6 +3,116 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.10 — 2026-12-23
+
+### Changed
+
+- **`ask` asks before a sandboxed command that can change files.** It ran unasked and could write
+  anywhere in the project. The question says it runs in the sandbox, with no network. Rules, earlier
+  answers and the vetted read-only commands still skip it, an answer given for the sandbox never admits
+  the host, and `accept-edits`, `bypass` and runs with nobody to ask are unchanged.
+
+### Added
+
+- **Forget from where it was saved.** Editors get the saved line with the `remember` call, and
+  forgetting a section's last choice now removes its empty heading from `MEMORY.md`.
+- **Commands before the first message.** Editors can list a folder's slash commands and skills
+  without opening a session.
+- **A "no" stays a no.** When you reject a call, the model is told you did, and not to make the same
+  change another way unless you ask.
+- **Image and audio models are marked.** When a provider's list says a model writes no text, editors
+  get `chat: false` and `/model` leaves it out.
+- **More models show their context size.** Editors get the window the provider's own model list
+  states, and a routing suffix such as `:floor` no longer hides a known model's window.
+- **Editors can search saved chats.** `_saya/sessions/search` finds words in questions, answers and
+  titles across folders, within bounds, with a short redacted snippet.
+- **Editors can ask for chat titles.** With `_meta.saya.generateTitles` a chat gets a short written
+  title after its first answer, and workers a name from their task. Titles without it are cut at a
+  word with an ellipsis.
+- **Reopened chats show their steps.** Each turn saved from an editor keeps a bounded line per tool
+  call (kind, title, status, file, lines changed, the redacted command), never arguments, output,
+  contents or SQL, and `session/load` replays them between your message and the answer.
+- **Saya remembers your choices.** State a lasting one in a chat ("always use pnpm here") and it is
+  kept in `MEMORY.md` in Saya's data folder, for the project or for everywhere, and followed in later
+  sessions. Only your own words and answers can write it, and it grants no permission. It replaces the
+  project preferences, which move into the file; `[memory] choices = false` turns it off.
+- **Editors can list skills.** `_saya/skills/list` answers each skill's name, description, scope and
+  file, and each skipped one with its reason.
+- **Editors can edit your standing instructions.** `_saya/instructions/get` and `set` read and replace
+  the personal `instructions.md` in your config folder, never a project file. A stale read, a
+  secret-shaped or over-long text and a symbolic link are refused; the change applies from the next turn.
+- **Run a skill by name.** `/<skill> [words]` loads that skill for one ordinary turn on the full-screen
+  terminal, `--plain`, `-p` and in editors, which list skills as commands marked
+  `_meta.saya.kind: "skill"`. It grants nothing. Your own `commands/*.md` files now run on the
+  full-screen terminal too, where they were refused as unknown commands.
+
+### Fixed
+
+- **Saya works without git.** With no usable git no chat could open. Folders now open and work as
+  plain folders, what needs git says it is not installed, and a broken home, data folder or database
+  says what is wrong instead of "job request is invalid".
+- **Windows editors can mention files again.** `file:///C:/…` URIs were refused as outside the
+  session's folder, and listed folders showed the `\\?\` prefix.
+- **A stop at the wrong moment no longer loses a run's record.** A spent time budget or a cancel
+  landing while a request was being recorded could end the turn with a persistence failure.
+- **The first use of a new state folder no longer fails.** Two sessions starting together on a new
+  machine could have one refused with "open the artifacts root lock (NotFound)".
+- **Two asks started together no longer clash.** Each names its job uniquely; before, one could be
+  refused because a snapshot with that id already existed.
+- **A message can start with a path.** `/usr/bin/env what does this do?` is sent to the model instead
+  of being refused as an unknown command. A plain unknown `/word` is still refused, and its "did you
+  mean" hint names only commands that run where you typed it.
+- **Rewind restores the files of the message you pick.** A message that edited nothing shifted the
+  numbering, so `_saya/rewind` could restore the wrong files or none. It now goes back to what stood at
+  the end of the message, also across `session/load` and an earlier rewind, and `msg-0` undoes the
+  first message. The dry run names the same files as the real one, and `commandsRan` says when a shell
+  command ran since. A state that could not be checkpointed is refused rather than replaced by an older
+  one. `/undo` now undoes the whole of a turn that wrote more than once, and the run's first edit too;
+  editing your last message no longer reverts an older turn's files when the last one changed nothing.
+- **A stopped or failed request is remembered.** After a turn was cancelled, paused, stopped on a limit
+  or failed, "try again" or "carry on" reached an agent that had never heard of the request, though
+  files might have changed. The next turn, and any later run, resume, `session/load` or fork, now sees
+  the request, the partial answer and a note of how it ended and which files changed. Editors get the
+  ending as `_meta.saya.ended` when they load a session, and a prompt that ends in an error names its
+  `messageId`. A cancelled automatic review no longer marks the answered request as unfinished, and
+  neither does a stop that lands after the whole answer, while SAYA is learning from it.
+- **Answers built on database data stay private on every front.** In the terminal and in editors, a
+  turn that queried a database or used saved database knowledge was recorded as not data-derived, so
+  with data sharing off a later resume could send its answer to a cloud model. Such turns are now saved
+  as data-derived and are left out of the history, the compaction summary and the title request sent to
+  an endpoint that may not receive query data. A fallback, escalation, review, side or helper model
+  that is not local is left unused once a conversation holds database data, and the turn says so.
+  Records saved by earlier versions are not rewritten.
+- **`plan` and `read-only` now hold after a mode switch.** A session that switched to either mode could
+  still change project files through `shell`, because the sandbox kept the write access of the mode the
+  session opened in. The same applied to MCP tools, to `/start` jobs, to a session launched or resumed in
+  `plan`, and after `/clear`, a model change or a compaction. A writing background helper is no longer
+  started under either mode.
+- **`/dev/null` takes writes in the macOS sandbox.** `2>/dev/null` failed with "Operation not
+  permitted".
+- **A provider failure says what happened.** A rejected key, no credit, a missing model, a
+  conversation too long and a rate limit all read "could not reach the provider". Each now has its own
+  sentence and next step, editors also get a `reason` code, and every retry wait is announced with its
+  reason, length and count instead of passing in silence.
+- **Editors: an approval shows what you approve.** A command was titled only by its folder, so some
+  editors never showed the command itself. The title is now the command, statement or file, the full
+  call or its diff comes with it, and a cut title says so. A worker's request carries the same, with
+  the right kind, and no longer attaches to the lead's card.
+- **Editors: asking about a busy chat no longer ends the engine.** A request for a chat's jobs, grants,
+  details, team or MCP servers while it was compacting, clearing or changing its model crashed `saya acp`,
+  and every open chat with it. These now answer as usual. `_saya/team/control`, `review` and `apply`, which
+  need the run itself, answer "busy" until the operation finishes. A request that fails inside the engine
+  is now answered with an internal error instead of being left without an answer.
+- **Asking for helpers works on any message.** The `helpers` tool (and the web tools, for a URL) was
+  decided by a chat's first message only. A later message can now add it, and "workers", "agents",
+  "teammates" and "a team" count when the message asks for them.
+- **Editors see saved chats again.** `session/list` without a `cwd` now lists the sessions of every
+  folder instead of only the folder the engine was started in.
+- **Chats can share a folder.** A second chat in a folder already open in the same `saya acp` process
+  was silently limited to reading, even after the first was closed. Chats of one process can now all
+  edit it, closing one frees it, and `_meta.saya.workspace` tells the editor what a chat may do and
+  why when it is read-only.
+
 ## 0.5.9 — 2026-12-21
 
 ### Changed

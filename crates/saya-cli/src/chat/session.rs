@@ -129,6 +129,11 @@ impl ChatSession {
         }
     }
 
+    /// How the review after the last turn was cut short, when it was.
+    pub(crate) fn take_review_ending(&self) -> Option<ChatOutcome> {
+        self.port.take_review_ending()
+    }
+
     /// Asks the turn in flight to stop; it ends as `Cancelled` and the session
     /// settles back to `Ready`.
     pub(crate) async fn cancel(&self) {

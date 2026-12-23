@@ -1,8 +1,7 @@
-//! `sessionDetails.memory.items` and `_saya/memory/forget`: the project
-//! preferences the session's folder holds, bounded, and the one way a host
-//! withdraws one.
+//! `sessionDetails.memory` and `_saya/memory/{add,forget}`: the choices that
+//! apply to the session's folder, bounded, and how a host changes them.
 
-use saya_store::{ProjectPreferenceStore, SqliteStateStore};
+use saya_store::{MemoryFile, MemoryScope};
 use serde_json::{Value, json};
 
 use super::fixture::Rig;
@@ -16,19 +15,20 @@ async fn open(client: &mut Client, rig: &Rig) -> String {
     opened["result"]["sessionId"].as_str().unwrap().to_owned()
 }
 
-/// Stores `texts` as the rig folder's project preferences; their ids.
-async fn remember(rig: &Rig, texts: &[String]) -> Vec<String> {
-    let store = SqliteStateStore::new(rig.root.join("state.sqlite3"));
-    let worktree = crate::commands::preferences::worktree_id_for(&rig.folder).unwrap();
-    let mut ids = Vec::new();
-    for (index, text) in texts.iter().enumerate() {
-        let added = store
-            .add_project_preference(&worktree, text, 1_000 + index as i64)
-            .await
-            .expect("the preference is stored");
-        ids.push(added.id.as_str().to_owned());
-    }
-    ids
+fn file(rig: &Rig) -> MemoryFile {
+    MemoryFile::beside(&rig.root.join("state.sqlite3"))
+}
+
+/// Stores `texts` as the rig folder's choices; their ids.
+fn remember(rig: &Rig, texts: &[String]) -> Vec<String> {
+    let scope = crate::memory::project_scope(&rig.folder);
+    texts
+        .iter()
+        .map(|text| {
+            let added = file(rig).add(&scope, text, None).expect("it is stored");
+            added.item.id.as_str().to_owned()
+        })
+        .collect()
 }
 
 async fn memory(client: &mut Client, id: &str) -> Value {
@@ -55,8 +55,7 @@ async fn items_are_listed_with_their_ids_and_text() {
     let ids = remember(
         &rig,
         &["Prefer tabs.".to_owned(), "Run tests first.".to_owned()],
-    )
-    .await;
+    );
     let (_, memory) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
         memory(client, &id).await
@@ -65,8 +64,8 @@ async fn items_are_listed_with_their_ids_and_text() {
     assert_eq!(
         memory["items"],
         json!([
-            {"id": ids[0], "text": "Prefer tabs."},
-            {"id": ids[1], "text": "Run tests first."}
+            {"id": ids[0], "text": "Prefer tabs.", "scope": "project"},
+            {"id": ids[1], "text": "Run tests first.", "scope": "project"}
         ]),
         "{memory}"
     );
@@ -89,7 +88,7 @@ async fn text_is_cut_to_200_characters_and_the_list_to_50_items() {
     let rig = Rig::new("mem-bounds", vec![]);
     let mut texts = vec!["é".repeat(400)];
     texts.extend((1..60).map(|n| format!("note {n}")));
-    remember(&rig, &texts).await;
+    remember(&rig, &texts);
     let (_, memory) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
         memory(client, &id).await
@@ -103,7 +102,7 @@ async fn text_is_cut_to_200_characters_and_the_list_to_50_items() {
 #[tokio::test]
 async fn forgetting_withdraws_one_item_and_reports_it() {
     let rig = Rig::new("mem-forget", vec![]);
-    let ids = remember(&rig, &["keep".to_owned(), "drop".to_owned()]).await;
+    let ids = remember(&rig, &["keep".to_owned(), "drop".to_owned()]);
     let (_, (gone, again, after)) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig).await;
         let params = json!({"sessionId": id, "id": ids[1]});
@@ -114,7 +113,10 @@ async fn forgetting_withdraws_one_item_and_reports_it() {
     .await;
     assert_eq!(gone["result"], json!({"forgotten": true}), "{gone}");
     assert_eq!(again["result"], json!({"forgotten": false}), "{again}");
-    assert_eq!(after["items"], json!([{"id": ids[0], "text": "keep"}]));
+    assert_eq!(
+        after["items"],
+        json!([{"id": ids[0], "text": "keep", "scope": "project"}])
+    );
 }
 
 #[tokio::test]
@@ -144,4 +146,61 @@ async fn a_bad_id_or_session_is_refused() {
     assert_eq!(answers[0]["error"]["code"], -32602, "{}", answers[0]);
     assert_eq!(answers[1]["error"]["code"], -32602, "{}", answers[1]);
     assert_eq!(answers[2]["error"]["code"], -32002, "{}", answers[2]);
+}
+
+#[tokio::test]
+async fn a_host_adds_to_either_scope_and_reads_where_the_file_is() {
+    let rig = Rig::new("mem-add", vec![]);
+    let (_, (added, again, bad, memory, gone)) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig).await;
+        let params = json!({"sessionId": id, "text": "use pnpm"});
+        let added = client.call("_saya/memory/add", params.clone()).await;
+        let again = client.call("_saya/memory/add", params).await;
+        let bad = client
+            .call(
+                "_saya/memory/add",
+                json!({"sessionId": id, "text": "api_key=abc123"}),
+            )
+            .await;
+        let everywhere = client
+            .call(
+                "_saya/memory/add",
+                json!({"sessionId": id, "text": "British spelling", "everywhere": true}),
+            )
+            .await;
+        let listed = memory(client, &id).await;
+        let gone = client
+            .call(
+                "_saya/memory/forget",
+                json!({"sessionId": id, "id": everywhere["result"]["item"]["id"]}),
+            )
+            .await;
+        (added, again, bad, listed, gone)
+    })
+    .await;
+    assert_eq!(added["result"]["added"], true, "{added}");
+    assert_eq!(added["result"]["item"]["scope"], "project", "{added}");
+    assert_eq!(again["result"]["added"], false, "{again}");
+    assert_eq!(bad["error"]["code"], -32602, "{bad}");
+    let texts: Vec<&str> = memory["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(texts, ["British spelling", "use pnpm"], "{memory}");
+    assert_eq!(memory["items"][0]["scope"], "everywhere", "{memory}");
+    assert_eq!(memory["choices"], true, "{memory}");
+    assert_eq!(
+        memory["file"].as_str(),
+        file(&rig).path().to_str(),
+        "{memory}"
+    );
+    assert_eq!(gone["result"], json!({"forgotten": true}), "{gone}");
+    let held = file(&rig).items().unwrap();
+    assert!(
+        held.iter()
+            .all(|item| item.scope != MemoryScope::Everywhere),
+        "{held:?}"
+    );
 }

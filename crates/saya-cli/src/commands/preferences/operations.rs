@@ -1,124 +1,114 @@
-//! The shared project-preference operations: one bounded CRUD family
-//! over explicit, user-confirmed per-worktree guidance, returning typed
-//! outcomes the CLI subcommand renders and the slash packet reuses.
-//!
-//! Every operation is worktree-scoped by the caller's `WorktreeId`, needs no
-//! database profile, and creates nothing the user did not type: there is no
-//! model-facing constructor here and no capability rides a record. Store
-//! errors map onto [`PreferenceRefusal`] so every surface refuses with the
-//! same words.
+//! The operations over `MEMORY.md` behind every surface. What can be named is
+//! what applies here: the everywhere section and this project's.
+
+use std::path::Path;
+
+use saya_store::{MemoryError, MemoryFile, MemoryItem, MemoryScope};
+use saya_types::PreferenceId;
 
 use super::{PreferenceOutcome, PreferenceRefusal};
-use crate::interactive::session::continuation::now_unix_ms;
-use saya_store::{ProjectPreferenceStore, SqliteStateStore, StoreError};
-use saya_types::{MAX_PROJECT_PREFERENCES, PreferenceId, WorktreeId};
 
-/// Store one explicit preference for `worktree`.
-pub(crate) async fn add_preference(
-    store: &SqliteStateStore,
-    worktree: &WorktreeId,
-    text: &str,
-) -> PreferenceOutcome {
-    match store
-        .add_project_preference(worktree, text, now_unix_ms())
-        .await
-    {
-        Ok(record) => PreferenceOutcome::Added(record),
-        Err(error) => PreferenceOutcome::Refused(refusal_for(error, store, worktree).await),
+/// The section an add goes to, or the refusal when there is no project here.
+fn section(root: Option<&Path>, everywhere: bool) -> Result<MemoryScope, PreferenceRefusal> {
+    match root {
+        _ if everywhere => Ok(MemoryScope::Everywhere),
+        Some(root) => Ok(crate::memory::project_scope(root)),
+        None => Err(PreferenceRefusal::NoWorktree),
     }
 }
 
-/// Every preference for `worktree`, ordered by creation then id.
-pub(crate) async fn list_preferences(
-    store: &SqliteStateStore,
-    worktree: &WorktreeId,
-) -> PreferenceOutcome {
-    match store.list_project_preferences(worktree).await {
+fn refusal(error: MemoryError) -> PreferenceRefusal {
+    match error {
+        MemoryError::TextNotAccepted => PreferenceRefusal::TextNotAccepted,
+        MemoryError::TooMany => PreferenceRefusal::TooMany,
+        MemoryError::TooMuchText => PreferenceRefusal::TooMuchText,
+        MemoryError::NotFound => PreferenceRefusal::NotFound,
+        other => PreferenceRefusal::Unavailable(other.to_string()),
+    }
+}
+
+fn applying(file: &MemoryFile, root: Option<&Path>) -> Result<Vec<MemoryItem>, PreferenceRefusal> {
+    let items = file.items().map_err(refusal)?;
+    Ok(crate::memory::applying(items, root))
+}
+
+pub(crate) fn list(file: &MemoryFile, root: Option<&Path>, everywhere: bool) -> PreferenceOutcome {
+    let root = if everywhere { None } else { root };
+    if !everywhere && root.is_none() {
+        return PreferenceOutcome::Refused(PreferenceRefusal::NoWorktree);
+    }
+    match applying(file, root) {
         Ok(items) => PreferenceOutcome::Listed {
-            worktree_label: worktree.as_str().to_owned(),
+            file: file.path().to_path_buf(),
+            root: root.map(Path::to_path_buf),
             items,
         },
-        Err(error) => PreferenceOutcome::Refused(refusal_for(error, store, worktree).await),
+        Err(refused) => PreferenceOutcome::Refused(refused),
     }
 }
 
-/// Replace one preference's text. A malformed id is refused as
-/// [`PreferenceRefusal::InvalidId`] before any store call, so an
-/// unvalidated id never reaches the store.
-pub(crate) async fn edit_preference(
-    store: &SqliteStateStore,
-    worktree: &WorktreeId,
+pub(crate) fn add(
+    file: &MemoryFile,
+    root: Option<&Path>,
+    text: &str,
+    everywhere: bool,
+) -> PreferenceOutcome {
+    let added =
+        section(root, everywhere).and_then(|scope| file.add(&scope, text, None).map_err(refusal));
+    match added {
+        Ok(added) => PreferenceOutcome::Added(added.item),
+        Err(refused) => PreferenceOutcome::Refused(refused),
+    }
+}
+
+/// The item `id` names, if it applies here. The id shape is checked first.
+fn named(
+    file: &MemoryFile,
+    root: Option<&Path>,
+    id: &str,
+) -> Result<(PreferenceId, bool), PreferenceRefusal> {
+    let id = PreferenceId::parse(id).map_err(|_| PreferenceRefusal::InvalidId)?;
+    let held = applying(file, root)?.iter().any(|item| item.id == id);
+    Ok((id, held))
+}
+
+pub(crate) fn edit(
+    file: &MemoryFile,
+    root: Option<&Path>,
     id: &str,
     text: &str,
 ) -> PreferenceOutcome {
-    let Ok(id) = PreferenceId::parse(id) else {
-        return PreferenceOutcome::Refused(PreferenceRefusal::InvalidId);
-    };
-    match store
-        .edit_project_preference(worktree, &id, text, now_unix_ms())
-        .await
-    {
-        Ok(record) => PreferenceOutcome::Edited(record),
-        Err(error) => PreferenceOutcome::Refused(refusal_for(error, store, worktree).await),
+    let edited = named(file, root, id).and_then(|(id, held)| {
+        if !held {
+            return Err(PreferenceRefusal::NotFound);
+        }
+        file.edit(&id, text).map_err(refusal)
+    });
+    match edited {
+        Ok(item) => PreferenceOutcome::Edited(item),
+        Err(refused) => PreferenceOutcome::Refused(refused),
     }
 }
 
-/// Forget one preference; the id shape is checked before any store call.
-pub(crate) async fn forget_preference(
-    store: &SqliteStateStore,
-    worktree: &WorktreeId,
-    id: &str,
-) -> PreferenceOutcome {
-    let Ok(id) = PreferenceId::parse(id) else {
-        return PreferenceOutcome::Refused(PreferenceRefusal::InvalidId);
-    };
-    match store.forget_project_preference(worktree, &id).await {
-        Ok(existed) => PreferenceOutcome::Forgotten {
+pub(crate) fn forget(file: &MemoryFile, root: Option<&Path>, id: &str) -> PreferenceOutcome {
+    let forgotten = named(file, root, id).and_then(|(id, held)| {
+        let existed = held && file.forget(&id).map_err(refusal)?;
+        Ok((existed, id))
+    });
+    match forgotten {
+        Ok((existed, id)) => PreferenceOutcome::Forgotten {
             existed,
             id: id.as_str().to_owned(),
         },
-        Err(error) => PreferenceOutcome::Refused(refusal_for(error, store, worktree).await),
+        Err(refused) => PreferenceOutcome::Refused(refused),
     }
 }
 
-/// Forget every preference for `worktree`; reports how many rows went.
-pub(crate) async fn forget_all_preferences(
-    store: &SqliteStateStore,
-    worktree: &WorktreeId,
-) -> PreferenceOutcome {
-    match store.forget_all_project_preferences(worktree).await {
+/// Forgets this project's section; the everywhere one is left alone.
+pub(crate) fn forget_all(file: &MemoryFile, root: Option<&Path>) -> PreferenceOutcome {
+    let forgotten = section(root, false).and_then(|scope| file.forget_all(&scope).map_err(refusal));
+    match forgotten {
         Ok(removed) => PreferenceOutcome::ForgottenAll(removed),
-        Err(error) => PreferenceOutcome::Refused(refusal_for(error, store, worktree).await),
-    }
-}
-
-/// The (exit-class) mapping of a store error onto a refusal. `LimitExceeded`
-/// covers two bounds, so the current list distinguishes them: a full count
-/// is `TooMany`, anything else is the aggregate `TooMuchText`. If that
-/// secondary read fails, the aggregate is the safer wording — the count cap
-/// involves no text, so it cannot be the reason a *new text* was refused.
-async fn refusal_for(
-    error: StoreError,
-    store: &SqliteStateStore,
-    worktree: &WorktreeId,
-) -> PreferenceRefusal {
-    match error {
-        StoreError::Invalid => PreferenceRefusal::TextNotAccepted,
-        StoreError::LimitExceeded => {
-            let count = store
-                .list_project_preferences(worktree)
-                .await
-                .map(|items| items.len())
-                .unwrap_or(MAX_PROJECT_PREFERENCES.saturating_sub(1));
-            if count >= MAX_PROJECT_PREFERENCES {
-                PreferenceRefusal::TooMany
-            } else {
-                PreferenceRefusal::TooMuchText
-            }
-        }
-        StoreError::NotFound => PreferenceRefusal::NotFound,
-        // `StoreError` is `#[non_exhaustive]`: anything unclassifiable is a
-        // store-level failure, surfaced as unavailable, never silently.
-        _ => PreferenceRefusal::Unavailable,
+        Err(refused) => PreferenceOutcome::Refused(refused),
     }
 }

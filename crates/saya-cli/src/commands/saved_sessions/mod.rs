@@ -13,7 +13,7 @@ pub(crate) mod render;
 mod run_link;
 pub(crate) mod subcommand;
 
-pub(crate) use operations::{delete_saved_session, list_sessions, unix_ms_now};
+pub(crate) use operations::{delete_saved_session, list_sessions, newest_sessions, unix_ms_now};
 pub(crate) use render::{render_delete, render_listing};
 pub(crate) use run_link::RUN_STILL_OPEN;
 pub(crate) use subcommand::run;
@@ -25,7 +25,7 @@ pub(crate) const EXIT_SESSIONS_ERROR: i32 = 2;
 /// What a session delete never touches, printed on every delete that
 /// removed the record.
 pub(crate) const RETAINED_NOTE: &str =
-    "Project preferences and typed database knowledge are stored separately and were not deleted.";
+    "Remembered choices and typed database knowledge are stored separately and were not deleted.";
 
 /// Listing walks every page the store reports up to this many rows and
 /// says "(more available)" beyond it.

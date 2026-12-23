@@ -43,7 +43,13 @@ fn handle_coding(
         &runtime,
         format,
         state_db,
-        crate::commands::coding::Launch::Attached(session.policy().mode()),
+        // `plan` leaves the consent mode as it was, and a job still reads only.
+        crate::commands::coding::Launch::Attached(
+            crate::interactive::session::permissions::mode::in_force(
+                session.policy().mode(),
+                state.agent_mode_parsed(),
+            ),
+        ),
     ))?;
     Ok(if code == 0 {
         TurnOutcome::Completed

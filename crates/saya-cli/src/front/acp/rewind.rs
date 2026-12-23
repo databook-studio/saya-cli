@@ -8,9 +8,9 @@
 //! back. A dry run states what would change and changes nothing. Refused while
 //! a prompt runs.
 //!
-//! A run keeps checkpoints of its own turns only: a message from before the
-//! run began (the session was loaded, or its run rolled over) has no
-//! checkpoint to restore, and the files scope says so.
+//! Files go back to what stood at the end of the message, `msg-0` naming the
+//! state before the first one. A message the run's checkpoints cannot speak
+//! for is refused in words.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -24,7 +24,7 @@ use super::session::Session;
 use super::session_open::{self as session, Start};
 use super::updates::one_line;
 use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS};
-use crate::chat::Checkpoints;
+use crate::commands::coding::ToMessage;
 
 #[derive(Clone, Copy)]
 enum Scope {
@@ -55,8 +55,7 @@ impl Scope {
 /// What a rewind changed, or would change.
 struct Outcome {
     turns_removed: usize,
-    files: Vec<String>,
-    skipped: Vec<String>,
+    files: ToMessage,
 }
 
 impl Server {
@@ -85,13 +84,13 @@ impl Server {
             ));
         }
         let turns = session.record.borrow().state.turns.len();
-        let upto = match messages::parse(named, turns) {
+        let upto = match messages::parse_point(named, turns) {
             Ok(n) => n,
             Err(message) => return invalid(&message),
         };
         session.busy.set(true);
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), Some(Rc::clone(&session)), async move |reply| {
             let done = server.rewound(&session, upto, scope, dry).await;
             session.busy.set(false);
             let frame = match done {
@@ -100,13 +99,14 @@ impl Server {
                     json!({
                         "dryRun": dry,
                         "turnsRemoved": done.turns_removed,
-                        "files": done.files,
-                        "skipped": done.skipped,
+                        "files": done.files.files,
+                        "skipped": done.files.skipped,
+                        "commandsRan": done.files.commands_ran,
                     }),
                 ),
                 Err(message) => wire::error(&id, INTERNAL_ERROR, &one_line(&message)),
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }
@@ -120,11 +120,10 @@ impl Server {
     ) -> Result<Outcome, String> {
         let mut done = Outcome {
             turns_removed: 0,
-            files: Vec::new(),
-            skipped: Vec::new(),
+            files: ToMessage::default(),
         };
         if scope.files() {
-            (done.files, done.skipped) = files(session, upto, dry).await?;
+            done.files = files(session, upto, dry).await?;
         }
         if scope.conversation() {
             done.turns_removed = session.record.borrow().state.turns.len() - upto;
@@ -138,7 +137,9 @@ impl Server {
     /// Drops the turns after `upto` from the record and reopens the session on
     /// it, under the same id, keeping the mode and the effort in force.
     async fn cut(self: &Rc<Self>, old: &Rc<Session>, upto: usize) -> Result<(), String> {
-        let record = old.record.borrow().forked(&old.id, upto);
+        let mut record = old.record.borrow().forked(&old.id, upto);
+        // The same session goes on, so it keeps naming the run that ran it.
+        record.run = old.record.borrow().run();
         let (mode, effort) = (old.mode_id(), old.record.borrow().state.reasoning_effort);
         Record::write(&self.settings.session_dir, record).await?;
         old.close().await?;
@@ -149,6 +150,8 @@ impl Server {
             (self.offers.get(), None),
         )
         .await?;
+        reopened.told.replace(old.told.take());
+        reopened.announce_access().await;
         reopened.set_mode(mode)?;
         if let Some(effort) = effort {
             reopened.set_effort(effort.as_str()).await?;
@@ -161,33 +164,12 @@ impl Server {
 }
 
 /// The files of the message: put back through the run's checkpoints, or (a dry
-/// run) the files a later turn edited. The paths changed, and the paths left
-/// as they stand because another run changed them since.
-async fn files(
-    session: &Session,
-    upto: usize,
-    dry: bool,
-) -> Result<(Vec<String>, Vec<String>), String> {
-    let Some(checkpoints) = session.line.borrow().checkpoints() else {
-        return Ok((Vec::new(), Vec::new()));
+/// run) what that would do.
+async fn files(session: &Session, upto: usize, dry: bool) -> Result<ToMessage, String> {
+    let Some(job) = session.line.borrow().run_job() else {
+        return Ok(ToMessage::default());
     };
-    let all = checkpoints.checkpoints().await?;
-    if all.is_empty() {
-        return Ok((Vec::new(), Vec::new()));
-    }
-    let base = session.run_base.get().0;
-    let target = upto
-        .checked_sub(base)
-        .and_then(|turn| u32::try_from(turn).ok())
-        .and_then(|turn| all.iter().map(|c| c.turn).filter(|t| *t <= turn).max())
-        .ok_or_else(|| {
-            "that message came before this session's current run, which holds no checkpoint \
-             of it: its files cannot be restored"
-                .to_owned()
-        })?;
-    if dry {
-        return Ok((checkpoints.edited_after(target)?, Vec::new()));
-    }
-    let restored = checkpoints.restore(target).await?;
-    Ok((restored.restored, restored.changed_elsewhere))
+    let upto = u32::try_from(upto).map_err(|_| "messageId is out of range".to_owned())?;
+    let previous = session.record.borrow().run().map(|run| run.job.to_string());
+    job.rewind_to_message(upto, previous.as_deref(), dry).await
 }

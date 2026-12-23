@@ -175,7 +175,7 @@ pub(in crate::front::acp) fn answer(
 impl Server {
     pub(in crate::front::acp) fn setup_profiles(self: &Rc<Self>, id: &Value) -> Option<String> {
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let loader = Arc::clone(&server.settings.runtime);
             let home = server.settings.config_home.clone();
             let keys = Arc::clone(&server.settings.keys);
@@ -193,7 +193,7 @@ impl Server {
                 }
                 Err(_) => wire::error(&id, wire::INTERNAL_ERROR, "the profiles could not be read"),
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }

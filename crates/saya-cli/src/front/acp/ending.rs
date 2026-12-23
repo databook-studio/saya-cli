@@ -1,23 +1,24 @@
-//! Listing the folder's sessions and closing one.
+//! Listing the recorded sessions and closing one.
 //!
-//! `session/list` reads the records `saya --resume` sees, through the same
-//! listing operation: a session whose deletion is pending is not offered, and
+//! `session/list` reads the records `saya --resume` sees, through the
+//! saved-session operations: a session whose deletion is pending is not offered, and
 //! taking one back (`session/load`) claims it through the same tombstone and
 //! lock gate as every surface. `session/close` ends a session cleanly.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use saya_store::{FsSessionStore, SessionStore};
+use saya_store::{FsSessionStore, RedactedSession};
 use serde_json::{Value, json};
 
-use super::record::title;
 use super::server::Server;
+use super::titles;
 use super::updates::one_line;
+use super::uri::{Platform, host_path};
 use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS};
-use crate::commands::saved_sessions::list_sessions;
+use crate::commands::saved_sessions::newest_sessions;
 
 /// The most sessions one listing returns, newest first. There is no next page:
 /// older sessions are `saya --resume`'s to list.
@@ -25,66 +26,68 @@ const LISTED: usize = 50;
 
 /// A folder as comparisons see it: resolved when it exists.
 fn resolved(path: &str) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path))
+    // A folder that is gone still matches in either spelling.
+    std::fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(host_path(path, Platform::HOST)))
 }
 
-fn stamp(modified_unix_ms: u128) -> Option<String> {
+pub(super) fn stamp(modified_unix_ms: u128) -> Option<String> {
     let millis = i64::try_from(modified_unix_ms).ok()?;
     let moment = chrono::DateTime::from_timestamp_millis(millis)?;
     Some(moment.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
 }
 
+/// One listed session, in the fields the schema defines.
+fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
+    let mut info = json!({
+        "sessionId": record.id,
+        "cwd": host_path(record.workspace_root.as_deref().unwrap_or_default(), Platform::HOST),
+    });
+    if let Some(title) = titles::of_record(record) {
+        info["title"] = json!(title);
+    }
+    if let Some(parent) = super::children::parent_of(record) {
+        info["_meta"] = json!({"saya": {"parentSessionId": parent}});
+    }
+    if let Some(updated) = stamp(*modified_unix_ms) {
+        info["updatedAt"] = json!(updated);
+    }
+    info
+}
+
 impl Server {
-    /// `session/list`: the sessions recorded for a folder (the one stated, or
-    /// the process's own), newest first, at most [`LISTED`].
+    /// `session/list`: the recorded sessions, newest first, at most
+    /// [`LISTED`]: of the folder `cwd` states, or of every folder without one.
     pub(super) fn list_sessions(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
         let invalid = |message: &str| Some(wire::error(id, INVALID_PARAMS, message));
         if params.get("cursor").is_some_and(|cursor| !cursor.is_null()) {
             return invalid("cursor is not a cursor this agent issued");
         }
         let folder = match params.get("cwd") {
-            None | Some(Value::Null) => std::env::current_dir().ok(),
-            Some(Value::String(cwd)) if std::path::Path::new(cwd).is_absolute() => {
-                Some(resolved(cwd))
-            }
+            None | Some(Value::Null) => None,
+            Some(Value::String(cwd)) if Path::new(cwd).is_absolute() => Some(resolved(cwd)),
             Some(_) => return invalid("cwd must be an absolute path"),
         };
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let store = FsSessionStore::new(&server.settings.session_dir);
-            let frame = match list_sessions(&store).await {
-                Err(error) => wire::error(&id, INTERNAL_ERROR, &one_line(&error.to_string())),
-                Ok(listing) => {
-                    let mut rows = Vec::new();
-                    let here = listing.rows.into_iter().filter(|row| {
-                        folder.as_deref().is_none_or(|want| {
-                            row.folder
-                                .as_deref()
-                                .is_some_and(|have| resolved(have) == want)
-                        })
-                    });
-                    for row in here.take(LISTED) {
-                        let record = store.load(&row.id).await.ok().flatten();
-                        let mut info = json!({
-                            "sessionId": row.id,
-                            "cwd": row.folder.clone().unwrap_or_default(),
-                        });
-                        if let Some(title) = record.as_ref().and_then(|record| title(&record.turns))
-                        {
-                            info["title"] = json!(title);
-                        }
-                        if let Some(parent) = record.as_ref().and_then(super::children::parent_of) {
-                            info["_meta"] = json!({"saya": {"parentSessionId": parent}});
-                        }
-                        if let Some(updated) = stamp(row.modified_unix_ms) {
-                            info["updatedAt"] = json!(updated);
-                        }
-                        rows.push(info);
+            let listed = newest_sessions(&store, LISTED, |record| {
+                record.workspace_root.as_deref().is_some_and(|have| {
+                    match folder.as_deref() {
+                        Some(want) => resolved(have) == want,
+                        // `session/load` needs an existing folder, so a
+                        // session without one cannot be taken back.
+                        None => Path::new(have).is_dir(),
                     }
+                })
+            });
+            let frame = match listed.await {
+                Err(error) => wire::error(&id, INTERNAL_ERROR, &one_line(&error.to_string())),
+                Ok(sessions) => {
+                    let rows: Vec<Value> = sessions.iter().map(row).collect();
                     wire::response(&id, json!({ "sessions": rows }))
                 }
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }
@@ -106,7 +109,7 @@ impl Server {
             Err(frame) => return Some(frame),
         };
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let gated = || {
                 let gate = server.settings.close_gate.as_ref();
                 gate.is_some_and(|open| !open.load(Ordering::Acquire))
@@ -140,7 +143,7 @@ impl Server {
                     "the turn did not stop, so the session is still open",
                 ),
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }

@@ -76,10 +76,12 @@ impl Server {
             return Some(wire::error(id, BUSY, "a probe is already running"));
         }
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
-            let answer = run(&server, candidate).await;
-            server.setup.borrow_mut().end_probe();
-            server.out.send(wire::response(&id, answer)).await;
+        self.answering(id.clone(), None, async move |reply| {
+            let answer = {
+                let _slot = super::setup::ProbeSlot(&server);
+                run(&server, candidate).await
+            };
+            reply.send(wire::response(&id, answer)).await;
         });
         None
     }

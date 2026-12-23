@@ -108,6 +108,7 @@ const USER_FACING_DIAGNOSTICS: &[(&str, &str)] = &[
     ("output_format", "output.format"),
     ("output_color", "output.color"),
     ("ui_theme", "ui.theme"),
+    ("memory_choices", "memory.choices"),
     ("memory_mode", "memory.mode"),
     ("memory_max_contracts", "memory.max_contracts"),
     (

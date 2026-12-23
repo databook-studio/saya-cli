@@ -31,7 +31,7 @@ use super::resume::{self, Facts, Opening};
 use super::run::Run;
 use crate::chat::{ChatFront, RunComposition, WorkspaceShape};
 use crate::commands::coding::{
-    CodingApplication, CodingAuthorization, Launch, NativeCodingJob, TurnInputs,
+    CodingApplication, CodingAuthorization, CodingError, Launch, NativeCodingJob, TurnInputs,
 };
 use crate::local_metrics::LocalMetrics;
 
@@ -157,7 +157,7 @@ pub(super) async fn decided(
 async fn resumed(
     parts: &LineSession,
     link: &JobId,
-    seed: Vec<(String, String)>,
+    seed: Vec<crate::chat::SettledTurn>,
     front: Arc<dyn ChatFront>,
     metrics: Option<Arc<LocalMetrics>>,
 ) -> Result<Decided, String> {
@@ -174,7 +174,7 @@ async fn resumed(
 async fn resume_run(
     parts: &LineSession,
     link: &JobId,
-    seed: Vec<(String, String)>,
+    seed: Vec<crate::chat::SettledTurn>,
     front: Arc<dyn ChatFront>,
     metrics: Option<Arc<LocalMetrics>>,
 ) -> Result<(Run, Arc<CodingApplication>, WorkspaceShape), String> {
@@ -187,7 +187,16 @@ async fn resume_run(
     // a front with nobody to ask advertises no write-shaped call, and the
     // resumed run states exactly what a composed one does.
     application.with_approval_surface(parts.can_prompt);
-    let job = resume_job(&application, link).await?;
+    let job = match resume_job(&application, link).await {
+        Ok(job) => job,
+        // The folder was taken after its shape was read: the session still
+        // opens, on a run of its own that reads it.
+        Err(CodingError::InPlaceRootBusy) if shape == WorkspaceShape::Writable => {
+            let hosted = open::host(parts).await?;
+            return open::open_run(parts, hosted, front, metrics).await;
+        }
+        Err(error) => return Err(error.to_string()),
+    };
     // The resumed job's approval re-derives the scopes the run it continues was
     // opened with. A session's grants die with the process that stated them, so
     // the session's own statement is made last: a resumed session restarts
@@ -243,14 +252,10 @@ pub(crate) async fn facts(
 async fn resume_job(
     application: &Arc<CodingApplication>,
     job: &JobId,
-) -> Result<Arc<NativeCodingJob>, String> {
-    let proposal = application
-        .propose_resume(job)
-        .await
-        .map_err(|error| error.to_string())?;
-    let consent = CodingAuthorization::scoped(&proposal).map_err(|error| error.to_string())?;
+) -> Result<Arc<NativeCodingJob>, CodingError> {
+    let proposal = application.propose_resume(job).await?;
+    let consent = CodingAuthorization::scoped(&proposal)?;
     application
         .resume(job, &consent, CancellationToken::new())
         .await
-        .map_err(|error| error.to_string())
 }

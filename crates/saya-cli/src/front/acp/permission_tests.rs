@@ -290,3 +290,9 @@ mod bypass_policy_tests;
 
 #[path = "setup_bypass_tests.rs"]
 mod setup_bypass_tests;
+
+#[path = "approval_tests.rs"]
+mod approval_tests;
+
+#[path = "person_reply_tests.rs"]
+mod person_reply_tests;

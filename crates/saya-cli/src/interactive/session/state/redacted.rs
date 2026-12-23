@@ -16,6 +16,7 @@ impl SessionState {
             workspace_root: self.workspace_root.clone(),
             task_list: self.task_list.clone(),
             turns: self.turns.clone(),
+            title: self.title.clone(),
             direct_commands: self.direct_commands,
             profile_names: self.profile_names(),
             messages: Vec::new(),

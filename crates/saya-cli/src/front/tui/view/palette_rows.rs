@@ -69,7 +69,7 @@ fn entry_row(
     };
     let name = fit(&format!("/{}", entry.name), column);
     let pad = column.saturating_sub(cell_width(&name));
-    let heading = entry.category.heading();
+    let heading = entry.heading();
     // The mark, the name column, its two-cell gap, and the gap and heading on
     // the right are fixed; the summary gets what they leave.
     let fixed = 2 + column + 2;

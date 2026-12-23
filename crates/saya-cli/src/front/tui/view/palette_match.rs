@@ -14,28 +14,49 @@
 
 use std::cmp::Reverse;
 
+use crate::front::tui::invocables::SkillRow;
 use crate::interactive::tui::fuzzy_score;
 use crate::slash::catalog::{self, Category, CommandSpec, Surface};
 
 /// One palette row: a catalogued command, the spelling that matched it, and
 /// what the list row and the usage row say about it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Entry {
+pub(crate) struct Entry<'a> {
     /// The canonical name, without the `/`.
-    pub(crate) name: &'static str,
+    pub(crate) name: &'a str,
     /// The argument synopsis the `/help` listing prints.
-    pub(crate) usage: &'static str,
+    pub(crate) usage: &'a str,
     /// The catalogue's one-line description.
-    pub(crate) summary: &'static str,
-    /// The heading the `/help` listing files it under.
-    pub(crate) category: Category,
+    pub(crate) summary: &'a str,
+    /// The heading the `/help` listing files it under; `None` for a skill.
+    pub(crate) category: Option<Category>,
     /// The alias spelling that matched, when the canonical name did not.
     pub(crate) alias: Option<&'static str>,
 }
 
 /// The rows `query` matches, best match first.
-pub(crate) fn entries(query: &str) -> Vec<Entry> {
+#[cfg(test)]
+pub(crate) fn entries(query: &str) -> Vec<Entry<'static>> {
     entries_in(catalog::CATALOGUE, query)
+}
+
+/// The catalogue's matches and the session's `skills`, ranked together.
+pub(crate) fn entries_with<'a>(query: &str, skills: &'a [SkillRow]) -> Vec<Entry<'a>> {
+    let mut rows: Vec<Entry<'a>> = entries_in(catalog::CATALOGUE, query);
+    let matched = skills.iter().filter_map(|skill| {
+        score(&skill.name, query)?;
+        Some(Entry {
+            name: &skill.name,
+            usage: &skill.usage,
+            summary: &skill.summary,
+            category: None,
+            alias: None,
+        })
+    });
+    rows.extend(matched);
+    // Stable: the catalogue keeps its order within a rank, and skills follow it.
+    rows.sort_by_key(|entry| rank(entry, query));
+    rows
 }
 
 /// The everyday commands, in the order the palette opens on them: the ones an
@@ -46,7 +67,7 @@ const EVERYDAY: [&str; 10] = [
 
 /// The rank of a command in the palette: a prefix match before a fuzzy one, the
 /// everyday commands before the rest, and the job verbs last.
-fn rank(entry: &Entry, query: &str) -> (u8, u8) {
+fn rank(entry: &Entry<'_>, query: &str) -> (u8, u8) {
     let asked = query.to_ascii_lowercase();
     let name = entry.name.to_ascii_lowercase();
     let prefix = if asked.is_empty() || name == asked {
@@ -58,7 +79,7 @@ fn rank(entry: &Entry, query: &str) -> (u8, u8) {
     };
     let bucket = match EVERYDAY.iter().position(|name| *name == entry.name) {
         Some(index) => index as u8,
-        None if entry.category == Category::Jobs => EVERYDAY.len() as u8 + 1,
+        None if entry.category == Some(Category::Jobs) => EVERYDAY.len() as u8 + 1,
         None => EVERYDAY.len() as u8,
     };
     (prefix, bucket)
@@ -71,7 +92,7 @@ fn rank(entry: &Entry, query: &str) -> (u8, u8) {
 /// everyday commands lead in a fixed order and the job verbs close the list;
 /// equal ranks keep the catalogue's order, so the listing does not shuffle
 /// between two keystrokes.
-pub(crate) fn entries_in(table: &[CommandSpec], query: &str) -> Vec<Entry> {
+pub(crate) fn entries_in(table: &[CommandSpec], query: &str) -> Vec<Entry<'static>> {
     let mut scored: Vec<((u8, u8), i32, usize, Entry)> = table
         .iter()
         .enumerate()
@@ -85,7 +106,7 @@ pub(crate) fn entries_in(table: &[CommandSpec], query: &str) -> Vec<Entry> {
                 name: spec.name,
                 usage,
                 summary: spec.description,
-                category: spec.category,
+                category: Some(spec.category),
                 alias,
             };
             let rank = rank(&entry, query);
@@ -98,7 +119,12 @@ pub(crate) fn entries_in(table: &[CommandSpec], query: &str) -> Vec<Entry> {
     scored.into_iter().map(|(_, _, _, entry)| entry).collect()
 }
 
-impl Entry {
+impl Entry<'_> {
+    /// The heading its row is filed under.
+    pub(crate) fn heading(&self) -> &'static str {
+        self.category.map_or("Skills", Category::heading)
+    }
+
     /// Whether the command asks for something the operator must supply.
     ///
     /// The synopsis says it: a `<placeholder>` or a bare choice word outside the
@@ -107,6 +133,11 @@ impl Entry {
     /// [path]` — runs as it is. A trailing note in parentheses (`/exit  (alias
     /// /quit)`) is prose, not a form.
     pub(crate) fn takes_arguments(&self) -> bool {
+        // A skill takes words if the operator has them: the line is theirs to
+        // finish.
+        if self.category.is_none() {
+            return true;
+        }
         let synopsis = self
             .usage
             .strip_prefix('/')

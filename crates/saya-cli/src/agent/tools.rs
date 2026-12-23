@@ -197,3 +197,6 @@ mod lean_text_tests;
 #[cfg(test)]
 #[path = "tools/advertisement_tests.rs"]
 mod advertisement_tests;
+#[cfg(test)]
+#[path = "tools/advertisement_words_tests.rs"]
+mod advertisement_words_tests;

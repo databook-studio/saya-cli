@@ -1,15 +1,16 @@
+use crate::user_env::var_os;
 use std::{
     env,
     path::{Path, PathBuf},
 };
 
 pub(crate) fn state_db_path() -> PathBuf {
-    if let Some(path) = env::var_os("SAYA_STATE_DB") {
+    if let Some(path) = var_os("SAYA_STATE_DB") {
         return PathBuf::from(path);
     }
-    let xdg = env::var_os("XDG_DATA_HOME");
-    let appdata = env::var_os("APPDATA");
-    let home = env::var_os("HOME");
+    let xdg = var_os("XDG_DATA_HOME");
+    let appdata = var_os("APPDATA");
+    let home = var_os("HOME");
     platform_root(
         xdg.as_deref().map(Path::new),
         appdata.as_deref().map(Path::new),

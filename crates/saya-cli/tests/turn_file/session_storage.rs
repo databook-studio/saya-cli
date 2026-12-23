@@ -10,7 +10,7 @@ use super::*;
 /// forms never prompt.
 #[test]
 fn turn_file_sessions_list_and_delete_drive_the_shared_operations() {
-    const RETAINED_NOTE: &str = "Project preferences and typed database knowledge are stored \
+    const RETAINED_NOTE: &str = "Remembered choices and typed database knowledge are stored \
                                  separately and were not deleted.";
     let env = test_root("sessions-slash");
     let (address, _bodies) = mock("unused");

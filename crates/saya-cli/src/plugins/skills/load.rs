@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use super::files::{ReadError, read_text};
 use super::parse::{is_safe_name, parse};
 use super::{
-    Loaded, MAX_NAME_CHARS, MAX_NOTICES, MAX_SCANNED_ENTRIES, MAX_SKILLS, PackageRef, Skill,
-    SkillSource,
+    Loaded, MAX_NAME_CHARS, MAX_NOTICES, MAX_SCANNED_ENTRIES, MAX_SKILLS, Notice, PackageRef,
+    Skill, SkillSource,
 };
 use crate::plugins::packages::provided::PackageSet;
 
@@ -25,12 +25,10 @@ pub(super) fn project(workspace: Option<&Path>, user: &[Skill]) -> Loaded {
     for path in [&saya, &dir] {
         if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
             let mut loaded = Loaded::default();
-            notice(
+            refused(
                 &mut loaded,
-                format!(
-                    "refused {}: it is a symlink, which the project's skills cannot be",
-                    path.display()
-                ),
+                path,
+                "it is a symlink, which the project's skills cannot be".into(),
             );
             return loaded;
         }
@@ -59,10 +57,7 @@ pub(super) fn read_dir(source: SkillSource, dir: &Path, earlier: &[Skill]) -> Lo
         match load_one(source, &name, &path, earlier, &loaded.skills) {
             Ok(Some(skill)) => loaded.skills.push(skill),
             Ok(None) => {}
-            Err(reason) => notice(
-                &mut loaded,
-                format!("refused {}: {reason}", path.join("SKILL.md").display()),
-            ),
+            Err(reason) => refused(&mut loaded, &path.join("SKILL.md"), reason),
         }
     }
     loaded
@@ -96,12 +91,10 @@ fn candidates(
             // The user's own folder may be a link (a dotfiles manager makes
             // them); a repository's never is.
             if source != SkillSource::User {
-                notice(
+                refused(
                     loaded,
-                    format!(
-                        "refused {}: it is a symlink, which a skill folder cannot be",
-                        path.display()
-                    ),
+                    &path,
+                    "it is a symlink, which a skill folder cannot be".into(),
                 );
                 continue;
             }
@@ -163,14 +156,39 @@ fn load_one(
     }))
 }
 
-/// Records one diagnostic, bounded: a hostile directory cannot flood a
-/// session's startup with them.
+/// Records one refused file, as `/skills` says it and as data.
+fn refused(loaded: &mut Loaded, path: &Path, reason: String) {
+    keep(
+        loaded,
+        Notice {
+            line: format!("refused {}: {reason}", path.display()),
+            path: Some(path.to_path_buf()),
+            reason,
+        },
+    );
+}
+
+/// Records one diagnostic that names no file.
 fn notice(loaded: &mut Loaded, message: String) {
+    keep(loaded, unfiled(message));
+}
+
+fn unfiled(message: String) -> Notice {
+    Notice {
+        line: message.clone(),
+        path: None,
+        reason: message,
+    }
+}
+
+/// Keeps one diagnostic, bounded: a hostile directory cannot flood a session's
+/// startup with them.
+fn keep(loaded: &mut Loaded, note: Notice) {
     match loaded.notices.len() {
-        count if count < MAX_NOTICES => loaded.notices.push(message),
-        MAX_NOTICES => loaded.notices.push(format!(
+        count if count < MAX_NOTICES => loaded.notices.push(note),
+        MAX_NOTICES => loaded.notices.push(unfiled(format!(
             "further skill diagnostics were suppressed (at most {MAX_NOTICES} are kept)"
-        )),
+        ))),
         _ => {}
     }
 }
@@ -193,8 +211,9 @@ pub(super) fn packages(set: &PackageSet, earlier: &[Skill]) -> Loaded {
             });
             out.skills.push(skill);
         }
-        for note in loaded.notices {
-            notice(&mut out, format!("package {}: {note}", package.origin));
+        for mut note in loaded.notices {
+            note.line = format!("package {}: {}", package.origin, note.line);
+            keep(&mut out, note);
         }
     }
     out

@@ -208,6 +208,14 @@ pub(super) fn without_database_capabilities(mut transcript: Value) -> Value {
 }
 
 pub(super) fn check(name: &str, transcript: &Value) {
+    // The memory file sits in a temporary folder that differs on every run.
+    let mut transcript = transcript.clone();
+    for entry in transcript.as_array_mut().into_iter().flatten() {
+        if let Some(file) = entry.pointer_mut("/frame/result/memory/file") {
+            *file = Value::String("<memory-file>".to_owned());
+        }
+    }
+    let transcript = &transcript;
     let path = fixture_path(name);
     let text = format!("{}\n", serde_json::to_string_pretty(transcript).unwrap());
     if std::env::var_os("SAYA_RECORD_ACP").is_some() {

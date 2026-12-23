@@ -153,7 +153,7 @@ fn refused(id: &Value, error: &SetupError) -> String {
 impl Server {
     pub(super) fn setup_status(self: &Rc<Self>, id: &Value) -> Option<String> {
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let loader = Arc::clone(&server.settings.runtime);
             let home = server.settings.config_home.clone();
             let keys = Arc::clone(&server.settings.keys);
@@ -163,7 +163,7 @@ impl Server {
                 json!({"configured": false, "keySource": "none",
                        "problems": ["the status could not be read"]})
             });
-            server.out.send(wire::response(&id, answer)).await;
+            reply.send(wire::response(&id, answer)).await;
         });
         None
     }
@@ -224,12 +224,23 @@ impl Server {
             return Some(wire::error(id, BUSY, "a probe is already running"));
         }
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
-            let answer = probe(&server).await;
-            server.setup.borrow_mut().end_probe();
-            server.out.send(wire::response(&id, answer)).await;
+        self.answering(id.clone(), None, async move |reply| {
+            let answer = {
+                let _slot = ProbeSlot(&server);
+                probe(&server).await
+            };
+            reply.send(wire::response(&id, answer)).await;
         });
         None
+    }
+}
+
+/// The one probe slot, given back when the probe ends, however it ends.
+pub(super) struct ProbeSlot<'a>(pub(super) &'a Server);
+
+impl Drop for ProbeSlot<'_> {
+    fn drop(&mut self) {
+        self.0.setup.borrow_mut().end_probe();
     }
 }
 

@@ -17,6 +17,8 @@ pub(super) fn progress(event: AgentEvent) -> Result<Option<ChildProgress>, ()> {
         AgentEvent::TurnStarted => ChildProgress::TurnStarted,
         // A steering delivery is the sender's own fact; the child channel carries none.
         AgentEvent::Steered { .. } => return Ok(None),
+        // A helper's waits are told by its recovery progress.
+        AgentEvent::ProviderWaiting { .. } => return Ok(None),
         AgentEvent::ProviderRecovery {
             phase,
             reason,

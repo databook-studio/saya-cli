@@ -1,6 +1,6 @@
 #[cfg(unix)]
 #[tokio::test]
-async fn sigint_keeps_settled_learning_receipt_from_real_extraction() {
+async fn sigint_during_extraction_keeps_the_answered_turn_and_its_learning_receipt() {
     use std::{
         fs,
         io::{Read, Write},
@@ -251,7 +251,19 @@ async fn sigint_keeps_settled_learning_receipt_from_real_extraction() {
         .map(|entry| fs::read_to_string(entry.path()).unwrap())
         .unwrap();
     let session: serde_json::Value = serde_json::from_str(&saved).unwrap();
-    assert_eq!(session["turns"].as_array().unwrap().len(), 0);
-    assert!(!saved.contains("remember the SQLite answer"));
+    // The answer was complete when the stop arrived: only the learning call
+    // after it was cut, so the turn is not recorded as unfinished.
+    let turns = session["turns"].as_array().unwrap();
+    assert_eq!(turns.len(), 1, "{saved}");
+    assert_eq!(turns[0]["user"], "remember the SQLite answer after querying it");
+    assert_eq!(
+        turns[0]["assistant"],
+        "The SQLite value is 1, so remember this answer is database-backed."
+    );
+    assert!(turns[0]["ended"].is_null(), "{saved}");
+    // It queried the database, so what it says is data-derived.
+    assert_eq!(turns[0]["database_derived"], true, "{saved}");
+    assert!(!saved.contains("SELECT id FROM orders"), "{saved}");
+    assert!(!saved.contains("mock-secret"));
     let _ = fs::remove_dir_all(root);
 }

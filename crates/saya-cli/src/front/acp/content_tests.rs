@@ -33,7 +33,13 @@ fn blocks(list: Value) -> Value {
 }
 
 fn plain(cwd: &Path, list: Value) -> Result<super::content::Prompt, String> {
-    parse(&blocks(list), cwd, &UserCommands::default(), 256 * 1024)
+    parse(
+        &blocks(list),
+        cwd,
+        &UserCommands::default(),
+        &Default::default(),
+        256 * 1024,
+    )
 }
 
 fn png() -> String {
@@ -150,9 +156,9 @@ fn a_slash_line_expands_a_user_command_and_never_runs_anything() {
     .unwrap();
     let commands = crate::slash::user_commands::load(&cwd.join("none"), Some(&dir));
     let list = json!([{"type": "text", "text": "/review the diff"}]);
-    let prompt = parse(&blocks(list), &cwd, &commands, 1024).unwrap();
+    let prompt = parse(&blocks(list), &cwd, &commands, &Default::default(), 1024).unwrap();
     assert_eq!(prompt.text, "Review this: the diff");
-    let names = available_commands(&commands);
+    let names = available_commands(&commands, &Default::default());
     let listed: Vec<&str> = names["availableCommands"]
         .as_array()
         .unwrap()
@@ -202,7 +208,7 @@ fn a_user_command_carries_the_attachments_into_its_turn() {
         {"type": "text", "text": "/look this"},
         {"type": "resource_link", "name": "notes", "uri": uri(&cwd.join("notes.txt"))},
     ]);
-    let prompt = parse(&blocks(list), &cwd, &commands, 1024).unwrap();
+    let prompt = parse(&blocks(list), &cwd, &commands, &Default::default(), 1024).unwrap();
     assert!(prompt.slash.is_none());
     assert!(prompt.text.starts_with("Look at: this"), "{}", prompt.text);
     assert!(prompt.text.ends_with("@notes.txt"), "{}", prompt.text);

@@ -79,6 +79,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
             ui_update_check: true,
             ui_status_cost: true,
             memory: ResolvedMemory {
+                choices: true,
                 mode: MemoryMode::Off,
                 max_contracts: 5,
                 max_claims_per_contract: 12,

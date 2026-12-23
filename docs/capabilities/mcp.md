@@ -31,7 +31,9 @@ name collides with another of the same server is dropped rather than renamed,
 and every drop is reported at session start. Every call follows the host
 `shell`'s own consent rule — `bypass` runs it, `ask` puts each call to the
 operator, `read-only` and `never` advertise no `mcp__` name at all — and the
-answer is bounded and has the server's own `env` credentials scrubbed out.
+answer is bounded and has the server's own `env` credentials scrubbed out. A
+session that switches to `read-only` or `plan` after its servers started keeps
+the names and refuses every call.
 
 `[mcp_servers]` is protected: a project-layer config cannot add a server,
 replace one, or retarget one at a different program.

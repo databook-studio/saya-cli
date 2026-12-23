@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use saya_agent::CancellationToken;
+use saya_agent::{ApprovalPolicy, CancellationToken};
 use saya_store::{RedactedSession, RunLink};
 
 use super::boundary::{self, Bounded, Said, Turn};
@@ -73,6 +73,17 @@ pub(crate) struct Line {
     /// The commands the user ran with `!` since their last message: they ride
     /// the next message's request ([`Line::composed`]) and no other.
     notes: crate::chat::bang_note::Notes,
+    /// The mode the next run is told, noted before it is composed.
+    stated: ApprovalPolicy,
+    /// Whether that mode was stated as `plan`, carried the same way.
+    planning: bool,
+    /// How the last turn ended when it did not answer, for a surface that
+    /// writes its own record ([`Line::take_ending`]).
+    ended: Option<saya_store::TurnEnding>,
+    /// Whether the last turn read database data.
+    data_derived: bool,
+    /// What the last turn said about endpoints it left unused.
+    left_unused: Vec<String>,
 }
 
 impl Line {
@@ -95,6 +106,8 @@ impl Line {
         // compaction this front runs writes them, and its turns read them.
         let compaction = Compaction::new().stating(parts.facts.clone());
         Self {
+            stated: first_mode(&parts, &run),
+            planning: parts.plan,
             rollover: Rollover::new(application),
             parts,
             front: Arc::clone(&front) as Arc<dyn ChatFront>,
@@ -108,6 +121,9 @@ impl Line {
             settled: 0,
             blocked: None,
             notes: crate::chat::bang_note::Notes::default(),
+            ended: None,
+            data_derived: false,
+            left_unused: Vec::new(),
         }
     }
 
@@ -133,6 +149,8 @@ impl Line {
         let transcript = Transcript::from_record(record.clone());
         let compaction = Compaction::new().stating(parts.facts.clone());
         Self {
+            stated: first_mode(&parts, &run),
+            planning: parts.plan,
             rollover: Rollover::new(application),
             parts,
             front,
@@ -146,6 +164,9 @@ impl Line {
             settled: 0,
             blocked: None,
             notes: crate::chat::bang_note::Notes::default(),
+            ended: None,
+            data_derived: false,
+            left_unused: Vec::new(),
         }
     }
 
@@ -158,6 +179,11 @@ impl Line {
     /// The link the record carries to the run the session belongs to now.
     pub(crate) fn run_link(&self) -> Option<RunLink> {
         self.run.as_ref().and_then(Run::link)
+    }
+
+    /// What the run the session is on may do with its folder.
+    pub(crate) fn folder_access(&self) -> Option<crate::chat::FolderAccess> {
+        self.run.as_ref().map(|run| run.folder_access(&self.shape))
     }
 
     /// The tool tally of every turn this session ran.
@@ -198,6 +224,7 @@ impl Line {
             prompt,
             answer: &record.answer,
             output,
+            data_derived: self.data_derived,
         };
         let bounded = boundary::after_turn(
             &self.compaction,
@@ -208,12 +235,28 @@ impl Line {
             || next.compose(),
         )
         .await;
-        // The turn settled answered: what was steered into it is part of the
-        // turn the record now holds, on the transcript the boundary kept.
-        if matches!(outcome, ChatOutcome::Answered) {
-            self.transcript.attach_steers(record.steers.clone());
+        if let Some(ending) = self.ended.clone() {
+            self.transcript.describe_last(ending);
         }
+        // What was steered into the turn is part of the turn the record now
+        // holds, however it ended.
+        self.transcript.attach_steers(record.steers.clone());
         self.take(bounded).await
+    }
+
+    /// Whether the last turn read database data.
+    pub(crate) fn data_derived(&self) -> bool {
+        self.data_derived
+    }
+
+    /// What the last turn said about endpoints it left unused, taken once.
+    pub(crate) fn take_left_unused(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.left_unused)
+    }
+
+    /// How the last turn ended when it did not answer, taken once.
+    pub(crate) fn take_ending(&mut self) -> Option<saya_store::TurnEnding> {
+        self.ended.take()
     }
 
     /// Records what a boundary did: the successor replaces the run, or the run
@@ -248,11 +291,13 @@ impl Line {
         session.open().await;
         self.opened += 1;
         self.run = Some(Run::successor(successor, session, port));
+        self.carry_mode();
     }
 
     /// The next run's composer: the session's own facts, under the next name.
-    fn next(&self) -> Option<Next> {
+    fn next(&mut self) -> Option<Next> {
         self.run.as_ref()?;
+        self.note_mode();
         Some(Next::new(
             self.next_name(),
             Arc::clone(&self.front) as Arc<dyn ChatFront>,
@@ -280,3 +325,5 @@ include!("surface.rs");
 include!("restate.rs");
 include!("surface_resume.rs");
 include!("surface_send.rs");
+// The mode that outlives a run (`mode_carry.rs`).
+include!("mode_carry.rs");

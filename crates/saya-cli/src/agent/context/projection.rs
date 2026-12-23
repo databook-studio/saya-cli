@@ -8,8 +8,7 @@
 use crate::config::runtime::RuntimeConfig;
 use saya_store::SqliteStateStore;
 
-/// The projected instruction sources first, then the worktree's explicit
-/// preferences, as labelled blocks on the user turn — never the system prompt.
+/// The projected instruction sources first, then the remembered choices, as labelled blocks on the user turn — never the system prompt.
 /// `root` is the workspace root both are resolved against; `None` binds
 /// nothing and adds no block, and so does a root whose preferences cannot be
 /// read.
@@ -51,10 +50,11 @@ pub(crate) async fn project_untrusted_context(
     );
     let after_instructions = projection.blocks.len();
     context_blocks.splice(0..0, projection.blocks);
-    // Explicit worktree preferences follow the instruction blocks on the same untrusted lane.
+    // The remembered choices follow the instruction blocks on the same untrusted lane.
     let preferences = super::preferences::project_preferences(
         state_db,
         root,
+        runtime.resolved.memory.choices,
         super::preferences::remaining_request_bytes(
             saya_agent::turn_bytes(system_prompt, &context_blocks, prompt),
             runtime.resolved.ai.context_byte_budget,

@@ -98,6 +98,10 @@ pub struct RedactedSession {
     pub task_list: saya_types::SessionTaskList,
     #[serde(default)]
     pub turns: Vec<RedactedTurn>,
+    /// The chat's model-written name, or a worker's. Additive and absent when
+    /// none was written, so older records re-serialize unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
     /// How many direct commands (`/sql`, `/export`, `/chart`, `/investigation`)
     /// the session issued. Only the count is kept: a direct command's result
     /// is database or file content and is never written to the record. Additive
@@ -157,6 +161,7 @@ impl Default for RedactedSession {
             workspace_root: None,
             task_list: saya_types::SessionTaskList::default(),
             turns: Vec::new(),
+            title: None,
             direct_commands: 0,
             profile_names: Vec::new(),
             messages: Vec::new(),
@@ -190,6 +195,19 @@ pub struct RedactedTurn {
     /// without the key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steers: Vec<RedactedSteer>,
+    /// How the turn ended when it did not answer: cancelled, paused, stopped
+    /// on a limit or failed. `assistant` then holds only what the agent had
+    /// written. Additive `#[serde(default)]` and absent for answered turns, so
+    /// a record written before it existed re-serializes unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<crate::turn_ending::TurnEnding>,
+    /// What the turn did, oldest first, as an editor saw it. Additive and
+    /// absent when empty, so older records re-serialize unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<crate::steps::RedactedStep>,
+    /// How many of the turn's oldest steps the bounds removed.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub steps_dropped: u32,
 }
 
 /// One message steered into a turn, with where in the turn's answer it arrived.

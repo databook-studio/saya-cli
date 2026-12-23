@@ -14,12 +14,14 @@ pub(crate) mod bang_note;
 pub(crate) mod block_fit;
 mod compact;
 mod compose;
+mod compose_memory;
 mod compose_plugins;
 #[cfg_attr(feature = "databases", path = "db.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 pub(crate) mod db;
 pub(crate) mod editor;
 mod event;
+mod folder_access;
 mod front;
 mod headless;
 pub(crate) mod image_attach;
@@ -31,6 +33,7 @@ pub(crate) mod mention_rank;
 pub(crate) mod mentions;
 mod operator;
 mod operator_facts;
+pub(crate) use operator_facts::command_facts;
 mod ops;
 mod ops_context;
 mod ops_continue;
@@ -51,6 +54,8 @@ pub(crate) mod review_posture;
 mod rollover;
 mod session;
 mod session_facts;
+#[cfg(test)]
+mod shared_folder_race_tests;
 mod transcript;
 mod turn;
 mod turn_run;
@@ -69,6 +74,8 @@ pub(crate) use compose::{RunComposition, SessionRun};
 pub(crate) use editor::EditorHost;
 #[allow(unused_imports)]
 pub(crate) use event::{Budget, ChatEvent, ChatOutcome, Checkout, EscalationAsk, Question};
+#[allow(unused_imports)]
+pub(crate) use folder_access::{FolderAccess, NO_WORKSPACE, OPENED_IN_USE};
 #[allow(unused_imports)]
 pub(crate) use front::ChatFront;
 #[allow(unused_imports)]
@@ -98,7 +105,7 @@ pub(crate) use ops_status::{Note, Section, StatusFacts, StatusNotes, StatusPanel
 #[allow(unused_imports)]
 pub(crate) use ops_usage::answer as usage_answer;
 #[allow(unused_imports)]
-pub(crate) use ops_usage::window_tokens;
+pub(crate) use ops_usage::{window_tokens, window_with_listing};
 #[allow(unused_imports)]
 pub(crate) use ops_work::{RunWork, Work};
 #[allow(unused_imports)]

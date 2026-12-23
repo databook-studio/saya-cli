@@ -5,7 +5,7 @@
 //! [`run_notes`]. Show reads the notes out, `set` stores them on the typed
 //! record only, `clear` removes them. Notes are USER guidance attached to
 //! this session's saved summary — never created by the model, never an
-//! authority or a grant, and separate from project preferences and from
+//! authority or a grant, and separate from remembered choices and from
 //! database knowledge. A record exists only after a compaction, so `set` and
 //! `clear` refuse until one does; an `Unsupported` (newer-binary) record is
 //! never touched.

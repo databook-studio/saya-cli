@@ -7,6 +7,8 @@
 //! through the chat session's own `send`, a direct command through
 //! [`super::direct_run`], and a reload through the crate's reload core.
 
+use crate::chat::{ChatEvent, ChatFront, ChatOutcome};
+use crate::slash::user_commands::UserLine;
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -124,6 +126,23 @@ impl SessionPort {
     }
 }
 
+impl SessionPort {
+    /// The message an own command's `/name` line stands for, or `None` after a
+    /// refused one has ended its turn. Every other line is itself.
+    fn expanded(&self, message: String) -> Option<String> {
+        match self.deps.commands.route(&message) {
+            UserLine::Builtin => Some(message),
+            UserLine::Prompt(prompt) => Some(prompt),
+            UserLine::Refused(words) => {
+                let failed = ChatOutcome::Failed { message: words };
+                self.front.emit(ChatEvent::TurnEnded(failed));
+                let _ = self.front.take_settled();
+                None
+            }
+        }
+    }
+}
+
 impl CmdPort for SessionPort {
     fn send(&self, message: String) {
         // A typed line is a turn, and a turn starts only while the session's
@@ -133,6 +152,10 @@ impl CmdPort for SessionPort {
             self.front.say(sentence);
             return;
         }
+        self.state().typed.record(&message);
+        let Some(message) = self.expanded(message) else {
+            return;
+        };
         // The turn runs on a task of its own: its events come back through the
         // front, so the loop keeps folding them and reading keys while the
         // session works. A turn that takes the loop's thread would freeze the
@@ -145,10 +168,14 @@ impl CmdPort for SessionPort {
     fn replace_last(&self, message: String) {
         // The line's own operation: the rewind runs before the turn, on the
         // line's thread, and its words are said where a notice lands.
-        self.line.replace_last(message);
+        self.state().typed.record(&message);
+        if let Some(message) = self.expanded(message) {
+            self.line.replace_last(message);
+        }
     }
 
     fn steer(&self, message: String) {
+        self.state().typed.record(&message);
         self.front.note_steer(&message);
         self.line.steer(&message);
     }

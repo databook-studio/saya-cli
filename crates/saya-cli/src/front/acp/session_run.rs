@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 
+use serde_json::{Value, json};
+
 use super::modes;
 use super::session::Session;
 use crate::chat::OpsContext;
@@ -24,22 +26,46 @@ impl Session {
         }
     }
 
-    /// States what belongs to the session, not to one run, on the run it is on
-    /// now: the observer of its helpers and the MCP servers switched off. A
-    /// compaction replaces the run, so this is stated again after each turn.
+    /// Shares the run the session is on now, and states on it what belongs to
+    /// the session, not to one run: the observer of its helpers and the MCP
+    /// servers switched off. A compaction replaces the run, so this is done
+    /// again after each turn.
     pub(super) fn rebind(&self) {
-        let Some(job) = self.line.borrow().run_job() else {
+        self.share_run();
+        let Some(handles) = self.handles() else {
             return;
         };
         let observer: Arc<dyn crate::commands::coding::HelperObserver> =
             Arc::clone(&self.children) as _;
-        job.handles().set_observer(observer);
-        self.children.bind_team(job.handles().team());
-        if let Some(mcp) = job.handles().mcp() {
+        handles.set_observer(observer);
+        self.children.bind_team(handles.team());
+        if let Some(mcp) = handles.mcp() {
             for name in self.mcp_off.borrow().iter() {
                 mcp.set_enabled(name, false);
             }
         }
+    }
+
+    /// Puts the access on an opening's result, and remembers it was told.
+    pub(super) fn state_access(&self, result: &mut Value) {
+        if let Some(access) = self.workspace_access() {
+            result["_meta"]["saya"]["workspace"] = access.clone();
+            *self.told.borrow_mut() = Some(access);
+        }
+    }
+
+    /// Tells the editor the access when it is no longer what it was told.
+    pub(super) async fn announce_access(&self) {
+        let access = self.workspace_access();
+        if access.is_none() || *self.told.borrow() == access {
+            return;
+        }
+        self.told.borrow_mut().clone_from(&access);
+        let update = json!({
+            "sessionUpdate": "session_info_update",
+            "_meta": {"saya": {"workspace": access}},
+        });
+        self.chunks().send(update).await;
     }
 
     /// The turns a loaded session replays to the editor.
@@ -86,12 +112,5 @@ impl Session {
         } else {
             modes::id_of(self.mode.borrow().get())
         }
-    }
-
-    /// The grants the run's operator holds for this session: what the person
-    /// answered "for this session" to. Read from the run now, since a
-    /// compaction replaces the run and its operator.
-    pub(super) fn grants(&self) -> saya_agent::SessionGrants {
-        self.line.borrow().session_grants().unwrap_or_default()
     }
 }

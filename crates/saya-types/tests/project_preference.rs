@@ -4,13 +4,12 @@
 //! canonical worktree, read back from storage as untrusted input, so every
 //! gate re-runs on the way in: the byte cap, the lenient version probe, the
 //! strict parse, and `validate()`. Only explicit user provenance exists,
-//! nothing in the record can carry authority, and an edit can never rebind
-//! another worktree.
+//! and nothing in the record can carry authority.
 
 use saya_types::{
     MAX_PREFERENCE_RECALL_BYTES, MAX_PREFERENCE_RECORD_BYTES, MAX_PREFERENCE_TEXT_BYTES,
     MAX_PROJECT_PREFERENCES, PROJECT_PREFERENCE_VERSION, PreferenceError, PreferenceId,
-    PreferenceSource, ProjectPreference, WorktreeId, validate_set,
+    PreferenceSource, ProjectPreference, WorktreeId,
 };
 
 const CREATED: i64 = 1_700_000_000_000;
@@ -45,12 +44,8 @@ fn wire_with(id: &str, wt: &str, text: &str) -> String {
     )
 }
 
-#[path = "project_preference/editing.rs"]
-mod editing;
 #[path = "project_preference/identity_shapes.rs"]
 mod identity_shapes;
-#[path = "project_preference/set_admission.rs"]
-mod set_admission;
 #[path = "project_preference/text_validation.rs"]
 mod text_validation;
 #[path = "project_preference/wire_acceptance.rs"]

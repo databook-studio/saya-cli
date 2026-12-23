@@ -79,7 +79,7 @@ impl JobDesk {
                 self.owed(job, id);
                 Some(JobReport::Ask {
                     job: job.to_owned(),
-                    question,
+                    question: Box::new(question),
                 })
             }
             CodingMessage::Question {
@@ -89,7 +89,8 @@ impl JobDesk {
                 checkout,
                 respond,
             } => {
-                let mut question = self.question(&format!("{job}: {subject}"), summary(&target));
+                // Its rows are kept: the whole call is what is answered for.
+                let mut question = self.question(&format!("{job}: {subject}"), facts(&target));
                 question.change = change;
                 question.checkout = checkout.map(|path| crate::chat::Checkout {
                     owner: format!("job {job}"),
@@ -100,7 +101,7 @@ impl JobDesk {
                 self.owed(job, id);
                 Some(JobReport::Ask {
                     job: job.to_owned(),
-                    question,
+                    question: Box::new(question),
                 })
             }
         }
@@ -143,6 +144,7 @@ impl JobDesk {
             change: Vec::new(),
             background: None,
             checkout: None,
+            call: None,
         }
     }
 
@@ -219,7 +221,10 @@ impl Forward {
         let id = question.id;
         self.desk_lock().waiting.insert(id, Waiting::Call(respond));
         self.deliver(Worker {
-            job: Some(JobReport::Ask { job, question }),
+            job: Some(JobReport::Ask {
+                job,
+                question: Box::new(question),
+            }),
             ..Worker::default()
         });
     }

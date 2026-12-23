@@ -37,7 +37,7 @@ pub(super) struct HeadlessSession {
 /// message of its turn.
 pub(super) struct Opened {
     pub(super) job: Arc<NativeCodingJob>,
-    pub(super) seed: Vec<(String, String)>,
+    pub(super) seed: Vec<crate::chat::SettledTurn>,
 }
 
 impl HeadlessSession {
@@ -129,9 +129,11 @@ impl HeadlessSession {
         let kept = self.state.replayed_pairs();
         match resume_opening(record, facts) {
             ResumeOpening::Refused { sentence } => Err(sentence.into()),
+            // A run of an earlier process kept its history in that process,
+            // so attaching to it carries the record's conversation too.
             ResumeOpening::Attach { job } => Ok(Opened {
                 job: resume_job(application, &job).await?,
-                seed: Vec::new(),
+                seed: kept,
             }),
             ResumeOpening::NewEpoch { job, .. } => Ok(Opened {
                 job: resume_job(application, &job).await?,
@@ -144,19 +146,24 @@ impl HeadlessSession {
         }
     }
 
-    /// Records the run: the turn it settled (when it answered) and the link to
-    /// the job and epoch it ran at. A refused save is the caller's to report.
+    /// Records the run: the turn it ran, with how it ended when it did not
+    /// answer, and the link to the job and epoch it ran at. A refused save is the caller's to report.
     pub(super) async fn settle(
         mut self,
         job: &NativeCodingJob,
         task: &str,
         output: Option<&AgentOutput>,
     ) -> Result<(), StoreError> {
-        if let Some(output) = output {
+        let data_derived = job.turn_data_derived();
+        if let Some(unfinished) = job.take_unfinished() {
+            let (answer, ending) = (unfinished.answer, unfinished.ending);
+            self.state
+                .record_unfinished(task, answer, ending, data_derived);
+        } else if let Some(output) = output {
             self.state.record_turn(
                 task,
                 output.answer.clone(),
-                output.used_bounded_sql_query,
+                data_derived || output.used_bounded_sql_query,
                 output.tool_metadata.clone(),
             );
         }

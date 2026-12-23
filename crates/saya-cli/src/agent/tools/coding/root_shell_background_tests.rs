@@ -73,10 +73,9 @@ async fn a_background_host_call_asks_the_operator_exactly_as_a_foreground_one() 
     assert_eq!(refusing.calls(), 1);
 }
 
-/// A call that names the sandbox runs there without asking, background or
-/// not: the confinement is the consent in both shapes.
+/// A sandboxed start under `ask` is put to the operator, background or not.
 #[tokio::test]
-async fn a_sandboxed_background_start_never_asks() {
+async fn a_sandboxed_background_start_asks() {
     let checkout = TempCheckout::new("root-background-sandbox");
     let operator = RecordingOperator::new(true);
     let Some(shell) = shell_over(&checkout, ApprovalPolicy::Ask, Some(operator.clone())) else {
@@ -84,9 +83,9 @@ async fn a_sandboxed_background_start_never_asks() {
     };
     let definition =
         shell_policy::background_definitions(shell_policy::BackgroundOwner::Job).remove(0);
-    let call = json!({"command": "true", "run_in_background": true, "sandbox": true});
+    let call = json!({"command": "touch made", "run_in_background": true, "sandbox": true});
     assert!(shell.approve(&definition, &call).await);
-    assert_eq!(operator.calls(), 0, "the sandbox lane never asks");
+    assert_eq!(operator.calls(), 1, "the operator was asked");
 }
 
 /// Reading and killing carry no new authority: neither reaches the operator,

@@ -12,6 +12,7 @@ mod coding_usage;
 mod context;
 mod error;
 mod event;
+mod failure_kind;
 mod knowledge;
 mod learning;
 mod recovery;
@@ -31,6 +32,7 @@ mod session_policy_tests;
 #[cfg(test)]
 mod tool_effect_tests;
 
+pub(crate) mod person_reply;
 pub use approval::{
     AgentMode, AgentModeParseError, AllowReadOnlyApproval, ApprovalDecider,
     ImmutableAuthorityRefusal, PermissionMode, WORKSPACE_WRITE_TOKEN, read_only_permits,
@@ -49,10 +51,13 @@ pub use coding_usage::{EffectCallKind, PhysicalAttempt};
 pub use context::{CONTEXT_COMPACT_PERCENT, CONTEXT_WARN_PERCENT, context_utilisation_percent};
 pub use error::{ProviderError, ToolError};
 pub use event::{AgentEvent, ProviderContinuationPhase};
+pub(crate) use failure_kind::CONTEXT_TOO_LONG;
+pub use failure_kind::{ProviderFailureKind, ProviderWaitCause};
 pub use knowledge::{
     KnowledgeOutcome, OverrideFindingDto, ProposedClaimDto, SuppliedClaimDto, SuppliedContractDto,
 };
 pub use learning::LearningSkipReason;
+pub use person_reply::{hearing_the_person, nobody_answered, person_said_no};
 pub use recovery::{ProviderRecoveryPhase, ProviderRecoveryReason};
 pub use route::{EscalationTrigger, RouteChange, RouteReason};
 pub use session_grants::SessionGrants;

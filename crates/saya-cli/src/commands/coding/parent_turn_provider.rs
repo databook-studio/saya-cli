@@ -10,7 +10,7 @@
 
 #[path = "parent_turn_wire.rs"]
 mod wire;
-use wire::{answer, answer_chunks, read_request, tool_call};
+use wire::{answer, answer_chunks, ollama, read_request, tool_call};
 
 use std::{
     io::Write,
@@ -60,6 +60,12 @@ pub(crate) enum Reply {
     /// An HTTP error status with no body: a rate limit (429), an overloaded or
     /// failing server (5xx), an auth failure (401).
     Status(u16),
+    /// An HTTP error status with a body, as a provider explains a refusal.
+    Refused(u16, &'static str),
+    /// A stream that ends before it says anything.
+    Dropped,
+    /// The connection closes with no response at all.
+    HangUp,
 }
 
 /// A local scripted provider: every request is one root turn, answered with a
@@ -155,6 +161,18 @@ impl Scripted {
                     let _ = stream.flush();
                     continue;
                 }
+                if let Some(Reply::Refused(code, body)) = script.get(turn) {
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {code} Scripted\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.flush();
+                    continue;
+                }
+                if matches!(script.get(turn), Some(Reply::HangUp)) {
+                    continue;
+                }
                 let mut pieces = Vec::new();
                 let response = match script.get(turn) {
                     Some(Reply::Text(text)) => answer(text),
@@ -183,8 +201,16 @@ impl Scripted {
                     Some(Reply::Call { name, arguments }) => {
                         tool_call(&format!("call-{turn}"), name, arguments)
                     }
-                    Some(Reply::Status(_)) => unreachable!("a status is answered above"),
+                    Some(Reply::Status(_) | Reply::Refused(..) | Reply::HangUp) => {
+                        unreachable!("answered above")
+                    }
+                    Some(Reply::Dropped) => String::new(),
                     None => answer(&format!("turn {turn} answered")),
+                };
+                // An Ollama client reads its own format from the same script.
+                let response = match line.contains("/api/chat") {
+                    true => ollama(script.get(turn), turn),
+                    false => response,
                 };
                 let _ = write!(
                     stream,

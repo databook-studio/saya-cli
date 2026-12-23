@@ -2,8 +2,8 @@
 //! over them.
 //!
 //! A checkpoint is the working checkout's own changed-file state at one turn
-//! boundary: the paths the job's tools changed against its baseline, and the
-//! bytes each of those paths held then. The job's root loop takes one at every
+//! boundary: the paths the job's tools changed against its baseline (and those
+//! it has since put back), and the bytes each of those paths held then. The job's root loop takes one at every
 //! turn boundary where that state moved since the last checkpoint — never for a
 //! turn that changed nothing — and the operator can put the checkout back to any
 //! of them. It is a recovery convenience, never authority: nothing here grants a
@@ -26,11 +26,13 @@
 mod apply;
 mod apply_baseline;
 mod capture;
+mod conversation;
 mod model;
 mod operation;
 mod own_writes;
 mod sink;
 mod store;
+mod to_message;
 
 #[cfg(all(test, unix))]
 #[path = "rewind/tests.rs"]
@@ -61,6 +63,7 @@ use std::path::Path;
 pub(crate) use operation::target;
 pub(crate) use sink::RewindSink;
 pub(crate) use store::RewindStore;
+pub(crate) use to_message::ToMessage;
 
 /// How many checkpoints one job keeps. A capture past this drops the oldest
 /// checkpoint first, so the newest state is always rewound to.
@@ -96,6 +99,12 @@ pub(crate) struct RewindCheckpoint {
     /// them. This is what `--to` names.
     pub(crate) turn: u32,
     pub(crate) created_unix_ms: i64,
+    /// The conversation message it was taken in, when the surface named one.
+    pub(crate) after_turn: Option<u32>,
+    /// The run's epoch and turn count it was taken in; absent on old records.
+    pub(crate) run_turn: Option<(u64, u64)>,
+    /// A state of an earlier turn was not captured before this one.
+    pub(crate) after_gap: bool,
     pub(crate) entries: Vec<RewindEntry>,
 }
 

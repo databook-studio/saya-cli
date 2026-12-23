@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::fixture::Rig;
+use super::fixture::{Rig, shown};
 use super::test_client::{Client, run};
 use crate::commands::coding::parent_turn_provider::Reply;
 
@@ -114,7 +114,7 @@ async fn without_a_message_the_whole_conversation_is_forked_in_the_same_folder()
     assert!(bodies[2].contains("question two"), "{}", bodies[2]);
     let sessions = listed["result"]["sessions"].as_array().unwrap();
     assert_eq!(sessions.len(), 2, "{listed}");
-    let folder = rig.folder.display().to_string();
+    let folder = shown(&rig.folder);
     assert!(sessions.iter().all(|row| row["cwd"] == folder.as_str()));
 }
 

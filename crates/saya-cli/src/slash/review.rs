@@ -13,6 +13,7 @@ pub(crate) const NO_WORKSPACE: &str =
     "/review needs a workspace: this session has no bound folder to review";
 
 /// The one sentence a workspace that is not a git checkout answers.
+pub(crate) const NO_GIT: &str = "/review needs git, and git is not installed";
 pub(crate) const NOT_GIT: &str =
     "/review needs a git workspace: this folder has no .git, so there is no diff to review";
 
@@ -40,6 +41,9 @@ pub(crate) const GUIDANCE_LEAD: &str = "\n\nAdditional guidance from the user: "
 /// The prompt `/review` sends, or the refusal that sends nothing.
 pub(crate) fn request(root: Option<&Path>, extra: &str) -> Result<String, String> {
     let root = root.ok_or_else(|| NO_WORKSPACE.to_owned())?;
+    if saya_harness::coding::git::usable_git().is_none() {
+        return Err(NO_GIT.to_owned());
+    }
     // A checkout's `.git` is a directory; a linked worktree's is a file.
     if !root.join(".git").exists() {
         return Err(NOT_GIT.to_owned());

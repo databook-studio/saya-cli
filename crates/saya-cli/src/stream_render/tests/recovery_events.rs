@@ -113,3 +113,24 @@ fn turn_reset_reaches_ndjson_under_its_type_tag() {
         "must not fall through to NotImplemented: {json:?}"
     );
 }
+
+/// A retry wait is one line a person reads, and typed for a program.
+#[test]
+fn a_retry_wait_is_said_in_text_and_typed_in_ndjson() {
+    let delay = std::time::Duration::from_millis(7_200);
+    let wait =
+        AgentEvent::provider_waiting(saya_agent::ProviderWaitCause::RateLimited, delay, 2, 8);
+    let terminal = terminal_event(wait).expect("a wait renders");
+    let text = render_event(&terminal, RenderFormat::Text);
+    assert_eq!(
+        text.stdout,
+        "the provider is rate limiting; trying again in 8 s (2 of 8)\n"
+    );
+    let json = render_event(&terminal, RenderFormat::Ndjson);
+    assert!(
+        json.stdout.contains(r#""event":"provider_waiting""#)
+            && json.stdout.contains(r#""cause":"rate_limited""#)
+            && json.stdout.contains(r#""seconds":8"#),
+        "{json:?}"
+    );
+}

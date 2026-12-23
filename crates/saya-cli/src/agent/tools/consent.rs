@@ -95,6 +95,12 @@ pub(crate) trait Operator: Send + Sync {
         false
     }
 
+    /// Whether somebody is there to answer. An operator on a surface with no
+    /// person says `false`: it only ever refuses.
+    fn attended(&self) -> bool {
+        true
+    }
+
     /// The "yes for this run" store this operator records an
     /// `AllowSession` into, when it keeps one: one per job, shared by every
     /// caller of that job and living no longer than it. `None` — the default
@@ -161,6 +167,11 @@ impl Prompt {
     pub(crate) fn with_grants(mut self, grants: Option<SessionGrants>) -> Self {
         self.grants = grants;
         self
+    }
+
+    /// Whether somebody is there to answer (see [`Operator::attended`]).
+    pub(crate) fn attended(&self) -> bool {
+        self.operator.attended()
     }
 
     /// Whether this prompt's store remembers `token`. A prompt with no store
@@ -280,6 +291,10 @@ impl Operator for SerialisedOperator {
         let answer = self.inner.answer_at(subject, arguments, checkout).await;
         drop(guard);
         answer
+    }
+
+    fn attended(&self) -> bool {
+        self.inner.attended()
     }
 
     /// The wrapped operator's store: one job serialises its asks, not its

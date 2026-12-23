@@ -108,7 +108,7 @@ pub(crate) async fn turn_as(&mut self, message: String, front: &crate::front::tu
     };
     // The run is the one that is open now, so its cell is the one narrowed; the
     // guard returns it when this turn ends, however it ends.
-    let _posture = match self.review_posture(review) {
+    let posture = match self.review_posture(review) {
         Ok(posture) => posture,
         Err(words) => {
             front.emit(crate::chat::ChatEvent::TurnEnded(ChatOutcome::Failed {
@@ -126,6 +126,9 @@ pub(crate) async fn turn_as(&mut self, message: String, front: &crate::front::tu
     let Some(settled) = front.take_settled() else {
         return Said::Nothing;
     };
+    // Given back before the boundary, which may replace the run: the review's
+    // posture is this turn's, not the session's.
+    drop(posture);
     self.settled(&message, &settled).await
 }
 
@@ -162,6 +165,11 @@ pub(crate) async fn rewind_last(
     let Some(checkpoints) = checkpoints else {
         return;
     };
+    // A replaced turn that moved no file has nothing to put back: undoing would
+    // take the turn before it.
+    if !checkpoints.last_turn_edited() {
+        return;
+    }
     // A turn is not running: this operation is queued behind the previous
     // one, and the edited message has not started yet.
     match crate::chat::undo(checkpoints, false).await {
@@ -181,9 +189,34 @@ pub(crate) async fn settled(
     settled: &crate::front::SettledTurn,
 ) -> Said {
     self.settled += 1;
+    let outcome = self.recorded(&settled.outcome);
+    self.note_ending(&outcome);
     let output = self.run.as_ref().and_then(Run::take_output);
-    self.boundary(&settled.outcome, output, prompt, &settled.record)
+    self.boundary(&outcome, output, prompt, &settled.record)
         .await
+}
+
+/// What the turn that just ran is recorded as. A surface may see a stop
+/// that arrived after the whole answer (during the learning call): the turn
+/// was answered.
+pub(super) fn recorded(&self, outcome: &ChatOutcome) -> ChatOutcome {
+    let answered = (self.run.as_ref()).is_some_and(|run| run.job().take_answered());
+    match outcome {
+        ChatOutcome::Cancelled if answered => ChatOutcome::Answered,
+        other => other.clone(),
+    }
+}
+
+/// The run's own account of a turn that did not answer, or the outcome's
+/// when the run has none.
+fn note_ending(&mut self, outcome: &ChatOutcome) {
+    let run = self.run.as_ref();
+    // Read before the boundary, which may replace the run.
+    self.data_derived = run.is_some_and(|run| run.job().turn_data_derived());
+    self.left_unused = run.map_or_else(Vec::new, |run| run.job().data_hold().said());
+    let told = run.and_then(|run| run.job().take_unfinished());
+    self.ended = crate::turn_ending::of_outcome(outcome)
+        .map(|stated| told.map_or(stated, |unfinished| unfinished.ending));
 }
 
 /// `/compact`: one compaction now, whether or not a turn crossed the

@@ -74,23 +74,27 @@ pub enum SessionsCommand {
     },
 }
 
-/// Project-preference subcommands: one explicit, bounded CRUD family over
-/// per-worktree guidance the user confirmed — never created by the model,
-/// never an authority.
+/// The choices you asked Saya to remember, kept in `MEMORY.md` in its data
+/// folder: yours to edit, never permissions.
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum PreferencesCommand {
-    /// List this worktree's project preferences: explicit, per-worktree
-    /// guidance; never permissions.
-    List,
-    /// Add one preference: explicit, per-worktree guidance; never
+    /// List the choices that apply here and the file they are in; never
     /// permissions.
+    List {
+        /// Only the ones that apply everywhere.
+        #[arg(long)]
+        everywhere: bool,
+    },
+    /// Add one choice for this project; never permissions.
     Add {
-        /// The preference text: plain text the user confirmed, no secrets.
+        /// The choice as one line of plain text, no secrets.
         #[arg(value_name = "TEXT")]
         text: String,
+        /// Apply it in every project.
+        #[arg(long)]
+        everywhere: bool,
     },
-    /// Replace one preference's text: explicit, per-worktree guidance;
-    /// never permissions.
+    /// Replace one choice's text; never permissions.
     Edit {
         /// The preference id to edit, from `saya preferences list`.
         #[arg(value_name = "ID")]
@@ -99,15 +103,13 @@ pub enum PreferencesCommand {
         #[arg(value_name = "TEXT")]
         text: String,
     },
-    /// Forget one preference: explicit, per-worktree guidance; never
-    /// permissions.
+    /// Forget one choice; never permissions.
     Forget {
         /// The preference id to forget, from `saya preferences list`.
         #[arg(value_name = "ID")]
         id: String,
     },
-    /// Forget every preference in this worktree: explicit, per-worktree
-    /// guidance; never permissions.
+    /// Forget every choice kept for this project; never permissions.
     ForgetAll,
 }
 

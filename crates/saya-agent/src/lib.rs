@@ -41,12 +41,14 @@ pub use protocol::contracts::{
     IMAGE_RESULT_FIELD, ImageBlock, ImmutableAuthorityRefusal, KnowledgeOutcome,
     LearningSkipReason, LocalStateEffect, MAX_REPLAYED_REASONING_BYTES, OverrideFindingDto,
     PermissionMode, PhysicalAttempt, PlanGateCell, ProposedClaimDto, ProviderContinuationPhase,
-    ProviderError, ProviderRecoveryPhase, ProviderRecoveryReason, ReasoningEffort, ResponseFormat,
-    RouteChange, RouteReason, SessionGrants, SessionPolicy, SuppliedClaimDto, SuppliedContractDto,
-    ToolCall, ToolConcurrency, ToolDefinition, ToolEffect, ToolError, ToolExecutionContext,
-    ToolExecutor, ToolMetadata, ToolResultShape, UsageCall, WORKSPACE_WRITE_TOKEN,
-    context_utilisation_percent, read_only_permits,
+    ProviderError, ProviderFailureKind, ProviderRecoveryPhase, ProviderRecoveryReason,
+    ProviderWaitCause, ReasoningEffort, ResponseFormat, RouteChange, RouteReason, SessionGrants,
+    SessionPolicy, SuppliedClaimDto, SuppliedContractDto, ToolCall, ToolConcurrency,
+    ToolDefinition, ToolEffect, ToolError, ToolExecutionContext, ToolExecutor, ToolMetadata,
+    ToolResultShape, UsageCall, WORKSPACE_WRITE_TOKEN, context_utilisation_percent,
+    read_only_permits,
 };
+pub use protocol::contracts::{hearing_the_person, nobody_answered, person_said_no};
 pub use protocol::event_sink::{
     AgentEventSink, MAX_TOOL_DIAGNOSTIC_BYTES, MAX_TOOL_REASON_BYTES, NoopEventSink,
     TOOL_REASON_TRUNCATION_MARKER, ToolDiagnostic, ToolDiagnosticDetail, ToolDiagnosticStatus,
@@ -70,8 +72,8 @@ pub use providers::{
     DEFAULT_AUTHORITY, DEFAULT_GOOGLE_TOKEN_HOST, DEFAULT_SCOPE, EntraClientCredentials,
     EscalationAsker, EscalationMode, GeminiProvider, GoogleAuthorizedUser, GoogleCredentials,
     GoogleServiceAccount, MAX_QUIRK_NOTES, OllamaProvider, OpenAiCompatibleProvider,
-    OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth, RouteMember, Secret,
-    SwitchingProvider, TokenCache, TokenSource, UrlStyle, VertexPublisher,
+    OpenAiResponsesProvider, ProviderSettings, QuirkNote, RequestAuth, RouteGate, RouteMember,
+    Secret, SwitchingProvider, TokenCache, TokenSource, UrlStyle, VertexPublisher,
     bedrock_credential_source, bedrock_credential_status, bedrock_region, provider_quirk_notes,
     vertex_host,
 };

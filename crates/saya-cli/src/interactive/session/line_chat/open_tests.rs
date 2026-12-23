@@ -90,6 +90,7 @@ pub(super) fn stale_session(label: &str) -> (PathBuf, LineSession) {
         runtime: Arc::new(runtime),
         store,
         mode: ApprovalPolicy::Ask,
+        plan: false,
         overrides: crate::agent::turn_config::PromptOverrides::default(),
         format: RenderFormat::Text,
         sink: None,
@@ -101,6 +102,7 @@ pub(super) fn stale_session(label: &str) -> (PathBuf, LineSession) {
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        typed: None,
         skills: Default::default(),
     };
     (root, parts)

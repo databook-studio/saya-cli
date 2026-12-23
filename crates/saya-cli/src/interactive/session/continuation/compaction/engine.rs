@@ -132,7 +132,13 @@ pub(crate) async fn summarise(
         &main,
         overrides.side_endpoint.as_deref(),
     );
-    let ai = side.unwrap_or(main);
+    // A side endpoint that may not receive query data summarises no turn
+    // that read it.
+    let ai = if turns.iter().any(|turn| turn.database_derived) {
+        crate::data_replay::side_or_main(side, main)
+    } else {
+        side.unwrap_or(main)
+    };
     let resolver = runtime.secret_resolver();
     let provider = match provider::build(&ai, &resolver) {
         Ok(provider) => provider,

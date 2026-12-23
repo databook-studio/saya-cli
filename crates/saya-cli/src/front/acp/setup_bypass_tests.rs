@@ -153,3 +153,40 @@ async fn a_non_boolean_value_is_refused_and_it_mixes_with_ai_settings() {
         after.contains("temperature = 0.2") && after.contains("allow_bypass_in_editors = true")
     );
 }
+
+#[tokio::test]
+async fn memory_choices_are_reported_and_changed_the_same_way() {
+    let rig = Rig::new("choices-plan", vec![]);
+    rig.write_config(
+        "config.toml",
+        "[ai]\nprovider = \"openai\"\nmodel = \"m\"\n",
+    );
+    let answer = settings(&rig).await;
+    assert_eq!(
+        answer["result"]["memoryChoices"],
+        json!({"value": true, "layer": "default", "editable": true}),
+        "{answer}"
+    );
+    let off = json!({"settings": {"memoryChoices": false}});
+    let (planned, applied) = plan_and_apply(&rig, off).await;
+    assert_eq!(
+        planned["result"]["changes"],
+        json!([{"path": "memory.choices", "after": "false"}]),
+        "{planned}"
+    );
+    assert!(applied["result"]["written"].is_array(), "{applied}");
+    assert!(
+        config(&rig).contains("[memory]\nchoices = false"),
+        "{}",
+        config(&rig)
+    );
+    let answer = settings(&rig).await;
+    assert_eq!(
+        answer["result"]["memoryChoices"]["value"], false,
+        "{answer}"
+    );
+    assert_eq!(
+        answer["result"]["memoryChoices"]["layer"], "user",
+        "{answer}"
+    );
+}

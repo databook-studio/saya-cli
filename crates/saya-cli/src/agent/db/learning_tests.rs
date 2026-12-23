@@ -119,6 +119,7 @@ fn object_ref(profile: &ProfileIdentity, name: &str) -> DatabaseObjectRef {
 
 fn default_memory() -> ResolvedMemory {
     ResolvedMemory {
+        choices: true,
         mode: MemoryMode::Off,
         max_contracts: 5,
         max_claims_per_contract: 12,

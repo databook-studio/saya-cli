@@ -119,6 +119,11 @@ async fn a_large_file_is_edited_without_reading_it_whole() {
         .await
         .expect("grep over the large file must succeed");
     assert_eq!(
+        located["coverage_complete"],
+        serde_json::Value::Bool(true),
+        "the search was cut short: {located}"
+    );
+    assert_eq!(
         located["files_skipped"].as_u64(),
         Some(0),
         "the large file must be searched, not skipped whole"

@@ -10,13 +10,13 @@ published on crates.io. Building from source requires Rust 1.89.0 or newer.
 macOS and Linux (x86_64, arm64):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.10/scripts/install.sh | sh
 ```
 
 Windows (x86_64), in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.10/scripts/install.ps1 | iex
 ```
 
 The scripts are fetched from the tagged ref, so they match the release you
@@ -30,12 +30,12 @@ path they wrote and, when the directory is not on your `PATH`, the line to add.
 To pin a release, download the script and pass the version:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.sh
-sh install.sh --version 0.5.9 --dir "$HOME/bin"
+curl -fsSLO https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.10/scripts/install.sh
+sh install.sh --version 0.5.10 --dir "$HOME/bin"
 ```
 
 ```powershell
-.\install.ps1 -Version 0.5.9 -InstallDir "$HOME\bin"
+.\install.ps1 -Version 0.5.10 -InstallDir "$HOME\bin"
 ```
 
 On Linux the script installs the glibc build, and the static musl build when the
@@ -43,7 +43,7 @@ machine has no glibc (Alpine) or one older than 2.39. Force a choice with
 `SAYA_LIBC=musl` or `SAYA_LIBC=gnu`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.9/scripts/install.sh | SAYA_LIBC=musl sh
+curl -fsSL https://raw.githubusercontent.com/databook-studio/saya-cli/v0.5.10/scripts/install.sh | SAYA_LIBC=musl sh
 ```
 
 `saya update` keeps the build you run: a musl binary updates to the musl archive.
@@ -110,7 +110,15 @@ address for testing).
 
 ## Git
 
-Jobs need Git 2.34 or newer. Ubuntu 22.04 LTS (Git 2.34.1) and Debian 12
+Git is optional. Without it (none installed, one that fails to run, or a Mac
+without the developer tools), chats, file edits, commands, rewind, memory,
+skills, plan mode and read-only helpers work in any folder, including one with a
+`.git`, which is then treated as a plain folder. Saya never opens the macOS
+developer tools installer. What needs Git says that it is not installed:
+`--checkout` jobs, `/review`, `/commit`, `/pr`, writing background workers and
+installing packages from a repository.
+
+Those features need Git 2.34 or newer. Ubuntu 22.04 LTS (Git 2.34.1) and Debian 12
 (Git 2.39) are supported. Saya adapts to the installed version: `--no-lazy-fetch`
 and `GIT_NO_LAZY_FETCH` are used from Git 2.45, and `git worktree list
 --porcelain -z` from Git 2.36; older Git uses the newline-terminated listing.

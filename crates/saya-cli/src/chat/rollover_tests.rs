@@ -42,7 +42,7 @@ async fn a_change_while_ready_closes_the_run_and_seeds_the_next_one() {
         let answer = turn(session.run.job(), prompt).await;
         assert_eq!(answer, outcome, "the scripted turn answers");
         assert!(
-            transcript.settle(prompt, &answer, &ChatOutcome::Answered),
+            transcript.settle(prompt, &answer, &ChatOutcome::Answered, false),
             "an answered turn is recorded in the transcript"
         );
     }
@@ -162,7 +162,7 @@ async fn a_change_while_busy_rolls_after_the_turn_ends() {
         .answer;
     assert_eq!(answer, "turn 0 answered");
     assert!(
-        transcript.settle("first message", &answer, &ChatOutcome::Answered),
+        transcript.settle("first message", &answer, &ChatOutcome::Answered, false),
         "the answer the operator read is recorded"
     );
 

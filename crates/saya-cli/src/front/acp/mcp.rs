@@ -36,8 +36,7 @@ fn row(status: &ServerStatus) -> Value {
 /// the run composed no client although servers are configured (a mode that
 /// reaches no server), each one as disabled and saying why.
 pub(super) fn servers(session: &Session) -> Vec<Value> {
-    let job = session.line.borrow().run_job();
-    if let Some(mcp) = job.and_then(|job| job.handles().mcp()) {
+    if let Some(mcp) = session.mcp() {
         return mcp.status().iter().take(MAX_SERVERS).map(row).collect();
     }
     session
@@ -74,9 +73,8 @@ impl Server {
         let Some(enabled) = params.get("enabled").and_then(Value::as_bool) else {
             return invalid("enabled is required and must be true or false");
         };
-        let job = session.line.borrow().run_job();
-        let known = job
-            .and_then(|job| job.handles().mcp())
+        let known = session
+            .mcp()
             .is_some_and(|mcp| mcp.set_enabled(name, enabled));
         if !known {
             return invalid("no MCP server with that name is available to this session");

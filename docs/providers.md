@@ -54,6 +54,13 @@ cloud provider filters out every tool with `database_data` (the bounded-SQL
 tools), while `requires_approval` tools (the bounded-SQL family) are
 gated by the approval policy before they run.
 
+A turn that read database rows or was given saved database knowledge is kept
+as data-derived, and its answer is not sent to an endpoint that may not receive
+query data: not on a later turn, a resume, a compaction summary or a title.
+Fallback, escalation, review, side and helper endpoints follow the same rule
+while the turn is still running; see
+[data sharing](reference/config-providers.md#local-models).
+
 ## The OpenAI Responses API
 
 OpenAI-family routes (`openai`, `openai_compatible` and the presets built on

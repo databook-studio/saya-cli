@@ -3,6 +3,7 @@
 //! read loop, which must stay free to read the next frame.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
@@ -64,10 +65,16 @@ impl Server {
             "session/set_mode" => return self.set_mode(id, &params),
             "session/list" => return self.list_sessions(id, &params),
             "session/close" => return self.close_session(id, &params),
+            "_saya/sessions/search" => return self.search_sessions(id, &params),
             "_saya/forkSession" => return self.fork_session(id, &params),
             "_saya/rewind" => return self.rewind(id, &params),
             "_saya/sessionDetails" => return self.session_details(id, &params),
+            "_saya/memory/add" => return self.add_memory(id, &params),
+            "_saya/skills/list" => return self.list_skills(id, &params),
+            "_saya/commands/list" => return self.list_commands(id, &params),
             "_saya/memory/forget" => return self.forget_memory(id, &params),
+            "_saya/instructions/get" => return self.get_instructions(id),
+            "_saya/instructions/set" => return self.set_instructions(id, &params),
             "_saya/jobs/list" => return self.list_jobs(id, &params),
             "_saya/jobs/output" => return self.job_output(id, &params),
             "_saya/jobs/stop" => return self.stop_job(id, &params),
@@ -132,18 +139,23 @@ impl Server {
             Err(message) => return invalid(&message),
         };
         let held = session.hold_for_phase();
-        let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
-            // The phase the mode moves to is settled before the answer, so the
-            // next request meets a run already on its endpoint.
-            if held {
-                session.settle_phase().await;
-                session.busy.set(false);
-            }
-            server.out.send(wire::response(&id, json!({}))).await;
-            let update = json!({"sessionUpdate": "current_mode_update", "currentModeId": current});
-            session.chunks().send(update).await;
-        });
+        let id = id.clone();
+        self.answering(
+            id.clone(),
+            held.then(|| Rc::clone(&session)),
+            async move |reply| {
+                // The phase the mode moves to is settled before the answer, so the
+                // next request meets a run already on its endpoint.
+                if held {
+                    session.settle_phase().await;
+                    session.busy.set(false);
+                }
+                reply.send(wire::response(&id, json!({}))).await;
+                let update =
+                    json!({"sessionUpdate": "current_mode_update", "currentModeId": current});
+                session.chunks().send(update).await;
+            },
+        );
         None
     }
 
@@ -153,8 +165,14 @@ impl Server {
             Ok(session) => session,
             Err(frame) => return Some(frame),
         };
-        let prompt = match content::parse(params, &session.cwd, &session.commands, MAX_PROMPT_BYTES)
-        {
+        let skills = Arc::clone(&session.record.borrow().state.skills);
+        let prompt = match content::parse(
+            params,
+            &session.cwd,
+            &session.commands,
+            &skills,
+            MAX_PROMPT_BYTES,
+        ) {
             Ok(prompt) => prompt,
             Err(message) => return invalid(&message),
         };
@@ -169,6 +187,7 @@ impl Server {
             self.builtin(id, session, line, prompt.attachments_dropped);
             return None;
         }
+        session.record.borrow().state.typed.record(&prompt.said);
         match session.compose(prompt) {
             Ok(composed) => self.turn(id, session, composed, false),
             Err(message) => {
@@ -188,8 +207,9 @@ impl Server {
         composed: Composed,
         review: bool,
     ) {
-        let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        let id = id.clone();
+        let holding = Some(Rc::clone(&session));
+        self.answering(id.clone(), holding, async move |reply| {
             let before = session.record.borrow().state.turns.len();
             let result = session.prompt(composed, review).await;
             let after = session.record.borrow().state.turns.len();
@@ -221,9 +241,21 @@ impl Server {
                     }
                     wire::response(&id, result)
                 }
-                Err(message) => wire::error(&id, INTERNAL_ERROR, &message),
+                Err(message) => {
+                    let frame = match crate::provider_words::reason_of(&message) {
+                        Some(reason) => wire::error_because(&id, INTERNAL_ERROR, &message, reason),
+                        None => wire::error(&id, INTERNAL_ERROR, &message),
+                    };
+                    match (after > before).then(|| super::messages::id_of(after)) {
+                        Some(named) => wire::naming_message(frame, &named),
+                        None => frame,
+                    }
+                }
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
+            if after > before {
+                session.name_chat();
+            }
         });
     }
 

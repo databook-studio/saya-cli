@@ -15,6 +15,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use super::invocables::Invocables;
 use super::msg::ResumedView;
 use super::run_front::Forward;
 use crate::interactive::session::lifecycle::resume_mid::{self, MidResume, ResumeMid};
@@ -63,6 +64,7 @@ pub(crate) async fn resume(line: Line, front: &Forward, ask: ResumeAsk) -> Line 
     let turns = tail(&record);
     let model = loaded.model.clone();
     let database = loaded.profile.clone();
+    let commands = current.user_commands.clone();
     let (line, opened) = line.resumed(&loaded).await;
     match opened {
         Ok(said) => {
@@ -73,7 +75,9 @@ pub(crate) async fn resume(line: Line, front: &Forward, ask: ResumeAsk) -> Line 
             if let Some(said) = said {
                 front.note(said);
             }
+            let invocables = Invocables::of(&commands, line.skills());
             front.resumed(ResumedView {
+                invocables,
                 notice,
                 turns,
                 model,
@@ -116,11 +120,21 @@ fn shown_answer(turn: &saya_store::RedactedTurn) -> String {
         from = at;
     }
     out.push_str(turn.assistant[from..].trim());
-    if turn.steers.is_empty() {
+    let mut shown = if turn.steers.is_empty() {
         turn.assistant.clone()
     } else {
         out.trim().to_owned()
+    };
+    if let Some(ended) = &turn.ended {
+        if !shown.trim().is_empty() {
+            shown.push_str("\n\n");
+        }
+        shown.push_str(&format!(
+            "↳ not finished: {}",
+            crate::turn_ending::how_words(ended)
+        ));
     }
+    shown
 }
 
 #[cfg(test)]
@@ -141,6 +155,22 @@ mod tests {
         assert_eq!(
             super::shown_answer(&turn),
             "It passes.\n\n↳ steered: Also answer in French.\n\nIl passe."
+        );
+    }
+
+    #[test]
+    fn a_resumed_stopped_turn_says_it_was_not_finished() {
+        let turn = RedactedTurn {
+            assistant: "half".into(),
+            ended: Some(saya_store::TurnEnding::new(
+                saya_store::TurnEndKind::Cancelled,
+                "",
+            )),
+            ..Default::default()
+        };
+        assert_eq!(
+            super::shown_answer(&turn),
+            "half\n\n↳ not finished: the user stopped it"
         );
     }
 

@@ -16,7 +16,7 @@ use super::super::permission;
 use super::super::server::Server;
 use super::super::session::Session;
 use super::super::updates::one_line;
-use super::super::wire::{self, INVALID_PARAMS, RESOURCE_NOT_FOUND};
+use super::super::wire::{self, BUSY, INVALID_PARAMS, RESOURCE_NOT_FOUND};
 use super::Known;
 use crate::agent::tools::consent::Answer;
 use crate::commands::coding::NativeCodingJob;
@@ -37,6 +37,9 @@ fn target(
         return Err(wire::error(id, INVALID_PARAMS, "workerId is required"));
     };
     let missing = |words: &str| wire::error(id, RESOURCE_NOT_FOUND, words);
+    let job = session
+        .run_job()
+        .map_err(|words| wire::error(id, BUSY, words))?;
     let Some(agent) = session.children.agent_of(worker) else {
         return Err(missing(&format!("no worker named {worker}")));
     };
@@ -44,11 +47,7 @@ fn target(
         .children
         .child_of(&agent)
         .ok_or_else(|| missing(&format!("no worker named {worker}")))?;
-    let job = session
-        .line
-        .borrow()
-        .run_job()
-        .ok_or_else(|| missing("there are no workers"))?;
+    let job = job.ok_or_else(|| missing("there are no workers"))?;
     Ok((job, agent, known))
 }
 
@@ -96,13 +95,10 @@ fn request(session: &str, worker: &Known, review: &WorkerReview) -> Value {
 }
 
 impl Server {
-    /// Answers a request from a task of the session's own, beside the read
-    /// loop, which must stay free to read the next frame.
-    fn answer_later(self: &Rc<Self>, work: impl Future<Output = String> + 'static) {
-        let server = Rc::clone(self);
-        self.tasks.borrow_mut().spawn_local(async move {
-            let frame = work.await;
-            server.out.send(frame).await;
+    /// Answers with the frame `work` makes, from a task beside the read loop.
+    fn answer_later(&self, id: &Value, work: impl Future<Output = String> + 'static) {
+        self.answering(id.clone(), None, async move |reply| {
+            reply.send(work.await).await
         });
     }
 
@@ -120,7 +116,7 @@ impl Server {
             Err(frame) => return Some(frame),
         };
         let id = id.clone();
-        self.answer_later(async move {
+        self.answer_later(&id.clone(), async move {
             match job.team_review(&agent).await {
                 Ok(review) => wire::response(&id, review_json(&review)),
                 Err(error) => wire::error(&id, RESOURCE_NOT_FOUND, &error.to_string()),
@@ -143,7 +139,7 @@ impl Server {
             Err(frame) => return Some(frame),
         };
         let id = id.clone();
-        self.answer_later(async move {
+        self.answer_later(&id.clone(), async move {
             let refuse = |words: &str| wire::error(&id, RESOURCE_NOT_FOUND, words);
             let review = match job.team_review(&agent).await {
                 Ok(review) => review,

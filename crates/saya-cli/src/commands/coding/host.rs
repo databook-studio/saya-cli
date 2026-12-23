@@ -184,7 +184,8 @@ impl CodingApplication {
             }
             RootMode::Managed => match service.open_repository(&canonical, token).await {
                 Ok(repository) => CodingRoot::Git(repository),
-                Err(GitError::NotRepository) => {
+                // No git: the folder is worked in as the plain folder it is.
+                Err(GitError::NotRepository | GitError::NotInstalled) => {
                     CodingRoot::InPlace(resolve_in_place(repository, &canonical, &state_root)?)
                 }
                 Err(error) => return Err(CodingError::owner(error)),
@@ -192,11 +193,14 @@ impl CodingApplication {
         };
         let artifacts = SnapshotArtifacts::open(&private_directory(&state_root.join("snapshots"))?)
             .map_err(CodingError::owner)?;
-        let program_dir = fs::canonicalize(program_dir).map_err(|error| {
-            CodingError::owner(io_context("resolve program directory", program_dir, error))
-        })?;
+        let unresolved = |reason: String| CodingError::ProgramDir {
+            path: program_dir.display().to_string(),
+            reason,
+        };
+        let program_dir =
+            fs::canonicalize(program_dir).map_err(|error| unresolved(error.to_string()))?;
         if !program_dir.is_dir() {
-            return Err(CodingError::InvalidRequest);
+            return Err(unresolved("not a folder".to_owned()));
         }
         Ok(Arc::new(Self {
             runtime,

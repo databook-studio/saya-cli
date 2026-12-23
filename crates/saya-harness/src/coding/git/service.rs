@@ -47,6 +47,11 @@ impl GitService {
         #[cfg(any(unix, windows))]
         {
             let executable = executable.as_ref();
+            if executable == Path::new(super::NO_GIT) {
+                let environment =
+                    GitEnvironment::new(std::path::PathBuf::new(), state_root.as_ref())?;
+                return Self::over(environment);
+            }
             if !executable.is_absolute() {
                 return Err(GitError::InvalidGitExecutable);
             }
@@ -64,20 +69,24 @@ impl GitService {
             if !metadata.is_file() {
                 return Err(GitError::InvalidGitExecutable);
             }
-            let environment = GitEnvironment::new(executable, state_root.as_ref())?;
-            let identity = format!(
-                "git-service-{}-{}",
-                std::process::id(),
-                NEXT_SERVICE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            );
-            let (journal, journal_state) = GitProcessJournal::open(&environment.root, &identity)
-                .map_err(|_| GitError::InvalidStateRoot)?;
-            Ok(Self {
-                environment,
-                observer: GitProcessObserver::new(identity, journal, journal_state),
-                operation_lock: Mutex::new(()),
-            })
+            Self::over(GitEnvironment::new(executable, state_root.as_ref())?)
         }
+    }
+
+    #[cfg(any(unix, windows))]
+    fn over(environment: GitEnvironment) -> Result<Self, GitError> {
+        let identity = format!(
+            "git-service-{}-{}",
+            std::process::id(),
+            NEXT_SERVICE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let (journal, journal_state) = GitProcessJournal::open(&environment.root, &identity)
+            .map_err(|_| GitError::InvalidStateRoot)?;
+        Ok(Self {
+            environment,
+            observer: GitProcessObserver::new(identity, journal, journal_state),
+            operation_lock: Mutex::new(()),
+        })
     }
 
     pub fn managed_path(

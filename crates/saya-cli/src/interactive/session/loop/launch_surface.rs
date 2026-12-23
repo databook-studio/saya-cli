@@ -192,6 +192,7 @@ pub(crate) fn surface_parts(
                 .approval_mode
                 .parse()
                 .unwrap_or(saya_agent::ApprovalPolicy::Ask),
+            plan: state.agent_mode_parsed() == saya_agent::AgentMode::Plan,
             overrides: state.prompt_overrides(),
             format,
             // The surface renders its turns itself: no sink is stated.
@@ -208,6 +209,7 @@ pub(crate) fn surface_parts(
             )),
             seed: state.replayed_pairs(),
             skills: std::sync::Arc::clone(&state.skills),
+            typed: Some(std::sync::Arc::clone(&state.typed)),
     };
     // A session that opened on a phase's endpoint composes its run over that
     // endpoint's settings, so a compaction reads the route the turns run on.
@@ -272,6 +274,10 @@ pub(super) fn surface_facts(
         model: view.model,
         host_unsandboxed: view.host_composed,
         sharing: view.sharing_on,
+        invocables: crate::front::tui::invocables::Invocables::of(
+            &state.user_commands,
+            &state.skills,
+        ),
         entries: crate::front::tui::view::empty_suggestions::top_level(
             state.workspace_root.as_deref(),
         ),

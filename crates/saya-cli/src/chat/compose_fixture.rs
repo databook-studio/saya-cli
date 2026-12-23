@@ -73,6 +73,7 @@ impl Fixture {
         Composed {
             application,
             run: SessionRun {
+                hold: Default::default(),
                 front,
                 session: session.to_owned(),
                 mode,
@@ -90,6 +91,7 @@ impl Fixture {
                 facts: None,
                 skipped_primary: None,
                 skills: Default::default(),
+                typed: None,
             },
             root,
         }

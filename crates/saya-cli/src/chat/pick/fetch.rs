@@ -52,6 +52,11 @@ struct OpenAiModel {
     supported_parameters: Option<serde_json::Value>,
     #[serde(default)]
     pricing: Option<serde_json::Value>,
+    /// What the model writes: OpenRouter states it under `architecture`.
+    #[serde(default)]
+    architecture: Option<serde_json::Value>,
+    #[serde(default)]
+    output_modalities: Option<serde_json::Value>,
 }
 
 impl From<OpenAiModel> for ListedModel {
@@ -59,6 +64,13 @@ impl From<OpenAiModel> for ListedModel {
         Self {
             reasoning: facts::reasoning(model.supported_parameters.as_ref()),
             price_micros: facts::price(model.pricing.as_ref()),
+            chat: facts::chat(
+                model
+                    .architecture
+                    .as_ref()
+                    .and_then(|value| value.get("output_modalities"))
+                    .or(model.output_modalities.as_ref()),
+            ),
             id: model.id,
             context_window_tokens: [
                 &model.context_length,

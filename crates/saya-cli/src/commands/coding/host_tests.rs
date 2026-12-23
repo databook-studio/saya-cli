@@ -170,10 +170,10 @@ async fn preferences_use_local_path() {
         .await
         .unwrap();
     let canonical = fixture.repository.canonicalize().unwrap();
-    let from_root = crate::commands::preferences::worktree_id_for(application.root_path()).unwrap();
+    // The project's choices are kept under this path.
     assert_eq!(
-        from_root,
-        crate::commands::preferences::worktree_id_for(&canonical).unwrap()
+        crate::memory::project_scope(application.root_path()),
+        crate::memory::project_scope(&canonical)
     );
     assert_eq!(
         application

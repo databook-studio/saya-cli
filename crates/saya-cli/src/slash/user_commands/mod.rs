@@ -138,6 +138,11 @@ impl UserCommands {
         })
     }
 
+    /// Every name a file or a shipped default holds, a refused file's included.
+    pub(crate) fn claimed(&self) -> impl Iterator<Item = &str> {
+        self.entries.keys().map(String::as_str)
+    }
+
     /// The loaded command with this name, if one loaded.
     pub(crate) fn get(&self, name: &str) -> Option<&UserCommand> {
         match self.entries.get(name) {
@@ -159,6 +164,13 @@ impl UserCommands {
             None => (rest, ""),
         };
         match self.entries.get(name) {
+            // The shipped commit and pr prompts are git from end to end.
+            Some(Entry::Ready(command))
+                if matches!(command.source, CommandSource::Builtin)
+                    && saya_harness::coding::git::usable_git().is_none() =>
+            {
+                UserLine::Refused(format!("/{name} needs git, and git is not installed"))
+            }
             Some(Entry::Ready(command)) => match expand(command, args) {
                 Ok(prompt) => UserLine::Prompt(prompt),
                 Err(reason) => UserLine::Refused(reason),

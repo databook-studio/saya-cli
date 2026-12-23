@@ -76,8 +76,32 @@ pub(super) fn read(
     if !path.exists() {
         return Ok(None);
     }
-    let bytes = context::read(&path, MAX_KNOWN_COMMIT_BYTES)?;
     let mut known = HashMap::new();
+    add_records(&path, &mut known)?;
+    Ok(Some(known))
+}
+
+/// Every journal a job's records hold, laid over `known`: for a reader of an
+/// earlier run, which knows no checkout id.
+pub(super) fn read_all(
+    records: &Path,
+    known: &mut HashMap<String, KnownCommit>,
+) -> Result<(), CodingError> {
+    for entry in std::fs::read_dir(records).map_err(CodingError::owner)? {
+        let entry = entry.map_err(CodingError::owner)?;
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.starts_with("known-commits-") && name.ends_with(".jsonl"))
+        {
+            add_records(&entry.path(), known)?;
+        }
+    }
+    Ok(())
+}
+
+fn add_records(path: &Path, known: &mut HashMap<String, KnownCommit>) -> Result<(), CodingError> {
+    let bytes = context::read(path, MAX_KNOWN_COMMIT_BYTES)?;
     for line in bytes
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
@@ -104,7 +128,7 @@ pub(super) fn read(
         }
         known.insert(path.to_owned(), KnownCommit { operation, sha256 });
     }
-    Ok(Some(known))
+    Ok(())
 }
 
 /// Whether one current change is not accounted for by the job's own journal.

@@ -2,29 +2,16 @@ use saya_harness::coding::context::{
     ArtifactReference, ChildBrief, ChildContextError, ChildDependency, MAX_CONTEXT_SOURCE_FACTS,
     OriginalProjectContext,
 };
-use saya_types::{
-    PROJECT_PREFERENCE_VERSION, PreferenceId, PreferenceSource, ProjectPreference, Sha256Digest,
-    WorktreeId,
-};
+use saya_store::MemoryScope;
+use saya_types::Sha256Digest;
 
-use super::support::{TempTree, authority, options};
+use super::support::{TempTree, authority, choice, options};
 
 #[test]
 fn source_fact_aggregate_accepts_exact_bound_and_refuses_one_more() {
     let project = TempTree::new();
     let workspace = project.workspace();
-    let worktree = WorktreeId::from_canonical_path(workspace.root().to_str().unwrap()).unwrap();
-    let preferences = (0..64)
-        .map(|index| ProjectPreference {
-            version: PROJECT_PREFERENCE_VERSION,
-            id: PreferenceId::parse(&format!("pp-{index:032x}")).unwrap(),
-            worktree: worktree.clone(),
-            text: "explicit note".to_owned(),
-            source: PreferenceSource::UserExplicit,
-            created_unix_ms: index,
-            updated_unix_ms: index,
-        })
-        .collect();
+    let preferences = vec![choice(MemoryScope::Everywhere, "explicit note"); 64];
     let context = OriginalProjectContext::capture(&workspace, None, preferences).unwrap();
     let digest = Sha256Digest::parse(&"d".repeat(64)).unwrap();
     let exact_dependencies = (0..8)

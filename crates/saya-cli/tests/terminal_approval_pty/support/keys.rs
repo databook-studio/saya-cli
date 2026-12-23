@@ -130,7 +130,8 @@ fn run_approval_key(label: &str, input: &[u8], allowed: bool) {
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&paired)
                 .expect("modified input returns a structured denial")["error"],
-            "tool call denied by approval policy",
+            "the user rejected this call. Do not make the same change another way \
+             unless the user asks for it.",
             "modified input denies the paired tool call"
         );
     }

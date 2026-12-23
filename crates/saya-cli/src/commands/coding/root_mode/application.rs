@@ -48,7 +48,7 @@ impl CodingApplication {
         token: &CancellationToken,
     ) -> Result<(Arc<Self>, Option<&'static str>), CodingError> {
         let (state_root, program_dir) = session_inputs(&runtime)?;
-        let git = super::super::cli::find_git()?;
+        let git = super::super::cli::find_git();
         open_start(
             runtime,
             store,

@@ -58,6 +58,9 @@ pub(crate) struct LineSession {
     /// The session's approval mode: the consent to open the run, and the mode
     /// its one cell starts in.
     pub(crate) mode: ApprovalPolicy,
+    /// Whether the session is in `plan`: its run then opens read-only, whatever
+    /// consent `mode` carries.
+    pub(crate) plan: bool,
     /// The session's own overrides — the profiles it loaded, which decide the
     /// connections the run's database plugin activates on.
     pub(crate) overrides: PromptOverrides,
@@ -101,10 +104,13 @@ pub(crate) struct LineSession {
     /// session's record keeps ahead of the compaction boundary, so a resumed
     /// session replays its kept tail exactly as the run before it did. Empty —
     /// a session that has said nothing yet — is a run with no history.
-    pub(crate) seed: Vec<(String, String)>,
+    pub(crate) seed: Vec<crate::chat::SettledTurn>,
     /// The skills the session loaded: what the run's skills plugin offers. A
     /// one-shot ask states none — it says what it was asked and loads nothing.
     pub(crate) skills: Arc<crate::plugins::skills::Skills>,
+    /// What the person types, for a surface with somebody at it: the run may
+    /// then `remember`. `None` for a one-shot ask or a piped loop.
+    pub(crate) typed: Option<Arc<crate::plugins::memory::TypedWords>>,
 }
 
 /// The same composition, driven by a surface that already runs on a runtime:
@@ -320,14 +326,16 @@ pub(super) async fn session_run(
     // The provider the run's post-turn learning pass calls: only a session whose
     // memory mode is on has one, so a memory-off run extracts nothing and says
     // nothing.
+    let hold = Arc::<crate::data_hold::DataHold>::default();
     let (learning, learning_model) = learning_route(
         config,
-        &inputs.ai,
+        (&inputs.ai, &hold),
         inputs.provider,
         &parts.overrides,
         front.as_ref(),
     );
     Ok(SessionRun {
+        hold,
         front,
         session: name,
         mode: parts.mode,
@@ -347,37 +355,10 @@ pub(super) async fn session_run(
         facts: parts.facts.clone(),
         skipped_primary: skipped.map(|(name, _)| name),
         skills: Arc::clone(&parts.skills),
+        typed: parts.typed.clone(),
     })
 }
 
-/// The provider (and model, when the side role moved it) the post-turn
-/// learning pass calls: only a session whose memory mode is on has one, so a
-/// memory-off run extracts nothing and says nothing. `[ai.roles] side` — or
-/// the session's own side choice — moves the pass to that endpoint over any
-/// provider with its own key; an endpoint that cannot be built keeps the pass
-/// on the main route, said once.
-fn learning_route(
-    config: &RuntimeConfig,
-    effective: &saya_config::ResolvedAi,
-    main: Box<dyn saya_agent::ChatProvider>,
-    overrides: &crate::agent::turn_config::PromptOverrides,
-    front: &dyn ChatFront,
-) -> (Option<Arc<dyn saya_agent::ChatProvider>>, Option<String>) {
-    if config.resolved.memory.mode == saya_config::MemoryMode::Off {
-        return (None, None);
-    }
-    let side = crate::agent::endpoint_ai::side_ai(
-        &config.resolved,
-        effective,
-        overrides.side_endpoint.as_deref(),
-    );
-    if let Some(ai) = side {
-        match crate::agent::provider::build(&ai, &config.secret_resolver()) {
-            Ok(provider) => return (Some(Arc::from(provider)), Some(ai.model)),
-            Err(error) => front.emit(crate::chat::ChatEvent::Notice {
-                message: format!("memory learning stays on the main model: {error}"),
-            }),
-        }
-    }
-    (Some(Arc::from(main)), None)
-}
+#[path = "learning_route.rs"]
+mod learning;
+use learning::learning_route;

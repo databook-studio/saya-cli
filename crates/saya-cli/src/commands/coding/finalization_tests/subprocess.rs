@@ -31,6 +31,7 @@ pub(crate) fn run_parent(case: &str, test: &str) -> bool {
         .env(CHILD, case)
         .env("SAYA_STATE_DB", root.join("state.sqlite3"))
         .env("HOME", &root)
+        .env("SAYA_TEST_HOME", &root)
         .env("XDG_DATA_HOME", root.join("data"))
         .env("XDG_CONFIG_HOME", root.join("config"))
         .env("XDG_CACHE_HOME", root.join("cache"));

@@ -75,6 +75,12 @@ linux-keyutils-keyring-store = "1"
 insta = { version = "1.49.0", features = ["yaml"] }
 proptest = "1.12.0"
 
+# Every file a tool serves is screened for secrets by the redactor. Unoptimised,
+# one large file spends much of search's wall-clock budget and tests time out
+# under load.
+[profile.dev.package.saya-types]
+opt-level = 2
+
 [profile.release]
 strip = "symbols"
 lto = "thin"

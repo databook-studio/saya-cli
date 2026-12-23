@@ -1,8 +1,8 @@
 use crate::config::doctor_task::TaskCheck;
 use saya_agent::{
     KnowledgeOutcome, LearningSkipReason, OverrideFindingDto, ProposedClaimDto,
-    ProviderRecoveryPhase, ProviderRecoveryReason, SuppliedContractDto, TokenUsage, ToolEffect,
-    UsageCall, read_only_permits,
+    ProviderRecoveryPhase, ProviderRecoveryReason, ProviderWaitCause, SuppliedContractDto,
+    TokenUsage, ToolEffect, UsageCall, read_only_permits,
 };
 use saya_config::OutputFormat;
 use saya_types::{QueryResult, SchemaTree};

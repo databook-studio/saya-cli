@@ -39,6 +39,12 @@ Other front matter keys are ignored. The body is Markdown, at most 64 KiB for th
 
 Your own skill keeps a name both places define, as a user command does. At most 50 skills load, counting both places. A skill that is malformed, too large, or misnamed is skipped, and a single line at startup says how many were skipped; `/skills` names each one and says why. Folders whose names start with `.` are never read, and a project skill that is a symbolic link is refused.
 
+## Running a skill yourself
+
+Type `/<name>` followed by whatever you want it to work on, for example `/review src/lib.rs`. It runs an ordinary turn whose message is your line followed by the skill's instructions, exactly as the `skill` tool returns them: the same source label, the same limits, and private files left out. Nothing in the skill's text attaches a file. It works on the full-screen terminal (where the palette lists your skills), `--plain`, `-p` and in editors.
+
+A built-in command keeps its name, then your own `commands/*.md` file, then the skill; a shadowed skill is still loadable by the model. `saya ask` loads no skills.
+
 ## What a skill can and cannot do
 
 A skill is text for the model. Loading one reads files and nothing else: it grants no permission, changes no approval mode, adds no tool and runs nothing. Whatever a skill asks for goes through the same approvals as anything you type. A project skill is shown to the model marked as untrusted repository text, so a repository cannot use one to widen what the session may do.

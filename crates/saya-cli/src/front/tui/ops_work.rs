@@ -29,7 +29,7 @@ pub(crate) enum Work {
     /// `/sessions export [<path>] [--overwrite]` — the shared export of this
     /// session's own record.
     SessionsExport(crate::slash::SessionsExportRequest),
-    /// `/preferences …` — the worktree's project preferences.
+    /// `/preferences …` — the choices remembered for this project.
     Preferences(crate::cli::PreferencesCommand),
     /// `/diff` — the whole session's net change, read for the changes pane.
     SessionDiff,

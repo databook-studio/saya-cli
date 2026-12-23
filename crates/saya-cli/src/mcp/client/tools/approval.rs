@@ -73,7 +73,7 @@ impl ApprovalDecider for McpTools {
         let Some((server, entry)) = self.entry(&tool.name) else {
             return false;
         };
-        match self.policy {
+        match self.mode() {
             ApprovalPolicy::Bypass => true,
             ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => match &self.consent {
                 Consent::Operator(operator) => {

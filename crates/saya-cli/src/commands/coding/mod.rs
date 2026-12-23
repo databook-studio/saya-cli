@@ -18,6 +18,7 @@ pub use cli::dispatch as dispatch_coding;
 /// exempt name.
 #[cfg(test)]
 pub(crate) use doctor_probe::READINESS_PROBE_TOOL;
+pub(crate) use rewind::ToMessage;
 pub(crate) use worktrees::verify_root_checkout;
 mod background;
 mod background_kept;
@@ -32,6 +33,7 @@ mod helper_observer;
 mod helper_watch;
 mod root_stamp;
 mod session_handles;
+pub(crate) use session_handles::SessionHandles;
 pub(crate) mod team;
 pub(crate) use background::view::{HelperRow, HelperState};
 pub(crate) use execution_root::JobSlot;
@@ -126,13 +128,17 @@ pub(crate) use host_root::resolve_in_place;
 pub(crate) mod in_place_lease;
 pub(crate) use in_place_lease::leased as folder_lease_held;
 mod integrate;
+mod lease_registry;
 mod live_runs;
 // The owner of a lease this process holds, so a run's shape can tell this
 // session's own folder from another owner's.
-pub(crate) use live_runs::lease_owner as folder_lease_owner;
+pub(crate) use lease_registry::admits_session as folder_admits_session;
+#[cfg(all(test, unix))]
+pub(crate) use lease_registry::lease_owner as folder_lease_owner;
 mod notes;
 mod oneshot;
 pub(crate) mod oneshot_cli;
+mod oneshot_invoke;
 mod oneshot_repair;
 mod oneshot_session;
 pub(crate) mod oneshot_structured;
@@ -218,6 +224,9 @@ mod origin_tests;
 #[cfg(test)]
 #[path = "in_place_lease_tests.rs"]
 mod in_place_lease_tests;
+#[cfg(all(test, unix))]
+#[path = "lease_sharing_tests.rs"]
+mod lease_sharing_tests;
 
 #[cfg(all(test, unix))]
 #[path = "root_checkout_tests.rs"]

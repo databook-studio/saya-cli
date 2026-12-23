@@ -8,6 +8,9 @@
 
 use serde_json::{Value, json};
 
+use saya_store::StepStatus;
+
+use super::kept_steps::Kept;
 use super::tool_kind::{kind_of, locations_of, sends_raw_input, title_of};
 use crate::change_diff;
 use crate::render::tool_groups::is_failure_summary;
@@ -34,6 +37,8 @@ pub(super) struct Calls {
     next: u64,
     pub(super) open: Vec<Open>,
     diffs: usize,
+    /// What the record keeps of the turn's calls.
+    pub(super) kept: Kept,
 }
 
 impl Calls {
@@ -50,6 +55,7 @@ impl Calls {
             tool: tool.to_owned(),
             granted: false,
         });
+        self.kept.requested(&id, tool, arguments);
         let mut call = json!({
             "sessionUpdate": "tool_call",
             "toolCallId": id,
@@ -109,6 +115,11 @@ impl Calls {
         }))
     }
 
+    /// Ids start past `last`, those a loaded record already holds.
+    pub(super) fn after(&mut self, last: u64) {
+        self.next = self.next.max(last);
+    }
+
     /// A fresh id for a question that is about no reported call.
     pub(super) fn spare_id(&mut self) -> String {
         self.next += 1;
@@ -122,6 +133,11 @@ impl Calls {
     fn settle(&mut self, tool: &str, status: &str, text: &str) -> Option<Value> {
         let at = self.open.iter().position(|call| call.tool == tool)?;
         let call = self.open.remove(at);
+        let kept = match status {
+            "completed" => StepStatus::Completed,
+            _ => StepStatus::Failed,
+        };
+        self.kept.settled(&call.id, kept);
         Some(json!({
             "sessionUpdate": "tool_call_update",
             "toolCallId": call.id,
@@ -136,29 +152,41 @@ impl Calls {
             return None;
         }
         let path = arguments.get("path").and_then(Value::as_str)?;
-        let (before, after) = change_diff::sides(arguments)?;
+        let diff = diff_of(path, arguments)?;
         if self.diffs >= MAX_DIFFS {
             return Some(text_content(&format!(
                 "diff omitted: more than {MAX_DIFFS} changes in this turn"
             )));
         }
-        if before.len() + after.len() > MAX_TEXT {
-            return Some(text_content(&format!(
-                "diff omitted: {path} changes {} bytes, too large to show",
-                before.len().max(after.len())
-            )));
-        }
-        self.diffs += 1;
-        // A whole-file write or an append has no before text to state.
-        let old = (arguments.get("content").is_none() && !before.is_empty())
-            .then(|| saya_types::redact(&before));
-        Some(json!({
-            "type": "diff",
-            "path": saya_types::redact(path),
-            "oldText": old,
-            "newText": saya_types::redact(&after),
-        }))
+        Some(match diff {
+            Ok(diff) => {
+                self.diffs += 1;
+                diff
+            }
+            Err(omitted) => text_content(&omitted),
+        })
     }
+}
+
+/// The protocol diff of the change `arguments` state to `path`, or the line
+/// saying it is too large to show. `None` for a call that states no change.
+pub(super) fn diff_of(path: &str, arguments: &Value) -> Option<Result<Value, String>> {
+    let (before, after) = change_diff::sides(arguments)?;
+    if before.len() + after.len() > MAX_TEXT {
+        return Some(Err(format!(
+            "diff omitted: {path} changes {} bytes, too large to show",
+            before.len().max(after.len())
+        )));
+    }
+    // A whole-file write or an append has no before text to state.
+    let old = (arguments.get("content").is_none() && !before.is_empty())
+        .then(|| saya_types::redact(&before));
+    Some(Ok(json!({
+        "type": "diff",
+        "path": saya_types::redact(path),
+        "oldText": old,
+        "newText": saya_types::redact(&after),
+    })))
 }
 
 /// What the host's UI is told about an `insert_into_editor` call: the editor's
@@ -180,7 +208,7 @@ fn editor_outcome(summary: &str, output: Option<&str>) -> (&'static str, String)
     }
 }
 
-fn text_content(text: &str) -> Value {
+pub(super) fn text_content(text: &str) -> Value {
     json!({ "type": "content", "content": { "type": "text", "text": bounded(text) } })
 }
 
@@ -206,7 +234,7 @@ fn bounded(text: &str) -> String {
 }
 
 /// `value` with every string leaf redacted.
-fn redact_leaves(value: &Value) -> Value {
+pub(super) fn redact_leaves(value: &Value) -> Value {
     match value {
         Value::String(text) => Value::String(saya_types::redact(text)),
         Value::Array(items) => Value::Array(items.iter().map(redact_leaves).collect()),

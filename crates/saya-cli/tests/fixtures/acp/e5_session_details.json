@@ -23,6 +23,9 @@
               "bypass": {
                 "allowed": false
               },
+              "commands": {
+                "byFolder": true
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,
@@ -33,6 +36,17 @@
                 "targets": [
                   "cursor",
                   "newCell"
+                ]
+              },
+              "instructions": {
+                "maxBytes": 16384
+              },
+              "memory": {
+                "add": true,
+                "forget": true,
+                "scopes": [
+                  "everywhere",
+                  "project"
                 ]
               },
               "modelPicker": {
@@ -47,6 +61,15 @@
                 "maxMemoryItems": 50,
                 "maxMemoryTextChars": 200,
                 "maxSkills": 256
+              },
+              "sessionSearch": {
+                "maxHits": 50,
+                "maxQueryChars": 100,
+                "minQueryChars": 2
+              },
+              "skills": {
+                "byFolder": true,
+                "maxSkills": 50
               }
             }
           },
@@ -93,6 +116,13 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "workspace": {
+              "access": "writable"
+            }
+          }
+        },
         "configOptions": "<elided>",
         "modes": {
           "availableModes": [
@@ -259,7 +289,9 @@
           }
         ],
         "memory": {
+          "choices": true,
           "enabled": false,
+          "file": "<memory-file>",
           "items": [],
           "mode": "off"
         },

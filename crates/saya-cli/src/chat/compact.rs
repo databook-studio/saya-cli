@@ -140,7 +140,8 @@ impl Compaction {
         // turns carry. Taken by value so the record can be written after the
         // call.
         let turns = transcript.record().turns.clone();
-        let history = transcript.replayed();
+        let ai = &job.runtime_config().resolved.ai;
+        let history = transcript.replayed(crate::data_replay::data_allowed(ai));
         let result = engine::summarise(
             job.runtime_config(),
             &PromptOverrides::default(),

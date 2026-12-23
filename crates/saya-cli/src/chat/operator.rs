@@ -117,19 +117,24 @@ impl SessionOperator {
             caller: caller.to_owned(),
             facts,
             grant: mcp_grant(arguments)
-                .or_else(|| crate::grant_token::shell_token_for_host_route(arguments)),
+                .or_else(|| crate::grant_token::shell_token_for_call(arguments)),
             always: self.always.get().and_then(|always| always.offer(arguments)),
             // The change the call makes, from its own bytes: the panel paints
             // it under the path, so the operator answers for what they read.
             change: crate::change_diff::rows_of(arguments),
             background: None,
             checkout: checkout.cloned(),
+            call: Some(Box::new(arguments.clone())),
         })
     }
 }
 
 #[async_trait]
 impl Operator for SessionOperator {
+    fn attended(&self) -> bool {
+        self.front.can_obtain_approval()
+    }
+
     /// The run's own store, shared by every caller of the run through the
     /// prompt it is composed into.
     fn grants(&self) -> Option<SessionGrants> {
@@ -194,6 +199,10 @@ impl Operator for SessionOperator {
             Answer::Always => self.settle_always(&question),
             other => other,
         };
+        // A stopped turn and a front with nobody there are not a person's no.
+        if answer == Answer::Deny && self.attended() && !turn.is_cancelled() {
+            saya_agent::person_said_no();
+        }
         if answer == Answer::Session
             && let Some(token) = question.grant.as_deref()
         {

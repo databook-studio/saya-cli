@@ -48,6 +48,11 @@ pub(crate) fn resolve(name: &str) -> Option<&'static str> {
         .map(|spec| spec.name)
 }
 
+/// Whether the command `name` resolves to behaves on `surface`.
+pub(crate) fn runs_on(name: &str, surface: Surface) -> bool {
+    all().any(|spec| spec.surfaces.covers(surface) && spec.names().any(|other| other == name))
+}
+
 /// Whether the parser accepts `name`, alias spellings included.
 pub(crate) fn is_command(name: &str) -> bool {
     resolve(name).is_some()

@@ -7,6 +7,7 @@
 fn saya(args: &[&str]) -> std::process::Output {
     std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
         .args(args)
+        .env("HOME", std::env::temp_dir().join("saya-retired-cli"))
         .output()
         .unwrap()
 }

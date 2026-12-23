@@ -98,13 +98,11 @@ pub(crate) struct DirectCodingTools {
     /// The optional tools (`list`, `delete`, the web pair, `helpers`) are
     /// advertised only when this evidence asks for them or the user named them.
     ///
-    /// The text is stated once: by the run's first turn, which is the request
-    /// as a chat session asks it ([`Self::note_request_text`]), and — for a run
-    /// whose turns nobody states — by the composition itself, the job's task. A
-    /// list that grew between two turns would move the request prefix the
-    /// provider caches, so a later turn never restates it.
+    /// The composition states the job's task. The run's first turn replaces it
+    /// with the message a chat session was asked, and each later turn only adds
+    /// to it ([`Self::note_request_text`]).
     pub(super) evidence: Mutex<crate::agent::tools::advertisement::Evidence>,
-    /// Whether the run's own text has been stated: the first turn's, once.
+    /// Whether the first turn's text has been stated.
     pub(super) evidence_stated: AtomicBool,
     /// The job's `[tools] allow` set. An explicit name re-advertises a tool the
     /// default set suppresses.

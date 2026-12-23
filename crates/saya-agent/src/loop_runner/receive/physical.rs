@@ -29,7 +29,7 @@ pub(super) async fn settle_request(
     owner: Option<&dyn EffectAdmission>,
     permit: Option<EffectPermit>,
     response_received: bool,
-    physical_attempts: &Option<PhysicalAttemptControl<'_>>,
+    physical_attempts: &mut Option<PhysicalAttemptControl<'_>>,
     reported_usage: Option<TokenUsage>,
     mut usage_complete: bool,
     cancellation: &CancellationToken,

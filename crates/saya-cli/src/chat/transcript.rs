@@ -2,25 +2,27 @@
 //! ride.
 //!
 //! A session outlives the run behind it, so what it remembers of the
-//! conversation is what it saves: one (prompt, answer) pair per turn that
-//! settled *answered*, oldest first, and every other field of the record the
-//! last save wrote. A turn that stopped, paused, failed or was cancelled
-//! records nothing — the same rule the run's own history follows, so a resumed
-//! epoch is seeded with exactly the answers a person actually read.
+//! conversation is what it saves: one turn per message, oldest first, and every
+//! other field of the record the last save wrote. A turn that stopped, paused,
+//! failed or was cancelled keeps what the agent had written and how it ended
+//! — the same rule the run's own history follows, so a resumed epoch is seeded
+//! with the requests that were made.
 
-use saya_store::{RedactedSession, RedactedTurn};
+use saya_store::{RedactedSession, RedactedTurn, TurnEnding};
 
 use super::ChatOutcome;
 use crate::interactive::session::continuation::compaction::manual::COMPACT_KEEP_TAIL_TURNS;
 
-/// One settled turn: what the operator asked, and the answer the turn settled
-/// on.
+/// One settled turn: what the operator asked, and the answer a history holds
+/// for it — the note of how it ended included, when it did not answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SettledTurn {
     /// The operator's own words.
     pub(crate) prompt: String,
     /// The answer the turn settled on.
     pub(crate) answer: String,
+    /// The turn read database data.
+    pub(crate) data_derived: bool,
 }
 
 /// A session's saved record, read as its transcript.
@@ -64,6 +66,7 @@ impl Transcript {
     /// operator asked to forget.
     pub(crate) fn clear(&mut self) {
         self.record.turns.clear();
+        self.record.title = None;
         self.record.compaction_summary = None;
         self.folded = 0;
     }
@@ -71,9 +74,10 @@ impl Transcript {
     /// Forgets the last settled turn: the edited message replaces it, so the
     /// conversation the next run is composed from no longer carries it. The
     /// compaction fold is clamped with it, exactly as a shorter record leaves it.
-    pub(crate) fn forget_last(&mut self) {
-        self.record.turns.pop();
+    pub(crate) fn forget_last(&mut self) -> Option<RedactedTurn> {
+        let forgotten = self.record.turns.pop();
         self.folded = self.folded.min(self.record.turns.len());
+        forgotten
     }
 
     /// Saves the narrative a compaction folded the older turns into: it is the
@@ -99,23 +103,38 @@ impl Transcript {
     /// summariser that read the folded turns again would re-pin facts the
     /// session has already forgotten, which is exactly what a compaction must
     /// never do.
-    pub(crate) fn replayed(&self) -> Vec<saya_agent::ChatMessage> {
+    pub(crate) fn replayed(&self, data_allowed: bool) -> Vec<saya_agent::ChatMessage> {
+        let may_send = |derived| crate::data_replay::may_send(derived, data_allowed);
         let mut history = Vec::new();
-        if let Some(summary) = &self.record.compaction_summary {
+        if let Some(summary) = &self.record.compaction_summary
+            && may_send(self.summary_data_derived())
+        {
             history.push(saya_agent::ChatMessage::text("user", summary.clone()));
             history.push(saya_agent::ChatMessage::text(
                 "assistant",
                 super::rollover::SUMMARY_ACK,
             ));
         }
-        for turn in self.turns().iter().skip(self.folded) {
-            history.push(saya_agent::ChatMessage::text("user", turn.prompt.clone()));
-            history.push(saya_agent::ChatMessage::text(
-                "assistant",
-                turn.answer.clone(),
-            ));
+        let kept = self.turns().into_iter().skip(self.folded);
+        for turn in kept.filter(|turn| may_send(turn.data_derived)) {
+            history.push(saya_agent::ChatMessage::text("user", turn.prompt));
+            history.push(saya_agent::ChatMessage::text("assistant", turn.answer));
         }
         history
+    }
+
+    /// Whether the saved summary may hold database data: any turn it was made
+    /// from did, or it came with no turns to check.
+    pub(crate) fn summary_data_derived(&self) -> bool {
+        let turns = &self.record.turns;
+        turns.is_empty() || turns.iter().any(|turn| turn.database_derived)
+    }
+
+    /// The answer of the newest turn that answered.
+    pub(crate) fn last_answer(&self) -> Option<String> {
+        let answered = |turn: &&RedactedTurn| turn.ended.is_none();
+        let turn = self.record.turns.iter().rev().find(answered)?;
+        Some(turn.assistant.clone())
     }
 
     /// The settled turns, oldest first: what a new epoch is seeded with.
@@ -125,7 +144,8 @@ impl Transcript {
             .iter()
             .map(|turn| SettledTurn {
                 prompt: turn.user.clone(),
-                answer: turn.assistant.clone(),
+                answer: crate::turn_ending::replayed_turn(turn),
+                data_derived: turn.database_derived,
             })
             .collect()
     }
@@ -142,23 +162,36 @@ impl Transcript {
         }
     }
 
-    /// Records one turn, and reports whether it was recorded: only a turn that
-    /// settled answered is. A turn the operator cancelled, a guard paused, a
-    /// budget stopped or a failure ended left no answer a person read, so the
-    /// transcript — and the seed of the run that follows — carries nothing
-    /// from it.
-    pub(crate) fn settle(&mut self, prompt: &str, answer: &str, outcome: &ChatOutcome) -> bool {
-        if !matches!(outcome, ChatOutcome::Answered) {
-            return false;
-        }
+    /// Records one turn, and reports whether it answered (only an answered
+    /// turn is compacted on). Any other keeps what the agent had written and
+    /// how it ended.
+    pub(crate) fn settle(
+        &mut self,
+        prompt: &str,
+        answer: &str,
+        outcome: &ChatOutcome,
+        data_derived: bool,
+    ) -> bool {
+        let ended = crate::turn_ending::of_outcome(outcome);
+        let answered = ended.is_none();
         self.record.turns.push(RedactedTurn {
             user: prompt.to_owned(),
             assistant: answer.to_owned(),
-            database_derived: false,
-            tools: Vec::new(),
+            database_derived: data_derived,
+            ended,
             ..Default::default()
         });
-        true
+        answered
+    }
+
+    /// States the run's own account of how the newest turn ended, which also
+    /// names the files it changed.
+    pub(crate) fn describe_last(&mut self, ending: TurnEnding) {
+        if let Some(turn) = self.record.turns.last_mut()
+            && turn.ended.is_some()
+        {
+            turn.ended = Some(ending);
+        }
     }
 }
 

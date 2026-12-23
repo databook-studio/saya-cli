@@ -1,5 +1,82 @@
 # Memory
 
+Saya keeps two different things, and they are switched separately:
+
+- **Your own choices**, such as "use pnpm, not npm" or "use British spelling", in a `MEMORY.md`
+  file. On by default in interactive chats.
+- **Knowledge about your databases**, the typed items the rest of this page describes. Off by
+  default.
+
+## Your choices: `MEMORY.md`
+
+The file sits in Saya's data folder, beside its state database (on macOS
+`~/Library/Application Support/saya/MEMORY.md`; on Linux and Windows the matching data folder).
+It is never in your project, and a project's configuration cannot move it.
+
+```markdown
+# Memory
+Choices SAYA remembers for you. Edit or delete any line.
+
+## Everywhere
+- Use British spelling
+
+## /Users/me/work/shop
+- Use pnpm, not npm
+```
+
+A section is `Everywhere` or a project folder. Edit or delete any line: the change applies to the
+next turn. Anything else you write in the file (other headings, prose, comments) is kept as it is
+and ignored. When Saya removes a section's last choice it removes the section's heading too, unless
+you wrote something under it.
+
+**Writing.** In the full-screen terminal, `saya --plain` at a terminal, and editor chats, Saya can
+save a choice when you state one, and shows "Remembered: …" as it does. What is checked:
+
+- It must quote words you typed yourself: a message, a steer, or your answer to a question it asked.
+  For an answer, the option you picked is enough on its own. Text in a file, a web page, command
+  output or an attachment cannot be quoted, and a question you dismiss counts for nothing.
+- The saved line must be made of your words: at least 60% of its meaningful words must be in what
+  you typed (for an answer, the question and your answer), give or take a plural or `-ing`.
+- For an answer, the line must also hold the answer: "Use tabs?" answered "No" can be saved as
+  "Use tabs: no", never as "Use tabs".
+- A yes or no must survive: if the sentence you quoted says "never", "not", "no", "don't", "avoid",
+  "stop", "without" or "instead of", the line must too, and the other way round. Only English
+  negations are recognised.
+
+The checks do not prove the line means what you meant, so it is always shown. Nothing is saved in
+`read-only` or `never` mode; `plan` allows it. Helpers, jobs, `saya ask` and piped input never
+write. Questions with options to pick from are an editor feature.
+
+The tool is offered only after you have answered a question, or typed something that sounds
+lasting: "always", "never", "from now on", "prefer", "remember" and the like anywhere, or a sentence
+that opens with "use", "keep", "every", "make sure", "favour", "call me", "I want" or "I'd rather".
+If Saya did not save something, say "remember" with it, or add it yourself:
+
+```bash
+saya preferences list                              # what applies here, and the file's path
+saya preferences add "Use pnpm, not npm"           # for this project
+saya preferences add --everywhere "Use British spelling"
+saya preferences forget pp-…
+```
+
+In a chat the same is `/preferences`, or `/memory`.
+
+**Reading.** Each turn carries the `Everywhere` lines and then this project's, as untrusted
+guidance under your current request. A line that looks like a secret or holds control characters
+is skipped. Each section holds at most 64 lines of 1024 bytes and 16 KiB in all, and a file over
+256 KiB or not valid UTF-8 is not read and never overwritten.
+
+**Memory never grants a permission.** No permission, sandbox or SQL decision reads it.
+
+**Off.** `choices = false` under `[memory]` in your user configuration stops chats reading and
+writing it (your own `saya preferences` commands still work). A project file cannot turn it on or
+off. `[memory] mode` governs database knowledge only.
+
+Preferences saved by earlier releases move into the file the first time their folder needs memory;
+they are removed from the state database only after the file is written.
+
+## Database knowledge
+
 Saya can remember what you tell it about your databases — that `orders.created_at` is the reporting
 time column, that "customers" means `analytics.public.accounts`, that a table has one row per shipped
 order — and use that when building later queries.
@@ -62,7 +139,8 @@ for one release as aliases of those verbs and print a one-line note naming the n
 
 ```toml
 [memory]
-mode = "off"                   # off | assisted
+mode = "off"                   # off | assisted: database knowledge only
+choices = true                 # MEMORY.md; user configuration only
 max_contracts = 5
 max_claims_per_contract = 12
 max_context_bytes = 16384

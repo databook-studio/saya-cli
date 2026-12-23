@@ -101,6 +101,10 @@ mod prepared_close_tests;
 mod restate_tests;
 
 #[cfg(all(test, unix))]
+#[path = "mode_carry_tests.rs"]
+mod mode_carry_tests;
+
+#[cfg(all(test, unix))]
 #[path = "review_restore_tests.rs"]
 mod review_restore_tests;
 
@@ -193,6 +197,12 @@ impl LineChat {
     pub(crate) fn bang(&self, command: &str) -> crate::chat::bang::Ran {
         let mut line = self.lock();
         self.runtime.block_on(line.bang(command))
+    }
+
+    /// The run's mode cell, for the tests that follow a mode across runs.
+    #[cfg(all(test, unix))]
+    pub(crate) fn mode_cell(&self) -> Option<crate::agent::tools::shell_policy::ModeCell> {
+        self.lock().mode_cell()
     }
 
     /// `/compact`: one compaction now, through the same operation the turn's

@@ -16,6 +16,11 @@ use crate::agent::tools::consent::{Caller, Operator, Prompt};
 const IMPERATIVE: &str = "Run a shell command";
 const VERB: &str = "run a shell command";
 
+/// What a prompt states about a command that runs in the sandbox. Every other
+/// command an operator is asked about runs on the host.
+pub(crate) const SANDBOX_FACT: &str =
+    "runs in the sandbox: can change files in this project, no network";
+
 /// The shell's line for `caller`, in the shell's own words: the text the
 /// operator reads above the command. Read by the surfaces that assert the
 /// wording, so a test and the prompt cannot state it differently.

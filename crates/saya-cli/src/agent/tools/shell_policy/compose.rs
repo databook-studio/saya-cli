@@ -9,6 +9,7 @@ use saya_config::CommandRules;
 use saya_harness::runner::sandbox::{RunSandbox, RunnerSpawn, SandboxProvision};
 use saya_harness::runner::{HostPolicy, SHELL_PATH, SHELL_SPOOL_CAPTURE_CAP_BYTES, WorkspaceShell};
 
+use super::confinement::Confinements;
 use super::model_output::OutputSpool;
 use super::placement::ShellPlacement;
 use super::policy::ShellPolicy;
@@ -121,9 +122,11 @@ pub(crate) fn compose(
     }
 }
 
-/// The shell over a proven spawn: the sandbox lane always, and the host lane
-/// too unless the mode is `read-only`. A helper's scratch tree is pinned here,
-/// so its sandboxed lane's `HOME`/`TMPDIR` are its own.
+/// The shell over a proven spawn: the sandbox lane and the host lane. Both are
+/// held whatever the mode, because the mode can change while the shell lives:
+/// [`ShellPolicy`] names the lane for each call, and [`Confinements`] the
+/// sandbox. A helper's scratch tree is pinned here, so its sandboxed lane's
+/// `HOME`/`TMPDIR` are its own.
 #[allow(clippy::too_many_arguments)] // each argument is a distinct, named input; grouping would obscure the call sites
 pub(crate) fn compose_sandboxed(
     placement: ShellPlacement<'_>,
@@ -136,6 +139,7 @@ pub(crate) fn compose_sandboxed(
     rules: CommandRules,
 ) -> ShellTool {
     let enabled = background.enabled();
+    let confinements = Confinements::new(placement.root, policy, spawn.clone());
     let mut shell = WorkspaceShell::new(spawn)
         .expect("the proven spawn is confined to one workspace with no egress")
         .with_cancellation(cancellation);
@@ -148,12 +152,9 @@ pub(crate) fn compose_sandboxed(
     if let Some((home, tmpdir)) = placement.scratch {
         shell = shell.with_scratch(home.to_path_buf(), tmpdir.to_path_buf());
     }
-    let shell = if policy == ApprovalPolicy::ReadOnly {
-        shell
-    } else {
-        shell.with_host(host)
-    };
-    let shell = background.attach(shell).with_timeout_detach(enabled);
+    let shell = background
+        .attach(shell.with_host(host))
+        .with_timeout_detach(enabled);
     ShellTool::new(
         shell,
         ShellPolicy::new(
@@ -166,6 +167,7 @@ pub(crate) fn compose_sandboxed(
         enabled,
         spool.map(Arc::new),
     )
+    .with_confinements(confinements)
 }
 
 /// The shell over the host lane alone, for a host with no proven sandbox. The
@@ -199,8 +201,8 @@ pub(crate) fn compose_host_only(
     ))
 }
 
-/// Proves the sandbox over `root`. Under `read-only` the whole root is
-/// write-denied, so even a sandboxed command can change nothing; otherwise
+/// Proves the sandbox over `root` for `policy`. Under `read-only` the whole root
+/// is write-denied, so even a sandboxed command can change nothing; otherwise
 /// nothing is denied, and the command may write its whole root — `.git`
 /// included.
 pub(crate) fn prove(root: &Path, policy: ApprovalPolicy) -> Option<RunnerSpawn> {

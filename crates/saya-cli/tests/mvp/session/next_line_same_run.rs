@@ -22,7 +22,7 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
     let (held_tx, held_rx) = mpsc::channel();
     let server = thread::spawn(move || {
         let Some(mut first) = accept_provider(&listener) else {
-            return;
+            return String::new();
         };
         drain_provider_request(&mut first);
         let body = concat!(
@@ -40,7 +40,7 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
         answered_tx.send(()).unwrap();
 
         let Some(mut second) = accept_provider(&listener) else {
-            return;
+            return String::new();
         };
         drain_provider_request(&mut second);
         write!(
@@ -58,9 +58,9 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
         let _ = second.read_to_end(&mut Vec::new());
 
         let Some(mut third) = accept_provider(&listener) else {
-            return;
+            return String::new();
         };
-        drain_provider_request(&mut third);
+        let next_request = drain_provider_request(&mut third);
         let body = concat!(
             "data: {\"choices\":[{\"delta\":{\"content\":\"second-line-answer\"}}]}\n\n",
             "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":4,\"completion_tokens\":1}}\n\n",
@@ -73,6 +73,7 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
         )
         .unwrap();
         third.flush().unwrap();
+        next_request
     });
 
     let config_root =
@@ -181,7 +182,16 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
     assert!(guard.0.take().unwrap().wait().unwrap().success());
     let _ = stderr_pump.join();
     let _ = stdout_pump.join();
-    server.join().unwrap();
+    let next_request = server.join().unwrap();
+    // The next line's request carries the stopped one and says it was stopped.
+    assert!(next_request.contains("second line"), "{next_request}");
+    assert!(
+        next_request.contains(
+            "held-marker\\n\\n[Saya: this request was not finished; the user stopped it."
+        ),
+        "{next_request}"
+    );
+    assert!(!next_request.contains("mock-secret"));
 
     // One job directory under the child's own coding root: the cancelled turn
     // opened none, and the next line reused the run it was already on.
@@ -204,12 +214,14 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
         Some(jobs[0].as_str()),
         "the record links the one run the lines ran on: {record}"
     );
-    assert_eq!(
-        record["turns"].as_array().unwrap().len(),
-        2,
-        "the two answered lines recorded, the cancelled one did not: {record}"
-    );
-    assert!(!saved.contains("second line"), "the cancelled line is not a turn");
+    let turns = record["turns"].as_array().unwrap();
+    assert_eq!(turns.len(), 3, "every line is a turn: {record}");
+    assert_eq!(turns[1]["user"], "second line");
+    assert_eq!(turns[1]["assistant"], "held-marker");
+    assert_eq!(turns[1]["ended"], serde_json::json!({"how": "cancelled"}));
+    for answered in [&turns[0], &turns[2]] {
+        assert!(answered["ended"].is_null(), "{record}");
+    }
     assert!(!saved.contains("mock-secret"));
 
     let _ = std::fs::remove_dir_all(config_root);

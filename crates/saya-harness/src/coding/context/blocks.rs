@@ -1,4 +1,5 @@
 use saya_agent::ContextBlock;
+use saya_store::MemoryScope;
 
 use super::brief::ChildBrief;
 use super::limits::{ChildContextError, MAX_CONTEXT_LABEL_BYTES};
@@ -52,15 +53,16 @@ pub(super) fn build(brief: &ChildBrief, context: &OriginalProjectContext) -> Con
     if !context.preferences.is_empty() {
         let mut content = String::new();
         for preference in &context.preferences {
-            content.push_str("- ");
-            content.push_str(preference.id.as_str());
-            content.push_str(": ");
+            content.push_str(match preference.scope {
+                MemoryScope::Everywhere => "- everywhere: ",
+                MemoryScope::Project(_) => "- this project: ",
+            });
             content.push_str(&preference.text);
             content.push('\n');
         }
         optional.push(OptionalBlock {
             label: "untrusted-project-preferences",
-            prefix: String::from("UNTRUSTED user-confirmed project preferences:\n"),
+            prefix: String::from("UNTRUSTED choices the user asked to have remembered:\n"),
             content,
             source_truncated: false,
         });

@@ -45,6 +45,7 @@ pub(super) fn line_session(
         runtime: Arc::new(runtime),
         store: settings.store.clone(),
         mode: ApprovalPolicy::Ask,
+        plan: false,
         overrides: PromptOverrides::default(),
         format: RenderFormat::Text,
         sink: None,
@@ -61,6 +62,7 @@ pub(super) fn line_session(
             Some(cwd),
             &crate::plugins::packages::session::headless(&settings.config_home, Some(cwd)),
         )),
+        typed: Some(Arc::default()),
     })
 }
 
@@ -111,10 +113,11 @@ pub(super) async fn open(
     let tasks = parts.tasks.clone().unwrap_or_default();
     tasks.replace(record.state.task_list.clone());
     record.state.skills = Arc::clone(&parts.skills);
+    record.state.typed = parts.typed.clone().unwrap_or_default();
     let runtime = Arc::clone(&parts.runtime);
     let thinking = runtime.resolved.ai.show_thinking;
     let kids = super::children::Children::new(
-        out.clone(),
+        (out.clone(), offers.titles),
         &id,
         settings.session_dir.clone(),
         record.state.redacted(),
@@ -128,7 +131,8 @@ pub(super) async fn open(
     ));
     let kids = Arc::new(kids);
     front.set_children(Arc::clone(&kids));
-    front.watch(tasks.clone());
+    front.watch(tasks.clone(), Arc::clone(&record.state.typed));
+    front.number_calls_after(super::kept_steps::last_call_number(&record.state.turns));
     front.set_window(crate::chat::window_tokens(&runtime, &record.state.model));
     let opened = open_surface(
         parts,
@@ -152,7 +156,6 @@ pub(super) async fn open(
         .ok_or_else(|| "the session's run has no mode".to_owned())?;
     let want = modes::id_of(mode.get());
     let connections = db::status(host.as_ref(), &front.take_skipped());
-    let run_base = (record.state.turns.len(), Arc::as_ptr(&chat) as usize);
     let keys = Arc::clone(&settings.keys);
     let seen = Arc::clone(&runtime);
     let mut offered =
@@ -173,7 +176,6 @@ pub(super) async fn open(
         allow_bypass,
         offered,
         id,
-        run_base: Cell::new(run_base),
         planning: Cell::new(None),
         plan: RefCell::new(None),
         phase_want: Cell::new(None),
@@ -184,6 +186,7 @@ pub(super) async fn open(
         want: Cell::new(want),
         front,
         line: RefCell::new(line),
+        run: RefCell::default(),
         record: RefCell::new(record),
         tasks,
         children: kids,
@@ -193,7 +196,11 @@ pub(super) async fn open(
         connections,
         commands,
         busy: Cell::new(false),
+        holds: settings.holds.clone(),
         titled: Cell::new(false),
+        titles: offers.titles,
+        title_task: RefCell::default(),
+        told: RefCell::default(),
     };
     session.rebind();
     Ok(session)

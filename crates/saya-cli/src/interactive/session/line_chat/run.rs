@@ -13,7 +13,8 @@ use super::boundary::Said;
 use super::open::{LineSession, session_run};
 use crate::agent::tools::shell_policy::ModeCell;
 use crate::chat::{
-    ChatFront, ChatSession, Ending, JobPort, RunComposition, RunPort, SessionRun, WorkspaceShape,
+    ChatFront, ChatSession, Ending, FolderAccess, JobPort, NO_WORKSPACE, OPENED_IN_USE,
+    RunComposition, RunPort, SessionRun, Workspace, WorkspaceShape,
 };
 use crate::commands::coding::NativeCodingJob;
 use crate::front::SettledTurn;
@@ -165,6 +166,22 @@ impl Run {
         self.job.runtime_config().resolved.ai.model.clone()
     }
 
+    /// What this run may do with the folder its session opened in, over the
+    /// `shape` that folder has.
+    pub(super) fn folder_access(&self, shape: &WorkspaceShape) -> FolderAccess {
+        if shape.workspace() == Workspace::None {
+            FolderAccess::NoWorkspace(NO_WORKSPACE)
+        } else if self.job.writes_folder() {
+            FolderAccess::Writable
+        } else {
+            let held = self
+                .composition
+                .as_ref()
+                .and_then(RunComposition::held_reason);
+            FolderAccess::ReadOnly(held.unwrap_or(OPENED_IN_USE))
+        }
+    }
+
     /// The configured profile this run opened without, when the composition
     /// could not open it: a resumed run states none — its profile was decided
     /// by the record it resumed, not by this launch.
@@ -196,6 +213,10 @@ pub(crate) struct Sent {
     pub(crate) output: Option<saya_agent::AgentOutput>,
     /// The compaction's own line, when one fired.
     pub(crate) said: Said,
+    /// How the turn ended when it did not answer.
+    pub(crate) ended: Option<saya_store::TurnEnding>,
+    /// Whether the turn read database data.
+    pub(crate) data_derived: bool,
 }
 
 /// The run a compaction rolls into, as the boundary asks for it: the session's

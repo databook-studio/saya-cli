@@ -24,7 +24,8 @@ use crate::commands::recovery::RecoveryCommand;
 #[cfg(feature = "databases")]
 use crate::front::view::ResultPreview;
 use crate::front::view::{Entry, Error, Notice};
-use crate::slash::{SlashCommand, parse_slash_command};
+use crate::slash::catalog::{Surface, runs_on};
+use crate::slash::{SlashCommand, parse_slash_command_where};
 
 /// What the surface says to `/run …`, `/run cancel …` and `/runs` (O5): the
 /// harness run engine is not this surface's, and the pointer names the terminal
@@ -61,7 +62,7 @@ pub(crate) enum Read {
 
 /// Reads one submitted line as a direct command, or leaves it to a turn.
 pub(crate) fn read(model: &Model, line: &str) -> Read {
-    match parse_slash_command(line) {
+    match parse_slash_command_where(line, |name| runs_on(name, Surface::Tui)) {
         Ok(Some(SlashCommand::Db(command))) => db::read(model, command),
         // `/diff turn` is the pane's own view of the transcript; `/diff` is the
         // session's operation, which the chat layer's table reads.

@@ -20,8 +20,6 @@ use super::compose_fixture::{self, RootGuard};
 use super::operator_front_fixture;
 use crate::commands::coding::NativeCodingJob;
 use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
-use crate::commands::preferences::operations::add_preference;
-use crate::commands::preferences::{PreferenceOutcome, worktree_id_for};
 
 /// Load ceiling, not a product bound: how long one scripted turn may take.
 const RUN: Duration = Duration::from_secs(120);
@@ -150,12 +148,10 @@ async fn the_summary_follows_the_instruction_and_preference_blocks() {
     // their order against the summary is pinned, not only the instructions'.
     let application = job.application();
     let store = application.store().clone();
-    let worktree = worktree_id_for(&root.checkout_root()).expect("the run's folder is a worktree");
-    let PreferenceOutcome::Added(_) =
-        add_preference(&store, &worktree, "prefer tabs over spaces").await
-    else {
-        panic!("the fixture's preference is stored");
-    };
+    let scope = crate::memory::project_scope(&root.checkout_root());
+    crate::memory::file(&store)
+        .add(&scope, "prefer tabs over spaces", None)
+        .expect("the fixture's preference is stored");
     wait_for_scan(&job);
     let turn = tokio::time::timeout(RUN, job.run_next_turn(&NoopEventSink, "Hi"))
         .await

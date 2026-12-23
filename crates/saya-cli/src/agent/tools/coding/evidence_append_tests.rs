@@ -92,3 +92,24 @@ async fn the_helper_gate_alone_appends() {
         "`helpers` only appends (quiet {quiet:?}, asked {asked:?})"
     );
 }
+
+/// Test 3 — a later message that asks gets exactly the list a first message
+/// that asks gets, and a message after it takes nothing back.
+#[tokio::test]
+async fn a_later_message_adds_the_gated_tools_and_keeps_them() {
+    let case = fixture::Fixture::new("guard-append-later", &["tracked.txt"]).await;
+    let asked = "delegate the checks to a helper at https://docs.example.org/a";
+    let first = names(&root_asked(&case, asked).await);
+
+    let later = root_asked(&case, "session label").await;
+    later.note_request_text("hello");
+    let quiet = names(&later);
+    assert!(!quiet.contains(&"helpers".to_owned()), "{quiet:?}");
+    later.note_request_text("use two workers");
+    assert!(names(&later).contains(&"helpers".to_owned()));
+    assert!(!names(&later).contains(&"web_fetch".to_owned()));
+    later.note_request_text("read https://docs.example.org/a");
+    assert_eq!(names(&later), first);
+    later.note_request_text("thanks");
+    assert_eq!(names(&later), first);
+}

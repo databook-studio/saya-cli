@@ -1,6 +1,6 @@
 #[cfg(unix)]
 #[test]
-fn active_sigint_cancels_request_without_persisting_incomplete_turn() {
+fn active_sigint_cancels_request_and_records_the_turn_as_unfinished() {
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -184,8 +184,17 @@ fn active_sigint_cancels_request_without_persisting_incomplete_turn() {
         .map(|entry| std::fs::read_to_string(entry.path()).unwrap())
         .unwrap();
     let value: serde_json::Value = serde_json::from_str(&saved).unwrap();
-    assert_eq!(value["turns"].as_array().unwrap().len(), 1);
-    assert!(!saved.contains("incomplete prompt"));
+    let turns = value["turns"].as_array().unwrap();
+    assert_eq!(turns.len(), 2, "{saved}");
+    assert_eq!(turns[0]["user"], "completed prompt");
+    assert_eq!(turns[0]["assistant"], "first answer");
+    assert!(turns[0]["ended"].is_null(), "{saved}");
+    // The stopped turn: the request, only what had streamed, and how it ended.
+    assert_eq!(turns[1]["user"], "incomplete prompt");
+    assert_eq!(turns[1]["assistant"], "active-cancel-marker");
+    assert_eq!(turns[1]["ended"], serde_json::json!({"how": "cancelled"}));
+    assert_eq!(turns[1]["database_derived"], false);
+    assert!(turns[1]["tools"].as_array().is_none_or(Vec::is_empty));
     assert!(!saved.contains("mock-secret"));
     let usage = String::from_utf8_lossy(&stdout_buf.lock().unwrap()).into_owned();
     assert!(usage.contains("Input tokens: 10"), "usage: {usage}");

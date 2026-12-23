@@ -3,6 +3,9 @@ use crate::{ConfigError, MemoryMode, model::MemoryFile};
 /// Effective memory settings, resolved from `[memory]` plus safe defaults.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedMemory {
+    /// Whether `MEMORY.md` is read and written; `mode` governs database
+    /// knowledge only.
+    pub choices: bool,
     pub mode: MemoryMode,
     pub max_contracts: u32,
     pub max_claims_per_contract: u32,
@@ -38,6 +41,7 @@ pub(crate) fn resolve(file: &MemoryFile) -> Result<ResolvedMemory, ConfigError> 
         MIN_MAX_CONTEXT_BYTES,
     )?;
     Ok(ResolvedMemory {
+        choices: file.choices.unwrap_or(true),
         mode,
         max_contracts,
         max_claims_per_contract,

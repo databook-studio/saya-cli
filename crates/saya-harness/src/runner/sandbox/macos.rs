@@ -18,9 +18,9 @@
 //!   exit 0, fail-open on the allow side), so the generator itself refuses to
 //!   emit any leftover `{...}` — the guard is here, not in `sandbox-exec`.
 //! - A program directory is emitted with `file-read-metadata` beside its
-//!   `process-exec`, and `/dev/null` is readable: both are measured
-//!   requirements of a child that runs a **shell** (`docs/standards/…`), which
-//!   searches `PATH` and reopens `/dev/null` for its background jobs. Neither
+//!   `process-exec`, and `/dev/null` is readable and writable: both are
+//!   measured requirements of a child that runs a **shell** (`docs/standards/…`), which
+//!   searches `PATH` and reopens or redirects to `/dev/null`. Neither
 //!   widens a read/write root — the first is metadata on a directory already
 //!   trusted for exec, the second is one device, not a tree.
 
@@ -75,9 +75,11 @@ pub fn seatbelt_profile(sb: &RunSandbox, program_dirs: &[PathBuf]) -> Result<Str
     // The shell's own background-job semantics, measured: POSIX assigns
     // `/dev/null` to an asynchronous list's standard input, so `sleep 600 &`
     // fails with `cannot redirect standard input from /dev/null: Operation
-    // not permitted` unless the device can be reopened by the child. Read
-    // only — the device is not a filesystem root and carries no data.
+    // not permitted` unless the device can be reopened by the child. Commands
+    // also write to it (`2>/dev/null`), so it takes data writes. One literal:
+    // the device is not a filesystem root and keeps nothing.
     p.push_str("(allow file-read* (literal \"/dev/null\"))\n");
+    p.push_str("(allow file-write-data (literal \"/dev/null\"))\n");
     // `/bin/sh` is a dispatcher that opens `/private/var/select/sh` (a
     // symlink to the selected shell) to find the shell it runs. Denied, it
     // prints `Error opening /private/var/select/sh` into the child's own

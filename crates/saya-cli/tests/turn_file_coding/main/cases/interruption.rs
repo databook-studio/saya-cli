@@ -73,18 +73,24 @@ fn sigint_during_a_model_request_cancels_with_one_result_and_no_follow_up_effect
             "exactly two requests reached the mock: the read and the held round"
         );
     }
-    // The record saved for the run does not contain the incomplete turn
-    // (existing contract, tests/mvp/session.rs).
+    // The record saved for the run holds the turn as unfinished.
     let saved = std::fs::read_dir(&env.sessions)
         .unwrap()
         .filter_map(Result::ok)
         .find(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
         .map(|entry| std::fs::read_to_string(entry.path()).unwrap())
         .expect("the run saved its session record");
+    let record: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    let turn = &record["turns"][0];
     assert!(
-        !saved.contains("read the file then keep going") && !saved.contains("partial"),
-        "the incomplete turn is not in the saved record: {saved}"
+        turn["user"]
+            .as_str()
+            .unwrap()
+            .contains("read the file then keep going"),
+        "the request is saved: {saved}"
     );
+    assert_eq!(turn["assistant"], "partial", "the partial words: {saved}");
+    assert_eq!(turn["ended"]["how"], "cancelled", "how it ended: {saved}");
     drop(child);
     drop(scripted);
     let _ = std::fs::remove_dir_all(&env.root);

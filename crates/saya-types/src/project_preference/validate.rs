@@ -1,17 +1,15 @@
 //! Bound enforcement for explicit project preference records: the checks
 //! every record must pass however it arrived — the version, the id and
 //! worktree shapes, the text, the timestamps, and the record's own
-//! serialized size — plus the edit and set-level admission rules. Records
+//! serialized size. Records
 //! built in code and records read back as JSON validate through the same
 //! gate.
-
-use std::collections::HashSet;
 
 use serde::Deserialize;
 
 use super::{
-    MAX_PREFERENCE_RECALL_BYTES, MAX_PREFERENCE_RECORD_BYTES, MAX_PREFERENCE_TEXT_BYTES,
-    MAX_PROJECT_PREFERENCES, PROJECT_PREFERENCE_VERSION, PreferenceError, ProjectPreference,
+    MAX_PREFERENCE_RECORD_BYTES, MAX_PREFERENCE_TEXT_BYTES, PROJECT_PREFERENCE_VERSION,
+    PreferenceError, ProjectPreference,
 };
 
 impl ProjectPreference {
@@ -69,35 +67,6 @@ impl ProjectPreference {
         }
         Ok(())
     }
-}
-
-/// Set-level admission for one worktree's preferences: every item shares one
-/// worktree, ids are unique, the count fits [`MAX_PROJECT_PREFERENCES`], and
-/// the summed text fits [`MAX_PREFERENCE_RECALL_BYTES`].
-pub fn validate_set(items: &[ProjectPreference]) -> Result<(), PreferenceError> {
-    if items.len() > MAX_PROJECT_PREFERENCES {
-        return Err(PreferenceError::SetTooManyItems(items.len()));
-    }
-    let mut worktree: Option<&str> = None;
-    let mut ids = HashSet::with_capacity(items.len());
-    let mut total = 0usize;
-    for item in items {
-        if let Some(first) = worktree {
-            if first != item.worktree.as_str() {
-                return Err(PreferenceError::MixedWorktrees);
-            }
-        } else {
-            worktree = Some(item.worktree.as_str());
-        }
-        if !ids.insert(item.id.as_str()) {
-            return Err(PreferenceError::DuplicateId);
-        }
-        total += item.text.len();
-    }
-    if total > MAX_PREFERENCE_RECALL_BYTES {
-        return Err(PreferenceError::RecallOversize(total));
-    }
-    Ok(())
 }
 
 /// A preference's text is usable guidance: non-empty after trimming, at most

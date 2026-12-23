@@ -12,7 +12,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -65,8 +65,14 @@ pub(super) fn converse(question: &[u8]) -> Conversation {
         ],
         Arc::new(AtomicBool::new(false)),
     );
-    let root =
-        std::env::temp_dir().join(format!("saya-run-core-parity-chat-{}", std::process::id()));
+    // Two tests hold a conversation at once in this process, and each child
+    // removes its own folders: every call needs its own.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let call = NEXT.fetch_add(1, Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!(
+        "saya-run-core-parity-chat-{}-{call}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let database = root.join("parity.sqlite");
@@ -88,7 +94,7 @@ pub(super) fn converse(question: &[u8]) -> Conversation {
     let mut child = harness::spawn_child_with_config_extra(
         &server.address,
         config,
-        "parity",
+        &format!("parity-{call}"),
         &[
             "--connections",
             connections.to_str().unwrap(),

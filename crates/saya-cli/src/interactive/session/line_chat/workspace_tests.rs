@@ -88,6 +88,7 @@ fn session(folder: &Path, records: &Path, state_root: Option<PathBuf>) -> LineSe
         runtime: Arc::new(runtime),
         store: SqliteStateStore::new(records.join("state.sqlite3")),
         mode: ApprovalPolicy::ReadOnly,
+        plan: false,
         overrides: PromptOverrides::default(),
         format: RenderFormat::Text,
         sink: None,
@@ -99,6 +100,7 @@ fn session(folder: &Path, records: &Path, state_root: Option<PathBuf>) -> LineSe
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        typed: None,
         skills: Default::default(),
     }
 }

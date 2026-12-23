@@ -80,7 +80,14 @@ pub(super) fn submit(model: &mut Model, cmds: &mut Vec<Cmd>) {
     // A line the surface answers itself — `/sql`, `/export`, `/chart`,
     // `/investigation` — is one command, never a turn (`03` §4.1). Every other
     // line is a turn's.
-    match direct::read(model, &text) {
+    // An own command's or a skill's name is a message the session expands.
+    let invoked = model.invocables.names_line(line);
+    let read = if invoked {
+        direct::Read::Turn
+    } else {
+        direct::read(model, &text)
+    };
+    match read {
         direct::Read::Cmd(cmd) => {
             // The line opens the turn its answer lands in: a command's own
             // words are echoed where its rows will be, never only in the
@@ -113,6 +120,7 @@ pub(super) fn submit(model: &mut Model, cmds: &mut Vec<Cmd>) {
     // turn here: it is read (and dispatched) by the run the surface is composed
     // over.
     match parse_slash_command(line) {
+        _ if invoked => {}
         Ok(Some(SlashCommand::Coding(request))) => {
             model.forget_turn();
             jobs::line(model, request, cmds);

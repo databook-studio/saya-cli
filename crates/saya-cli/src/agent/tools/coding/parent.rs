@@ -108,6 +108,7 @@ fn tool_failure(error: crate::commands::coding::CodingError) -> ToolError {
             | crate::commands::coding::CodingError::UnknownSubagentType { .. }
             | crate::commands::coding::CodingError::InvalidRequest
             | crate::commands::coding::CodingError::BackgroundWriter
+            | crate::commands::coding::CodingError::GitMissing
             | crate::commands::coding::CodingError::BackgroundCap { .. }
     ) {
         coding_refusal(error)
@@ -135,6 +136,7 @@ mod tests {
             },
             CodingError::InvalidRequest,
             CodingError::BackgroundWriter,
+            CodingError::GitMissing,
             CodingError::BackgroundCap { running: 3 },
         ] {
             let rendered = refusal.to_string();

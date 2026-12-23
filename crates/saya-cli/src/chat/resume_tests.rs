@@ -26,6 +26,7 @@ fn saved_turn(prompt: &str, answer: &str) -> RedactedTurn {
 
 fn pair(prompt: &str, answer: &str) -> SettledTurn {
     SettledTurn {
+        data_derived: false,
         prompt: prompt.to_owned(),
         answer: answer.to_owned(),
     }

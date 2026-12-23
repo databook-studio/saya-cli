@@ -141,6 +141,7 @@ fn a_resumed_session_is_the_transcript_from_there_on() {
             ],
             model: "chosen-model".to_owned(),
             database: Some("demo".to_owned()),
+            invocables: Default::default(),
         }),
     );
 

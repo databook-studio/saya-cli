@@ -1,11 +1,8 @@
-//! Why a project preference record or set is refused.
+//! Why a project preference record is refused.
 
 use thiserror::Error;
 
-use super::{
-    MAX_PREFERENCE_RECALL_BYTES, MAX_PREFERENCE_RECORD_BYTES, MAX_PREFERENCE_TEXT_BYTES,
-    MAX_PROJECT_PREFERENCES,
-};
+use super::{MAX_PREFERENCE_RECORD_BYTES, MAX_PREFERENCE_TEXT_BYTES};
 
 /// Why a project preference was rejected: messages name the field and the
 /// bound at fault; they never echo preference text.
@@ -34,17 +31,4 @@ pub enum PreferenceError {
     NegativeTimestamp,
     #[error("updated_unix_ms must not precede created_unix_ms")]
     TimestampOrder,
-    #[error(
-        "too many preferences ({0}, over the {limit} limit)",
-        limit = MAX_PROJECT_PREFERENCES
-    )]
-    SetTooManyItems(usize),
-    #[error("a preference set must be scoped to one canonical worktree")]
-    MixedWorktrees,
-    #[error("preference ids must be unique within a worktree")]
-    DuplicateId,
-    #[error(
-        "aggregate recall text is {0} bytes, over the {MAX_PREFERENCE_RECALL_BYTES}-byte limit"
-    )]
-    RecallOversize(usize),
 }

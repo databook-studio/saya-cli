@@ -135,6 +135,7 @@ pub struct RedactedDiagnostics {
     /// The declared `[ai] reasoning_effort`, or `None` when the file did not
     /// state it — which is not the same as any value: unset sends nothing.
     pub reasoning_effort: Option<crate::ReasoningEffort>,
+    pub memory_choices: Option<bool>,
     pub memory_mode: Option<MemoryMode>,
     pub memory_max_contracts: Option<u32>,
     pub memory_max_claims_per_contract: Option<u32>,
@@ -222,6 +223,7 @@ impl RedactedDiagnostics {
             compaction: file.ai.compaction,
             compaction_trigger_percent: file.ai.compaction_trigger_percent,
             reasoning_effort: file.ai.reasoning_effort,
+            memory_choices: file.memory.choices,
             memory_mode: file.memory.mode,
             memory_max_contracts: file.memory.max_contracts,
             memory_max_claims_per_contract: file.memory.max_claims_per_contract,

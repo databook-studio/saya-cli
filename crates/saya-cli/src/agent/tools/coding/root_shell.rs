@@ -245,10 +245,8 @@ impl RootShell {
 
 #[async_trait]
 impl ApprovalDecider for RootShell {
-    /// The lane the shared policy names is allowed outright — a sandboxed call
-    /// because the confinement is the consent, a host call under `bypass`
-    /// because the mode said so — and only the host lane under `ask` reaches
-    /// the operator.
+    /// The composed shell's own lane decision, unchanged: what reaches the
+    /// operator is [`ShellPolicy`](shell_policy::ShellPolicy)'s answer.
     async fn approve(&self, tool: &ToolDefinition, arguments: &serde_json::Value) -> bool {
         match self.resolve().await {
             Some(shell) => shell.approve(tool, arguments).await,

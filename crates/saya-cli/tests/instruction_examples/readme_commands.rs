@@ -58,7 +58,7 @@ fn readme_preference_and_doctor_commands_run_in_an_isolated_worktree() {
     exit_zero(&output, "preferences list after forget");
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     assert!(
-        stdout.contains("No project preferences"),
+        stdout.contains("Nothing remembered"),
         "the worktree is empty again: {stdout}"
     );
 

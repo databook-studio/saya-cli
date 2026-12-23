@@ -27,7 +27,7 @@ pub(crate) struct TurnInputs {
     /// The conversation the run begins with, oldest pair first: a session hands
     /// over the transcript of the run before it when it prepares this one. Empty
     /// — every job surface today — is a run whose first turn carries no history.
-    pub(crate) seed: Vec<(String, String)>,
+    pub(crate) seed: Vec<crate::chat::SettledTurn>,
     /// The session's live task list, when a session states one: the cell the
     /// run's `checklist` writes through, and the one its turns render at the
     /// turn's start — the session's own, never a job-local copy. `None` is a

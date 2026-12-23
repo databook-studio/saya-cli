@@ -27,8 +27,23 @@ goes to the same panel, naming the helper, and several helpers asking at once
 queue: one prompt is pending at a time. No approval is remembered for a later
 call. Under `bypass` a host call runs without asking.
 
-A call that sets `sandbox: true` runs in the sandbox instead, without asking in
-every mode but `never`: the confinement is the consent. Inside it the command
+A call that sets `sandbox: true` runs in the sandbox instead. Under `ask`, with
+somebody there to answer, it is put to you first, because it can change files in
+the project; the question says it runs in the sandbox, with no network. It is not
+asked when an `allow` rule or an earlier answer covers it, or when it is one of
+the vetted read-only commands (`git status`, `ls`); a command naming the git
+directory is asked whatever the rules say. A yes runs it in the sandbox, never
+on the host. `accept-edits`, `bypass`, `read-only`, `plan` and a run with nobody
+to ask run it without a question.
+
+*Allow for this session* covers the same command prefix (its first two words).
+Given for a sandboxed command it is recorded as `sandbox:<prefix>` and never
+admits that command on the host; given for a host command (`shell:<prefix>`) it
+covers the sandbox too. *Always allow* is not offered for a sandboxed command,
+because a saved rule also admits the host. A compound or redirected command names
+no prefix, so it is allowed one call at a time.
+
+Inside the sandbox the command
 runs as `/bin/sh -c <command>`, with the working directory set to the root's
 working checkout or a folder inside it. Writes are allowed only inside the
 working checkout — `.git` included — and all network access is denied; the
@@ -59,7 +74,7 @@ network namespace, applied in the child before it runs:
   creating, removing and truncating files. `/bin`, `/usr/bin`, `/sbin`,
   `/usr/sbin`, whichever of `/lib`, `/lib64` and `/usr/lib` exist, and the
   host's toolchain directories are read and execute only. `/dev/null` alone is
-  granted among devices. `no_new_privs` is set, so a command cannot gain
+  granted among devices, on macOS too. `no_new_privs` is set, so a command cannot gain
   privilege through a setuid program.
 - **Network.** The command runs in a fresh network namespace with no network,
   so all egress is denied, not only some hosts.
@@ -96,6 +111,14 @@ reason naming the same way out. Under `read-only` a host call is served from
 the sandbox, whose root is write-denied, so the command can read and run but
 change nothing; a host that proves no sandbox has no shell under `read-only`.
 Under `never` the root has no `shell` tool.
+
+**Switching mode mid-session** takes effect on the next call. Whether a sandboxed
+command may write is decided by the mode in force when it runs, not the mode the
+session opened in: under `read-only` and `plan` it runs in the write-denied
+sandbox, and if that cannot be proven the call is refused. Leaving them restores
+the writable sandbox. A command already running in the background keeps the
+sandbox it started in. A job opened from the session with `/start` takes the mode
+in force at that moment; a job or writing helper already running keeps its own.
 
 A command is capped at 65536 bytes (64 KiB). The timeout defaults to 120 s and
 never exceeds 600 s; stdout and stderr are each capped at 64 KiB and redacted; a

@@ -11,7 +11,7 @@ fn another_worktree_sees_nothing() {
 
     let out_b = stdout_of(&run(&root, &wb, &["preferences", "list"]));
     assert!(
-        out_b.contains("No project preferences for "),
+        out_b.contains("Nothing remembered for "),
         "B lists nothing: {out_b}"
     );
     let edited = run(&root, &wb, &["preferences", "edit", &id, "hijack"]);
@@ -96,7 +96,7 @@ fn running_outside_any_worktree_uses_the_plain_folder() {
         stderr_of(&listed)
     );
     assert!(
-        stdout_of(&listed).contains("No project preferences for "),
+        stdout_of(&listed).contains("Nothing remembered for "),
         "{}",
         stdout_of(&listed)
     );

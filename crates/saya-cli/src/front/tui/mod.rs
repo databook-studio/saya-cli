@@ -32,6 +32,7 @@ pub(crate) mod direct_trust;
 pub(crate) mod focus;
 mod focus_text;
 pub(crate) mod history_keys;
+pub(crate) mod invocables;
 pub(crate) mod jobs;
 mod jobs_approval;
 mod jobs_desk;
@@ -225,6 +226,8 @@ pub(crate) mod line_resume;
 
 // The surface's run, driven by a scripted provider: what a command does to the
 // conversation the live run replays.
+#[cfg(all(test, unix))]
+mod jobs_mode_tests;
 #[cfg(all(test, unix))]
 #[path = "surface_fixture.rs"]
 pub(crate) mod surface_fixture;

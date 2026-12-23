@@ -1,5 +1,6 @@
-//! Explicit project preferences: short, user-confirmed guidance text scoped
-//! to one canonical worktree, with stable ids for update and forget.
+//! The choices a user asks to have remembered: their ids, their bounds, and
+//! the per-worktree record earlier releases stored, which is read once to move
+//! it into `MEMORY.md`.
 //!
 //! This is NOT typed database knowledge — `contract::preference` keeps that,
 //! with its deliberately prose-free `PreferenceValue` — and it is NOT an
@@ -18,7 +19,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 pub use error::PreferenceError;
-pub use validate::validate_set;
 use validate::{is_preference_id, is_worktree_id};
 
 /// The only project-preference version this contract reads: anything else is
@@ -119,23 +119,4 @@ pub struct ProjectPreference {
     pub source: PreferenceSource,
     pub created_unix_ms: i64,
     pub updated_unix_ms: i64,
-}
-
-impl ProjectPreference {
-    /// Returns the record with `new_text`, keeping the same id and the same
-    /// worktree — an edit can never rebind another worktree — with
-    /// `updated = max(now, created)`. The new text runs the same validation
-    /// as any other text.
-    pub fn edited(&self, new_text: &str, now_unix_ms: i64) -> Result<Self, PreferenceError> {
-        validate::validate_text(new_text)?;
-        Ok(Self {
-            version: self.version,
-            id: self.id.clone(),
-            worktree: self.worktree.clone(),
-            text: new_text.to_owned(),
-            source: self.source,
-            created_unix_ms: self.created_unix_ms,
-            updated_unix_ms: now_unix_ms.max(self.created_unix_ms),
-        })
-    }
 }

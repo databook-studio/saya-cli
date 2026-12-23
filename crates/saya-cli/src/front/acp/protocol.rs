@@ -58,12 +58,13 @@
 //! Added in 0.5.8, all from the same pinned schema:
 //!
 //! - `session/list` (capability `sessionCapabilities.list: {}`): params
-//!   `cwd` (absolute, optional; the process's own folder when absent) and
+//!   `cwd` (absolute, optional; absent or null lists every folder, leaving out
+//!   sessions whose folder is gone, which `session/load` could not take) and
 //!   `cursor` (never issued, so any cursor is `-32602`); result `sessions`
 //!   `[{sessionId, cwd, title, updatedAt}]` (`updatedAt` ISO 8601 UTC,
 //!   `title` the first question, one redacted line), newest first, at most
 //!   50, no `nextCursor`. The records are the ones `saya --resume` lists,
-//!   through the same listing operation (a session pending deletion is
+//!   through the saved-session operations (a session pending deletion is
 //!   not offered); `session/load` claims one through the tombstone and
 //!   lock gate.
 //! - `session/close` (capability `sessionCapabilities.close: {}`): cancels

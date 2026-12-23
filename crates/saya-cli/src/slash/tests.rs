@@ -24,3 +24,4 @@ include!("tests/diff.rs");
 include!("tests/sessions_export.rs");
 include!("tests/skills.rs");
 include!("tests/work.rs");
+include!("tests/path_messages.rs");

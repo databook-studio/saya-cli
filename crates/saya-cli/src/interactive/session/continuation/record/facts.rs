@@ -78,6 +78,13 @@ pub(crate) fn source_digest(turns: &[RedactedTurn]) -> String {
             database_derived: turn.database_derived,
             tools: turn.tools.clone(),
             steers: turn.steers.clone(),
+            ended: turn.ended.clone().map(|mut ended| {
+                ended.prepare();
+                ended
+            }),
+            // Steps are the editor's view and are never replayed to a model.
+            steps: Vec::new(),
+            steps_dropped: 0,
         })
         .collect();
     hex_sha256(&serde_json::to_vec(&redacted).unwrap_or_default())

@@ -52,13 +52,13 @@ pub(super) fn asked(job: &str, id: u64) -> Msg {
     Msg::Worker(Worker {
         job: Some(JobReport::Ask {
             job: String::from(job),
-            question: Question {
+            question: Box::new(Question {
                 id,
                 caller: format!("{job}: the shell tool"),
                 facts: format!("$ run {id}"),
                 grant: None,
                 ..Default::default()
-            },
+            }),
         }),
         ..Worker::default()
     })

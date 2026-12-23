@@ -266,3 +266,34 @@ mod what_a_jobs_text_may_show {
         );
     }
 }
+
+#[test]
+fn a_jobs_sandboxed_command_keeps_its_rows_and_says_so() {
+    let (front, mut queue) = front();
+    let (respond, _answer) = oneshot::channel();
+    let command = "x".repeat(200);
+    front.deliver_job(
+        "fix-flaky",
+        CodingMessage::Question {
+            subject: String::from("the shell tool"),
+            target: crate::chat::command_facts(
+                &serde_json::json!({"sandbox": true}),
+                ".",
+                &command,
+            ),
+            change: Vec::new(),
+            checkout: None,
+            respond,
+        },
+    );
+    let Some(Msg::Worker(worker)) = queue.try_recv().ok() else {
+        panic!("a call lands on the queue");
+    };
+    let Some(JobReport::Ask { question, .. }) = worker.job else {
+        panic!("a call is asked");
+    };
+    let card = super::view::approval(&question, Some("/home/me/proj"), 24);
+    assert_eq!(card.target(), [format!("$ {command}")], "whole, not cut");
+    let place = card.place().unwrap().line();
+    assert!(place.contains("sandboxed: can change"), "{place}");
+}

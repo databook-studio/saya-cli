@@ -32,8 +32,7 @@ fn tasks_is_registered_listed_and_described() {
 /// `/preferences` is wired at every hand-maintained touchpoint the
 /// cli-application standard names: the registry, the description table
 /// (the popup's single source), the `/help` listing, and the per-command
-/// help. The entry states the contract — explicit, per-worktree
-/// guidance; never permissions; separate from /remember — with one
+/// help. The entry states the contract — what Saya keeps in MEMORY.md; never permissions; separate from /remember — with one
 /// example per subcommand.
 #[test]
 fn preferences_is_registered_listed_and_described() {

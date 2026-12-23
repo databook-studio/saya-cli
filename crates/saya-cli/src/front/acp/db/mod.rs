@@ -51,3 +51,11 @@ mod sql_bounds_tests;
 #[cfg(test)]
 #[path = "host_connections_status_tests.rs"]
 mod host_connections_status_tests;
+
+#[cfg(test)]
+#[path = "data_derived_tests.rs"]
+mod data_derived_tests;
+
+#[cfg(test)]
+#[path = "data_routes_tests.rs"]
+mod data_routes_tests;

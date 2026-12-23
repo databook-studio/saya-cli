@@ -3,10 +3,11 @@
 //! back what a turn left in it.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use saya_agent::{AgentEvent, AgentEventSink, UsageCall};
+use serde_json::json;
 
 use super::children::Children;
 use super::plan;
@@ -14,10 +15,7 @@ use super::tool_report::Calls;
 use super::turn_usage::TurnUsage;
 use super::updates::{Chunks, Kind};
 use crate::interactive::session::tasks::SessionTasks;
-
-/// The one line sent when a stream was cut and the answer starts over: the
-/// protocol has no way to retract text already sent.
-const RETRYING: &str = "retrying after a stream interruption\n";
+use crate::plugins::memory::TypedWords;
 
 /// What the engine's stream is turned into.
 pub(super) struct Sink {
@@ -29,6 +27,8 @@ pub(super) struct Sink {
     pub(super) answer: Mutex<String>,
     /// The session's task list: read when the model writes it, for a plan update.
     pub(super) tasks: Mutex<Option<SessionTasks>>,
+    /// Where `remember` leaves what it saved.
+    pub(super) typed: Mutex<Option<Arc<TypedWords>>>,
     /// The model's context window in tokens; zero when it is not known, and
     /// then no usage update is sent.
     pub(super) window: AtomicU64,
@@ -73,12 +73,27 @@ impl AgentEventSink for Sink {
                 self.chunks.push(Kind::Thought, &text).await;
             }
             AgentEvent::TurnReset => {
-                // The retried stream says the whole answer again.
+                // The retried stream says the whole answer again; the wait
+                // that follows says so to the client.
                 self.answer
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .clear();
-                self.chunks.push(Kind::Thought, RETRYING).await;
+            }
+            // One whole frame per wait: a host reads the line's shape.
+            AgentEvent::ProviderWaiting {
+                cause,
+                seconds,
+                attempt,
+                limit,
+            } => {
+                let line = crate::provider_words::waiting(cause, seconds, attempt, limit);
+                self.chunks
+                    .send(json!({
+                        "sessionUpdate": "agent_thought_chunk",
+                        "content": { "type": "text", "text": format!("{line}\n") },
+                    }))
+                    .await;
             }
             AgentEvent::TurnStarted => self.calls().new_turn(),
             AgentEvent::ModelRouteChanged { change } => {
@@ -140,7 +155,14 @@ impl AgentEventSink for Sink {
                 output,
                 caller: None,
             } => {
-                let update = self.calls().completed(&name, &summary, output.as_deref());
+                let mut update = self.calls().completed(&name, &summary, output.as_deref());
+                if name == crate::plugins::memory::NAME {
+                    let typed = self.typed.lock().unwrap_or_else(PoisonError::into_inner);
+                    let saved = typed.as_ref().and_then(|typed| typed.take_saved());
+                    if let (Some(update), Some(saved)) = (&mut update, saved) {
+                        update["_meta"]["saya"]["memory"] = super::memory::saved(&saved);
+                    }
+                }
                 if let Some(update) = update {
                     self.chunks.send(update).await;
                 }

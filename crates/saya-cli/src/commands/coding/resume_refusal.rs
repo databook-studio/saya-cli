@@ -73,7 +73,7 @@ impl CodingApplication {
         };
         let root_id = local.id().as_repository_id().as_str();
         Ok(super::in_place_lease::leased(&self.state_root, root_id)?
-            && !super::live_runs::leased_here(root_id))
+            && !super::lease_registry::leased_here(root_id))
     }
 
     async fn recovery(&self, job: &JobId) -> Result<CodingRecoveryStatus, CodingError> {

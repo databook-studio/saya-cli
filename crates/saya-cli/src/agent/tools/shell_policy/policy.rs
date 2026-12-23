@@ -10,6 +10,8 @@ use serde_json::Value;
 use super::ModeCell;
 use crate::agent::tools::consent::Prompt;
 
+#[path = "policy_ask.rs"]
+mod ask;
 #[path = "policy_user.rs"]
 mod user;
 
@@ -35,6 +37,10 @@ pub(crate) const SANDBOX_DOWNGRADE_NOTICE: &str = "no operator could approve a h
 pub(crate) const READ_ONLY_REFUSAL: &str = "this session is read-only: the shell runs only inside the sandbox, where nothing in the \
      checkout is writable";
 
+/// The refusal a sandboxed call earns where the mode's sandbox cannot be proven
+/// and the mode is one that writes.
+pub(crate) const SANDBOX_UNPROVEN: &str = "the shell's sandbox could not be prepared on this host";
+
 /// The refusal a call earns under `never`. A surface advertises no shell in
 /// that mode at all — [`compose`](super::compose::compose) returns `None` — so a built shell never
 /// reaches this; it is here so the lane decision stays total.
@@ -45,13 +51,16 @@ pub(crate) const NEVER_REFUSAL: &str = "this session runs no shell";
 /// the two can never disagree about where a call runs or why it was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Lane {
-    /// The proven sandbox: no prompt, writes confined to the checkout. The
+    /// The proven sandbox, unasked: writes confined to the checkout. The
     /// notice is present only where a host call was rerouted here because no
     /// operator could answer it — the reason the model is owed, so a failure
     /// for want of network is attributable to this lane. A call that asked for
     /// the sandbox, and a mode that serves it by its own rule (`read-only`),
     /// carry `None`: nothing was taken from them.
     Sandbox(Option<&'static str>),
+    /// The proven sandbox with a writable root, once the operator says yes:
+    /// what `ask` does with a sandboxed command that nothing pre-answered.
+    AskSandbox,
     /// The host, with whether something other than the operator pre-answered
     /// the call: a permission rule, or a `shell:` grant this job remembered
     /// from an earlier "yes for this run". Either way the call reaches the
@@ -75,10 +84,6 @@ pub(crate) struct ShellPolicy {
     prompt: Option<Prompt>,
     /// Whether the shell this policy decides for holds a sandbox lane.
     has_sandbox: bool,
-    /// Whether the composed shell holds a host lane at all: the lane a
-    /// remembered grant names, and the only one it may pre-answer. A shell
-    /// composed under `read-only` holds none.
-    host_lane: bool,
     /// The trusted command-prefix rules. A deny rule refuses in every mode;
     /// an allow rule pre-answers the host lane under `ask`.
     rules: CommandRules,
@@ -103,10 +108,6 @@ impl ShellPolicy {
             mode: ModeCell::new(policy),
             prompt,
             has_sandbox,
-            // The composition adds the host lane in every mode that serves it:
-            // always over the host alone, and over a proven sandbox in every
-            // mode but `read-only`, which has nothing outside it to reach.
-            host_lane: !has_sandbox || policy != ApprovalPolicy::ReadOnly,
             rules,
             grants: None,
             workspace,
@@ -127,6 +128,20 @@ impl ShellPolicy {
     pub(crate) fn following(mut self, mode: ModeCell) -> Self {
         self.mode = mode;
         self
+    }
+
+    /// The mode in force now.
+    pub(super) fn mode(&self) -> ApprovalPolicy {
+        self.mode.get()
+    }
+
+    /// Why nothing runs when `mode`'s sandbox cannot be proven.
+    pub(super) fn unproven(&self, mode: ApprovalPolicy) -> &'static str {
+        match mode {
+            ApprovalPolicy::ReadOnly => READ_ONLY_REFUSAL,
+            ApprovalPolicy::Never => NEVER_REFUSAL,
+            _ => SANDBOX_UNPROVEN,
+        }
     }
 
     /// Whether this call asks for the host lane: `sandbox` is omitted or
@@ -180,38 +195,6 @@ impl ShellPolicy {
             .any(|path| super::super::git_write::targets_git_dir(self.workspace.as_deref(), path))
     }
 
-    /// Whether this job's remembered answers pre-answer this call without the
-    /// operator: the call's own `shell:` token is one the store holds, or — for
-    /// one release — the old `run_command` spelling's `command:<program>` token
-    /// is, for a command that is that one program (see
-    /// [`legacy_program_token`](crate::grant_token::legacy_program_token)).
-    /// Read from the asking arm of [`lane`](Self::lane) only, so a deny rule and
-    /// the mode have each decided first, and only for a shell that holds the
-    /// host lane the token names. The store is the surface's own where it keeps
-    /// one (a session binds it per turn, and a headless turn composes no prompt
-    /// at all) and the operator's otherwise (a job's). A command that is not one
-    /// plain segment names no token, so it never matches.
-    fn remembered(&self, arguments: &Value) -> bool {
-        if !self.host_lane {
-            return false;
-        }
-        let own = crate::grant_token::shell_token_for_host_route(arguments)
-            .is_some_and(|token| self.granted(&token));
-        own || crate::grant_token::legacy_program_token(arguments)
-            .is_some_and(|token| self.granted(&token))
-    }
-
-    /// Whether either store this shell consults remembers `token`.
-    fn granted(&self, token: &str) -> bool {
-        self.grants
-            .as_ref()
-            .is_some_and(|grants| grants.is_granted(token))
-            || self
-                .prompt
-                .as_ref()
-                .is_some_and(|prompt| prompt.granted(token))
-    }
-
     /// The lane this call takes, decided once. The mode is read from the
     /// policy's cell on every call, so a mode stated between two calls decides
     /// the second. A deny rule refuses in every mode, `bypass` included. An
@@ -228,7 +211,8 @@ impl ShellPolicy {
     /// pre-answers the same way, and only here — after the rule and after the
     /// mode, for a call the mode would otherwise put to the operator. Every
     /// other call is decided as before: a call that named the sandbox on a host
-    /// that holds one runs there, unasked; the two asking modes (`ask`,
+    /// that holds one runs there — put to the operator first under `ask` (see
+    /// [`asks_for_sandbox`](Self::asks_for_sandbox)) — and the two asking modes (`ask`,
     /// `accept-edits`) run a host call when an operator is there to answer and
     /// otherwise fall back to the sandbox when
     /// one is proven, carrying the reason no operator could be asked, and
@@ -242,17 +226,18 @@ impl ShellPolicy {
                 rule.text()
             ));
         }
-        if !self.wants_host(arguments) {
-            return Lane::Sandbox(None);
+        if !self.wants_host(arguments) && self.mode.get() != ApprovalPolicy::Never {
+            return if self.asks_for_sandbox(arguments) {
+                Lane::AskSandbox
+            } else {
+                Lane::Sandbox(None)
+            };
         }
         let rule_allowed = self.decision(arguments) == CommandDecision::Allow;
         match self.mode.get() {
             ApprovalPolicy::Bypass => Lane::Host(rule_allowed),
             ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => {
-                // A write into the git directory is never pre-answered by a
-                // rule or a remembered answer: the operator sees it.
-                let pre_answered =
-                    !self.git_write(arguments) && (rule_allowed || self.remembered(arguments));
+                let pre_answered = self.pre_answered(arguments, false);
                 // The vetted read-only set skips a question, not the consent
                 // path: with no operator to skip, today's fallback stands.
                 let read_only =
@@ -272,7 +257,7 @@ impl ShellPolicy {
     }
 
     /// Decides one call. The lane [`lane`](Self::lane) names is allowed
-    /// outright — a sandboxed call because the confinement is the consent, a
+    /// outright — a sandboxed call that needs no question, a
     /// pre-answered host call because the operator stated the prefix or the job
     /// remembered the answer, and a host call under `bypass` because the mode
     /// said so — and only the host lane under an asking mode reaches the
@@ -280,6 +265,7 @@ impl ShellPolicy {
     pub(crate) async fn approve(&self, arguments: &Value) -> bool {
         match self.lane(arguments) {
             Lane::Sandbox(_) => true,
+            Lane::AskSandbox => self.ask(arguments).await,
             Lane::Host(pre_answered) => {
                 if pre_answered {
                     return true;
@@ -294,22 +280,25 @@ impl ShellPolicy {
                 ) {
                     return true;
                 }
-                match &self.prompt {
-                    Some(prompt) => prompt.ask(arguments).await,
-                    // Unreachable: `lane` names the host under `ask` only
-                    // with an operator. Deny rather than guess.
-                    None => false,
+                // This runs on the host, whatever the call named: the
+                // operator is not told it is sandboxed.
+                let mut call = arguments.clone();
+                if let Some(map) = call.as_object_mut() {
+                    map.remove("sandbox");
                 }
+                self.ask(&call).await
             }
             Lane::Refused(_) => false,
         }
     }
 
     /// Whether [`approve`](Self::approve) would put this call to the operator:
-    /// only an unallowed host call under an asking mode with an operator
-    /// present. The sandbox lane and a pre-answered host call are automatic.
+    /// an unallowed host call under an asking mode, or an unallowed writable
+    /// sandbox call under `ask`, with an operator present. Every other call is
+    /// automatic.
     pub(crate) fn would_ask(&self, arguments: &Value) -> bool {
         match self.lane(arguments) {
+            Lane::AskSandbox => true,
             Lane::Host(pre_answered) => {
                 !pre_answered
                     && matches!(
@@ -326,7 +315,7 @@ impl ShellPolicy {
     pub(crate) fn refusal_detail(&self, arguments: &Value) -> Option<String> {
         match self.lane(arguments) {
             Lane::Refused(reason) => Some(reason),
-            Lane::Sandbox(_) | Lane::Host(_) => None,
+            Lane::Sandbox(_) | Lane::AskSandbox | Lane::Host(_) => None,
         }
     }
 }

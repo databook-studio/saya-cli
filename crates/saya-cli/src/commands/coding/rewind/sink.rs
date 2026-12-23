@@ -66,6 +66,11 @@ impl AgentEventSink for RewindSink<'_> {
 
     async fn emit(&self, event: AgentEvent) {
         let boundary = matches!(event, AgentEvent::TurnStarted);
+        if let AgentEvent::ToolCompleted { name, .. } = &event
+            && matches!(name.as_str(), "shell" | "bash" | "run_command")
+        {
+            self.job.note_command_ran();
+        }
         // The event is forwarded first: the checkpoint is a copy of the
         // checkout, bounded but not free, and nothing downstream should wait on
         // it. Both orders sit at the same boundary — before this turn's calls.

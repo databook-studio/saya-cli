@@ -1,7 +1,7 @@
 use super::super::{
     BudgetDimension, KnowledgeOutcome, LearningSkipReason, OverrideFindingDto, ProposedClaimDto,
-    ProviderContinuationPhase, ProviderRecoveryPhase, ProviderRecoveryReason, SuppliedContractDto,
-    ToolEffect, UsageCall,
+    ProviderContinuationPhase, ProviderRecoveryPhase, ProviderRecoveryReason, ProviderWaitCause,
+    SuppliedContractDto, ToolEffect, UsageCall,
 };
 use crate::protocol::streaming::TokenUsage;
 use serde::{Deserialize, Serialize};
@@ -87,6 +87,15 @@ pub enum AgentEvent {
     ProviderRecovery {
         phase: ProviderRecoveryPhase,
         reason: ProviderRecoveryReason,
+        attempt: u8,
+        limit: u8,
+    },
+    /// Said before every wait for another attempt of a request, in the
+    /// transport and in the turn: retry `attempt` of `limit` starts in
+    /// `seconds`.
+    ProviderWaiting {
+        cause: ProviderWaitCause,
+        seconds: u32,
         attempt: u8,
         limit: u8,
     },

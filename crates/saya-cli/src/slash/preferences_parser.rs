@@ -3,17 +3,22 @@
 /// spacing intact); `forget <id>` takes exactly one id; `forget-all` takes
 /// nothing. Every malformed form is a usage error naming its remedy.
 fn parse_preferences(tail: &str) -> Result<PreferencesCommand, SlashParseError> {
-    const USAGE: &str = " (usage: /preferences, /preferences add <text>, \
+    const USAGE: &str = " (usage: /preferences, /preferences add [--everywhere] <text>, \
          /preferences edit <id> <text>, /preferences forget <id>, /preferences forget-all)";
     if tail.is_empty() {
-        return Ok(PreferencesCommand::List);
+        return Ok(PreferencesCommand::List { everywhere: false });
     }
     let (head, rest) = tail.split_once(char::is_whitespace).unwrap_or((tail, ""));
-    let rest = rest.trim();
+    let (everywhere, rest) = take_everywhere(rest.trim());
+    if everywhere && !matches!(head, "list" | "add") {
+        return Err(SlashParseError(format!(
+            "only list and add take --everywhere{USAGE}"
+        )));
+    }
     match head {
         "list" => {
             if rest.is_empty() {
-                Ok(PreferencesCommand::List)
+                Ok(PreferencesCommand::List { everywhere })
             } else {
                 Err(SlashParseError(format!(
                     "preferences list takes no argument{USAGE}"
@@ -28,6 +33,7 @@ fn parse_preferences(tail: &str) -> Result<PreferencesCommand, SlashParseError> 
             }
             Ok(PreferencesCommand::Add {
                 text: rest.to_string(),
+                everywhere,
             })
         }
         "edit" => {
@@ -75,5 +81,15 @@ fn parse_preferences(tail: &str) -> Result<PreferencesCommand, SlashParseError> 
         other => Err(SlashParseError(format!(
             "unknown /preferences subcommand: {other}{USAGE}"
         ))),
+    }
+}
+
+/// A leading `--everywhere` word, and what follows it.
+fn take_everywhere(rest: &str) -> (bool, &str) {
+    match rest.strip_prefix("--everywhere") {
+        Some(after) if after.is_empty() || after.starts_with(char::is_whitespace) => {
+            (true, after.trim_start())
+        }
+        _ => (false, rest),
     }
 }

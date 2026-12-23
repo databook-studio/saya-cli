@@ -18,13 +18,11 @@
 use std::time::Duration;
 
 use saya_agent::{ApprovalPolicy, NoopEventSink};
-use saya_store::ProjectPreferenceStore;
 
 use super::compose::RunComposition;
 use super::compose_fixture::{self, RootGuard};
 use super::operator_front_fixture;
 use crate::commands::coding::parent_turn_provider::{Reply, Scripted};
-use crate::commands::preferences::worktree_id_for;
 
 /// Load ceiling, not a product bound: how long one scripted turn may take.
 const RUN: Duration = Duration::from_secs(120);
@@ -62,13 +60,9 @@ async fn first_request(
     // `AGENTS.md` at its root, and the preference is stored under its identity.
     let folder = composed.root.checkout_root();
     std::fs::write(folder.join("AGENTS.md"), guidance).expect("the fixture writes its AGENTS.md");
-    let worktree = worktree_id_for(composed.application.root_path())
-        .expect("the run's folder derives a worktree id");
-    composed
-        .application
-        .store()
-        .add_project_preference(&worktree, PREFERENCE_MARKER, 1)
-        .await
+    let scope = crate::memory::project_scope(composed.application.root_path());
+    crate::memory::file(composed.application.store())
+        .add(&scope, PREFERENCE_MARKER, None)
         .expect("the preference is stored");
     let composition = RunComposition::compose(composed.application, composed.run)
         .await

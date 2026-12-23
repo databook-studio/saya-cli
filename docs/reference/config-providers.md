@@ -121,6 +121,18 @@ setup and the doctor say plainly that values are not sent to them unless you
 set `allow_data_sharing = true`, and that is your call. The `/model` and
 `/provider` pickers do not search for local runtimes.
 
+The same rule covers every endpoint a session can reach, and everything that
+came from the database: rows a turn read, saved database knowledge it was
+given, and earlier answers and summaries built on either. With data sharing off
+and a local main model, a `fallback`, `escalate`, `review`, `side` or helper
+endpoint that is not local is left unused from the moment the conversation holds
+such data, and the turn says so, for example `the fallback model X was not used:
+data sharing is off and it is not local`. It then behaves as if that endpoint
+were not configured: side and helper requests go to the main model. A
+conversation with no database data uses the endpoint as usual. The local model
+keeps its own earlier turns. Cloud main models are offered no SQL rows and are
+not replayed turns that read data.
+
 ### Cloud routes: Azure OpenAI
 
 A model hosted in your own Azure OpenAI resource is addressed by *deployment*,
@@ -541,5 +553,7 @@ when = "ask"                   # "off" | "ask" | "auto"; "ask" when escalate is 
   lasts for the rest of that turn and is said; the next turn starts on the phase's own model.
 - `escalate` moves a stuck turn (no progress, or the same step failing three times) to that profile:
   with `ask` you are asked first, with `auto` it moves. Once per turn. Over the editor protocol `_saya/session/escalate` moves now.
+- With data sharing off, an endpoint that is not local is not used once the conversation holds database
+  data; see [data sharing](#local-models).
 - A project config may name only profiles the trusted layers declared; `auto` and `when` choose when,
   never where. `saya config doctor` lists each role and skips an endpoint that cannot serve.

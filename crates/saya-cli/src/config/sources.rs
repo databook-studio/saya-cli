@@ -35,16 +35,17 @@ impl Paths {
 }
 
 pub(crate) fn user_config_dir() -> PathBuf {
-    if let Some(path) = std::env::var_os("SAYA_CONFIG_HOME") {
+    if let Some(path) = crate::user_env::var_os("SAYA_CONFIG_HOME") {
         return PathBuf::from(path).join("saya");
     }
-    if let Some(path) = std::env::var_os("XDG_CONFIG_HOME") {
+    if let Some(path) = crate::user_env::var_os("XDG_CONFIG_HOME") {
         return PathBuf::from(path).join("saya");
     }
-    if let Some(path) = std::env::var_os("APPDATA") {
+    if let Some(path) = crate::user_env::var_os("APPDATA") {
         return PathBuf::from(path).join("saya");
     }
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".config/saya")
+    PathBuf::from(crate::user_env::var_os("HOME").unwrap_or_else(|| ".".into()))
+        .join(".config/saya")
 }
 
 pub(crate) fn read_config(path: &Option<PathBuf>) -> Result<Option<ConfigFile>, RuntimeError> {

@@ -99,3 +99,61 @@ async fn a_message_that_names_no_helper_advertises_none() {
         "a message that names no helper is offered none: {offered:?}"
     );
 }
+
+/// The `tools` array of one request, as sent.
+fn tools_of(body: &str) -> String {
+    let body: serde_json::Value = serde_json::from_str(body).expect("a request body is JSON");
+    body["tools"].to_string()
+}
+
+async fn chat(session: &'static str, folder: &'static str, messages: &[&str]) -> Vec<String> {
+    let provider =
+        Scripted::start_with_script(messages.iter().map(|_| Reply::Text("fine")).collect());
+    let fixture = compose_fixture::in_place(folder, &provider.endpoint).await;
+    let front = operator_front_fixture::non_interactive();
+    let (composition, _root) = compose_case(fixture, front.front(), session).await;
+    for message in messages {
+        turn(&composition, message).await;
+    }
+    provider.bodies()
+}
+
+/// A later message that asks gets the tool, and keeps it: the list only grows.
+#[tokio::test]
+async fn a_later_message_that_asks_for_workers_is_offered_the_helper_tool() {
+    let bodies = chat(
+        "session-late-helpers",
+        "helpers-late",
+        &["hello", "use two workers", "thanks"],
+    )
+    .await;
+
+    let before = advertised(&bodies[0]);
+    assert!(!before.iter().any(|name| name == "helpers"), "{before:?}");
+    let asked = advertised(&bodies[1]);
+    assert!(asked.iter().any(|name| name == "helpers"), "{asked:?}");
+    let without: Vec<_> = asked.into_iter().filter(|n| n != "helpers").collect();
+    assert_eq!(without, before, "nothing else moves or appears");
+    assert_eq!(tools_of(&bodies[2]), tools_of(&bodies[1]));
+}
+
+/// A chat that never asks sends the same tools on every turn, whatever it
+/// attaches or names.
+#[tokio::test]
+async fn a_chat_that_never_asks_keeps_its_first_tool_list() {
+    let bodies = chat(
+        "session-never-asks",
+        "helpers-never",
+        &[
+            "hello",
+            "fix the web worker bug",
+            "rename the agent field in @src/helpers.rs",
+            "explain this\n\n--- mentioned files ---\n--- a.rs (9 bytes) ---\n// helpers run in parallel, see https://example.org\n",
+        ],
+    )
+    .await;
+
+    for body in &bodies[1..] {
+        assert_eq!(tools_of(body), tools_of(&bodies[0]));
+    }
+}

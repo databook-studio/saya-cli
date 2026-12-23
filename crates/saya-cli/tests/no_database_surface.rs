@@ -90,6 +90,7 @@ fn no_help_text_names_a_database() {
 fn the_real_binary_prints_that_help() {
     let output = Command::new(env!("CARGO_BIN_EXE_saya"))
         .arg("--help")
+        .env("HOME", std::env::temp_dir().join("saya-no-database"))
         .output()
         .expect("the binary runs");
     assert!(output.status.success(), "{output:?}");
@@ -103,6 +104,7 @@ fn a_database_command_is_a_usage_error() {
     for command in DATABASE_COMMANDS {
         let output = Command::new(env!("CARGO_BIN_EXE_saya"))
             .arg(command)
+            .env("HOME", std::env::temp_dir().join("saya-no-database"))
             .output()
             .expect("the binary runs");
         assert_eq!(

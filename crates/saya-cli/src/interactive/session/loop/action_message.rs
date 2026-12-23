@@ -52,9 +52,8 @@ fn handle_message(
         .unwrap_or_default();
     // What the turn's own stream reported feeds the session the way the old
     // turn body's settle did: the usage every attempt spent (a cancelled or
-    // failed turn's consumed calls included) and, for an answered turn, the
-    // words a person read — a turn that stopped, paused, failed or was
-    // cancelled records nothing.
+    // failed turn's consumed calls included) and the words a person read — a
+    // turn that did not answer is recorded with how it ended.
     if let Some(sent) = &said {
         let settled = &sent.turn;
         settled
@@ -69,8 +68,12 @@ fn handle_message(
             settled.record.totals.latest.map(|usage| usage.input_tokens),
             settled.record.totals.cost_micros,
         );
-        if matches!(settled.outcome, ChatOutcome::Answered) {
-            state.record_turn(line, settled.record.answer.clone(), false, Vec::new());
+        if let Some(ended) = sent.ended.clone() {
+            let answer = settled.record.answer.clone();
+            state.record_unfinished(line, answer, ended, sent.data_derived);
+        } else {
+            let answer = settled.record.answer.clone();
+            state.record_turn(line, answer, sent.data_derived, Vec::new());
             // What the turn's tools observed settles into the session record the
             // way the interactive turn's own settle did: the continuation a
             // compaction saves reads its file and check facts from here.
@@ -159,6 +162,7 @@ fn first_message_parts(
         mode: state
             .approval_mode_parsed()
             .map_err(|error: saya_agent::ApprovalPolicyParseError| error.to_string())?,
+        plan: state.agent_mode_parsed() == saya_agent::AgentMode::Plan,
         overrides: state.prompt_overrides(),
         format,
         // The plain loop renders its turns on the terminal itself.
@@ -188,5 +192,7 @@ fn first_message_parts(
         seed: state.replayed_pairs(),
         // The skills the launch loaded, offered to this run's model.
         skills: Arc::clone(&state.skills),
+        // Only a person at a terminal states choices to be remembered.
+        typed: terminal.then(|| Arc::clone(&state.typed)),
     })
 }

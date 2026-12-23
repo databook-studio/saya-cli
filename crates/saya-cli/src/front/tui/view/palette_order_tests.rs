@@ -30,7 +30,7 @@ fn the_empty_palette_opens_on_everyday_commands() {
     let last = last.last().expect("the palette lists commands");
     assert_eq!(
         last.category,
-        Category::Jobs,
+        Some(Category::Jobs),
         "jobs come last: {:?}",
         listed
     );

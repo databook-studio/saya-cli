@@ -93,24 +93,11 @@ async fn the_child_approval_routes_shell_to_the_shell_lane() {
     // denied even though the child's coarse gate admits `shell`.
     assert!(!approval.approve(&definition, &call("true")).await);
     assert_eq!(operator.calls(), 1, "the operator was asked, not the gate");
-    // A sandboxed call never asks where the host proves a sandbox. Where it
-    // does not (Linux today), the composed shell is host-only, so the call is
-    // a host call and the operator decides it — here, refuses it.
-    let sandboxed = json!({ "command": "true", "sandbox": true });
-    if shell_policy::prove(&sandbox.ws_root(), ApprovalPolicy::Ask).is_some() {
-        assert!(approval.approve(&definition, &sandboxed).await);
-        assert_eq!(operator.calls(), 1, "the confinement is the consent");
-    } else {
-        assert!(
-            !approval.approve(&definition, &sandboxed).await,
-            "without a sandbox lane the call is a host call the operator refuses"
-        );
-        assert_eq!(
-            operator.calls(),
-            2,
-            "the operator was asked for the host call"
-        );
-    }
+    // A sandboxed call under `ask` is put to the operator too, whether or not
+    // this host proves a sandbox.
+    let sandboxed = json!({ "command": "touch made", "sandbox": true });
+    assert!(!approval.approve(&definition, &sandboxed).await);
+    assert_eq!(operator.calls(), 2, "the operator was asked");
 }
 
 /// The wrapper routes every name of the family, not only the word `shell`: a

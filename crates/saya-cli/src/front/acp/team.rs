@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use super::super::server::Server;
 use super::super::session::Session;
-use super::super::wire::{self, INVALID_PARAMS, RESOURCE_NOT_FOUND};
+use super::super::wire::{self, BUSY, INVALID_PARAMS, RESOURCE_NOT_FOUND};
 use crate::commands::coding::team::{
     Action, MAX_TEXT_BYTES, Message, SendError, TeamHub, USER, WorkerView,
 };
@@ -79,8 +79,7 @@ fn refuse(id: &Value, code: i64, words: &str) -> Option<String> {
 impl Session {
     /// The session's team, once its run exists.
     fn team_hub(&self) -> Option<Arc<TeamHub>> {
-        let job = self.line.borrow().run_job()?;
-        Some(Arc::clone(job.handles().team()))
+        self.handles().map(|handles| Arc::clone(handles.team()))
     }
 
     /// Worker `child`'s agent id, or the sentence that says there is none.
@@ -218,11 +217,15 @@ impl Server {
         let Some(action) = Action::parse(action) else {
             return refuse(id, INVALID_PARAMS, "action must be pause, resume or cancel");
         };
+        let job = match session.run_job() {
+            Ok(job) => job,
+            Err(words) => return refuse(id, BUSY, words),
+        };
         let agent = match session.worker_named(worker) {
             Ok(agent) => agent,
             Err(words) => return refuse(id, RESOURCE_NOT_FOUND, &words),
         };
-        let Some(job) = session.line.borrow().run_job() else {
+        let Some(job) = job else {
             return refuse(id, RESOURCE_NOT_FOUND, "there are no workers");
         };
         match job.team_control(&agent, action) {

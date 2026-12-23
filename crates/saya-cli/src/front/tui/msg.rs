@@ -113,6 +113,8 @@ pub(crate) struct ResumedView {
     pub(crate) model: String,
     /// The database its record names, if it named one.
     pub(crate) database: Option<String>,
+    /// What a `/name` line runs in it: its skills are its own folder's.
+    pub(crate) invocables: super::invocables::Invocables,
 }
 
 /// One side effect the runtime performs after an [`update`](super::update).

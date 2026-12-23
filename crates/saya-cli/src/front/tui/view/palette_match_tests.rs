@@ -15,7 +15,8 @@ use crate::slash::catalog::{self, Category};
 #[test]
 fn a_hidden_row_is_never_offered() {
     for query in ["", "r", "re", "run", "runs", "recovery", "recov"] {
-        let entries = querying(query).entries();
+        let palette = querying(query);
+        let entries = palette.entries();
         for hidden in ["run", "runs", "recovery"] {
             assert!(
                 entries.iter().all(|entry| entry.name != hidden),
@@ -58,7 +59,7 @@ fn a_typo_of_an_alias_finds_the_canonical_command() {
         Some("mode"),
         "the catalogue is the one lookup"
     );
-    assert_eq!(found.category, Category::Model);
+    assert_eq!(found.category, Some(Category::Model));
 
     let rows = pane(&palette, 100, 24);
     assert!(
@@ -72,7 +73,8 @@ fn a_typo_of_an_alias_finds_the_canonical_command() {
 /// `/mode` is not reached through `/approvals`.
 #[test]
 fn a_canonical_name_ranks_its_own_row_and_notes_no_alias() {
-    let entries = querying("mode").entries();
+    let palette = querying("mode");
+    let entries = palette.entries();
     let mode: Vec<&_> = entries
         .iter()
         .filter(|entry| entry.name == "mode")
@@ -93,7 +95,8 @@ fn a_canonical_name_ranks_its_own_row_and_notes_no_alias() {
 /// `/model` its letters also begin.
 #[test]
 fn an_exact_spelling_outranks_a_longer_name_it_begins() {
-    let entries = querying("mode").entries();
+    let palette = querying("mode");
+    let entries = palette.entries();
     assert_eq!(
         entries[0].name,
         "mode",
@@ -111,7 +114,8 @@ fn an_exact_spelling_outranks_a_longer_name_it_begins() {
 #[test]
 fn every_palette_entry_resolves_through_the_catalogue() {
     for query in ["", "e", "aprv", "co", "job"] {
-        let entries = querying(query).entries();
+        let palette = querying(query);
+        let entries = palette.entries();
         assert!(!entries.is_empty(), "the query {query:?} matches something");
         for entry in &entries {
             assert_eq!(

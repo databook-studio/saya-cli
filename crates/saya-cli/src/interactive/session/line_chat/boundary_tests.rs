@@ -99,6 +99,7 @@ async fn cross_boundary(fixture: Fixture, next: &str, tokens: u64) -> (usize, Sa
         let answer = format!("the answer to {prompt}");
         let answered = ChatOutcome::Answered;
         let turn = Turn {
+            data_derived: false,
             outcome: &answered,
             prompt,
             answer: &answer,

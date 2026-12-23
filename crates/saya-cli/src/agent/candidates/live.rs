@@ -82,11 +82,17 @@ impl<'a> LiveAttemptRunner<'a> {
     fn session(&self) -> crate::interactive::session::line_chat::LineSession {
         let attempt = self.attempts.fetch_add(1, Ordering::Relaxed) + 1;
         crate::interactive::session::line_chat::LineSession {
-            session: format!("ask-{}-{attempt}", std::process::id()),
+            // The job's name under the coding state root, so never shared by
+            // two asks: they may run at once in one process.
+            session: format!(
+                "ask-{}-{attempt}",
+                crate::commands::coding::generate_job_id().as_str()
+            ),
             folder: Some(self.folder.clone()),
             runtime: Arc::new(self.runtime.clone()),
             store: self.store(),
             mode: self.approval,
+            plan: false,
             overrides: self.overrides.clone(),
             format: self.format,
             sink: Some(Arc::clone(&self.sink)),
@@ -106,6 +112,7 @@ impl<'a> LiveAttemptRunner<'a> {
             facts: None,
             // The attempt says what it was asked and nothing else.
             seed: Vec::new(),
+            typed: None,
             skills: Default::default(),
         }
     }

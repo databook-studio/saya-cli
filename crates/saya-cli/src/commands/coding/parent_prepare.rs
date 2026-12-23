@@ -88,6 +88,15 @@ impl NativeCodingJob {
         self.root_run.close();
     }
 
+    /// The session's quit: the run closes and the folder is given back now — to
+    /// a run admitted beside it when one is still open — rather than whenever
+    /// the job object goes, which its own composition keeps from happening.
+    pub(crate) async fn run_quit(&self) {
+        self.run_close().await;
+        self.forget_readiness_precompute();
+        self.release_folder_lease();
+    }
+
     /// Ends a run no line adopted: the give-up a slash command states, and the
     /// same release for a session that ends while its run was being prepared.
     ///
@@ -112,9 +121,7 @@ impl NativeCodingJob {
         // Background helpers are joined before the folder is given back: a
         // helper may be reading it, and nothing may outlive the lease.
         self.stop_background().await;
-        self.run_close().await;
-        self.forget_readiness_precompute();
-        self.release_folder_lease();
+        self.run_quit().await;
         if self.root_run.turns() > 0 {
             return Ok(());
         }

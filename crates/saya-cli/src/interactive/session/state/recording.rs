@@ -22,6 +22,7 @@ impl SessionState {
             run: None,
             messages: Vec::new(),
             turns: Vec::new(),
+            title: None,
             direct_commands: 0,
             ready_routes: Vec::new(),
             phase: Default::default(),
@@ -38,6 +39,7 @@ impl SessionState {
             allow_bypass: false,
             user_commands: Default::default(),
             skills: Default::default(),
+            typed: Default::default(),
             status_notes: Default::default(),
             job_notes: Default::default(),
         }
@@ -110,6 +112,21 @@ impl SessionState {
         });
     }
 
+    /// Records a turn that did not answer: the request, what the agent had
+    /// written and how it ended.
+    pub(crate) fn record_unfinished(
+        &mut self,
+        user: impl Into<String>,
+        written: impl Into<String>,
+        ended: saya_store::TurnEnding,
+        database_derived: bool,
+    ) {
+        self.record_turn(user, written, database_derived, Vec::new());
+        if let Some(turn) = self.turns.last_mut() {
+            turn.ended = Some(ended);
+        }
+    }
+
     /// Records a completed turn and its bounded live outcome observation.
     /// Status strings are interpreted only here, while they belong to the
     /// actual runtime output; resumed strings never feed this projection.
@@ -145,7 +162,7 @@ impl SessionState {
     /// the settled pairs behind the compaction boundary, oldest first. The
     /// narrative rides the request's own block, never this history, so a
     /// compaction's fold is applied here exactly once.
-    pub(crate) fn replayed_pairs(&self) -> Vec<(String, String)> {
+    pub(crate) fn replayed_pairs(&self) -> Vec<crate::chat::SettledTurn> {
         let folded = match self.compaction_narrative() {
             Some(_) => self.compacted_turns,
             None => 0,
@@ -153,7 +170,11 @@ impl SessionState {
         self.turns
             .iter()
             .skip(folded.min(self.turns.len()))
-            .map(|turn| (turn.user.clone(), turn.assistant.clone()))
+            .map(|turn| crate::chat::SettledTurn {
+                prompt: turn.user.clone(),
+                answer: crate::turn_ending::replayed_turn(turn),
+                data_derived: turn.database_derived,
+            })
             .collect()
     }
 
@@ -176,11 +197,13 @@ impl SessionState {
         let mut history: Vec<ChatMessage> = self
             .turns
             .iter()
-            .filter(|turn| include_sensitive || !turn.database_derived)
+            .filter(|turn| {
+                crate::data_replay::may_send(turn.database_derived, include_sensitive)
+            })
             .flat_map(|turn| {
                 [
                     ChatMessage::text("user", turn.user.clone()),
-                    ChatMessage::text("assistant", turn.assistant.clone()),
+                    ChatMessage::text("assistant", crate::turn_ending::replayed_turn(turn)),
                 ]
             })
             .collect();

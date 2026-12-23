@@ -107,3 +107,28 @@ fn a_sandboxed_shell_prints_nothing_of_its_own() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "job-output\n");
     assert!(stderr.is_empty(), "the shell wrote: {stderr}");
 }
+
+/// `2>/dev/null` is how commands silence a stream: the device takes writes,
+/// and it is the only device that does.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_sandboxed_shell_can_write_to_dev_null_and_to_no_other_device() {
+    let (_root, provision) = proven_spawn("shell-dev-null", vec![]);
+    let spawn = provision.spawn().expect("proven");
+    let output = bounded(spawn.command(Path::new("/bin/sh")).args([
+        "-c",
+        "echo quiet >/dev/null && echo gone 2>/dev/null >&2 && echo done",
+    ]));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "done\n");
+    assert!(
+        output.stderr.is_empty(),
+        "the shell wrote: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let other = bounded(
+        spawn
+            .command(Path::new("/bin/sh"))
+            .args(["-c", "echo x >/dev/zero"]),
+    );
+    assert!(!other.status.success(), "no other device takes writes");
+}

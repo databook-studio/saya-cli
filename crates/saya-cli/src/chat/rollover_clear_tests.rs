@@ -27,7 +27,7 @@ async fn clear_rolls_with_an_empty_seed_and_an_empty_transcript() {
     let session = open(fixture, &front, "roll-clear").await;
     let mut transcript = transcript("roll-clear");
     let answer = turn(session.run.job(), "first message").await;
-    assert!(transcript.settle("first message", &answer, &ChatOutcome::Answered));
+    assert!(transcript.settle("first message", &answer, &ChatOutcome::Answered, false));
 
     let rollover = Rollover::new(Arc::clone(&session.application));
     let rolled = rollover

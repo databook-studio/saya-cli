@@ -143,6 +143,14 @@ pub enum TerminalEvent {
         attempt: u8,
         limit: u8,
     },
+    /// A wait before another attempt of a request. Text is the one line a
+    /// person reads; JSON/NDJSON preserve the typed fields.
+    ProviderWaiting {
+        cause: ProviderWaitCause,
+        seconds: u32,
+        attempt: u8,
+        limit: u8,
+    },
     /// The provider cut the stream after it had delivered content, so the run
     /// continues without re-sending that request
     /// (`AgentEvent::StreamCutRecovered`). Text names the clock, the visible

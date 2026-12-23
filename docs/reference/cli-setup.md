@@ -1,6 +1,6 @@
 # Setup, diagnostics and saved state from the command line
 
-`saya setup`, `saya demo`, shell completions, readiness checks, saved sessions and project preferences.
+`saya setup`, `saya demo`, shell completions, readiness checks, saved sessions and remembered choices.
 
 ## Shell completions: `saya completions`
 
@@ -194,47 +194,34 @@ With `--format json` or `--format ndjson` the explanation is one JSON object
 with `settings` and `ignored_project_overrides`. Without `--explain`,
 `config show` prints exactly what it always printed.
 
-## Project preferences: `saya preferences`
+## Remembered choices: `saya preferences`
 
-`saya preferences` manages explicit, per-worktree guidance you confirmed
-yourself: short text notes scoped to the current git worktree, stored in
-saya's state database separately from typed database knowledge
-(`saya contracts`) and from saved sessions. **"Project preferences are
-explicit guidance you confirmed for this worktree. They never grant
-permissions and are stored separately from database knowledge
-(`saya contracts`)."** Nothing is created automatically — never by the
-model — and a preference carries no execution authority.
+`saya preferences` lists and changes the choices in `MEMORY.md`, the file described in
+[memory](../capabilities/memory.md): ones you added yourself and ones Saya saved when you stated
+them in a chat. They are separate from typed database knowledge (`saya contracts`) and from saved
+sessions, and they never grant permissions.
 
 ```bash
-saya preferences list                   # what this worktree holds
-saya preferences add "prefer tabs"      # confirm one preference
-saya preferences edit <id> "new text"   # replace one preference's text
+saya preferences list                   # what applies here, and the file's path
+saya preferences list --everywhere      # only the ones for every project
+saya preferences add "prefer tabs"      # for this project
+saya preferences add --everywhere "use British spelling"
+saya preferences edit <id> "new text"   # replace one line
 saya preferences forget <id>            # remove one
-saya preferences forget-all             # remove every preference in this worktree
+saya preferences forget-all             # remove this project's
 ```
 
-Ids are `pp-…`, printed by `list`. The text must be 1–1024 bytes of plain
-text with no control characters, and secret-shaped text (keys, tokens,
-passwords, credentials in URLs) is refused, never stored. A worktree holds
-at most 64 preferences with a 16 KiB aggregate. The identity is the
-canonical worktree root, so a run from a subdirectory of the same worktree
-sees the same preferences, and a sibling worktree sees none of them.
-`forget` of an id this worktree does not hold is a refusal that changes
-nothing. The command never prompts and never reads stdin. Preferences are
-sent with each request in this worktree as untrusted guidance, up to 16 KiB;
-`/context` is unchanged.
+Ids are `pp-…`, printed by `list`; an id is derived from the section and the text, so an edit gives
+the line a new one. The text is one line of 1–1024 bytes with no control characters, and
+secret-shaped text (keys, tokens, passwords, credentials in URLs) is refused. A section holds at
+most 64 lines and 16 KiB. The project is the canonical worktree root, so a subdirectory sees the
+same lines. The command never prompts and never reads stdin.
 
 Exit codes follow the global scheme: `0` on success; `2` for every refusal
-— no project worktree, refused text, an unknown or malformed id, either
-bound, or a store error.
+— no project folder, refused text, an unknown or malformed id, either bound, or a file that cannot
+be read or written.
 
-In an interactive session the same operations are slash commands with the
-same behaviour and the same words: `/preferences` and `/preferences list`
-print the same listing, `/preferences add <text>` confirms one, `/preferences
-edit <id> <text>` replaces one, `/preferences forget <id>` removes one, and
-`/preferences forget-all` removes every preference in this worktree. The
-worktree is the session's bound workspace root — never the launch directory —
-and a session with no bound root refuses every form with the same worktree
-remedy. The preference text keeps its interior spacing exactly as typed. The
-forms never prompt and are never a model-callable tool; nothing here grants
-a permission.
+In an interactive session the same operations are `/preferences` (or `/memory`) with the same words:
+bare or `list`, `add [--everywhere] <text>`, `edit <id> <text>`, `forget <id>` and `forget-all`. The
+project is the session's bound folder, never the launch directory; a session with none bound reaches
+only the `--everywhere` lines.

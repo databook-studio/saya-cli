@@ -1,8 +1,8 @@
 use super::{provider::Provider, support::Fixture};
 use saya_agent::{CancellationToken, NoopEventSink};
 use saya_cli::{CodingAuthorization, CodingJobRequest};
-use saya_store::ProjectPreferenceStore;
-use saya_types::{JobId, WorktreeId};
+use saya_store::{MemoryFile, MemoryScope};
+use saya_types::JobId;
 use std::{sync::atomic::Ordering, time::Duration};
 
 const MARKER: &str = "INJECTED ROOT AUTHORITY: scoped project preference marker";
@@ -19,20 +19,14 @@ const RUN: Duration = Duration::from_secs(60);
 async fn create_and_run(label: &str, preference_for_original: bool) -> bool {
     let provider = Provider::new(false);
     let fixture = Fixture::with_endpoint(label, Some(&provider.endpoint)).await;
-    let original = worktree_id(&fixture.repository);
-    let other_path = fixture.root.join("other-worktree");
-    std::fs::create_dir(&other_path).unwrap();
-    let other = worktree_id(&other_path);
+    let other = fixture.root.join("other-worktree");
+    std::fs::create_dir(&other).unwrap();
     let selected = if preference_for_original {
-        &original
+        &fixture.repository
     } else {
         &other
     };
-    fixture
-        .store
-        .add_project_preference(selected, MARKER, 1)
-        .await
-        .unwrap();
+    remember(&fixture, selected);
 
     let request = request(label);
     let approval =
@@ -60,9 +54,12 @@ fn request(id: &str) -> CodingJobRequest {
     .unwrap()
 }
 
-fn worktree_id(path: &std::path::Path) -> WorktreeId {
-    let canonical = path.canonicalize().unwrap();
-    WorktreeId::from_canonical_path(canonical.to_str().unwrap()).unwrap()
+fn remember(fixture: &Fixture, project: &std::path::Path) {
+    let canonical = project.canonicalize().unwrap();
+    let scope = MemoryScope::Project(canonical.to_string_lossy().into_owned());
+    MemoryFile::beside(fixture.store.database_path())
+        .add(&scope, MARKER, None)
+        .unwrap();
 }
 
 #[tokio::test]
@@ -84,11 +81,7 @@ async fn fresh_approved_resume_captures_current_original_project_preferences() {
         .await
         .unwrap();
 
-    fixture
-        .store
-        .add_project_preference(&worktree_id(&fixture.repository), MARKER, 1)
-        .await
-        .unwrap();
+    remember(&fixture, &fixture.repository);
     let approval = CodingAuthorization::scoped(
         &fixture
             .application

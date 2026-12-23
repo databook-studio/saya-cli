@@ -14,6 +14,7 @@ use super::msg::Cmd;
 use super::update_submit::send;
 use crate::front::{Entry, Notice};
 use crate::slash::param_redact::redact_param_values;
+use crate::slash::path_message::is_path_message;
 
 /// What the surface says for a steer it cannot take.
 const NOT_A_MESSAGE: &str = "Ctrl+T steers the model — run commands with Enter";
@@ -25,7 +26,7 @@ pub(super) fn steer(model: &mut Model, cmds: &mut Vec<Cmd>) {
     if text.is_empty() {
         return;
     }
-    if text.starts_with(['/', '!']) {
+    if text.starts_with('!') || (text.starts_with('/') && !is_path_message(&text)) {
         model.say(NOT_A_MESSAGE);
     } else if text.len() > MAX_STEERING_MESSAGE_BYTES {
         model.say(TOO_LONG);

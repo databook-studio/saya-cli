@@ -112,7 +112,14 @@ async fn all_good_connections_are_all_ready_in_the_hosts_order() {
 async fn without_the_key_the_answer_is_what_it_was() {
     let (answer, _) = opened("st-none", None).await;
     let keys: Vec<&String> = answer["result"].as_object().unwrap().keys().collect();
-    assert_eq!(keys, ["configOptions", "modes", "sessionId"], "{answer}");
+    assert_eq!(
+        keys,
+        ["_meta", "configOptions", "modes", "sessionId"],
+        "{answer}"
+    );
+    // Every session states its folder access there, and nothing of connections.
+    let saya = answer["result"]["_meta"]["saya"].as_object().unwrap();
+    assert_eq!(saya.keys().collect::<Vec<_>>(), ["workspace"], "{answer}");
 }
 
 #[tokio::test]

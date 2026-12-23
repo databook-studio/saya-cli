@@ -63,6 +63,14 @@ fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
             "maxMemoryItems": super::details::MAX_MEMORY_ITEMS,
             "maxMemoryTextChars": super::details::MAX_MEMORY_TEXT_CHARS,
         },
+        "memory": {
+            "add": true,
+            "forget": true,
+            "scopes": ["everywhere", "project"],
+        },
+        "instructions": {"maxBytes": super::instructions::MAX_BYTES},
+        "skills": {"maxSkills": crate::plugins::skills::MAX_SKILLS, "byFolder": true},
+        "commands": {"byFolder": true},
         "askUser": {
             "maxQuestionChars": crate::chat::ask::MAX_QUESTION_CHARS,
             "maxOptions": crate::chat::ask::MAX_OPTIONS,
@@ -95,11 +103,16 @@ fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
             "maxHooks": super::hooks::MAX_HOOKS,
             "maxCommandChars": super::hooks::MAX_COMMAND_CHARS,
         },
+        "sessionSearch": {
+            "minQueryChars": super::search::MIN_QUERY_CHARS,
+            "maxQueryChars": super::search::MAX_QUERY_CHARS,
+            "maxHits": super::search::MAX_HITS,
+        },
         "forkSession": {"messageIds": "msg-<n>"},
         "phaseModels": {"version": 2},
         "modelPicker": {"version": 1},
         "bypass": {"allowed": allow_bypass},
-        "rewind": {"scopes": ["conversation", "files", "both"]},
+        "rewind": {"scopes": ["conversation", "files", "both"], "beforeFirst": "msg-0"},
         "insertText": {
             "targets": crate::plugins::editor::TARGETS,
             "maxBytes": crate::plugins::editor::MAX_TEXT_BYTES,
@@ -119,6 +132,8 @@ pub(super) struct Offers {
     pub(super) inserts: bool,
     /// The client can put a question to the person (`askUser`).
     pub(super) asks: bool,
+    /// The client wants model-written titles (`generateTitles`).
+    pub(super) titles: bool,
     /// The client takes structured SQL events (`sqlEvents`); never set in a
     /// build without database support.
     pub(super) sql_events: bool,
@@ -130,6 +145,8 @@ impl Offers {
             inserts: params.pointer("/clientCapabilities/_meta/saya/insertText")
                 == Some(&Value::Bool(true)),
             asks: params.pointer("/clientCapabilities/_meta/saya/askUser")
+                == Some(&Value::Bool(true)),
+            titles: params.pointer("/clientCapabilities/_meta/saya/generateTitles")
                 == Some(&Value::Bool(true)),
             sql_events: super::db::client_sql_events(params),
         }

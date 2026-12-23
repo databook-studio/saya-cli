@@ -87,7 +87,7 @@ impl ReadOnlyTools {
         // covered by the search tools unless the request or `[tools] allow`
         // asks for it; stated fetch destinations are the request for the web.
         let evidence = crate::agent::tools::advertisement::Evidence::new(
-            job.task().to_owned(),
+            job.task(),
             web.as_ref().is_some_and(|web| web.web_stated()),
         );
         defs.retain(|definition| {

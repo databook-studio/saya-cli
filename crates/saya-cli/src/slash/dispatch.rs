@@ -1,4 +1,13 @@
 pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashParseError> {
+    parse_slash_command_where(input, |_| true)
+}
+
+/// [`parse_slash_command`] for a surface: its "did you mean" hint names only
+/// the commands `runs` accepts.
+pub(crate) fn parse_slash_command_where(
+    input: &str,
+    runs: impl Fn(&str) -> bool,
+) -> Result<Option<SlashCommand>, SlashParseError> {
     let trimmed = input.trim();
     if !trimmed.starts_with('/') {
         return Ok(None);
@@ -137,13 +146,13 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
             }
             SlashCommand::Reload
         }
-        "preferences" => {
+        "preferences" | "memory" => {
             // `/preferences` is free text on the add and edit forms, so the
             // tail keeps its interior whitespace verbatim — the `/sql`
             // idiom, not the whitespace-collapsing default — and the
             // sub-word split happens once, here, mapping onto the same
             // `PreferencesCommand` the headless parser produces.
-            let tail = trimmed.strip_prefix("/preferences").unwrap_or("").trim();
+            let tail = trimmed[1 + name.len()..].trim();
             SlashCommand::Preferences(parse_preferences(tail)?)
         }
         "notes" => {
@@ -293,8 +302,9 @@ pub fn parse_slash_command(input: &str) -> Result<Option<SlashCommand>, SlashPar
             SlashCommand::Skills
         }
         "exit" | "quit" => SlashCommand::Exit,
+        _ if path_message::is_path_message(trimmed) => return Ok(None),
         other => {
-            let msg = match registry::closest_command(other) {
+            let msg = match registry::closest_command_where(other, runs) {
                 Some(sugg) => format!("unknown command: /{other} (did you mean /{sugg}?)"),
                 None => format!("unknown command: /{other}"),
             };

@@ -95,6 +95,32 @@ pub(super) fn record(root: &Path, written: &[(String, Option<String>)]) -> Resul
     if paths.len() > MAX_REWIND_FILES_PER_CHECKPOINT {
         return Err(CodingError::RewindCaptureTooLarge);
     }
+    write(root, paths)
+}
+
+/// Drops the notes a checkpoint has overtaken: a captured path holding
+/// something other than what the restore left there.
+pub(super) fn forget<'a>(
+    root: &Path,
+    captured: impl Iterator<Item = (&'a str, Option<&'a str>)>,
+) -> Result<(), CodingError> {
+    let mut paths = read(root);
+    let before = paths.len();
+    for (path, sha256) in captured {
+        if paths
+            .get(path)
+            .is_some_and(|left| left.as_deref() != sha256)
+        {
+            paths.remove(path);
+        }
+    }
+    if paths.len() == before {
+        return Ok(());
+    }
+    write(root, paths)
+}
+
+fn write(root: &Path, paths: BTreeMap<String, Option<String>>) -> Result<(), CodingError> {
     let note = Note {
         version: VERSION,
         paths,

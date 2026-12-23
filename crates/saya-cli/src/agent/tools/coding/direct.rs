@@ -51,10 +51,9 @@ impl RootTools {
             .any(|definition| definition.name == "shell")
     }
 
-    /// States the text this run was asked — the first turn's own words — which
-    /// the optional tools' advertisement is filtered by. A run over a working
-    /// checkout states it once; a read-only run advertises no optional tool at
-    /// all, so it has none to state it for.
+    /// States the text a turn was asked with, which the optional tools'
+    /// advertisement is filtered by. A read-only run composes its list once
+    /// from the job's task, so it has nothing to state it for.
     pub(crate) fn note_request_text(&self, text: &str) {
         if let RootTools::WorkingCheckout(direct) = self {
             direct.note_request_text(text);

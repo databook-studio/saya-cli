@@ -72,6 +72,23 @@ impl JobDeps {
         }
     }
 
+    /// The same dependencies, for a job opened under `mode`.
+    fn in_mode(&self, mode: ApprovalPolicy) -> Self {
+        Self {
+            runtime: Arc::clone(&self.runtime),
+            store: self.store.clone(),
+            root: self.root.clone(),
+            session: self.session.clone(),
+            policy: mode,
+        }
+    }
+
+    /// The mode a job opened from these would start in.
+    #[cfg(test)]
+    pub(crate) fn policy(&self) -> ApprovalPolicy {
+        self.policy
+    }
+
     /// The folder this surface opens a job in: the session's own, when it
     /// bound one.
     pub(crate) fn folder(&self) -> Option<&Path> {
@@ -93,6 +110,20 @@ impl JobDeps {
 }
 
 impl SessionPort {
+    /// What a job opened now composes over.
+    pub(super) fn job_deps(&self) -> JobDeps {
+        // The run's cell holds the mode in force; with no run yet, the
+        // launch's mode under the session's own `plan`.
+        let mode = match self.line.context(self.allow_bypass) {
+            Some(ops) => ops.mode(),
+            None => crate::interactive::session::permissions::mode::in_force(
+                self.jobs.policy,
+                self.state().agent_mode_parsed(),
+            ),
+        };
+        self.jobs.in_mode(mode)
+    }
+
     /// Performs one job verb on the real port: the deprecated spelling's note is
     /// said once per session (`chat::ops_job`), in the transcript, before the
     /// verb is performed, and a verb the panel could not take is the operator's
@@ -105,7 +136,7 @@ impl SessionPort {
         if let Some(note) = request.note() {
             self.front.note(note.to_owned());
         }
-        if let Some(refusal) = self.front.job_command(request.command, self.jobs.as_ref()) {
+        if let Some(refusal) = self.front.job_command(request.command, &self.job_deps()) {
             self.front.say(refusal);
         }
     }

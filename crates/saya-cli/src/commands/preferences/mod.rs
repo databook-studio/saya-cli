@@ -1,13 +1,7 @@
-//! Shared project-preference operations and the `saya preferences`
-//! subcommand.
-//!
-//! One bounded CRUD family over explicit project preferences —
-//! user-confirmed text guidance scoped to the current worktree — needing no
-//! database profile and clearly separate from `/remember`/`/forget`/
-//! `contracts` (typed database knowledge). The operations return typed
-//! outcomes the slash packet reuses, and [`worktree_id_for`] is the
-//! single worktree-identity derivation those packets share: the root is the
-//! canonical worktree top, hashed once, never the launch cwd.
+//! `saya preferences` and `/preferences`: the person's own list, add, edit and
+//! forget over the choices in `MEMORY.md` — no database profile needed, and
+//! clearly separate from `/remember`/`/forget`/`contracts` (database
+//! knowledge).
 
 pub(crate) mod operations;
 pub(crate) mod render;
@@ -16,30 +10,24 @@ pub(crate) use session::run_in_session;
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod session_tests;
-#[cfg(test)]
-#[path = "operations_tests.rs"]
-mod tests;
 
 use crate::cli::PreferencesCommand;
 use crate::commands::output::{failure_message, result};
 use crate::interactive::session_workspace::resolve_root;
 use crate::render::RenderFormat;
-use saya_store::SqliteStateStore;
-use saya_types::{ProjectPreference, WorktreeId};
-use std::path::Path;
+use saya_store::{MemoryFile, MemoryItem, SqliteStateStore};
+use std::path::{Path, PathBuf};
 
-/// The typed outcome of one preference operation; every variant is
-/// renderable by [`render::render`] and reusable by the slash surface.
-/// These are the packet's shared contract: the slash and recall surfaces
-/// import them from here rather than re-parsing rendered output.
+/// The typed outcome of one operation, rendered by [`render::render`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PreferenceOutcome {
-    Added(ProjectPreference),
+    Added(MemoryItem),
     Listed {
-        worktree_label: String,
-        items: Vec<ProjectPreference>,
+        file: PathBuf,
+        root: Option<PathBuf>,
+        items: Vec<MemoryItem>,
     },
-    Edited(ProjectPreference),
+    Edited(MemoryItem),
     Forgotten {
         existed: bool,
         id: String,
@@ -50,7 +38,7 @@ pub(crate) enum PreferenceOutcome {
 
 /// Why an operation refused. Every variant is a one-sentence remedy in the
 /// renderer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PreferenceRefusal {
     NoWorktree,
     TextNotAccepted,
@@ -58,38 +46,21 @@ pub(crate) enum PreferenceRefusal {
     TooMuchText,
     NotFound,
     InvalidId,
-    Unavailable,
+    /// The file could not be read or written; it was left as it was.
+    Unavailable(String),
 }
 
-/// The worktree identity for an already-resolved canonical root: the digest
-/// the store scopes rows by. The slash and recall surfaces reuse this — never a second
-/// derivation. An unusable root (practically: empty or NUL-carrying) is an
-/// error string, not a silently different identity.
-pub(crate) fn worktree_id_for(root: &Path) -> Result<WorktreeId, String> {
-    WorktreeId::from_canonical_path(&root.to_string_lossy()).map_err(|error| error.to_string())
-}
-
-/// This subcommand's worktree: the launch directory resolves through the
-/// same `resolve_root` a session binds (app.rs already refuses
-/// `--workspace` on a subcommand, so nothing explicit reaches here), and a
-/// run outside any git worktree is the [`PreferenceRefusal::NoWorktree`]
-/// refusal — no root binds, nothing is stored.
-fn resolved_worktree() -> Result<WorktreeId, PreferenceRefusal> {
-    let cwd = std::env::current_dir().map_err(|_| PreferenceRefusal::NoWorktree)?;
-    match resolve_root(None, &cwd) {
-        Ok(Some(root)) => worktree_id_for(&root).map_err(|_| PreferenceRefusal::NoWorktree),
-        Ok(None) | Err(_) => Err(PreferenceRefusal::NoWorktree),
-    }
-}
-
-/// Runs one preferences subcommand against the on-disk state store. Never
-/// prompts and never reads stdin.
+/// Runs one preferences subcommand. The project is the launch directory's, as
+/// a session would bind it. Never prompts and never reads stdin.
 pub(crate) async fn run(
     command: PreferencesCommand,
     format: RenderFormat,
     state: &SqliteStateStore,
 ) -> Result<i32, Box<dyn std::error::Error>> {
-    let outcome = execute(command, resolved_worktree(), state).await;
+    let root = std::env::current_dir()
+        .ok()
+        .and_then(|cwd| resolve_root(None, &cwd).ok().flatten());
+    let outcome = execute(command, root.as_deref(), state).await;
     let (code, message) = render::render(&outcome);
     if code == 0 {
         result(message, format)
@@ -98,31 +69,33 @@ pub(crate) async fn run(
     }
 }
 
-/// The one command→operation mapping, shared by the headless subcommand
-/// and the session surfaces: a refused worktree refuses the whole
-/// command, otherwise the command runs against that worktree through the
-/// same operations every surface uses.
+/// The one command-to-operation mapping every surface shares.
 pub(crate) async fn execute(
     command: PreferencesCommand,
-    worktree: Result<WorktreeId, PreferenceRefusal>,
+    root: Option<&Path>,
     state: &SqliteStateStore,
 ) -> PreferenceOutcome {
-    match worktree {
-        Err(refusal) => PreferenceOutcome::Refused(refusal),
-        Ok(worktree) => match command {
-            PreferencesCommand::List => operations::list_preferences(state, &worktree).await,
-            PreferencesCommand::Add { text } => {
-                operations::add_preference(state, &worktree, &text).await
-            }
-            PreferencesCommand::Edit { id, text } => {
-                operations::edit_preference(state, &worktree, &id, &text).await
-            }
-            PreferencesCommand::Forget { id } => {
-                operations::forget_preference(state, &worktree, &id).await
-            }
-            PreferencesCommand::ForgetAll => {
-                operations::forget_all_preferences(state, &worktree).await
-            }
-        },
+    if let Some(root) = root {
+        crate::memory::adopt(state, root).await;
+    }
+    let root = root.map(Path::to_path_buf);
+    let done = crate::memory::off_thread(state, move |file| {
+        let root = root.as_deref();
+        Ok(apply(command, &file, root))
+    });
+    done.await.unwrap_or_else(|error| {
+        PreferenceOutcome::Refused(PreferenceRefusal::Unavailable(error.to_string()))
+    })
+}
+
+fn apply(command: PreferencesCommand, file: &MemoryFile, root: Option<&Path>) -> PreferenceOutcome {
+    match command {
+        PreferencesCommand::List { everywhere } => operations::list(file, root, everywhere),
+        PreferencesCommand::Add { text, everywhere } => {
+            operations::add(file, root, &text, everywhere)
+        }
+        PreferencesCommand::Edit { id, text } => operations::edit(file, root, &id, &text),
+        PreferencesCommand::Forget { id } => operations::forget(file, root, &id),
+        PreferencesCommand::ForgetAll => operations::forget_all(file, root),
     }
 }

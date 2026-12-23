@@ -40,7 +40,7 @@ impl CodingApplication {
     ) -> Result<&GitRepository, CodingError> {
         self.root
             .git()
-            .ok_or(CodingError::InPlaceRequiresGit { operation })
+            .ok_or_else(|| CodingError::needs_git(CodingError::InPlaceRequiresGit { operation }))
     }
     pub(crate) fn local_root(&self) -> Option<&LocalRoot> {
         self.root.local()

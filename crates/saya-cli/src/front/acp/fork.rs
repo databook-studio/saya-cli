@@ -46,7 +46,8 @@ impl Server {
         self.opening.set(self.opening.get() + 1);
         let offers = self.offers.get();
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
+            let slot = super::opening::OpeningSlot(&server.opening);
             let opened = async {
                 Record::write(&server.settings.session_dir, record).await?;
                 let peer = Arc::clone(&server.peer);
@@ -60,28 +61,30 @@ impl Server {
                 .await
             }
             .await;
-            server.opening.set(server.opening.get() - 1);
+            drop(slot);
             let frame = match opened {
                 Ok(forked) => {
                     let forked = Rc::new(forked);
                     forked.prepare_live();
-                    let result = json!({
+                    let mut result = json!({
                         "sessionId": forked.id,
                         "configOptions": options::config_options(&forked),
                     });
-                    let commands = super::content::available_commands(&forked.commands);
+                    forked.state_access(&mut result);
+                    let skills = std::sync::Arc::clone(&forked.record.borrow().state.skills);
+                    let commands = super::content::available_commands(&forked.commands, &skills);
                     let chunks = forked.chunks().clone();
                     server
                         .sessions
                         .borrow_mut()
                         .insert(forked.id.clone(), forked);
-                    server.out.send(wire::response(&id, result)).await;
+                    reply.send(wire::response(&id, result)).await;
                     chunks.send(commands).await;
                     return;
                 }
                 Err(message) => wire::error(&id, INTERNAL_ERROR, &one_line(&message)),
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }

@@ -161,8 +161,14 @@ mod update_mode_tests;
 #[path = "update_palette_tests.rs"]
 mod update_palette_tests;
 #[cfg(test)]
+#[path = "update_path_tests.rs"]
+mod update_path_tests;
+#[cfg(test)]
 #[path = "update_seat_tests.rs"]
 mod update_seat_tests;
+#[cfg(test)]
+#[path = "update_skill_tests.rs"]
+mod update_skill_tests;
 // The `/setup` close the old surface rendered onto its app block by block: the
 // meaning survives here, pinned against this surface's own landing.
 #[cfg(test)]

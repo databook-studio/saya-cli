@@ -15,5 +15,6 @@ pub(crate) mod database;
 #[path = "no_database.rs"]
 pub(crate) mod database;
 pub(crate) mod editor;
+pub(crate) mod memory;
 pub(crate) mod packages;
 pub(crate) mod skills;

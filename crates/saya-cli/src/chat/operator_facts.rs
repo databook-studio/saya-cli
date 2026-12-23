@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::agent::tools::shell_policy::sanitise_prompt_text;
+use crate::agent::tools::shell_policy::{SANDBOX_FACT, sanitise_prompt_text};
 
 /// The longest command, working directory, path or URL one question shows, in
 /// characters. A longer one is refused before anybody is asked: the cut tail of
@@ -20,6 +20,21 @@ pub(crate) const MCP_CALL: &str = "mcp_call";
 pub(super) fn mcp_grant(arguments: &Value) -> Option<String> {
     let tool = arguments.get(MCP_CALL)?.get("tool")?.as_str()?;
     Some(format!("mcp:{tool}"))
+}
+
+/// A shell call's facts: where it runs, whether that is the sandbox, and the
+/// command. The directory is held to one line, so it cannot pose as the next.
+pub(crate) fn command_facts(arguments: &Value, workdir: &str, command: &str) -> String {
+    let lane = if arguments.get("sandbox") == Some(&Value::Bool(true)) {
+        format!("{SANDBOX_FACT}\n")
+    } else {
+        String::new()
+    };
+    format!(
+        "in: {}\n{lane}$ {}",
+        sanitise_prompt_text(workdir).replace('\n', " "),
+        sanitise_prompt_text(command)
+    )
 }
 
 /// The facts body the operator reads before answering: the call's own target —
@@ -52,11 +67,7 @@ pub(super) fn facts(arguments: &Value) -> Option<String> {
         if command.chars().count() > MAX_FACTS_CHARS || workdir.chars().count() > MAX_FACTS_CHARS {
             return None;
         }
-        return Some(format!(
-            "in: {}\n$ {}",
-            sanitise_prompt_text(workdir),
-            sanitise_prompt_text(command)
-        ));
+        return Some(command_facts(arguments, workdir, command));
     }
     if let Some(sql) = arguments.get("sql").and_then(Value::as_str) {
         // The SQL safety layer bounds a statement well below this, so the check

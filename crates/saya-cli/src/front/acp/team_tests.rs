@@ -252,3 +252,6 @@ mod team_message_tests;
 
 #[path = "team_seq_tests.rs"]
 mod team_seq_tests;
+
+#[path = "approval_worker_tests.rs"]
+mod approval_worker_tests;

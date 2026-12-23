@@ -9,6 +9,7 @@ use std::process::Command;
 fn open_is_an_unknown_subcommand() {
     let output = Command::new(env!("CARGO_BIN_EXE_saya"))
         .args(["open", "x.csv"])
+        .env("HOME", std::env::temp_dir().join("saya-open-gone"))
         .env(
             "SAYA_CONFIG_HOME",
             std::env::temp_dir().join("saya-open-gone"),

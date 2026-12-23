@@ -51,7 +51,7 @@ pub(super) async fn settled(
         .expect("the turn settles")
         .unwrap_or_else(|error| panic!("the turn {prompt:?} runs: {error}"));
     assert!(
-        transcript.settle(prompt, &output.answer, &super::ChatOutcome::Answered),
+        transcript.settle(prompt, &output.answer, &super::ChatOutcome::Answered, false),
         "an answered turn is recorded in the transcript"
     );
     output

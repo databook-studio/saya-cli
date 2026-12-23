@@ -113,6 +113,8 @@ pub(crate) struct Model {
     /// the keyboard before the card and the composer, and it is painted over
     /// the transcript (`02` §8).
     pub(crate) overlay: Option<Overlay>,
+    /// The own commands and skills a `/name` line runs.
+    pub(crate) invocables: super::invocables::Invocables,
     /// How far the key sheet is scrolled: its body is taller than a short
     /// terminal, so the sheet scrolls rather than hides a group.
     pub(crate) help_scroll: usize,

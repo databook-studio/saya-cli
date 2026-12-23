@@ -2,6 +2,7 @@
 //! saved one and replays what it said. Composing a run is slow, so both answer
 //! from a task beside the read loop.
 
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -19,6 +20,16 @@ use super::session::Session;
 use super::session_open::{self as session, Start};
 use super::updates::one_line;
 use super::wire::{self, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST};
+
+/// One session being composed, counted until the composing ends, however it
+/// ends.
+pub(super) struct OpeningSlot<'a>(pub(super) &'a Cell<usize>);
+
+impl Drop for OpeningSlot<'_> {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
+    }
+}
 
 impl Server {
     pub(super) fn new_session(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
@@ -55,11 +66,11 @@ impl Server {
         };
         // A child session is read from its record; anything else opens a run.
         let (server, id, name) = (Rc::clone(self), id.clone(), name.to_owned());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             if let Some(child) = server.child_record(&name).await {
                 server.open_child(&id, &name, child).await;
             } else if let Some(frame) = server.admit(&id, cwd, name, Start::Load, host) {
-                server.out.send(frame).await;
+                reply.send(frame).await;
             }
         });
         None
@@ -79,22 +90,24 @@ impl Server {
         self.opening.set(self.opening.get() + 1);
         let offers = self.offers.get();
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let peer = Arc::clone(&server.peer);
             let out = server.out.clone();
-            let opened = session::open(
-                &server.settings,
-                (out, peer),
-                (name, &cwd, start),
-                (offers, host),
-            )
-            .await;
-            server.opening.set(server.opening.get() - 1);
+            let opened = {
+                let _slot = OpeningSlot(&server.opening);
+                session::open(
+                    &server.settings,
+                    (out, peer),
+                    (name, &cwd, start),
+                    (offers, host),
+                )
+                .await
+            };
             match opened {
                 Ok(session) => server.opened(&id, session, start).await,
                 Err(message) => {
                     let frame = wire::error(&id, INTERNAL_ERROR, &one_line(&message));
-                    server.out.send(frame).await;
+                    reply.send(frame).await;
                 }
             }
         });
@@ -111,15 +124,37 @@ impl Server {
             let replayed = session.replay();
             let first = session.record.borrow().state.turns.len() - replayed.len();
             for (index, turn) in replayed.into_iter().enumerate() {
+                let message = first + index + 1;
                 for (tag, text) in [
                     ("user_message_chunk", &turn.user),
                     ("agent_message_chunk", &turn.assistant),
                 ] {
+                    // The turn's steps sit between what was asked and said.
+                    if tag == "agent_message_chunk" {
+                        for update in super::kept_steps::replayed(&turn, message) {
+                            chunks.send(update).await;
+                        }
+                    }
+                    // A stopped turn may hold no words of the agent's.
+                    if text.is_empty() && turn.ended.is_some() {
+                        continue;
+                    }
                     let update = json!({
                         "sessionUpdate": tag,
                         "content": {"type": "text", "text": text},
-                        "_meta": super::messages::meta(first + index + 1),
+                        "_meta": super::messages::meta(message),
                     });
+                    chunks.send(update).await;
+                }
+                if let Some(ended) = &turn.ended {
+                    let mut meta = super::messages::meta(message);
+                    meta["saya"]["ended"] = json!({
+                        "how": ended.how,
+                        "reason": ended.reason,
+                        "files": ended.files,
+                        "moreFiles": ended.more_files,
+                    });
+                    let update = json!({"sessionUpdate": "session_info_update", "_meta": meta});
                     chunks.send(update).await;
                 }
             }
@@ -140,7 +175,9 @@ impl Server {
         if let Some(connections) = &session.connections {
             result["_meta"] = json!({"saya": {"connections": connections}});
         }
-        let commands = content::available_commands(&session.commands);
+        session.state_access(&mut result);
+        let skills = std::sync::Arc::clone(&session.record.borrow().state.skills);
+        let commands = content::available_commands(&session.commands, &skills);
         self.sessions
             .borrow_mut()
             .insert(session.id.clone(), session);

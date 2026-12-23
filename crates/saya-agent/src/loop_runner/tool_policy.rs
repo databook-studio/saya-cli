@@ -1,5 +1,6 @@
 //! Private tool execution policy: approval resolution and structural permits.
 
+use crate::protocol::contracts::person_reply::{REJECTED, hearing_the_person};
 use crate::{AgentLimits, ApprovalDecider, LocalStateEffect, ToolDefinition};
 use serde_json::Value;
 
@@ -37,6 +38,8 @@ pub(super) enum ApprovalState {
     NotRequired,
     Granted,
     Denied,
+    /// Denied by a person who was asked.
+    Rejected,
 }
 
 /// The pure execution-policy outcome every tool-call path consumes.
@@ -51,6 +54,7 @@ pub(super) enum ExecutionDecision {
 #[derive(Clone, Copy)]
 pub(super) enum PolicyDenial {
     Approval,
+    Person,
     ExternalSideEffect,
     CandidateWrite,
     WorkspaceWrite,
@@ -61,17 +65,27 @@ impl PolicyDenial {
         match self {
             // Approval and external-effect decisions can change without a new
             // authority epoch. They are not durable authority refusals.
-            Self::Approval | Self::ExternalSideEffect | Self::CandidateWrite => None,
+            Self::Approval | Self::Person | Self::ExternalSideEffect | Self::CandidateWrite => None,
             Self::WorkspaceWrite => Some("write"),
         }
     }
 
     pub(super) const fn reason(self) -> &'static str {
         match self {
-            Self::Approval => "approval was not granted",
+            Self::Approval | Self::Person => "approval was not granted",
             Self::ExternalSideEffect => "external side effect requires approval",
             Self::CandidateWrite => "candidate writes are not permitted",
             Self::WorkspaceWrite => "workspace writes are not permitted",
+        }
+    }
+
+    /// The error the model reads for this denial; `detail` is the decider's own
+    /// wording, when it has one.
+    pub(super) fn told(self, detail: Option<&str>) -> String {
+        match (self, detail) {
+            (Self::Person, _) => REJECTED.to_owned(),
+            (_, Some(detail)) => format!("tool call denied by approval policy: {detail}"),
+            (_, None) => "tool call denied by approval policy".to_owned(),
         }
     }
 }
@@ -88,6 +102,7 @@ pub(super) fn execution_decision(
             return ExecutionDecision::RequireApproval;
         }
         ApprovalState::Denied => return ExecutionDecision::Deny(PolicyDenial::Approval),
+        ApprovalState::Rejected => return ExecutionDecision::Deny(PolicyDenial::Person),
         ApprovalState::NotRequired | ApprovalState::Granted => {}
     }
     if external_side_effect_gated(definition, limits) {
@@ -115,12 +130,20 @@ pub(super) async fn resolve_approval(
     if !definition.effect.requires_approval {
         return (ApprovalState::NotRequired, None, None);
     }
-    if approval.approve(definition, arguments).await {
+    let (approved, said_no) = hearing_the_person(approval.approve(definition, arguments)).await;
+    if approved {
         (ApprovalState::Granted, None, None)
     } else {
+        let (state, detail) = match said_no {
+            true => (ApprovalState::Rejected, None),
+            false => (
+                ApprovalState::Denied,
+                approval.refusal_detail(definition, arguments),
+            ),
+        };
         (
-            ApprovalState::Denied,
-            approval.refusal_detail(definition, arguments),
+            state,
+            detail,
             approval.immutable_authority_refusal(definition, arguments),
         )
     }

@@ -44,7 +44,7 @@ impl CodingApplication {
             store,
             folder,
             &root,
-            &super::super::cli::find_git()?,
+            &super::super::cli::find_git(),
             &program_dir,
             mode,
             token,

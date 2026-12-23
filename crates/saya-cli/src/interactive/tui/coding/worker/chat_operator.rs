@@ -13,8 +13,8 @@
 //! Nothing is persisted: the store is the operator's, and ends with the job. A
 //! refusal is a normal denial.
 //!
-//! A shell call reaches this only on the host lane, never when it named the
-//! sandbox; a fetch reaches it under `ask` and never under `bypass`; a write
+//! A shell call reaches this on the host lane, and — under `ask` — on the
+//! writable sandbox lane, which the question states; a fetch reaches it under `ask` and never under `bypass`; a write
 //! reaches it only under `ask`, and only where the exact-write admission
 //! already holds the capability.
 //!
@@ -91,11 +91,7 @@ fn target(arguments: &Value) -> Option<String> {
         {
             return None;
         }
-        return Some(format!(
-            "in: {}\n$ {}",
-            sanitise_prompt_text(workdir),
-            sanitise_prompt_text(command)
-        ));
+        return Some(crate::chat::command_facts(arguments, workdir, command));
     }
     if let Some(plan) = arguments.get("plan").and_then(Value::as_str) {
         // The plan gate caps a plan at the same number of characters this
@@ -141,7 +137,7 @@ impl Operator for ChatOperator {
             Answer::Deny => false,
             Answer::Once => true,
             Answer::Session | Answer::Always => {
-                if let Some(token) = crate::grant_token::shell_token_for_host_route(arguments) {
+                if let Some(token) = crate::grant_token::shell_token_for_call(arguments) {
                     self.grants.grant(&token);
                 }
                 true
@@ -182,7 +178,11 @@ impl Operator for ChatOperator {
         match choice {
             Some(ApprovalChoice::AllowSession { .. }) => Answer::Session,
             Some(ApprovalChoice::AllowOnce) => Answer::Once,
-            _ => Answer::Deny,
+            Some(ApprovalChoice::Deny) => {
+                saya_agent::person_said_no();
+                Answer::Deny
+            }
+            None => Answer::Deny,
         }
     }
 }

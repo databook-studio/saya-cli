@@ -48,30 +48,44 @@ fn signal(root: &Path, name: &str, value: &serde_json::Value) {
     std::fs::write(&stage, serde_json::to_vec(value).unwrap()).unwrap();
     std::fs::rename(stage, root.join(name)).unwrap();
 }
-fn wait_signal(root: &Path, name: &str) -> serde_json::Value {
-    let path = root.join(name);
-    for _ in 0..3000 {
-        match std::fs::read(&path) {
-            Ok(bytes) => return serde_json::from_slice(&bytes).unwrap(),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            Err(error) => panic!("handshake read failed: {error}"),
-        }
-    }
-    panic!("independent process did not signal {name} within 3000 polls");
-}
-fn wait_child(child: &mut Child) {
-    for _ in 0..3000 {
-        if let Some(status) = child.try_wait().unwrap() {
-            assert!(status.success(), "independent writer failed: {status}");
-            return;
+/// Polls in a row with no write by either process before a peer counts as
+/// stuck. A peer's phase is up to 500 synced appends, so how long it takes says
+/// nothing about that; every append rewrites the summary.
+const STALL_POLLS: u32 = 3000;
+
+fn poll_peer<T>(root: &Path, mut done: impl FnMut() -> Option<T>) -> Option<T> {
+    let written = || {
+        let meta = std::fs::metadata(root.join(SUMMARY)).ok()?;
+        Some((meta.modified().ok()?, meta.len()))
+    };
+    let (mut seen, mut idle) = (written(), 0);
+    while idle < STALL_POLLS {
+        if let Some(value) = done() {
+            return Some(value);
         }
         std::thread::sleep(Duration::from_millis(10));
+        let now = written();
+        idle = if now == seen { idle + 1 } else { 0 };
+        seen = now;
     }
-    child.kill().unwrap();
-    child.wait().unwrap();
-    panic!("independent writer exceeded 3000 completion polls");
+    None
+}
+fn wait_signal(root: &Path, name: &str) -> serde_json::Value {
+    let path = root.join(name);
+    poll_peer(root, || match std::fs::read(&path) {
+        Ok(bytes) => Some(serde_json::from_slice(&bytes).unwrap()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => panic!("handshake read failed: {error}"),
+    })
+    .unwrap_or_else(|| panic!("independent process stalled before signalling {name}"))
+}
+fn wait_child(root: &Path, child: &mut Child) {
+    let Some(status) = poll_peer(root, || child.try_wait().unwrap()) else {
+        child.kill().unwrap();
+        child.wait().unwrap();
+        panic!("independent writer stalled before exiting");
+    };
+    assert!(status.success(), "independent writer failed: {status}");
 }
 fn generation(path: &Path) -> u64 {
     retry_contended(|| history(path).map(|history| history.streams[0].generation.unwrap()))
@@ -119,6 +133,8 @@ fn independent_processes_append_rotate_and_account_for_every_success() {
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "commands::coding::diagnostics::process_tests::independent_processes_append_rotate_and_account_for_every_success"])
         .env(CHILD, root.path())
+        // Uncaptured, so a failing child's panic reaches this run's stderr.
+        .arg("--nocapture")
         .stdout(Stdio::null()).stderr(Stdio::inherit()).spawn().unwrap();
     let child_generation = wait_signal(root.path(), "child-ready").as_u64().unwrap();
     // Child waits: parent must write after observing the child's renamed segments.
@@ -137,7 +153,7 @@ fn independent_processes_append_rotate_and_account_for_every_success() {
     );
     let own_parallel = append_many(root.path());
     signal(root.path(), "parent-done", &serde_json::json!(true));
-    wait_child(&mut child);
+    wait_child(root.path(), &mut child);
     let child = wait_signal(root.path(), "child-result");
     let child_total = child["initial"].as_u64().unwrap()
         + child["parallel"].as_u64().unwrap()

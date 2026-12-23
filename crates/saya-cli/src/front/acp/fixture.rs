@@ -22,6 +22,11 @@ fn unique(label: &str) -> String {
     format!("{label}-{}-{number}", std::process::id())
 }
 
+/// A folder as the server states it to a host.
+pub(super) fn shown(path: &std::path::Path) -> String {
+    super::uri::host_path(&path.to_string_lossy(), super::uri::Platform::HOST)
+}
+
 pub(super) struct Rig {
     pub(super) root: PathBuf,
     pub(super) folder: PathBuf,
@@ -156,6 +161,7 @@ impl Rig {
             keys: Arc::new(saya_config::MemoryKeyStore::new()),
             close_wait: super::server::CLOSE_WAIT,
             close_gate: None,
+            holds: None,
         }
     }
 }

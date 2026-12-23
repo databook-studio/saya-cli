@@ -90,6 +90,7 @@ impl Line {
             Ok(hosted) => hosted,
             Err(reason) => return Said::Error(Self::not_prepared(&reason)),
         };
+        self.note_mode();
         let Some(run) = self.run.take() else {
             return Said::Error(ENDED.to_owned());
         };
@@ -114,6 +115,7 @@ impl Line {
                 self.parts = parts;
                 self.shape = shape;
                 self.run = Some(run);
+                self.carry_mode();
                 self.rollover = Rollover::new(application);
                 Said::Nothing
             }
@@ -135,6 +137,7 @@ impl Line {
         if self.run.is_none() {
             return Said::Error(ENDED.to_owned());
         }
+        self.note_mode();
         let next = Next::new(
             self.next_name(),
             Arc::clone(&self.front) as Arc<dyn ChatFront>,

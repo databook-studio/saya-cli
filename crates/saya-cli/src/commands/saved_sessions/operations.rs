@@ -60,6 +60,38 @@ pub(crate) async fn list_sessions(store: &FsSessionStore) -> Result<SessionListi
     })
 }
 
+/// The newest `limit` saved sessions `keep` accepts, each with its record and
+/// modification stamp. A record is loaded once, to be judged, and no record is
+/// read after the last one taken; at most [`LISTING_BOUND`] are judged.
+pub(crate) async fn newest_sessions(
+    store: &FsSessionStore,
+    limit: usize,
+    keep: impl Fn(&RedactedSession) -> bool,
+) -> Result<Vec<(u128, RedactedSession)>, StoreError> {
+    let mut taken = Vec::new();
+    let mut judged = 0;
+    let mut query = SessionHistoryQuery::first_page(MAX_SESSION_HISTORY_PAGE_SIZE)?;
+    loop {
+        let page = store.history(query.clone()).await?;
+        let next_query = query.next_page(&page);
+        for entry in page.entries {
+            if taken.len() == limit || judged == LISTING_BOUND {
+                return Ok(taken);
+            }
+            judged += 1;
+            // A record that vanished or cannot be read is not offered.
+            let record = store.load(&entry.id).await.ok().flatten();
+            if let Some(record) = record.filter(|record| keep(record)) {
+                taken.push((entry.modified_unix_ms, record));
+            }
+        }
+        let Some(next) = next_query else {
+            return Ok(taken);
+        };
+        query = next;
+    }
+}
+
 /// Deletes exactly one saved session through the harness lifecycle owner:
 /// its record, state directory, staged temps, and quarantined copies, and —
 /// when the record links the session's own finished run — the job that run is

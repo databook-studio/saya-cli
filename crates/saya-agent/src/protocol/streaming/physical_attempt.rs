@@ -1,9 +1,11 @@
 use super::CancellationToken;
 use crate::{
-    CancellationReason, EffectAdmission, EffectAdmissionError, EffectCallKind, EffectOutcome,
-    EffectOwnerFailure, EffectPermit, EffectSettlement, PhysicalAttempt, ProviderError, TokenUsage,
+    CancellationReason, EffectAdmission, EffectCallKind, EffectOutcome, EffectOwnerFailure,
+    EffectPermit, EffectSettlement, PhysicalAttempt, ProviderError, TokenUsage,
 };
 use std::error::Error;
+
+mod pending;
 
 const MAX_PHYSICAL_ATTEMPTS_PER_RECEIVE: u8 = 16;
 
@@ -40,6 +42,7 @@ pub struct PhysicalAttemptControl<'a> {
     dispatched_any: bool,
     dispatch_started_ns: Option<u64>,
     usage_complete: bool,
+    pending: Option<pending::Pending<'a>>,
 }
 
 impl<'a> PhysicalAttemptControl<'a> {
@@ -63,6 +66,7 @@ impl<'a> PhysicalAttemptControl<'a> {
             dispatched_any: false,
             dispatch_started_ns: None,
             usage_complete: true,
+            pending: None,
         }
     }
 
@@ -129,25 +133,12 @@ impl<'a> PhysicalAttemptControl<'a> {
         }
         let attempt = PhysicalAttempt::new(self.parent, self.kind, self.next_ordinal);
         self.next_ordinal += 1;
-        let permit = match self
-            .owner
-            .admit_physical_request(attempt, self.request_metadata.as_ref())
-            .await
-        {
-            Ok(permit) => permit,
-            Err(EffectAdmissionError::Denied) => {
-                return Err(ControlledProviderError::AdmissionDenied);
-            }
-            Err(EffectAdmissionError::OwnerFailure(error)) => {
-                self.cancellation
-                    .cancel_with_reason(CancellationReason::OwnerFailure);
-                return Err(ControlledProviderError::OwnerFailure(error));
-            }
-            Err(EffectAdmissionError::UnsupportedPhysicalCoverage) => {
-                return Err(ControlledProviderError::UnsupportedCoverage);
-            }
-        };
-        self.active = Some((attempt, permit, false));
+        let (owner, request) = (self.owner, self.request_metadata.clone());
+        self.run(async move {
+            let admitted = owner.admit_physical_request(attempt, request.as_ref());
+            pending::Step::Admitted(attempt, admitted.await)
+        })
+        .await?;
         if self.cancellation.is_cancelled() {
             // Leave the just-admitted attempt live: the loop settles an
             // establishment it dropped on cancellation, and settling here
@@ -177,6 +168,10 @@ impl<'a> PhysicalAttemptControl<'a> {
     pub(crate) async fn settle_aborted_establishment(
         &mut self,
     ) -> Result<(), ControlledProviderError> {
+        // A refused admission left nothing to settle.
+        if let Err(error @ ControlledProviderError::OwnerFailure(_)) = self.finish_pending().await {
+            return Err(error);
+        }
         if self.pending_response.is_some() {
             return self
                 .settle_pending_response(EffectOutcome::Unknown, None)
@@ -290,31 +285,25 @@ impl<'a> PhysicalAttemptControl<'a> {
         )?
         .with_correlation(self.request_correlation.clone())
         .with_request(self.request_metadata.as_ref());
-        self.owner
-            .observe_physical_attempt(permit, attempt, observation)
-            .await
-            .map_err(|error| {
-                self.cancellation
-                    .cancel_with_reason(CancellationReason::OwnerFailure);
-                ControlledProviderError::OwnerFailure(error)
-            })?;
-        self.usage_complete &= usage_complete;
-        self.owner
-            .settle(
-                permit,
-                EffectSettlement::PhysicalAttempt {
-                    attempt,
-                    outcome,
-                    reported_usage,
-                    usage_complete,
-                },
-            )
-            .await
-            .map_err(|error| {
-                self.cancellation
-                    .cancel_with_reason(CancellationReason::OwnerFailure);
-                ControlledProviderError::OwnerFailure(error)
-            })
+        let owner = self.owner;
+        self.run(async move {
+            let settlement = EffectSettlement::PhysicalAttempt {
+                attempt,
+                outcome,
+                reported_usage,
+                usage_complete,
+            };
+            let observed = owner.observe_physical_attempt(permit, attempt, observation);
+            let result = match observed.await {
+                Ok(()) => owner.settle(permit, settlement).await,
+                Err(error) => Err(error),
+            };
+            pending::Step::Settled {
+                usage_complete,
+                result,
+            }
+        })
+        .await
     }
 
     fn contract_violation(&self) -> ControlledProviderError {

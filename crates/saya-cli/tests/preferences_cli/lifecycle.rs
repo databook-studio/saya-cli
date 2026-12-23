@@ -12,7 +12,7 @@ fn list_in_a_fresh_worktree_prints_the_empty_message() {
         stderr_of(&output)
     );
     let out = stdout_of(&output);
-    assert!(out.contains("No project preferences for "), "{out}");
+    assert!(out.contains("Nothing remembered for "), "{out}");
     assert!(
         out.contains(concat!("saya preferences add ", "\"", "<text>", "\"")),
         "the empty listing names the add form: {out}"
@@ -91,7 +91,7 @@ fn forget_removes_it_and_a_second_forget_refuses() {
         stderr_of(&forgotten)
     );
     let out = stdout_of(&run(&root, &wt, &["preferences", "list"]));
-    assert!(out.contains("No project preferences for "), "{out}");
+    assert!(out.contains("Nothing remembered for "), "{out}");
 
     let again = run(&root, &wt, &["preferences", "forget", &id]);
     assert_eq!(
@@ -128,6 +128,30 @@ fn secret_shaped_add_is_refused_and_nothing_is_stored() {
         stderr_of(&refused)
     );
     let out = stdout_of(&run(&root, &wt, &["preferences", "list"]));
-    assert!(out.contains("No project preferences for "), "{out}");
+    assert!(out.contains("Nothing remembered for "), "{out}");
+    cleanup(&root);
+}
+
+/// The file is beside the state database, `list` names it, and an
+/// `--everywhere` line reaches every project.
+#[test]
+fn everywhere_lines_reach_every_project_from_one_file() {
+    let root = unique_dir("everywhere");
+    let wa = fake_worktree(&root, "wt-a");
+    let wb = fake_worktree(&root, "wt-b");
+    let added = run(
+        &root,
+        &wa,
+        &["preferences", "add", "--everywhere", "use British spelling"],
+    );
+    assert_eq!(added.status.code(), Some(0), "{}", stderr_of(&added));
+    let out = stdout_of(&run(&root, &wb, &["preferences", "list"]));
+    assert!(out.contains("use British spelling"), "{out}");
+    assert!(out.contains("MEMORY.md"), "the listing names the file: {out}");
+    let file = std::fs::read_to_string(root.join("MEMORY.md")).unwrap();
+    assert!(
+        file.contains("## Everywhere\n- use British spelling\n"),
+        "{file}"
+    );
     cleanup(&root);
 }

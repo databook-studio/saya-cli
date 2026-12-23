@@ -27,6 +27,9 @@
               "bypass": {
                 "allowed": false
               },
+              "commands": {
+                "byFolder": true
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,
@@ -42,6 +45,17 @@
                   "newCell"
                 ]
               },
+              "instructions": {
+                "maxBytes": 16384
+              },
+              "memory": {
+                "add": true,
+                "forget": true,
+                "scopes": [
+                  "everywhere",
+                  "project"
+                ]
+              },
               "modelPicker": {
                 "version": 1
               },
@@ -49,11 +63,21 @@
                 "version": 2
               },
               "rewind": {
+                "beforeFirst": "msg-0",
                 "scopes": [
                   "conversation",
                   "files",
                   "both"
                 ]
+              },
+              "sessionSearch": {
+                "maxHits": 50,
+                "maxQueryChars": 100,
+                "minQueryChars": 2
+              },
+              "skills": {
+                "byFolder": true,
+                "maxSkills": 50
               }
             }
           },
@@ -100,6 +124,13 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "workspace": {
+              "access": "writable"
+            }
+          }
+        },
         "configOptions": [
           {
             "category": "mode",
@@ -197,14 +228,18 @@
         },
         "instructionFiles": [],
         "memory": {
+          "choices": true,
           "enabled": false,
+          "file": "<memory-file>",
           "items": [
             {
               "id": "<pref-1>",
+              "scope": "project",
               "text": "Prefer tabs."
             },
             {
               "id": "<pref-2>",
+              "scope": "project",
               "text": "Run tests first."
             }
           ],
@@ -259,10 +294,13 @@
         },
         "instructionFiles": [],
         "memory": {
+          "choices": true,
           "enabled": false,
+          "file": "<memory-file>",
           "items": [
             {
               "id": "<pref-2>",
+              "scope": "project",
               "text": "Run tests first."
             }
           ],

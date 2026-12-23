@@ -12,6 +12,7 @@ use super::super::attempt;
 pub(super) struct FailureTrail {
     only_availability: bool,
     failures: u8,
+    last: Option<crate::ProviderError>,
 }
 
 impl FailureTrail {
@@ -19,15 +20,32 @@ impl FailureTrail {
         Self {
             only_availability: true,
             failures: 0,
+            last: None,
         }
     }
 
     pub(super) fn observe(&mut self, error: &attempt::AttemptError) {
         self.failures = self.failures.saturating_add(1);
+        if let attempt::AttemptError::Retryable { error, .. } = error {
+            self.last = Some(error.clone());
+        }
         self.only_availability &= matches!(
             error,
             attempt::AttemptError::Retryable { error, .. } if error.is_availability_failure()
         );
+    }
+
+    /// The availability failure that was being retried when the cap stopped a
+    /// receive with nowhere else to go: what the person is told, in place of
+    /// the cap. `None` for any other ending.
+    pub(super) fn retried_until_cap(
+        &self,
+        error: &attempt::AttemptError,
+    ) -> Option<crate::AgentError> {
+        (matches!(error, attempt::AttemptError::AttemptLimit) && self.only_availability)
+            .then(|| self.last.clone())
+            .flatten()
+            .map(crate::AgentError::Provider)
     }
 
     /// The error that ends the receive when `error` is the cap and the trail

@@ -116,6 +116,18 @@ fn text_event(event: &TerminalEvent) -> Rendered {
             ),
             stderr: String::new(),
         },
+        TerminalEvent::ProviderWaiting {
+            cause,
+            seconds,
+            attempt,
+            limit,
+        } => Rendered {
+            stdout: format!(
+                "{}\n",
+                crate::provider_words::waiting(*cause, *seconds, *attempt, *limit)
+            ),
+            stderr: String::new(),
+        },
         TerminalEvent::StreamCutRecovered {
             elapsed_secs,
             estimated_tokens,

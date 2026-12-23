@@ -2,7 +2,6 @@
 //! approval, effort, fork, rewind and memory items. Like the other transcripts
 //! they are replayed against the engine, so a fixture cannot drift.
 
-use saya_store::{ProjectPreferenceStore, SqliteStateStore};
 use serde_json::{Value, json};
 
 use super::fixture::Rig;
@@ -168,16 +167,19 @@ async fn rewind_transcript_is_stable() {
 #[tokio::test]
 async fn memory_transcript_is_stable() {
     let rig = Rig::new("d1-memory", vec![]);
-    let store = SqliteStateStore::new(rig.root.join("state.sqlite3"));
-    let worktree = crate::commands::preferences::worktree_id_for(&rig.folder).unwrap();
-    let mut ids = Vec::new();
-    for (index, text) in ["Prefer tabs.", "Run tests first."].iter().enumerate() {
-        let added = store
-            .add_project_preference(&worktree, text, 1_000 + index as i64)
-            .await
-            .unwrap();
-        ids.push(added.id.as_str().to_owned());
-    }
+    let file = saya_store::MemoryFile::beside(&rig.root.join("state.sqlite3"));
+    let scope = crate::memory::project_scope(&rig.folder);
+    let ids: Vec<String> = ["Prefer tabs.", "Run tests first."]
+        .iter()
+        .map(|text| {
+            file.add(&scope, text, None)
+                .unwrap()
+                .item
+                .id
+                .as_str()
+                .to_owned()
+        })
+        .collect();
     let (_, transcript) = run(rig.settings("coding"), async |client| {
         let id = open(client, &rig, json!({})).await;
         client

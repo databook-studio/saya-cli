@@ -22,6 +22,10 @@ impl NativeCodingJob {
     pub fn job_id(&self) -> &saya_types::JobId {
         self.request.job_id()
     }
+    /// Whether this job's request scopes it to write its folder.
+    pub(crate) fn writes_folder(&self) -> bool {
+        !self.request.write_paths.is_empty()
+    }
     /// The epoch this run opened: one per run of the job, so a surface can tell
     /// a further turn of this run from a rolled-over one.
     pub(crate) fn epoch(&self) -> u64 {

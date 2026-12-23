@@ -62,6 +62,9 @@ pub(super) struct PluginSetup {
     /// The user the session's front can ask in words, when its host has one:
     /// a session with none registers no ask plugin.
     pub(super) asker: Option<Arc<dyn super::AskHost>>,
+    /// What lets the run `remember` a choice: an interactive session with
+    /// `[memory] choices` on.
+    pub(super) remembering: Option<crate::plugins::memory::Remembering>,
     /// The host's hook for structured SQL events, when its front asked for
     /// them: a session with none builds no event.
     pub(super) sql_events: Option<super::db::SqlEvents>,
@@ -82,6 +85,11 @@ pub(super) async fn run_plugins(
         .chain(crate::plugins::editor::plugin(setup.editor))
         // The ask plugin is after the editor's: a later tool is appended, never inserted.
         .chain(crate::plugins::ask_user::plugin(setup.asker))
+        // `remember` is the newest name, so it is the last.
+        .chain(crate::plugins::memory::plugin(
+            setup.remembering,
+            _job.approval_mode(),
+        ))
         .collect::<Vec<_>>();
     let registry = saya_agent::PluginRegistry::new(plugins, &[]).map_err(CodingError::owner)?;
     Ok(RunPlugins {

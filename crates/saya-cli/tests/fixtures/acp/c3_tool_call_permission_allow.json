@@ -23,6 +23,9 @@
               "bypass": {
                 "allowed": false
               },
+              "commands": {
+                "byFolder": true
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,
@@ -35,11 +38,31 @@
                   "newCell"
                 ]
               },
+              "instructions": {
+                "maxBytes": 16384
+              },
+              "memory": {
+                "add": true,
+                "forget": true,
+                "scopes": [
+                  "everywhere",
+                  "project"
+                ]
+              },
               "modelPicker": {
                 "version": 1
               },
               "phaseModels": {
                 "version": 2
+              },
+              "sessionSearch": {
+                "maxHits": 50,
+                "maxQueryChars": 100,
+                "minQueryChars": 2
+              },
+              "skills": {
+                "byFolder": true,
+                "maxSkills": 50
               }
             }
           },
@@ -86,6 +109,13 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "workspace": {
+              "access": "writable"
+            }
+          }
+        },
         "configOptions": "<elided>",
         "modes": {
           "availableModes": [
@@ -196,16 +226,18 @@
         "toolCall": {
           "content": [
             {
-              "content": {
-                "text": "@@ -0,0 +1,1 @@\n+hello\n\\ No newline at end of file",
-                "type": "text"
-              },
-              "type": "content"
+              "newText": "hello",
+              "oldText": null,
+              "path": "out.txt",
+              "type": "diff"
             }
           ],
           "kind": "edit",
+          "rawInput": {
+            "path": "out.txt"
+          },
           "status": "pending",
-          "title": "path: out.txt",
+          "title": "Write out.txt",
           "toolCallId": "call-1"
         }
       }

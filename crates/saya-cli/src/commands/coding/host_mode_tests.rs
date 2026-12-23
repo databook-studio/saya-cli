@@ -48,7 +48,7 @@ fn fixture(case: &str) -> Fixture {
     fs::create_dir(&repository).expect("the folder is creatable");
     let programs = root.join("programs");
     fs::create_dir(&programs).expect("the program directory is creatable");
-    let git = super::cli::find_git().expect("git is on PATH");
+    let git = super::cli::find_git();
     Fixture {
         root,
         repository,

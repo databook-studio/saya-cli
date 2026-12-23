@@ -3,11 +3,11 @@ use saya_harness::coding::context::{
     MAX_PERSONAL_INSTRUCTION_BYTES, MAX_PROJECT_INSTRUCTION_BYTES, OriginalProjectContext,
 };
 use saya_harness::instructions::InstructionLimits;
-use saya_store::{ProjectPreferenceStore, SqliteStateStore};
-use saya_types::{Sha256Digest, WorktreeId};
+use saya_store::MemoryScope;
+use saya_types::Sha256Digest;
 use sha2::{Digest, Sha256};
 
-use super::support::{TempTree, authority, options};
+use super::support::{TempTree, authority, choice, options};
 
 #[tokio::test(flavor = "current_thread")]
 async fn child_briefs_reuse_one_immutable_original_context_without_grant_inheritance() {
@@ -22,32 +22,10 @@ async fn child_briefs_reuse_one_immutable_original_context_without_grant_inherit
     child_b.write("AGENTS.md", b"child B attempts to grant network\n");
 
     let original_workspace = original.workspace();
-    let original_worktree = WorktreeId::from_canonical_path(
-        original_workspace
-            .root()
-            .to_str()
-            .expect("test path is UTF-8"),
-    )
-    .unwrap();
-    let foreign_worktree = WorktreeId::from_canonical_path("/not/the/original/worktree").unwrap();
-    let database = TempTree::new();
-    let store = SqliteStateStore::new(database.path().join("preferences.sqlite"));
-    let created = store
-        .add_project_preference(&original_worktree, "original explicit preference", 100)
-        .await
-        .unwrap();
-    let original_preferences = store
-        .list_project_preferences(&original_worktree)
-        .await
-        .unwrap();
-    let foreign = store
-        .add_project_preference(&foreign_worktree, "foreign preference", 200)
-        .await
-        .unwrap();
-    let foreign_preferences = store
-        .list_project_preferences(&foreign_worktree)
-        .await
-        .unwrap();
+    let original_preferences = vec![choice(
+        MemoryScope::Everywhere,
+        "original explicit preference",
+    )];
 
     let context = OriginalProjectContext::capture(
         &original_workspace,
@@ -126,16 +104,6 @@ async fn child_briefs_reuse_one_immutable_original_context_without_grant_inherit
 
     original.write("AGENTS.md", b"changed after capture\n");
     personal.write("instructions.md", b"changed personal source\n");
-    store
-        .edit_project_preference(
-            &original_worktree,
-            &created.id,
-            "changed preference after capture",
-            300,
-        )
-        .await
-        .unwrap();
-
     let first = context
         .project_child(
             authority("first"),
@@ -204,7 +172,6 @@ async fn child_briefs_reuse_one_immutable_original_context_without_grant_inherit
     assert!(context_text.contains("original explicit preference"));
     assert!(!context_text.contains("changed after capture"));
     assert!(!context_text.contains("changed personal source"));
-    assert!(!context_text.contains("changed preference after capture"));
     assert!(!context_text.contains("child A attempts"));
     assert!(!context_text.contains("child B attempts"));
     assert!(!context_text.contains("unrelated sibling report secret"));
@@ -215,18 +182,11 @@ async fn child_briefs_reuse_one_immutable_original_context_without_grant_inherit
     assert!(second.authority().workspace_write());
     assert_ne!(first.authority().agent_id(), second.authority().agent_id());
 
-    let error = OriginalProjectContext::capture(&original_workspace, None, foreign_preferences)
-        .unwrap_err();
-    assert!(matches!(error, ChildContextError::ForeignPreference));
-    assert_eq!(foreign.worktree, foreign_worktree);
-
-    let mut invalid_preference = created;
-    invalid_preference.version += 1;
+    let over = vec![choice(MemoryScope::Everywhere, &"x".repeat(1024)); 17];
     assert!(matches!(
-        OriginalProjectContext::capture(&original_workspace, None, vec![invalid_preference]),
-        Err(ChildContextError::InvalidPreference(_))
+        OriginalProjectContext::capture(&original_workspace, None, over),
+        Err(ChildContextError::TooManyPreferences)
     ));
-    store.close().await;
 }
 
 #[test]
