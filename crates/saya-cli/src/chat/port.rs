@@ -51,6 +51,12 @@ pub(crate) trait RunPort: Send + Sync {
         prompt: String,
     ) -> Result<ChatOutcome, PortError>;
 
+    /// How the review that followed the last turn ended, when it did not
+    /// answer; taken once.
+    fn take_review_ending(&self) -> Option<ChatOutcome> {
+        None
+    }
+
     /// Steers `text` into the turn in flight, to be read before its next model
     /// request. A refusal — no turn running, or the turn's mailbox full — leaves
     /// the words with the caller. The default is a port with nothing to steer.

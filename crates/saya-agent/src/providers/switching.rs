@@ -12,45 +12,15 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
+#[path = "switching_member.rs"]
+mod member;
+pub use member::{RouteGate, RouteMember};
+
 use crate::{
     CancellationToken, ChatProvider, ChatRequest, ChatResponse, ControlledProviderError,
     EscalationTrigger, PhysicalAttemptControl, ProviderError, ProviderStream, ReasoningEffort,
     RouteChange, RouteReason,
 };
-
-/// One endpoint a run can be served from: the provider built for it and the
-/// names a route change reports.
-pub struct RouteMember {
-    label: Option<String>,
-    provider_name: String,
-    model: String,
-    provider: Box<dyn ChatProvider>,
-}
-
-impl RouteMember {
-    pub fn new(
-        label: Option<String>,
-        provider_name: String,
-        model: String,
-        provider: Box<dyn ChatProvider>,
-    ) -> Self {
-        Self {
-            label,
-            provider_name,
-            model,
-            provider,
-        }
-    }
-
-    fn change(&self, reason: RouteReason) -> RouteChange {
-        RouteChange {
-            reason,
-            label: self.label.clone(),
-            provider: self.provider_name.clone(),
-            model: self.model.clone(),
-        }
-    }
-}
 
 /// Asks the person whether a stuck run may move to the stronger endpoint.
 #[async_trait]
@@ -153,18 +123,29 @@ impl SwitchingProvider {
         }
     }
 
+    /// The member serving the next request. One whose gate closed is left
+    /// for the next fallback the run may use, else its own endpoint.
     fn active(&self) -> (Active, &RouteMember) {
-        let active = self.state().active;
-        (active, self.member(active))
+        let mut state = self.state();
+        if !self.member(state.active).admit() {
+            let from = match state.active {
+                Active::Fallback(index) => index + 1,
+                _ => self.fallbacks.len(),
+            };
+            state.active = (from..self.fallbacks.len())
+                .find(|index| self.fallbacks[*index].admit())
+                .map_or(Active::Primary, Active::Fallback);
+        }
+        (state.active, self.member(state.active))
     }
 
-    /// The request, on the model of the endpoint now serving it.
-    fn routed(&self, mut request: ChatRequest) -> ChatRequest {
+    /// The request, on the model of the endpoint serving it.
+    fn routed(&self, mut request: ChatRequest) -> (&RouteMember, ChatRequest) {
         let (active, member) = self.active();
         if active != Active::Primary {
             request.model.clone_from(&member.model);
         }
-        request
+        (member, request)
     }
 }
 
@@ -198,7 +179,7 @@ impl ChatProvider for SwitchingProvider {
         match self
             .review
             .as_ref()
-            .filter(|r| r.flag.load(Ordering::Acquire))
+            .filter(|r| r.flag.load(Ordering::Acquire) && r.member.admit())
         {
             Some(review) => {
                 state.active = Active::Review;
@@ -217,7 +198,7 @@ impl ChatProvider for SwitchingProvider {
             Active::Fallback(index) => index + 1,
             Active::Escalated => return false,
         };
-        next < self.fallbacks.len()
+        self.fallbacks.iter().skip(next).any(RouteMember::open)
     }
 
     fn advance_route(&self, error: &ProviderError) -> Option<RouteChange> {
@@ -231,13 +212,18 @@ impl ChatProvider for SwitchingProvider {
             // An escalated run is on the endpoint the user chose to trust.
             Active::Escalated => return None,
         };
-        let member = self.fallbacks.get(next)?;
+        let (next, member) =
+            (self.fallbacks.iter().enumerate().skip(next)).find(|(_, member)| member.admit())?;
         state.active = Active::Fallback(next);
         Some(member.change(RouteReason::Fallback))
     }
 
     async fn escalate(&self, trigger: EscalationTrigger) -> Option<RouteChange> {
         let escalation = self.escalation.as_ref()?;
+        // Nobody is asked about a move the run may not make.
+        if !escalation.member.admit() {
+            return None;
+        }
         {
             let mut state = self.state();
             if state.escalation_offered || state.active == Active::Escalated {
@@ -256,8 +242,8 @@ impl ChatProvider for SwitchingProvider {
     }
 
     async fn complete(&self, request: ChatRequest) -> Result<ChatResponse, ProviderError> {
-        let request = self.routed(request);
-        self.active().1.provider.complete(request).await
+        let (member, request) = self.routed(request);
+        member.provider.complete(request).await
     }
 
     async fn stream(
@@ -265,8 +251,8 @@ impl ChatProvider for SwitchingProvider {
         request: ChatRequest,
         cancellation: CancellationToken,
     ) -> Result<ProviderStream, ProviderError> {
-        let request = self.routed(request);
-        self.active().1.provider.stream(request, cancellation).await
+        let (member, request) = self.routed(request);
+        member.provider.stream(request, cancellation).await
     }
 
     async fn stream_with_physical_attempts(
@@ -275,9 +261,8 @@ impl ChatProvider for SwitchingProvider {
         cancellation: CancellationToken,
         attempts: &mut PhysicalAttemptControl<'_>,
     ) -> Result<ProviderStream, ControlledProviderError> {
-        let request = self.routed(request);
-        self.active()
-            .1
+        let (member, request) = self.routed(request);
+        member
             .provider
             .stream_with_physical_attempts(request, cancellation, attempts)
             .await

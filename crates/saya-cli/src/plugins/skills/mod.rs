@@ -23,6 +23,7 @@
 //! is skipped with a diagnostic, never truncated into something else.
 
 mod files;
+mod invoke;
 mod listing;
 mod load;
 mod parse;
@@ -138,11 +139,20 @@ impl Skill {
     }
 }
 
+/// One thing the loader skipped: the line said about it, and for a file it
+/// refused, that file and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Notice {
+    pub(crate) line: String,
+    pub(crate) path: Option<PathBuf>,
+    pub(crate) reason: String,
+}
+
 /// What one directory contributed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Loaded {
     skills: Vec<Skill>,
-    notices: Vec<String>,
+    notices: Vec<Notice>,
 }
 
 /// The skills loaded for a session, and what the loader said about the files it
@@ -222,6 +232,11 @@ impl Skills {
 
     /// The loader's diagnostics, in load order.
     pub(crate) fn notices(&self) -> impl Iterator<Item = &String> {
+        self.skipped().map(|notice| &notice.line)
+    }
+
+    /// The same, with the file and reason of each one that has a file.
+    pub(crate) fn skipped(&self) -> impl Iterator<Item = &Notice> {
         self.user
             .notices
             .iter()

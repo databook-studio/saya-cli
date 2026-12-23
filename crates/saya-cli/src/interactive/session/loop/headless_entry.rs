@@ -19,6 +19,8 @@ fn handle_line_verbatim(
         // an all-blank file before this entry is reached.
         return Ok(TurnOutcome::Completed);
     }
+    // The line as typed, never a command file's expansion of it.
+    state.typed.record(line);
     // A user-authored command (`<config home>/commands/`, `.saya/commands/`)
     // resolves BEFORE the built-in parser and its expansion is never re-parsed
     // as a slash command: a command file — the project's is untrusted input —
@@ -39,7 +41,12 @@ fn handle_line_verbatim(
     // surface the parse error (which may carry a "did you mean" hint) and keep looping.
     let mut parsed = match user_prompt {
         Some(_) => None,
-        None => match parse_slash_command(line) {
+        // A skill line is a message; the run loads the skill for it.
+        None if state.skills.named(line).is_some() => None,
+        None => match crate::slash::parse_slash_command_where(line, |name| {
+            use crate::slash::catalog::{Surface, runs_on};
+            runs_on(name, Surface::Line)
+        }) {
             Ok(parsed) => parsed,
             Err(error) => {
                 session_emit::emit_action(

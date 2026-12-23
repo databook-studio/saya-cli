@@ -41,6 +41,27 @@ async fn ask(
 }
 
 #[tokio::test]
+async fn a_model_that_writes_no_text_is_reported_as_no_chat_model() {
+    let rig = Rig::new("models-chat", vec![]);
+    let body = json!({"data": [
+        {"id": "painter", "architecture": {"output_modalities": ["image"]}},
+        {"id": "talker"},
+    ]})
+    .to_string();
+    let fake = Fake::start(&[("GET /v1/models", Reply::Json(body))]);
+    let answers = ask(
+        &rig,
+        &Arc::new(MemoryKeyStore::new()),
+        &[],
+        vec![compat(&fake)],
+    )
+    .await;
+    let rows = answers[0]["result"]["models"].as_array().unwrap();
+    assert_eq!(rows[0]["chat"], false, "{rows:?}");
+    assert!(rows[1].get("chat").is_none(), "{rows:?}");
+}
+
+#[tokio::test]
 async fn a_live_list_is_returned_with_catalogue_facts_by_id() {
     let rig = Rig::new("models-live", vec![]);
     let known = saya_config::models_for(saya_config::AiProvider::Openai, None)[0];

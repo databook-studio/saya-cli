@@ -118,6 +118,10 @@ fn turn_block(number: usize, turn: &RedactedTurn, clean: &dyn Fn(&str) -> String
     }
     out.push_str("\n**Assistant**\n\n");
     out.push_str(&answer_with_steers(turn, clean));
+    if let Some(ended) = &turn.ended {
+        let words = clean(&crate::turn_ending::how_words(ended));
+        out.push_str(&format!("_Not finished: {}._\n\n", one_line(&words)));
+    }
     if !turn.tools.is_empty() {
         out.push_str("**Steps**\n\n");
         for tool in &turn.tools {

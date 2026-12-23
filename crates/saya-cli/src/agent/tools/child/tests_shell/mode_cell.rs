@@ -241,3 +241,24 @@ async fn a_read_only_type_composes_a_sandbox_nothing_can_write() {
     );
     assert!(!sandbox.ws_root().join("created.txt").exists());
 }
+
+/// The defect on disk: a helper composed under `ask` whose job switches to
+/// `read-only` kept the writable sandbox it was composed with.
+#[tokio::test]
+async fn a_helper_writes_nothing_once_the_job_is_read_only() {
+    let sandbox = Sandbox::new("helper-mode-cell-write");
+    let mode = shell_policy::ModeCell::new(ApprovalPolicy::Ask);
+    let Some(shell) = helper_shell_following_mode(&sandbox, &mode, ApprovalPolicy::Bypass, None)
+    else {
+        return;
+    };
+    mode.set(ApprovalPolicy::ReadOnly)
+        .expect("an unfrozen cell takes a change");
+
+    let ran = shell
+        .run_call(&sandbox_call("touch created.txt"))
+        .await
+        .expect("the sandbox lane runs the call");
+    assert_ne!(ran["exit_code"], 0, "read-only denies the write: {ran}");
+    assert!(!sandbox.ws_root().join("created.txt").exists());
+}

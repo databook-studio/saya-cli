@@ -184,7 +184,7 @@ pub(super) fn providers(runtime: Option<&RuntimeConfig>, keys: &dyn KeyStore) ->
 impl Server {
     pub(super) fn setup_providers(self: &Rc<Self>, id: &Value) -> Option<String> {
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let loader = Arc::clone(&server.settings.runtime);
             let home = server.settings.config_home.clone();
             let keys = Arc::clone(&server.settings.keys);
@@ -193,7 +193,7 @@ impl Server {
             let answer = tokio::task::spawn_blocking(read)
                 .await
                 .unwrap_or_else(|_| json!({"providers": []}));
-            server.out.send(wire::response(&id, answer)).await;
+            reply.send(wire::response(&id, answer)).await;
         });
         None
     }

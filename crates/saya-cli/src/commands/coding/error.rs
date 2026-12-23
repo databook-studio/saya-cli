@@ -15,6 +15,20 @@ pub enum CodingError {
     StaleReview,
     #[error("job request is invalid or exceeds its bound")]
     InvalidRequest,
+    #[error("git is not installed, and this needs it: install git and start Saya again")]
+    GitMissing,
+    #[error(
+        "cannot resolve program directory {path} ({reason}): set job.program_dir to the folder your system programs are in"
+    )]
+    ProgramDir { path: String, reason: String },
+    #[error(
+        "Saya cannot write its data folder {path} ({reason}): make it a folder only you can write, or point SAYA_STATE_DB somewhere else"
+    )]
+    DataFolder { path: String, reason: String },
+    #[error(
+        "Saya cannot open its database {path}: check that you may read and write it, or move it aside if it is damaged"
+    )]
+    Database { path: String },
     #[error("invalid `--write` path set: {detail}")]
     WritePaths { detail: String },
     #[error("unknown subagent_type {requested:?}: this job's helper types are {known}")]
@@ -38,6 +52,10 @@ pub enum CodingError {
         "a writing background worker needs a Git folder; run it in the foreground or use explore"
     )]
     BackgroundWriter,
+    #[error(
+        "a writing background worker cannot start in read-only or plan; run it in the foreground or use explore"
+    )]
+    BackgroundWriterReadOnly,
     #[error("{running} background {} already running", if *running == 1 { "worker is" } else { "workers are" })]
     BackgroundCap { running: usize },
     #[error(
@@ -68,7 +86,9 @@ pub enum CodingError {
          list, or drop `--plan`"
     )]
     PlanNeedsGateTool,
-    #[error("job state must be private, canonical, and outside the repository")]
+    #[error(
+        "Saya's data folder cannot be used: it must be a folder only you can open, outside the project; point SAYA_STATE_DB somewhere else"
+    )]
     StateDirectory,
     #[error(
         "this in-place job selects write tools but states no `--write` path: state the paths it \
@@ -181,7 +201,30 @@ pub enum CodingError {
 
 impl CodingError {
     pub(crate) fn owner(error: impl std::error::Error + Send + Sync + 'static) -> Self {
-        Self::Owner(Box::new(error))
+        let error: Box<dyn std::error::Error + Send + Sync> = Box::new(error);
+        if matches!(
+            error.downcast_ref(),
+            Some(saya_harness::coding::git::GitError::NotInstalled)
+        ) {
+            return Self::GitMissing;
+        }
+        if matches!(
+            error.downcast_ref(),
+            Some(saya_store::StoreError::OpenFailed)
+        ) {
+            return Self::Database {
+                path: crate::state_path::state_db_path().display().to_string(),
+            };
+        }
+        Self::Owner(error)
+    }
+
+    /// `refusal`, unless the real reason is that there is no git at all.
+    pub(crate) fn needs_git(refusal: Self) -> Self {
+        match saya_harness::coding::git::usable_git() {
+            Some(_) => refusal,
+            None => Self::GitMissing,
+        }
     }
 
     pub(crate) fn write_paths(

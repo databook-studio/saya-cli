@@ -21,8 +21,8 @@ process holds live is refused with the holder's pid and nothing is deleted;
 deleting the id of the session you are running is refused the same way.
 When some paths could not be removed, the command says so (`N paths could
 not be removed; run the same command again to retry`) and a repeat run
-converges. What the command deliberately does not delete: **"Project
-preferences and typed database knowledge are stored separately and were not
+converges. What the command deliberately does not delete: **"Remembered
+choices and typed database knowledge are stored separately and were not
 deleted."** Deleting an id that has no saved session says so and creates
 nothing.
 
@@ -58,6 +58,17 @@ export, to the same file `saya sessions export` would write. Bare
 `/sessions` keeps its per-surface meaning: the text history list in the
 headless REPL, and the session picker in the TUI.
 
+A turn saved from an editor (`saya acp`) also keeps one short line per tool call (its kind, title,
+status, file and, for a shell step, the redacted command), never arguments, output, file contents or
+SQL, so a reopened chat shows its steps. At most 100 steps a turn and 256 KiB a record are kept, the
+oldest going first.
+
+An editor can also search what was said in saved chats of every folder. An editor that asks for titles also gets a short model-written name for each chat, saved with it.
+
+For a model the built-in table does not know, an editor session takes the context window from the
+provider's model list; the terminal looks past a routing suffix such as `:floor`. `[ai]
+context_window_tokens` overrides both, and an unknown window shows no meter.
+
 ## Session notes: `/notes`
 
 `/notes` manages your own notes attached to **this session's** saved
@@ -82,7 +93,7 @@ Notes ride later compactions of the same session unchanged and are
 saved with the session: they come back on `/resume <id>` and are carried by
 `/rotate`, and they disappear only through `/notes clear` or deleting the
 session (`/sessions delete <id>`). They are separate from project
-preferences (`/preferences`, per worktree) and from typed database knowledge
+remembered choices (`/preferences`, `MEMORY.md`) and from typed database knowledge
 (`/remember`), and are never a model-callable tool.
 
 ## Rotating a long session: `/rotate`

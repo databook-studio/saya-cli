@@ -45,6 +45,7 @@ pub(super) async fn put(
     let _ = std::io::Write::flush(&mut std::io::stderr());
     let Ok(Some(answer)) = crate::prompt_approval_metrics::wait_and_record(metrics, turn).await
     else {
+        saya_agent::nobody_answered();
         return Answer::Deny;
     };
     // The turn may have stopped while the answer was being typed: the call it

@@ -60,29 +60,29 @@ async fn ask_puts_a_call_with_no_sandbox_to_the_operator_once() {
     assert_eq!(refusing.calls(), 1);
 }
 
-/// (b) A call that names the sandbox runs there with no operator call at all —
-/// with one attached and with none.
+/// (b) Under `ask` a sandboxed call that can change files is put to an attached
+/// operator, and runs unasked with none.
 #[tokio::test]
-async fn a_sandbox_call_runs_without_asking_the_operator() {
+async fn a_sandbox_call_asks_an_attached_operator() {
     let checkout = TempCheckout::new("sandboxed-ask");
-    let operator = RecordingOperator::new(false);
+    let operator = RecordingOperator::new(true);
     let Some(shell) = shell_over(checkout.path(), ApprovalPolicy::Ask, Some(operator.clone()))
     else {
         return;
     };
-    assert!(shell.approve(&definition(), &sandbox_call("true")).await);
-    assert_eq!(
-        operator.calls(),
-        0,
-        "the confinement is the consent; no operator is asked"
-    );
     assert!(
         shell
-            .refusal_detail(&definition(), &sandbox_call("true"))
+            .approve(&definition(), &sandbox_call("touch made"))
+            .await
+    );
+    assert_eq!(operator.calls(), 1, "the operator is asked first");
+    assert!(
+        shell
+            .refusal_detail(&definition(), &sandbox_call("touch made"))
             .is_none()
     );
     let ran = shell
-        .call("shell", &sandbox_call("true"))
+        .call("shell", &sandbox_call("touch made"))
         .await
         .expect("the sandboxed call runs");
     assert_eq!(ran["sandboxed"], true, "the call ran in the sandbox: {ran}");
@@ -91,7 +91,11 @@ async fn a_sandbox_call_runs_without_asking_the_operator() {
     let Some(shell) = shell_over(checkout.path(), ApprovalPolicy::Ask, None) else {
         return;
     };
-    assert!(shell.approve(&definition(), &sandbox_call("true")).await);
+    assert!(
+        shell
+            .approve(&definition(), &sandbox_call("touch made"))
+            .await
+    );
 }
 
 /// (e) `bypass` runs a call that names no sandbox on the host and never asks.

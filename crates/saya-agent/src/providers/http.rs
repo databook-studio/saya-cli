@@ -1,11 +1,16 @@
+use super::retry_notice;
+use crate::protocol::contracts::CONTEXT_TOO_LONG;
 use crate::{
     CancellationToken, ControlledProviderError, EffectOutcome, PhysicalAttemptControl,
-    ProviderError,
+    ProviderError, ProviderWaitCause,
 };
 use futures_util::StreamExt;
 use reqwest::{RequestBuilder, Response, StatusCode};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
+
+mod refusal;
+use refusal::describe;
 
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
 
@@ -146,6 +151,12 @@ async fn send_stream_inner(
                 let delay = parse_retry_after(response.headers())
                     .unwrap_or_else(|| jitter(delays[attempt]))
                     .min(MAX_BACKOFF);
+                let cause = if response.status() == StatusCode::TOO_MANY_REQUESTS {
+                    ProviderWaitCause::RateLimited
+                } else {
+                    ProviderWaitCause::ServerError
+                };
+                retry_notice::waiting(cause, delay, attempt + 1, delays.len());
                 wait(delay, cancellation).await?;
             }
             Ok(response) => {
@@ -160,7 +171,13 @@ async fn send_stream_inner(
                     // request's: the receive loop may re-send it.
                     return Err(ProviderError::Unavailable(describe(response.status())).into());
                 }
-                return Err(ProviderError::Request(describe(response.status())).into());
+                let status = response.status();
+                if status == StatusCode::BAD_REQUEST
+                    && refusal::context_overflow(response, cancellation).await
+                {
+                    return Err(ProviderError::Request(CONTEXT_TOO_LONG.into()).into());
+                }
+                return Err(ProviderError::Request(describe(status)).into());
             }
             Err(AttemptError::Network {
                 connection_reset: true,
@@ -172,6 +189,8 @@ async fn send_stream_inner(
                         .await?;
                 }
                 let delay = jitter(delays[attempt]).min(MAX_BACKOFF);
+                let cause = ProviderWaitCause::Network;
+                retry_notice::waiting(cause, delay, attempt + 1, delays.len());
                 wait(delay, cancellation).await?;
             }
             Err(error) => {
@@ -252,22 +271,6 @@ fn is_connection_reset(error: &reqwest::Error) -> bool {
         source = current.source();
     }
     false
-}
-
-/// Turns a provider's status code into a redacted but *diagnosable* message:
-/// the code plus the fix a user can act on, never the response body (which
-/// may echo account details).
-fn describe(status: StatusCode) -> String {
-    let code = status.as_u16();
-    let hint = match code {
-        401 | 403 => "authentication failed — check the API key configured for this provider",
-        402 => "the provider requires payment or quota for this request",
-        404 => "endpoint or model not found — check the configured model and base_url",
-        413 => "request too large — shorten the prompt or clear context",
-        400 => "request rejected by the provider — check the model name and parameters",
-        _ => "provider rejected the request",
-    };
-    format!("HTTP {code}: {hint}")
 }
 
 /// Parses the `Retry-After` header as integer delta-seconds.

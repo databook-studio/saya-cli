@@ -1,7 +1,7 @@
 //! `saya preferences` through the real binary.
 //!
-//! Every preference is explicit, per-worktree guidance the user confirmed by
-//! running a command: a fresh worktree lists nothing, adds and edits and
+//! Each choice is a line in `MEMORY.md` beside the state database, under the
+//! project or "Everywhere": a fresh worktree lists nothing, adds and edits and
 //! forgets behave and report, secret-shaped text is refused and stored
 //! nowhere, another worktree sees none of this worktree's preferences, a
 //! run from a subdirectory of the same worktree sees the same ones (the

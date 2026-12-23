@@ -3,7 +3,8 @@
 //!
 //! The suggestion is the only place that names what an interactive session
 //! grant could be, and every token it produces is a word the existing
-//! `/allow` grammar accepts — the parser (crate::commands::run::scopes) is
+//! `/allow` grammar accepts (but for `sandbox:`, which only an answer
+//! records) — the parser (crate::commands::run::scopes) is
 //! the grammar's authority, never a duplicate. `None` is a deliberate
 //! answer, not a gap: it means the tool keeps asking every call.
 //!
@@ -29,7 +30,10 @@ mod wording;
 
 #[cfg(feature = "databases")]
 pub(crate) use family::SQL_FAMILY;
-pub(crate) use shell::{legacy_program_token, normalised_prefix, shell_token_for_host_route};
+pub(crate) use shell::{
+    legacy_program_token, normalised_prefix, sandbox_token, shell_token_for_call,
+    shell_token_for_host_route,
+};
 #[cfg(feature = "databases")]
 pub(crate) use token::sql_token;
 pub(crate) use wording::{

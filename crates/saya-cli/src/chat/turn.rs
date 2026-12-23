@@ -50,6 +50,8 @@ pub(crate) struct JobPort {
     /// beside the outcome the session reads: a surface that reports the failure
     /// (the headless run) takes it once, instead of a rendering of it.
     failed: Mutex<Option<CodingError>>,
+    /// How the review after a turn ended, when it did not answer.
+    review_ended: Mutex<Option<ChatOutcome>>,
 }
 
 impl JobPort {
@@ -63,6 +65,7 @@ impl JobPort {
             closed: AtomicBool::new(false),
             last: Mutex::new(None),
             failed: Mutex::new(None),
+            review_ended: Mutex::new(None),
         }
     }
 
@@ -79,7 +82,14 @@ impl JobPort {
             closed: AtomicBool::new(false),
             last: Mutex::new(None),
             failed: Mutex::new(None),
+            review_ended: Mutex::new(None),
         }
+    }
+
+    fn review_ending(&self) -> MutexGuard<'_, Option<ChatOutcome>> {
+        self.review_ended
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The same port, recording every metric its turns report into `metrics`:
@@ -164,6 +174,8 @@ impl RunPort for JobPort {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
+        self.review_ending().take();
+        self.job.data_hold().new_turn();
         // A helper's own tool calls join this turn's stream, stamped with the
         // helper's id, so a surface draws one block per helper (`02` §3.6).
         // Stated for the turn and cleared when the turn ends, however it ends.
@@ -174,7 +186,7 @@ impl RunPort for JobPort {
             &self.cancelled,
             (&self.last, &self.failed),
         );
-        let mut outcome = turn.run(sink.as_ref(), &prompt).await;
+        let outcome = turn.run(sink.as_ref(), &prompt).await;
         // `[ai.review] auto`: a build turn that changed files is followed by one
         // read-only review turn, on the review endpoint when one is named.
         if matches!(outcome, Ok(ChatOutcome::Answered))
@@ -184,14 +196,26 @@ impl RunPort for JobPort {
             if let Ok(_posture) =
                 super::review_posture::ReviewPosture::enter(&self.job.approval_mode())
             {
-                outcome = match turn.run(sink.as_ref(), &review).await {
-                    Ok(ChatOutcome::Answered) | Err(_) => outcome,
-                    Ok(ended) => Ok(ended),
-                };
+                // The request was answered whatever the review comes to: its
+                // ending is kept apart, for a surface that must report it.
+                // What the request read stays stated for it: the review is
+                // not saved.
+                let data_derived = self.job.turn_data_derived();
+                match turn.run(sink.as_ref(), &review).await {
+                    Ok(ChatOutcome::Answered) | Err(_) => {}
+                    Ok(ended) => *self.review_ending() = Some(ended),
+                }
+                drop(self.job.take_unfinished());
+                self.job.take_answered();
+                self.job.note_turn_data_derived(data_derived);
             }
         }
         drop(forwarded);
         outcome
+    }
+
+    fn take_review_ending(&self) -> Option<ChatOutcome> {
+        self.review_ending().take()
     }
 
     fn steer(&self, text: &str) -> Result<(), saya_agent::SteeringError> {
@@ -217,7 +241,7 @@ impl RunPort for JobPort {
         // The session's quit ends its background helpers and waits for them
         // before the run's close: nothing of the session outlives it.
         self.job.stop_background().await;
-        self.job.run_close().await;
+        self.job.run_quit().await;
     }
 }
 

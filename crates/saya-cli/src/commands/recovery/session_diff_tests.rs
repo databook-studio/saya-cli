@@ -76,7 +76,9 @@ fn an_edit_put_back_as_it_was_shows_nothing() {
 #[test]
 fn created_and_deleted_files_say_so() {
     let sandbox = Sandbox::new("sd-fate");
-    edit(&sandbox, "new.txt", None, b"hello\n");
+    // Stamped before the delete below: the shared clock's next tick depends on
+    // which tests ran first.
+    edit_at(&sandbox, 1, "new.txt", None, b"hello\n");
     record_commit(
         &sandbox,
         "old.txt",

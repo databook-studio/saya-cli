@@ -34,7 +34,14 @@ async fn prepare(
     seed: Vec<(String, String)>,
 ) -> Result<(), CodingError> {
     let inputs = TurnInputs {
-        seed,
+        seed: seed
+            .into_iter()
+            .map(|(prompt, answer)| crate::chat::SettledTurn {
+                prompt,
+                answer,
+                data_derived: false,
+            })
+            .collect(),
         ..TurnInputs::default()
     };
     tokio::time::timeout(RUN, job.run_prepare(&NoopEventSink, inputs))

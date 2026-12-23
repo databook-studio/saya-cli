@@ -71,6 +71,13 @@ pub(crate) fn prepare_session_for_persist(session: &mut RedactedSession) -> Resu
         prepare_steers(turn);
         turn.user = redact(&turn.user);
         turn.assistant = redact(&turn.assistant);
+        if let Some(ending) = &mut turn.ended {
+            ending.prepare();
+        }
+    }
+    crate::steps::bound_steps(&mut session.turns);
+    if let Some(title) = &mut session.title {
+        *title = redact(title).chars().take(TITLE_CHARS_MAX).collect();
     }
     if let Some(continuation) = &mut session.continuation {
         continuation.prepare_for_persist()?;
@@ -83,6 +90,8 @@ pub(crate) fn prepare_session_for_persist(session: &mut RedactedSession) -> Resu
 /// file, and it is cut like any other untrusted text.
 const STEERS_PER_TURN_MAX: usize = 16;
 const STEER_TEXT_MAX_BYTES: usize = 2_048;
+/// The longest saved title, in characters.
+const TITLE_CHARS_MAX: usize = 120;
 
 /// Bounds and redacts a turn's steers. Each offset is moved to where the same
 /// prefix of the answer ends once the answer is redacted, so a steer still

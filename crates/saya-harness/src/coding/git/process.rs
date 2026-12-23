@@ -95,6 +95,10 @@ async fn execute_observed(
     deadline: Option<Instant>,
     observation: &mut Observation,
 ) -> Result<GitOutput, GitError> {
+    // The empty executable states there is none ([`super::NO_GIT`]).
+    if environment.executable.as_os_str().is_empty() {
+        return Err(GitError::NotInstalled);
+    }
     let operation = request.operation();
     let (stdout_limit, stderr_limit) = request.output_limits();
     let input = request.stdin_bytes()?;

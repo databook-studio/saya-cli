@@ -246,7 +246,7 @@ pub(crate) async fn run(
             .join("coding");
         private_directory(&root)?;
         let mode = command.root_mode_for(&root, runtime.resolved.coding.root_mode);
-        let git = find_git()?;
+        let git = find_git();
         // Only a start may take the fallback: a lifecycle verb opens over the
         // mode its job records.
         let app = launch.compose(if matches!(command, CodingCommand::Start { .. }) {
@@ -315,31 +315,12 @@ pub(crate) async fn run(
         Err(error) => crate::commands::output::failure_message(5, error.to_string(), format),
     }
 }
-/// The executable names Git is installed under on this host. Windows' loader
-/// does not run a bare `git` name, so the search must state the extension;
-/// Git for Windows ships `git.exe` (with `.cmd` wrappers beside it in some
-/// installs).
-#[cfg(windows)]
-const GIT_PROGRAM_NAMES: &[&str] = &["git.exe", "git.cmd", "git.bat"];
-#[cfg(not(windows))]
-const GIT_PROGRAM_NAMES: &[&str] = &["git"];
-
-/// Finds Git on the process PATH.
-pub(super) fn find_git() -> Result<PathBuf, CodingError> {
-    let path = std::env::var_os("PATH").ok_or(CodingError::InvalidRequest)?;
-    find_git_in(&path)
-}
-
-/// The search itself, over a stated PATH value, so the platform's executable
-/// name is testable without mutating the test process's environment.
-pub(super) fn find_git_in(path: &std::ffi::OsStr) -> Result<PathBuf, CodingError> {
-    std::env::split_paths(path)
-        .flat_map(|directory| {
-            GIT_PROGRAM_NAMES
-                .iter()
-                .map(move |name| directory.join(name))
-        })
-        .find(|candidate| candidate.is_file())
-        .ok_or(CodingError::InvalidRequest)
-        .and_then(|path| path.canonicalize().map_err(CodingError::owner))
+/// The git this host opens with: the one that runs, or
+/// [`saya_harness::coding::git::NO_GIT`], which makes every git step say git is
+/// not installed while a plain folder works as ever.
+pub(super) fn find_git() -> PathBuf {
+    saya_harness::coding::git::usable_git().map_or_else(
+        || PathBuf::from(saya_harness::coding::git::NO_GIT),
+        std::path::Path::to_path_buf,
+    )
 }

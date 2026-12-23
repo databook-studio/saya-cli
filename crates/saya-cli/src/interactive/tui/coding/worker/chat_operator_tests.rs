@@ -13,26 +13,29 @@ use std::sync::mpsc;
 async fn asked(arguments: serde_json::Value) -> (String, Vec<String>) {
     let (sender, queue) = mpsc::sync_channel::<CodingMessage>(4);
     let operator = ChatOperator::new(sender, CancellationToken::new(), JobSlot::default());
-    let answer = tokio::spawn(async move { operator.answer("job: write", &arguments).await });
-    let message = loop {
-        match queue.try_recv() {
-            Ok(message) => break message,
-            Err(mpsc::TryRecvError::Empty) => tokio::task::yield_now().await,
-            Err(mpsc::TryRecvError::Disconnected) => panic!("the operator dropped its queue"),
-        }
+    let card = async {
+        let message = loop {
+            match queue.try_recv() {
+                Ok(message) => break message,
+                Err(mpsc::TryRecvError::Empty) => tokio::task::yield_now().await,
+                Err(mpsc::TryRecvError::Disconnected) => panic!("the operator dropped its queue"),
+            }
+        };
+        let CodingMessage::Question {
+            target,
+            change,
+            respond,
+            ..
+        } = message
+        else {
+            panic!("a call is put as a question");
+        };
+        let _ = respond.send(ApprovalChoice::Deny);
+        (target, change)
     };
-    let CodingMessage::Question {
-        target,
-        change,
-        respond,
-        ..
-    } = message
-    else {
-        panic!("a call is put as a question");
-    };
-    let _ = respond.send(ApprovalChoice::Deny);
-    assert_eq!(answer.await.expect("answer"), Answer::Deny);
-    (target, change)
+    let (answer, shown) = tokio::join!(operator.answer("job: write", &arguments), card);
+    assert_eq!(answer, Answer::Deny);
+    shown
 }
 
 #[tokio::test]
@@ -58,4 +61,20 @@ async fn an_edit_question_carries_its_hunk_and_a_shell_call_carries_none() {
 
     let (_, change) = asked(json!({"command": "ls", "workdir": "."})).await;
     assert!(change.is_empty(), "{change:?}");
+}
+
+#[tokio::test]
+async fn a_no_on_the_card_is_heard_as_a_persons_and_a_stopped_job_is_not() {
+    let arguments = json!({"path": "notes.md", "content": "one\n"});
+    let (_, said_no) = saya_agent::hearing_the_person(asked(arguments.clone())).await;
+    assert!(said_no);
+
+    let (sender, _queue) = mpsc::sync_channel::<CodingMessage>(4);
+    let token = CancellationToken::new();
+    token.cancel();
+    let operator = ChatOperator::new(sender, token, JobSlot::default());
+    let (answer, said_no) =
+        saya_agent::hearing_the_person(operator.answer("job: write", &arguments)).await;
+    assert_eq!(answer, Answer::Deny);
+    assert!(!said_no);
 }

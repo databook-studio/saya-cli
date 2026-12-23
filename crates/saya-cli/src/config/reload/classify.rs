@@ -104,6 +104,7 @@ pub(crate) const CLASS_TABLE: &[(&str, Class)] = &[
     ("memory_max_claims_per_contract", Class::Live),
     ("memory_max_contracts", Class::Live),
     ("memory_max_context_bytes", Class::Live),
+    ("memory_choices", Class::Live),
     ("memory_mode", Class::Live),
     ("model", Class::Reseedable(ReseedTarget::Model)),
     ("output_color", Class::NextSession),

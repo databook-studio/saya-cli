@@ -1,6 +1,7 @@
 //! What the model and the editor are told when the editor says no to a
-//! permission request: the approval was not granted, in the words every front
-//! uses, never a claim about a child authority.
+//! permission request: that they rejected it (a request that ended without
+//! their answer keeps the policy's words), and never a claim about a child
+//! authority.
 
 use serde_json::json;
 
@@ -9,13 +10,14 @@ use super::test_client::{Perm, run};
 use crate::commands::coding::parent_turn_provider::Reply;
 
 const GENERIC: &str = "tool call denied by approval policy";
+const REJECTED: &str = "the user rejected this call";
 
 #[tokio::test]
 async fn a_no_from_the_editor_is_worded_as_an_approval_refusal() {
-    for (label, perm) in [
-        ("reject", Perm::Select("reject_once")),
-        ("cancelled", Perm::Cancelled),
-        ("error", Perm::Error(-32601)),
+    for (label, perm, words) in [
+        ("reject", Perm::Select("reject_once"), REJECTED),
+        ("cancelled", Perm::Cancelled, GENERIC),
+        ("error", Perm::Error(-32601), GENERIC),
     ] {
         let script = vec![
             Reply::Write {
@@ -43,7 +45,7 @@ async fn a_no_from_the_editor_is_worded_as_an_approval_refusal() {
         })
         .await;
         let told = rig.provider.bodies().last().cloned().unwrap_or_default();
-        assert!(told.contains(GENERIC), "{label}: the model reads: {told}");
+        assert!(told.contains(words), "{label}: the model reads: {told}");
         assert!(!told.contains("child authority"), "{label}: {told}");
         assert!(
             !updates.contains("child authority"),

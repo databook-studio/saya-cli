@@ -23,6 +23,7 @@ mod snapshot_input;
 mod snapshot_tree_parser;
 mod status_fields;
 mod status_parser;
+mod usable;
 mod validation;
 mod working_status;
 mod worktree;
@@ -50,4 +51,5 @@ pub use repository::{GitBranchState, GitHeadState, GitInventoryError, GitReposit
 pub use service::GitService;
 #[cfg(any(unix, windows))]
 pub(crate) use snapshot_input::SnapshotIndexInput;
+pub use usable::{NO_GIT, NOT_INSTALLED, find_usable_git, usable_git};
 pub(crate) use working_status::StatusKind;

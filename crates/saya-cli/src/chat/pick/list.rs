@@ -92,6 +92,9 @@ pub(crate) struct ListedModel {
     pub(crate) reasoning: Option<bool>,
     /// Input and output price in micro-USD per million tokens, when stated.
     pub(crate) price_micros: Option<(u64, u64)>,
+    /// `Some(false)` when the listing says the model's output has no text, so
+    /// it cannot hold a chat. Otherwise nothing is claimed.
+    pub(crate) chat: Option<bool>,
 }
 
 impl From<String> for ListedModel {
@@ -127,7 +130,7 @@ pub(crate) fn models(source: &ModelSource, listing: Listing) -> PickList {
     let mut note = None;
     match listing {
         Listing::Listed(ids) => {
-            for model in ids {
+            for model in ids.into_iter().filter(|model| model.chat != Some(false)) {
                 if !entries.iter().any(|entry| entry.value == model.id) {
                     let detail = listed_detail(model.context_window_tokens);
                     entries.push(row_with(&model.id, detail, &source.current));

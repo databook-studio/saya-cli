@@ -6,7 +6,7 @@
 //! the third is a failure. The reading is keyed on the failure CLASS — never on
 //! "the turn stopped" — because a backstop is a failure, not a pause.
 
-use saya_agent::BudgetDimension;
+use saya_agent::{BudgetDimension, ProviderFailureKind};
 use saya_types::{CodingFailureClass, CodingRunFailure};
 
 use crate::budget_wording::budget_partial_message;
@@ -22,8 +22,8 @@ fn sentence(class: CodingFailureClass) -> Option<String> {
         // could not reach, followed by the one next step that helps: the
         // endpoint, never a fresh `config init`.
         CodingFailureClass::ProviderError => Some(format!(
-            "could not reach the provider — check that it is running and the configured \
-             base_url is correct\n{}",
+            "{}\n{}",
+            crate::provider_words::sentence(ProviderFailureKind::Unreachable)?,
             crate::agent::provider::PROVIDER_UNREACHABLE_ADVICE
         )),
         _ => None,

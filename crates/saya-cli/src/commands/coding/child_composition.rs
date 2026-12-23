@@ -218,6 +218,10 @@ impl NativeCodingJob {
             .factory
             .with_team(team_link)
             .with_write_ask(write_ask)
+            .with_data_guard(
+                Arc::clone(self.data_hold()),
+                host.runtime.resolved.ai.clone(),
+            )
             .with_tools(self.tools.for_helper())
             .with_coding(Arc::new(super::checks::ChildCodingOperations {
                 application: Arc::clone(host),

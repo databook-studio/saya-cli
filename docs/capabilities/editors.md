@@ -21,9 +21,10 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   recorded like terminal sessions, so `session/load` takes one back, replaying its turns, and
   `saya --resume <id>` can open it too. A loaded session continues in a new run seeded with the
   recorded conversation. Up to four sessions are open per process.
-- **Listing and closing.** `session/list` returns the sessions recorded for a folder (the one the
-  editor names, otherwise the folder `saya acp` was started in), newest first, at most 50, each
-  with its id, folder, a title (its first question) and the time of its last activity. They are the
+- **Listing and closing.** `session/list` returns the sessions recorded for the folder the editor
+  names, or for every folder when it names none, newest first, at most 50, each with its id,
+  folder, a title (its first question) and the time of its last activity. Without a folder, a
+  session whose folder no longer exists is left out, because it could not be loaded. They are the
   records `saya --resume` lists; one pending deletion is not offered, and loading one claims it
   through the same lock every surface uses. `session/close` cancels any turn in flight, releases
   the session's lock and drops its state; the id then answers as not found, and a closed session
@@ -52,11 +53,147 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   project rule is never offered. Anything that is not a clear yes (a cancel, an error, a closed
   connection) is a no. Your `--deny` rules and the read-only SQL layer decide before any question
   is asked, so a denied command never reaches the editor.
+- **What an approval states.** The request's `toolCall` says exactly what is being approved, for a
+  worker's call as for the session's own. `title` is one line, at most 200 characters: the first
+  line of the command or statement, or `Write path`, `Edit path`, `Delete path`, `GET url`; it says
+  when lines or characters are left out. `content` is the change as a `diff`, or else the whole
+  call as text (`in: <folder>` and `$ <command>`, `on: <connection>` and the statement, an MCP
+  tool and its arguments). `rawInput` holds the arguments (`command` and `cwd` for a command; a
+  command too long for it is cut and marked `truncated`). `kind` is `execute`, `edit`, `delete`,
+  `read`, `fetch` or `other`. A command that runs in the sandbox has `sandbox: true` in `rawInput`,
+  and its text says `runs in the sandbox: can change files in this project, no network`; its *Allow
+  for this session* covers the sandbox only. Secrets are redacted in all of them. A worker's request names it in
+  `_meta.saya.worker` and has a `toolCallId` of its own.
 - **Modes.** `ask`, `accept-edits`, `read-only` and `plan`. `bypass` ("Bypass permissions") is
   offered only when your own user config says `[permissions] allow_bypass_in_editors = true`; see
   [Bypass permissions](#bypass-permissions). A switch never widens a session that is already narrower.
 - **Cancel.** `session/cancel` stops the turn in flight, ends any permission request it was
-  waiting on, and the prompt answers `cancelled`.
+  waiting on, and the prompt answers `cancelled`. The turn is still remembered (see
+  [Stopped and failed turns](#stopped-and-failed-turns)).
+
+## Searching saved chats
+
+`_saya/sessions/search {query, limit?}` looks for `query` (2 to 100 characters, case ignored) in
+the saved chats of every folder: what you said, what the agent answered and the title.
+
+```json
+{ "hits": [ { "sessionId": "<id>", "cwd": "/work/shop", "title": "Fix the parser",
+              "updatedAt": "2026-12-23T10:00:00Z", "snippet": "…the parser drops quoted commas…" } ],
+  "truncated": false }
+```
+
+Hits are newest first, at most `limit` (50 by default and at most). A snippet is at most 160
+characters and redacted, and words redaction hides are not found. As in `session/list`, a chat whose
+folder is gone is left out. One search reads at most 2000 records, 64 MiB and 2 seconds, and
+`truncated` says a bound or the limit left chats unread. It runs beside open chats; a newer search
+stops an older one, which answers with what it had and `cancelled: true`.
+`agentCapabilities._meta.saya.sessionSearch` states the bounds.
+
+## What `remember` saved
+
+The completed `tool_call_update` of a `remember` call carries
+`_meta.saya.memory: {id, scope, text, added}`, so a host can offer to forget exactly that line with
+`_saya/memory/forget`. `scope` is `everywhere` or `project`; `added` is `false` when the line was
+already held.
+
+## A rejected call
+
+When you reject a permission request, the model is told that you rejected the call and must not make
+the same change another way unless you ask. A call a policy or a rule refuses, a cancelled request
+and a client that cannot answer keep the policy's own words. The terminal does the same when you
+answer no.
+
+## Models that cannot chat
+
+When the provider's model list says what a model writes and text is not among it (an image or audio
+model), the `model` option and `_saya/setup/models` mark it `chat: false` (in `_meta.saya` on an
+option), and Saya's own `/model` list leaves it out. Nothing is guessed from a model's name, and a
+list that does not say marks nothing.
+
+## The context window
+
+`windowTokens` in the session details, and the `usage_update` size, come from
+`[ai] context_window_tokens` when you set it, else from Saya's table of models, else from the
+provider's model list the session already read for the model option, so no request is added. A
+routing suffix (`:floor`, `:nitro`, `:online`, `:exacto`) is looked past; `:free`, `:extended` and
+model tags are not, because they can have another window. A window nothing states stays `null` (and
+no `usage_update` is sent).
+
+## Stopped and failed turns
+
+A turn that was cancelled, paused, stopped on a limit or failed (a refused key, an unreachable
+provider) is kept, so "try again" or "carry on" works, in the same session and after `session/load`,
+a fork or a resume. The saved turn holds your message, what the agent had written, and `ended`: how
+it ended (`cancelled`, `paused`, `limit` or `failed`), a short reason, and the files it changed
+where Saya knows them (at most 20, then a count). The model is told the request was not finished,
+so it neither reports it as done nor starts it again unasked. That note is composed for the model
+and is not part of the agent's words.
+
+`session/load` replays such a turn as your message, the agent's partial text when there is any, and
+one `session_info_update` whose `_meta.saya` holds the turn's `messageId` and `ended`:
+
+```json
+{ "sessionUpdate": "session_info_update",
+  "_meta": { "saya": { "messageId": "msg-2",
+    "ended": { "how": "cancelled", "reason": "", "files": ["cart.py"], "moreFiles": 0 } } } }
+```
+
+A host can show "Stopped" from it, and one that ignores it sees the message and the partial text.
+
+An automatic review that is cancelled or fails after your request was answered leaves the request
+recorded as answered; a cancel during it still makes the prompt answer `cancelled`.
+
+## Steps of a reopened chat
+
+The saved turn also holds what the turn did, as your editor was shown it, and `session/load`
+replays it as `tool_call` updates between your message and the agent's answer:
+
+```json
+{ "sessionUpdate": "tool_call", "toolCallId": "call-3", "title": "Run cargo test",
+  "kind": "execute", "status": "completed", "locations": [],
+  "_meta": { "saya": { "messageId": "msg-2", "replayed": true, "command": "cargo test" } } }
+```
+
+A step keeps the call's id, kind, title, status (`completed` or `failed`; a call the turn never
+finished is `failed`), the file it named, `linesAdded` and `linesRemoved` for a file change, and for a
+shell step the `command` as the approval showed it, redacted and cut at 512 characters. It never
+keeps arguments, output, file contents, SQL or diffs, so the title of a query, search or fetch is
+shorter than the live one. A turn keeps its newest 100 steps and a record at most 256 KiB of them;
+the oldest go first, and the first replayed step of a turn that lost some says how many in
+`_meta.saya.stepsDropped`.
+
+## When the provider fails
+
+A failed prompt answers with an error whose `message` is one plain sentence with the next step, and
+whose `data.reason` is a code a program can read. Neither carries anything the provider sent.
+
+| `data.reason` | When |
+| --- | --- |
+| `key_rejected` | the provider rejected the API key (401) |
+| `no_credit` | no credit left with the provider (402) |
+| `access_denied` | the key may not use this (403) |
+| `model_unavailable` | the model is not there (404) |
+| `context_too_long` | the conversation is too long for the model (413, or a 400 that says so) |
+| `rate_limited` | still rate limited after every retry (429) |
+| `provider_error` | the provider kept failing (5xx) |
+| `request_rejected` | any other refusal |
+| `unreachable` | the provider could not be reached |
+
+`data` is absent for a failure that is none of these.
+
+Before every wait for another attempt, one `agent_thought_chunk` carries one whole line, at most
+200 characters, ending in a newline:
+
+```
+<plain reason>; trying again in <N> s (<x> of <y>)
+the provider is rate limiting; trying again in 8 s (2 of 8)
+```
+
+The reason is `the provider is rate limiting`, `the provider had an error`,
+`the connection to the provider failed` or `the reply was interrupted`. `N` is whole seconds, at
+least 1. When the reply was interrupted, the text already streamed for that attempt is said again.
+The count starts over when a whole turn is retried after the transport's own retries. A
+`session/cancel` ends the wait at once. The terminal shows the same line and sentences.
 
 ## What it leaves to Saya
 
@@ -71,10 +208,17 @@ another program. Saya's own `[mcp_servers]` configuration applies as usual.
 
 Lines up to 1 MiB, prompts up to 256 KiB, 256 queued outgoing messages, 50 listed sessions.
 
+While a chat compacts, clears, changes its model or writes its record, requests that only read it
+(jobs, grants, session details, the team list, MCP servers) are answered as usual. A request that
+would change it is answered with a "busy" error, and so are `_saya/team/control`, `review` and
+`apply`: ask again when the operation has answered. Every request gets an answer; one that fails
+inside the engine gets an internal error (`-32603`) and the other chats carry on.
+
 ## Slash commands
 
 A line that starts with `/` and names one of your [own commands](../reference/slash-commands.md)
-expands to that command's prompt. Otherwise it is a built-in, and the ones that need no terminal
+expands to that command's prompt. `/<skill> [words]` runs that [skill](skills.md) as an ordinary
+turn. A line that starts with a path is an ordinary message. Otherwise it is a built-in, and the ones that need no terminal
 run in the editor, answering as a message and ending the prompt without a request to the model:
 
 | Command | What it does |
@@ -91,7 +235,8 @@ run in the editor, answering as a message and ending the prompt without a reques
 A built-in sent together with resource links, buffers or images still runs, and the answer begins by
 saying the attachments were not used. A command of your own carries them into its turn.
 
-They are listed to the editor with your own commands. Every other built-in, a command that does
+They are listed to the editor with your own commands. The session's skills are listed after them in
+`available_commands_update`, each marked `"_meta": { "saya": { "kind": "skill" } }`. Every other built-in, a command that does
 not exist, and any built-in while a prompt is running is refused with a message that says so; none
 is sent to the model as text. Switching the model or the mode here is the same operation as the
 option, so the same rules apply.
@@ -114,9 +259,13 @@ they were.
   "sqlEvents": { "maxRows": 50, "maxBytes": 262144 },
   "sessionDetails": { "maxInstructionFiles": 64, "maxSkills": 256, "maxDescriptionChars": 200,
     "maxMemoryItems": 50, "maxMemoryTextChars": 200 },
+  "memory": { "add": true, "forget": true, "scopes": ["everywhere", "project"] },
+  "instructions": { "maxBytes": 16384 },
+  "skills": { "maxSkills": 50, "byFolder": true },
+  "commands": { "byFolder": true },
   "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
   "forkSession": { "messageIds": "msg-<n>" },
-  "rewind": { "scopes": ["conversation", "files", "both"] },
+  "rewind": { "scopes": ["conversation", "files", "both"], "beforeFirst": "msg-0" },
   "childSessions": { "maxChildren": 64 },
   "team": { "version": 2, "maxBackground": 3, "maxMessages": 32, "maxMessageBytes": 2048 },
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
@@ -133,13 +282,23 @@ and a build made with `--no-default-features` neither advertises nor reads them.
 
 Three things a host shows next to a conversation. None reaches the model.
 
-The session's title is sent once, after its first answered prompt, as the standard
+The session's title is sent after its first answered prompt, as the standard
 `session_info_update` (the same words `session/list` shows: the first question, one redacted line,
-at most 80 characters):
+cut at a word with an ellipsis past 80 characters):
 
 ```json
 { "sessionUpdate": "session_info_update", "title": "tidy the parser" }
 ```
+
+A host that states `clientCapabilities._meta.saya.generateTitles: true` also gets a written one.
+After the first answered prompt Saya sends one small request, on the summary model (`[ai.roles]
+side`, else `[ai] small_model`, else the chat's model), with the first message and answer, redacted
+and cut. It asks for 3 to 7 words in the message's language, at most 60 characters. It runs beside
+the chat, is tried once, ends with the session and never delays or fails a prompt; its tokens are
+counted in `/usage`. The title is saved, a second `session_info_update` sends it, and `session/list`
+shows it. A worker's session is named without a model call, by the first sentence of its task
+without an opening such as "In the workspace checkout at <path>,". A host that does not ask sends
+exactly the requests it sent before.
 
 The `session/prompt` result carries what the provider reported for that prompt's answering calls,
 summed. It is absent when the provider reported nothing, and `cost` (US dollars) only when it
@@ -159,20 +318,93 @@ a missing one `-32602`:
   "skills": [{ "name": "tidy", "description": "Tidies a parser" }],
   "context": { "windowTokens": 128000, "usedTokens": 10,
     "parts": [{ "kind": "instructions", "tokens": 3, "estimated": true }] },
-  "memory": { "enabled": false, "mode": "off",
-    "items": [{ "id": "pp-1a2b...", "text": "Prefer tabs." }] } }
+  "memory": { "enabled": false, "mode": "off", "choices": true,
+    "file": "/Users/me/Library/Application Support/saya/MEMORY.md",
+    "items": [{ "id": "pp-1a2b...", "text": "Prefer tabs.", "scope": "project" }] } }
 ```
 
-`memory.items` lists the folder's project preferences (the ones `/preferences` manages), oldest
-first, at most 50, each text one line cut at 200 characters. `_saya/memory/forget {sessionId, id}`
-withdraws one and answers `{ "forgotten": true }`, or `false` when there was none; an id that is not
-a preference id is `-32602`.
+`memory.choices` says whether chats read and write [`MEMORY.md`](memory.md) (`[memory] choices`),
+and `memory.file` is its absolute path. `memory.enabled` and `memory.mode` describe database
+knowledge. `memory.items` lists the choices that apply to the session's folder, the `everywhere`
+ones first and then the `project` ones, at most 50, each text cut at 200 characters.
+
+`_saya/memory/add {sessionId, text, everywhere?}` adds one, for the folder's project unless
+`everywhere` is true, and answers `{ "added": true, "item": {id, text, scope} }` (`added` is false
+when it was already there). Refused text, a full section, or no project folder without
+`everywhere` is `-32602`; a file that cannot be read or written is `-32603`.
+`_saya/memory/forget {sessionId, id}` withdraws one of either scope and answers
+`{ "forgotten": true }`, or `false` when there was none; an id that is not a memory id is `-32602`.
+
+The model's `remember` tool, offered once the user has typed something lasting, shows as a tool
+call whose content reads "Remembered: …".
 
 `usedTokens` is the last input size the provider reported and is absent until one has; `context` is
 `null` when the model's window is not known. `parts` are rough estimates (four bytes to a token) of
 `instructions`, `skills` and `messages`, each labelled `estimated: true`; a part with nothing in it
 is left out, and the system prompt, tools and memory are not itemised because the engine does not
 measure them. Lists are cut at 64 files and 256 skills, and descriptions at 200 characters.
+
+### Skills
+
+`_saya/skills/list {sessionId}` lists the [skills](skills.md) the session loaded and what its loader
+skipped. It reads only.
+
+A host that shows a new chat before it has opened a session asks by folder instead, with `{cwd}` (an
+absolute path to an existing folder): `_saya/skills/list {cwd}` answers the same shape, and
+`_saya/commands/list {cwd}` answers `{ "availableCommands": [...] }`, the list
+`available_commands_update` would carry for a session opened there. The folder is read under the same
+trust rules as a session's, and no session is created and nothing is run or fetched.
+
+```json
+{ "skills": [{ "name": "tidy", "description": "Tidies a parser", "scope": "project",
+    "path": "/work/repo/.saya/skills/tidy/SKILL.md" }],
+  "skipped": [{ "path": "/work/repo/.saya/skills/old/SKILL.md", "reason": "..." }] }
+```
+
+`scope` is `user` or `project`. A skill from an installed package also carries `package`
+(`name@commit`), and is `project` when the repository asked for it. A skipped entry that is not one
+file (a directory that could not be read, the 50-skill limit) has no `path`.
+
+### Standing instructions
+
+Your personal instructions are `instructions.md` in your config folder; every session reads it each
+turn. No project file (`AGENTS.md`, `CLAUDE.md`) is read or written here.
+
+`_saya/instructions/get` answers:
+
+```json
+{ "file": "/home/me/.config/saya/instructions.md", "text": "Prefer tabs.\n",
+  "digest": "<sha-256 of the file>", "maxBytes": 16384, "enabled": true }
+```
+
+`text` is empty when there is no file. `enabled` is `false` when `[instructions] personal = false`
+keeps it out of requests.
+
+`_saya/instructions/set {text, expectedDigest}` replaces the file and answers as `get` does;
+`expectedDigest` is the `digest` you read. An empty `text` removes the file. It is written beside
+itself, private to you, and renamed into place. It is refused with `-32602`, leaving the file as it
+was, when the digest is stale, the text is over `maxBytes` or looks like it holds a secret, or the
+file is a symbolic link or not a regular file.
+
+### Workspace access
+
+Chats of one `saya acp` process share a folder: each may write it, and closing one leaves the others
+as they are. A folder another SAYA process holds, or one a job of another chat is working in, is read
+only. The results of `session/new`, `session/load` and `_saya/forkSession` say which:
+
+```json
+{ "sessionId": "...", "_meta": { "saya": { "workspace": { "access": "writable" } } } }
+```
+
+`access` is `writable`, `read-only` or `none` (the folder cannot be a workspace, so no file or shell
+tool is offered). `reason`, plain words with no path, is present unless the access is `writable`. When
+a later change to the session moves the access, a `session_info_update` carries the same
+`_meta.saya.workspace`. A `session/load` of a child session states none.
+
+Two chats writing one folder do not silently overwrite each other: a whole-file `write` over a file that
+changed since the chat read it is refused, and an `edit` is refused when the text it replaces changed
+(otherwise it applies to the current file, keeping the other change, and says so). A rewind skips a
+file it did not leave that way.
 
 ### Attach context to a prompt
 
@@ -277,6 +509,8 @@ follow the chat's mode, as the terminal's helpers do. Every switch into bypass i
 (the layer is `default` or `user`; it is always editable), and `_saya/setup/plan` accepts
 `settings.allowBypassInEditors: true | false`, planned, reviewed and applied like any other user
 setting (the change row's path is `permissions.allow_bypass_in_editors`).
+`memoryChoices` and `settings.memoryChoices` do the same for `[memory] choices`
+(path `memory.choices`).
 
 ### Reasoning effort
 
@@ -290,9 +524,11 @@ other model the option is absent and setting it is `-32602`.
 
 ### Message ids, fork and rewind
 
-A turn (a question and its answer) is named `msg-<n>`, `n` counting the session's recorded turns from
-one. An answered `session/prompt` states the id of the turn it recorded in `_meta.saya.messageId`,
-and the messages a `session/load` replays carry theirs in each update's `_meta.saya.messageId`.
+A turn (a question and its answer) is named `msg-<n>`, `n` counting the session's recorded turns
+from one, stopped and failed turns included. A `session/prompt` that answers with a result states
+the id of the turn it recorded in `_meta.saya.messageId`, and the messages a `session/load` replays
+carry theirs in each update's `_meta.saya.messageId`. A prompt that answers with an error states the
+id of the turn it recorded in `error.data.messageId`.
 
 `_saya/forkSession {sessionId, messageId?}` answers `{ "sessionId": "<new>", "configOptions": [...] }`:
 a new session in the same folder holding the conversation up to and including that message (all of
@@ -300,19 +536,28 @@ it without one), opened like a loaded session. The original is untouched. An id 
 `-32602`, a running prompt is `-32001`, and the open-session limit applies.
 
 `_saya/rewind {sessionId, messageId, scope, dryRun}` puts the session back to the end of a message.
-`scope` is `conversation` (the later turns are dropped and the run reopens on what is left, the same
-session id), `files` (restored through the run's own checkpoints, the operation `/rewind` runs) or
-`both` (files first; the conversation is cut only if they went back). It answers:
+`messageId` may also be `msg-0`, the state before the first message (advertised as
+`rewind.beforeFirst`). `scope` is `conversation` (the later turns are dropped and the run reopens on
+what is left, the same session id), `files` (the files the agent edited go back to what they held at
+the end of that message) or `both` (files first; the conversation is cut only if that was not
+refused). It answers:
 
 ```json
-{ "dryRun": true, "turnsRemoved": 1, "files": ["out.txt"], "skipped": [] }
+{ "dryRun": true, "turnsRemoved": 1, "files": ["out.txt"], "skipped": [], "commandsRan": false }
 ```
 
-A dry run changes nothing: `turnsRemoved` is what would be dropped and `files` are the files a later
-turn edited, which restoring may change. A real run lists the files it wrote back, and `skipped` the
-files left alone because something else changed them since. A run keeps checkpoints of its own
-turns only, so a message from before the current run (the session was loaded, or its run rolled over)
-has no checkpoint: the files scope is then refused in words. A running prompt is `-32001`.
+A dry run changes nothing, and `files` are the files the real run puts back: those whose content
+differs from what stood at that message. `skipped` names files that differ and are left alone, because
+something else changed them since or their earlier content was not kept. `commandsRan` is true when a
+shell command ran after that message: what a command changed is not undone, so a host can warn.
+
+Messages that edited nothing are handled like any other, and the rewind reaches back across
+`session/load`, an earlier rewind and a rolled-over run. If a checkpoint could not be taken (a file
+too large or unreadable), a files rewind to a message whose state is unknown is refused, dry run
+included, and `both` leaves the conversation as it is. The files scope is also refused in words when the
+session's checkpoints do not cover the message, for instance a message from a fork's parent or one
+checkpointed by the terminal or an earlier version, which record no message. A running prompt is
+`-32001`.
 
 ### Permission rules
 
@@ -550,7 +795,7 @@ session in `_meta.saya.connections` of `session/new` and `session/load`:
   session still opens) and reported `failed` with `error` as one redacted line; an inline secret
   the host passed is scrubbed from it and never appears. When the first (primary) connection fails
   the engine opens none of the others, and they are reported `failed` as not opened. A session
-  without `_meta.saya.connections` gets an unchanged result.
+  without `_meta.saya.connections` gets a result with none.
 
 ### Structured SQL events
 

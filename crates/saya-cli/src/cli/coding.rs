@@ -114,7 +114,7 @@ pub enum CodingCommand {
         /// Completion event sequence.
         sequence: u64,
     },
-    /// Promote explicitly selected accepted guidance through project preferences.
+    /// Keep explicitly selected accepted guidance as a remembered choice.
     Promote {
         /// Durable job id.
         id: String,
@@ -122,7 +122,7 @@ pub enum CodingCommand {
         sequence: u64,
         /// Exact guidance to persist, selected by the user.
         text: String,
-        /// Explicitly confirm this permanent project preference.
+        /// Explicitly confirm that this is kept for later sessions.
         #[arg(long)]
         approve: bool,
     },

@@ -11,6 +11,8 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     // Editors may offer `bypass` only on the user layer's word: a project
     // file cannot state it even when the launch trusts the project config.
     let user_allows_bypass_in_editors = file.permissions.allow_bypass_in_editors;
+    // Likewise the remembered choices: no project file turns them on or off.
+    let user_memory_choices = file.memory.choices;
     let provenance_before_project = recorder.snapshot();
     if let Some(project) = input.project.as_ref() {
         require_unique_endpoints(&project.ai.endpoints)?;
@@ -51,6 +53,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         recorder.rollback(&ignored, &provenance_before_project);
         ignored
     };
+    file.memory.choices = user_memory_choices;
     let env_file_source = |var: &str| SettingSource::EnvFile {
         var: var.to_owned(),
     };

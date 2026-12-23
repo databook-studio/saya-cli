@@ -92,6 +92,7 @@ mode = 'assisted'
 max_contracts = 6
 max_claims_per_contract = 10
 max_context_bytes = 4096
+choices = true
 [instructions]
 project = false
 personal = true

@@ -151,3 +151,84 @@ async fn a_session_that_ran_nothing_is_not_listed() {
     .await;
     assert_eq!(answer["result"]["sessions"], json!([]), "{answer}");
 }
+
+/// One saved record in `folder`, a little after the one before it.
+async fn seed(store: &FsSessionStore, id: &str, folder: Option<String>) {
+    let record = RedactedSession {
+        id: id.to_owned(),
+        workspace_root: folder,
+        turns: vec![RedactedTurn {
+            user: format!("question {id}"),
+            assistant: "answer".to_owned(),
+            ..RedactedTurn::default()
+        }],
+        ..RedactedSession::default()
+    };
+    store.save(record).await.expect("the record saves");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+}
+
+#[tokio::test]
+async fn without_a_cwd_every_folders_sessions_are_listed_newest_first() {
+    let rig = Rig::new("list-every", vec![]);
+    let other = rig.root.join("elsewhere");
+    std::fs::create_dir(&other).unwrap();
+    // The engine runs in another folder than any of these sessions.
+    assert_ne!(std::env::current_dir().unwrap(), rig.folder);
+    let store = FsSessionStore::new(rig.root.join("sessions"));
+    let here = rig.folder.display().to_string();
+    let there = other.display().to_string();
+    let gone = rig.root.join("removed").display().to_string();
+    seed(&store, "seeded-old", Some(here.clone())).await;
+    seed(&store, "seeded-gone", Some(gone)).await;
+    seed(&store, "seeded-homeless", None).await;
+    seed(&store, "seeded-new", Some(there.clone())).await;
+
+    let (_, answers) = run(rig.settings("coding"), async |client| {
+        client.initialize().await;
+        [
+            client.call("session/list", json!({})).await,
+            client.call("session/list", json!({"cwd": null})).await,
+        ]
+    })
+    .await;
+    for answer in answers {
+        let rows = answer["result"]["sessions"].as_array().expect("an array");
+        let listed: Vec<_> = rows
+            .iter()
+            .map(|row| (row["sessionId"].clone(), row["cwd"].clone()))
+            .collect();
+        // A folder that is gone cannot be loaded, so it is not offered.
+        assert_eq!(
+            listed,
+            [
+                (json!("seeded-new"), json!(there)),
+                (json!("seeded-old"), json!(here)),
+            ],
+            "{answer}"
+        );
+        assert_eq!(rows[0]["title"], "question seeded-new", "{answer}");
+    }
+}
+
+#[tokio::test]
+async fn without_a_cwd_the_listing_is_still_the_newest_fifty() {
+    let rig = Rig::new("list-every-bound", vec![]);
+    let other = rig.root.join("elsewhere");
+    std::fs::create_dir(&other).unwrap();
+    let store = FsSessionStore::new(rig.root.join("sessions"));
+    for number in 0..53 {
+        let folder = if number % 2 == 0 { &rig.folder } else { &other };
+        let id = format!("seeded-{number:03}");
+        seed(&store, &id, Some(folder.display().to_string())).await;
+    }
+    let (_, answer) = run(rig.settings("coding"), async |client| {
+        client.initialize().await;
+        client.call("session/list", json!({})).await
+    })
+    .await;
+    let rows = answer["result"]["sessions"].as_array().expect("an array");
+    assert_eq!(rows.len(), 50, "{answer}");
+    assert_eq!(rows[0]["sessionId"], "seeded-052", "{answer}");
+    assert_eq!(rows[49]["sessionId"], "seeded-003", "{answer}");
+}

@@ -213,3 +213,13 @@ async fn a_privacy_change_after_the_first_turn_reaches_the_next_request() {
         "the conversation so far is replayed into the run after the change: {second}"
     );
 }
+
+/// A `/name` line of an own command reaches the model expanded.
+#[tokio::test]
+async fn an_own_command_typed_on_the_surface_is_expanded() {
+    let fixture = surface("own-command").await;
+    fixture.port.send("/commit the parser fix".to_owned());
+    fixture.settle(1).await;
+    let body = fixture.bodies().remove(0);
+    assert!(body.contains("conventional-commit message"), "{body}");
+}

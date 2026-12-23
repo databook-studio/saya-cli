@@ -90,4 +90,4 @@ Memory
   /contracts <list|show|queue|confirm|reject|confirm-all|export|import> — The knowledge store: list every contract, show one object's contract, review and decide the queue, and export or import the context
   /remember <table> <kind> <value…> — Store a confirmed contract claim
   /forget <id> — Tombstone a contract claim so recall excludes it
-  /preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all] — Explicit per-worktree guidance you confirmed: list, add, edit, forget; never permissions; separate from /remember"#;
+  /preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all] — What Saya remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember"#;

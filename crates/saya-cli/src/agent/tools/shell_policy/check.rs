@@ -11,6 +11,7 @@ use saya_agent::CheckRun;
 use saya_harness::coding::check::{CheckSpec, run_check};
 use serde_json::json;
 
+use super::policy::Lane;
 use super::tool::ShellTool;
 
 impl ShellTool {
@@ -18,7 +19,11 @@ impl ShellTool {
     /// reports it. `None` when refused, not answered, or not runnable.
     pub(crate) async fn run_check(&self, spec: &CheckSpec) -> Option<CheckRun> {
         let arguments = json!({ "command": spec.command_line(), "sandbox": false });
-        if !self.policy.approve(&arguments).await {
+        // The check runs on the host, so only a host decision admits it: the
+        // sandbox being allowed for a command says nothing about this.
+        if !matches!(self.policy.lane(&arguments), Lane::Host(_))
+            || !self.policy.approve(&arguments).await
+        {
             return None;
         }
         let report = run_check(&self.shell, spec).await.ok()?;

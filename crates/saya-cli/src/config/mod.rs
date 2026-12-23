@@ -6,6 +6,7 @@ pub(crate) mod explain;
 pub(crate) mod init;
 pub(crate) mod key;
 pub(crate) mod limits_report;
+pub(crate) mod personal_instructions;
 mod profile_scope;
 #[cfg(test)]
 mod profile_scope_tests;

@@ -6,7 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use saya_harness::session_lifecycle::{SessionLock, acquire_session_lock, ensure_not_deleted};
-use saya_store::{FsSessionStore, RedactedSession, RedactedTurn, RunLink, SessionStore};
+use saya_store::{
+    FsSessionStore, RedactedSession, RedactedStep, RedactedTurn, RunLink, SessionStore, TurnEnding,
+};
 
 use crate::chat::SessionFacts;
 use crate::config::runtime::RuntimeConfig;
@@ -17,18 +19,6 @@ use crate::interactive::session::state::SessionState;
 /// The most turns a `session/load` replays, and the bytes of each side.
 const MAX_REPLAY_TURNS: usize = 20;
 const MAX_REPLAY_BYTES: usize = 8 * 1024;
-
-/// The longest title, in characters.
-const TITLE_CHARS: usize = 80;
-
-/// A session's title: its first question, one redacted line. The one naming
-/// `session/list` and the `session_info_update` share.
-pub(super) fn title(turns: &[RedactedTurn]) -> Option<String> {
-    let first = turns.first()?;
-    let line = super::updates::one_line(&first.user);
-    let line: String = line.chars().take(TITLE_CHARS).collect();
-    (!line.is_empty()).then_some(line)
-}
 
 pub(super) struct Record {
     store: FsSessionStore,
@@ -130,10 +120,18 @@ impl Record {
         let mut record = self.state.redacted();
         record.id = id.to_owned();
         record.turns.truncate(turns);
+        if turns == 0 {
+            record.title = None;
+        }
         record.run = None;
         record.continuation = None;
         record.parent = None;
         record
+    }
+
+    /// The run the saved record names, as of the last turn it saved.
+    pub(super) fn run(&self) -> Option<saya_store::RunLink> {
+        self.state.redacted().run
     }
 
     /// Writes a record of another session: a fork, before it is opened.
@@ -177,41 +175,80 @@ impl Record {
             .collect()
     }
 
-    /// Records one answered turn and the run it ran on, then applies the
-    /// compaction its boundary stated. A refused save is the caller's to report.
-    pub(super) async fn settle(
+    /// Records one turn (with how it ended, when it did not answer, and its
+    /// steps) and the run it ran on, then applies the compaction its boundary stated. The write is returned, not awaited: the
+    /// record stays readable while it runs. A refused save is the caller's to
+    /// report.
+    pub(super) fn settle(
         &mut self,
         prompt: &str,
         answer: &str,
+        (ended, data_derived): (Option<TurnEnding>, bool),
+        (steps, dropped): (Vec<RedactedStep>, u32),
         link: Option<RunLink>,
-    ) -> Result<(), String> {
-        self.state.record_turn(prompt, answer, false, Vec::new());
-        self.facts.apply(&mut self.state, &|_| None);
-        let mut record = self.state.redacted();
-        record.run = link;
-        self.store.save(record).await.map_err(|e| e.to_string())?;
-        self.saved = true;
-        Ok(())
-    }
-
-    /// Keeps the session on disk even though no turn answered: a session that
-    /// ran a built-in command is listed, with its folder and time.
-    pub(super) async fn keep(&mut self, link: Option<RunLink>) -> Result<(), String> {
-        self.saved = true;
-        self.persist(link).await
-    }
-
-    /// Writes the state a command changed outside a turn, when a record of the
-    /// session exists to be kept current. The compaction it may have stated is
-    /// applied first.
-    pub(super) async fn persist(&mut self, link: Option<RunLink>) -> Result<(), String> {
-        self.facts.apply(&mut self.state, &|_| None);
-        if !self.saved {
-            return Ok(());
+    ) -> Save {
+        match ended {
+            Some(ended) => {
+                self.state
+                    .record_unfinished(prompt, answer, ended, data_derived);
+            }
+            None => self
+                .state
+                .record_turn(prompt, answer, data_derived, Vec::new()),
         }
+        if let Some(turn) = self.state.turns.last_mut() {
+            turn.steps = steps;
+            turn.steps_dropped = dropped;
+        }
+        self.facts.apply(&mut self.state, &|_| None);
+        if link.is_some() {
+            self.state.run.clone_from(&link);
+        }
+        self.save_of(link)
+    }
+
+    /// The write that keeps the session on disk even though no turn answered: a
+    /// session that ran a built-in command is listed, with its folder and time.
+    pub(super) fn keep(&mut self, link: Option<RunLink>) -> Option<Save> {
+        self.saved = true;
+        self.persist(link)
+    }
+
+    /// The write of the state a command changed outside a turn, when a record
+    /// of the session exists to be kept current. The compaction it may have
+    /// stated is applied first.
+    pub(super) fn persist(&mut self, link: Option<RunLink>) -> Option<Save> {
+        self.facts.apply(&mut self.state, &|_| None);
+        self.saved.then(|| self.save_of(link))
+    }
+
+    /// A turn's write succeeded: the session is on disk from now on.
+    pub(super) fn mark_saved(&mut self) {
+        self.saved = true;
+    }
+
+    fn save_of(&self, link: Option<RunLink>) -> Save {
         let mut record = self.state.redacted();
         record.run = link;
-        self.store.save(record).await.map_err(|e| e.to_string())
+        Save {
+            store: self.store.clone(),
+            record,
+        }
+    }
+}
+
+/// One write of a session record, taken from the record and awaited apart.
+pub(super) struct Save {
+    store: FsSessionStore,
+    record: RedactedSession,
+}
+
+impl Save {
+    pub(super) async fn write(self) -> Result<(), String> {
+        self.store
+            .save(self.record)
+            .await
+            .map_err(|error| error.to_string())
     }
 }
 

@@ -23,7 +23,7 @@ impl Line {
             return Err(ENDED.to_owned());
         };
         // The cell of the run that is open now; dropped when the turn is over.
-        let _posture = self.review_posture(review).map_err(str::to_owned)?;
+        let posture = self.review_posture(review).map_err(str::to_owned)?;
         // A surface that reads its own turn states it (`Line::settled`): this
         // path is the terminal front's, and needs the front it reads.
         let Some(front) = self.reads.as_ref().map(Arc::clone) else {
@@ -75,19 +75,26 @@ impl Line {
                 }
             }
         }
+        // Given back before the boundary, which may replace the run: the review's
+        // posture is this turn's, not the session's.
+        drop(posture);
         let Some(outcome) = front.take_outcome() else {
             return Ok(None);
         };
         let record = front.take_record();
+        let recorded = self.recorded(&outcome);
+        self.note_ending(&recorded);
         let output = self.run.as_ref().and_then(Run::take_output);
         let said = self
-            .boundary(&outcome, output.clone(), &message, &record)
+            .boundary(&recorded, output.clone(), &message, &record)
             .await;
         self.settled += 1;
         Ok(Some(Sent {
             turn: crate::front::SettledTurn { outcome, record },
             output,
             said,
+            ended: self.take_ending(),
+            data_derived: self.data_derived(),
         }))
     }
 
@@ -115,6 +122,11 @@ impl Line {
         self.composed_with(message, Vec::new())
     }
 
+    /// The skills the run is composed with.
+    pub(crate) fn skills(&self) -> &crate::plugins::skills::Skills {
+        &self.parts.skills
+    }
+
     /// [`composed`](Self::composed) for a surface whose message also carries
     /// images as data (an editor attaches them as bytes, not as a path in the
     /// text): they ride the turn with the ones the text names, under the same
@@ -124,6 +136,9 @@ impl Line {
         message: String,
         extra: Vec<saya_agent::ImageBlock>,
     ) -> Result<String, String> {
+        // A `/name words` line carries that skill: its text joins after the
+        // attachments are read, so nothing in a skill attaches a file.
+        let skill = self.parts.skills.turn_block(&message).transpose()?;
         let folder = match self.shape.workspace() {
             crate::chat::Workspace::None => None,
             _ => self.parts.folder.as_deref(),
@@ -151,6 +166,10 @@ impl Line {
                 .emit(crate::chat::ChatEvent::Notice { message: line });
         }
         let message = self.mentioned(message);
+        let message = match skill {
+            Some(block) => format!("{message}\n\n{block}"),
+            None => message,
+        };
         let message = self.notes.attach(message);
         if let Some(run) = self.run.as_ref() {
             run.job().stage_images(&message, attached.images);

@@ -11,9 +11,20 @@ use serde_json::{Value, json};
 
 const PREFIX: &str = "msg-";
 
+/// The id that names the state before the first message.
+pub(super) const BEFORE_FIRST: &str = "msg-0";
+
 /// The id of the `n`th recorded turn (counting from one).
 pub(super) fn id_of(n: usize) -> String {
     format!("{PREFIX}{n}")
+}
+
+/// A point to rewind to: a message, or `msg-0` for before the first one.
+pub(super) fn parse_point(id: &Value, turns: usize) -> Result<usize, String> {
+    if id.as_str() == Some(BEFORE_FIRST) {
+        return Ok(0);
+    }
+    parse(id, turns)
 }
 
 /// The turn an id names, counting from one, or why it names none of the

@@ -30,6 +30,8 @@ pub(super) struct Session {
     pub(super) front: Arc<AcpFront>,
     /// Holds the run, and with it the folder's lease, for the session's life.
     pub(super) line: RefCell<Line>,
+    /// What requests read of the run while an operation holds `line`.
+    pub(super) run: RefCell<super::run_view::RunView>,
     pub(super) record: RefCell<Record>,
     /// The live task list the `checklist` tool writes: what a plan update reads.
     pub(super) tasks: SessionTasks,
@@ -52,11 +54,15 @@ pub(super) struct Session {
     pub(super) offered: Vec<String>,
     /// A prompt is running: the next one is refused rather than queued.
     pub(super) busy: Cell<bool>,
+    pub(super) holds: Option<Arc<super::hold::Holds>>,
+    /// The folder access the editor was last told.
+    pub(super) told: RefCell<Option<serde_json::Value>>,
+    /// The host asked for model-written titles.
+    pub(super) titles: bool,
+    /// The one title request this session makes, once it started.
+    pub(super) title_task: RefCell<Option<tokio::task::JoinHandle<()>>>,
     /// The title was sent to the host: it is sent once.
     pub(super) titled: Cell<bool>,
-    /// How many recorded turns came before the current run, and which run that
-    /// is: a run's checkpoints number its own turns from one.
-    pub(super) run_base: Cell<(usize, usize)>,
     /// The session is in `plan` mode (the run itself reads read-only), and the
     /// mode it leaves for when a plan is approved.
     pub(super) planning: Cell<Option<&'static str>>,
@@ -110,10 +116,19 @@ impl Session {
             format!("{context}\n\n{text}")
         };
         self.front.reset_usage();
+        if let Some(job) = self.line.borrow().run_job() {
+            let turn = self.record.borrow().state.turns.len() + 1;
+            let previous = self.record.borrow().run().map(|run| run.job.to_string());
+            let turn = u32::try_from(turn).unwrap_or(u32::MAX);
+            job.note_conversation_turn(turn, previous.as_deref());
+        }
         let admission = chat.send(sent).await;
         let outcome = self.front.take_outcome();
         // A helper still open when the turn ends ended with it.
-        let cancelled = matches!(outcome, Some(ChatOutcome::Cancelled));
+        // A cancel during the review leaves the request answered, and the
+        // prompt still says it was cancelled.
+        let review_cancelled = chat.take_review_ending() == Some(ChatOutcome::Cancelled);
+        let cancelled = review_cancelled || matches!(outcome, Some(ChatOutcome::Cancelled));
         self.front.end_children(cancelled).await;
         let answer = self.front.take_answer();
         let chunks = self.front.chunks();
@@ -136,7 +151,11 @@ impl Session {
             *self.plan.borrow_mut() = Some(answer.clone());
         }
         self.send_title().await;
-        match stop_of(&outcome) {
+        let reported = match review_cancelled {
+            true => ChatOutcome::Cancelled,
+            false => outcome,
+        };
+        match stop_of(&reported) {
             Stop::Reason(reason, said) => {
                 if let Some(said) = said {
                     chunks
@@ -153,10 +172,9 @@ impl Session {
     }
 
     /// The turn's boundary: the compaction the terminal surfaces run, the run
-    /// it may roll over to, and the record of an answered turn.
-    // The line and the record are held across the boundary's awaits on purpose:
-    // a prompt is the only user of either while it runs (`busy` refuses the next
-    // one, and cancel, mode and close touch other cells), so nothing can borrow.
+    /// it may roll over to, and the record of the turn.
+    // The line is held across the boundary's await on purpose: `busy` refuses
+    // every other operation on it, and requests read `run` instead.
     #[allow(clippy::await_holding_refcell_ref)]
     async fn cross_boundary(&self, text: &str, outcome: &ChatOutcome, answer: &str) {
         let settled = SettledTurn {
@@ -167,30 +185,50 @@ impl Session {
                 steers: Vec::new(),
             },
         };
-        let said = self.line.borrow_mut().settled(text, &settled).await;
-        let _ = said;
-        self.refresh();
-        if *outcome == ChatOutcome::Answered {
-            let link = self.line.borrow().run_link();
-            self.record.borrow_mut().state.task_list = self.tasks.current();
-            let saved = self.record.borrow_mut().settle(text, answer, link).await;
-            if let Err(error) = saved {
-                eprintln!(
-                    "saya acp: the session record was not saved: {}",
-                    one_line(&error)
-                );
-            }
+        let (ended, data_derived, left_unused) = {
+            let mut line = self.line.borrow_mut();
+            self.hold_line().await;
+            line.settled(text, &settled).await;
+            let unused = line.take_left_unused();
+            (line.take_ending(), line.data_derived(), unused)
+        };
+        // Said to the editor after the answer, and no part of what is saved.
+        for note in left_unused {
+            (self.chunks())
+                .send(json!({
+                    "sessionUpdate": "agent_message_chunk",
+                    "content": { "type": "text", "text": format!("\n\n{note}") },
+                }))
+                .await;
         }
-        self.note_run();
+        self.refresh();
+        self.announce_access().await;
+        let link = self.line.borrow().run_link();
+        self.record.borrow_mut().state.task_list = self.tasks.current();
+        let steps = self.front.take_steps();
+        let save =
+            self.record
+                .borrow_mut()
+                .settle(text, answer, (ended, data_derived), steps, link);
+        self.hold_save().await;
+        match save.write().await {
+            Ok(()) => self.record.borrow_mut().mark_saved(),
+            Err(error) => eprintln!(
+                "saya acp: the session record was not saved: {}",
+                one_line(&error)
+            ),
+        }
     }
 
-    /// A run the boundary (or a restatement) rolled over starts after the
-    /// turns recorded so far: its checkpoints number its own turns from one.
-    pub(super) fn note_run(&self) {
-        let run = Arc::as_ptr(&*self.chat.borrow()) as usize;
-        if self.run_base.get().1 != run {
-            self.run_base
-                .set((self.record.borrow().state.turns.len(), run));
+    pub(super) async fn hold_line(&self) {
+        if let Some(holds) = &self.holds {
+            holds.at(&holds.line).await;
+        }
+    }
+
+    pub(super) async fn hold_save(&self) {
+        if let Some(holds) = &self.holds {
+            holds.at(&holds.save).await;
         }
     }
 
@@ -200,7 +238,10 @@ impl Session {
         if self.titled.get() {
             return;
         }
-        let title = super::record::title(&self.record.borrow().state.turns);
+        let title = {
+            let record = self.record.borrow();
+            super::titles::of(record.state.title.as_deref(), &record.state.turns)
+        };
         if let Some(title) = title {
             self.titled.set(true);
             let update = json!({"sessionUpdate": "session_info_update", "title": title});
@@ -243,6 +284,7 @@ impl Session {
     pub(super) async fn close(&self) -> Result<(), String> {
         let chat = Arc::clone(&self.chat.borrow());
         chat.quit().await?;
+        self.drop_title_request();
         self.record.borrow_mut().release();
         Ok(())
     }

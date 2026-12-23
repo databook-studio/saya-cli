@@ -12,6 +12,7 @@ use super::model::Model;
 use super::msg::Cmd;
 use super::update_submit::submit;
 use super::view::Palette;
+use crate::slash::path_message::is_path_message;
 
 /// Performs one of the panes' intents on `model`.
 pub(crate) fn press(model: &mut Model, intent: Intent, cmds: &mut Vec<Cmd>) {
@@ -68,7 +69,8 @@ fn run(model: &mut Model, cmds: &mut Vec<Cmd>) {
             palette.query().to_owned(),
             palette
                 .selected_entry()
-                .map(|entry| (entry.name, entry.takes_arguments())),
+                .filter(|_| !is_path_message(&format!("/{}", palette.query())))
+                .map(|entry| (entry.name.to_owned(), entry.takes_arguments())),
         )
     }) else {
         return;
@@ -86,7 +88,7 @@ fn run(model: &mut Model, cmds: &mut Vec<Cmd>) {
         return;
     };
     if let Some(tail) = typed
-        .strip_prefix(name)
+        .strip_prefix(&name)
         .filter(|tail| !tail.trim().is_empty())
     {
         model.insert(&format!("/{name}{tail}"));

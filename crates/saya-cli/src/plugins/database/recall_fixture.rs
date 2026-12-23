@@ -110,6 +110,7 @@ pub(super) fn registry_for(name: &str, identity: &ProfileIdentity) -> Connection
 /// config defaults the recall path reads.
 pub(super) fn memory(mode: MemoryMode) -> ResolvedMemory {
     ResolvedMemory {
+        choices: true,
         mode,
         max_contracts: 5,
         max_claims_per_contract: 12,

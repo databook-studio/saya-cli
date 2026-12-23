@@ -1,6 +1,6 @@
 //! What an OpenRouter-style listing states beyond the id and the window:
-//! whether the model reasons, and what it costs. Both are read from raw JSON
-//! so an odd value is dropped rather than failing the listing.
+//! whether the model reasons, what it costs and what it writes. All are read
+//! from raw JSON so an odd value is dropped rather than failing the listing.
 
 use serde_json::Value;
 
@@ -30,4 +30,12 @@ pub(super) fn price(pricing: Option<&Value>) -> Option<(u64, u64)> {
         (usd.is_finite() && usd >= 0.0).then(|| (usd * 1e12).round() as u64)
     };
     Some((micros("prompt")?, micros("completion")?))
+}
+
+/// `Some(false)` when a non-empty list of output kinds has no `text`. A
+/// missing, empty or odd list claims nothing.
+pub(super) fn chat(outputs: Option<&Value>) -> Option<bool> {
+    let outputs = outputs?.as_array()?;
+    let kinds: Vec<&str> = outputs.iter().filter_map(Value::as_str).collect();
+    (!kinds.is_empty() && !kinds.contains(&"text")).then_some(false)
 }

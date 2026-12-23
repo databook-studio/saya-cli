@@ -18,6 +18,7 @@
 //! kept for tests that take a single checkpoint.
 
 use super::apply::read_paths;
+use super::store::Stamp;
 use super::{CapturedPath, RewindStore, store_root};
 use crate::commands::coding::{CodingError, NativeCodingJob, job_changes};
 use saya_harness::coding::worktree::VerifiedCheckout;
@@ -27,7 +28,16 @@ use std::path::Path;
 impl NativeCodingJob {
     /// This job's checkpoint store, beside its own private records.
     pub(crate) fn rewind_store(&self) -> RewindStore {
-        RewindStore::open(&store_root(&self.records))
+        RewindStore::open(&store_root(&self.records)).stamped(Stamp {
+            after_turn: self.root_run.conversation_turn(),
+            run_turn: self.run_turn_now(),
+        })
+    }
+
+    /// The run's epoch and turn count, as a checkpoint taken now states them.
+    pub(crate) fn run_turn_now(&self) -> Option<(u64, u64)> {
+        let turns = self.root_run.turns();
+        (turns > 0).then(|| (self.epoch(), turns))
     }
 
     /// Resolves this job's working checkout and takes one checkpoint from it.
@@ -44,11 +54,20 @@ impl NativeCodingJob {
     /// is a job with no working checkout, which records nothing.
     pub(crate) async fn capture_rewind_at(&self, verified: Option<&VerifiedCheckout>) {
         let store = self.rewind_store();
+        let message = self.root_run.conversation_turn();
         match self.checkpoint(verified).await {
             Ok(()) => {
                 let _ = store.clear_capture_failure();
+                if let Some(message) = message {
+                    let _ = store.note_captured(message);
+                }
             }
-            Err(error) => self.record_capture_refusal(&error),
+            Err(error) => {
+                self.record_capture_refusal(&error);
+                if let Some(message) = message {
+                    let _ = store.note_missed(message);
+                }
+            }
         }
     }
 
@@ -67,14 +86,24 @@ impl NativeCodingJob {
             &ignored,
             &self.cancellation,
         )?;
-        if changes.is_empty() {
+        let store = self.rewind_store();
+        let mut paths: Vec<String> = changes.into_iter().map(|change| change.path).collect();
+        // A path put back as it started is no longer a change, but it is still
+        // a state of this run, so it is carried into the next checkpoint.
+        if let Some(last) = store.list()?.pop() {
+            for entry in last.entries {
+                if !paths.contains(&entry.path) {
+                    paths.push(entry.path);
+                }
+            }
+            paths.sort();
+        }
+        if paths.is_empty() {
             return Ok(());
         }
-        let paths: Vec<String> = changes.into_iter().map(|change| change.path).collect();
         let workspace =
             Workspace::open(Path::new(verified.path().as_str())).map_err(CodingError::owner)?;
         let captured = read_paths(&workspace, &paths)?;
-        let store = self.rewind_store();
         if self.rewind_state_unchanged(&store, &captured)? {
             return Ok(());
         }

@@ -116,6 +116,17 @@ pub(crate) fn terminal_event(event: AgentEvent) -> Option<TerminalEvent> {
         // an otherwise correct answer. Explicitly None, like the other
         // contentless signals above.
         AgentEvent::ProviderContinuation { .. } => return None,
+        AgentEvent::ProviderWaiting {
+            cause,
+            seconds,
+            attempt,
+            limit,
+        } => TerminalEvent::ProviderWaiting {
+            cause,
+            seconds,
+            attempt,
+            limit,
+        },
         AgentEvent::StreamCutRecovered {
             elapsed_secs,
             estimated_tokens,

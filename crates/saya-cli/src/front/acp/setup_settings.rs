@@ -52,28 +52,32 @@ pub(super) fn values(runtime: &RuntimeConfig) -> Value {
             })
         })
         .collect();
-    json!({"values": rows, "allowBypassInEditors": bypass(runtime)})
+    json!({
+        "values": rows,
+        "allowBypassInEditors": flag(
+            runtime,
+            "permissions.allow_bypass_in_editors",
+            crate::config::runtime::allow_bypass_in_editors(runtime),
+        ),
+        "memoryChoices": flag(runtime, "memory.choices", runtime.resolved.memory.choices),
+    })
 }
 
-/// Whether editors may offer Bypass permissions, with the layer that says so.
-/// The key is the user's alone, so it is always editable from here.
-fn bypass(runtime: &RuntimeConfig) -> Value {
+/// An on/off key that is the user's alone, so always editable from here, with
+/// the layer that says so.
+fn flag(runtime: &RuntimeConfig, key: &str, value: bool) -> Value {
     let layer = runtime
         .resolved
         .provenance
-        .get("permissions.allow_bypass_in_editors")
+        .get(key)
         .map_or("default", |origin| layer(&origin.source));
-    json!({
-        "value": crate::config::runtime::allow_bypass_in_editors(runtime),
-        "layer": layer,
-        "editable": true,
-    })
+    json!({"value": value, "layer": layer, "editable": true})
 }
 
 impl Server {
     pub(super) fn setup_settings(self: &Rc<Self>, id: &Value) -> Option<String> {
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let loader = Arc::clone(&server.settings.runtime);
             let home = server.settings.config_home.clone();
             let loaded = tokio::task::spawn_blocking(move || loader(&home).map(|r| values(&r)));
@@ -85,7 +89,7 @@ impl Server {
                 }
                 Err(_) => wire::error(&id, wire::INTERNAL_ERROR, "the settings could not be read"),
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }

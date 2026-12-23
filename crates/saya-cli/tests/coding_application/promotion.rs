@@ -1,10 +1,10 @@
 use super::support::Fixture;
 use saya_agent::CancellationToken;
 use saya_cli::{CodingAuthorization, CodingError, CodingJobRequest};
-use saya_store::{NewCodingChild, ProjectPreferenceStore, SqliteStateStore};
+use saya_store::{MemoryFile, MemoryItem, MemoryScope, NewCodingChild, SqliteStateStore};
 use saya_types::{
     AgentId, CodingEventKind, CodingEventV1, CodingResultOutcome, InvocationId, JobId, JobState,
-    JoinedResultV1, ProjectPreference, WorktreeId,
+    JoinedResultV1,
 };
 use std::num::NonZeroU64;
 
@@ -20,12 +20,15 @@ async fn child_claim_requires_explicit_promotion() {
         .create(request, &approval, CancellationToken::new())
         .await
         .unwrap();
-    let worktree = WorktreeId::from_canonical_path(&fixture.repository.to_string_lossy()).unwrap();
-    assert!(
-        stored_preferences(&fixture.store, &worktree)
-            .await
-            .is_empty()
+    let project = MemoryScope::Project(
+        fixture
+            .repository
+            .canonicalize()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned(),
     );
+    assert!(stored_preferences(&fixture.store).is_empty());
     let agent = AgentId::parse("promotion-child").unwrap();
     let invocation = InvocationId::parse("inv-promotion-child").unwrap();
     fixture
@@ -91,11 +94,7 @@ async fn child_claim_requires_explicit_promotion() {
     assert_eq!(notes["findings"][0]["report"], answer.as_str());
     assert_eq!(notes["findings"][0]["outcome"], "completed");
     assert_eq!(notes["findings"][0]["accepted"], false);
-    assert!(
-        stored_preferences(&fixture.store, &worktree)
-            .await
-            .is_empty()
-    );
+    assert!(stored_preferences(&fixture.store).is_empty());
     assert!(matches!(
         fixture
             .application
@@ -103,11 +102,7 @@ async fn child_claim_requires_explicit_promotion() {
             .await,
         Err(CodingError::ApprovalRequired)
     ));
-    assert!(
-        stored_preferences(&fixture.store, &worktree)
-            .await
-            .is_empty()
-    );
+    assert!(stored_preferences(&fixture.store).is_empty());
     assert!(matches!(
         fixture
             .application
@@ -115,11 +110,7 @@ async fn child_claim_requires_explicit_promotion() {
             .await,
         Err(CodingError::ApprovalRequired)
     ));
-    assert!(
-        stored_preferences(&fixture.store, &worktree)
-            .await
-            .is_empty()
-    );
+    assert!(stored_preferences(&fixture.store).is_empty());
     assert!(job.accept_finding(sequence).await.unwrap());
     let promoted = fixture
         .application
@@ -128,15 +119,12 @@ async fn child_claim_requires_explicit_promotion() {
         .unwrap();
     assert_eq!(promoted["promoted"], true);
     assert_eq!(promoted["authority"], "none");
-    let stored = stored_preferences(&fixture.store, &worktree).await;
+    let stored = stored_preferences(&fixture.store);
     assert_eq!(stored.len(), 1);
     assert_eq!(stored[0].text, answer);
-    assert_eq!(stored[0].worktree, worktree);
+    assert_eq!(stored[0].scope, project);
 }
 
-async fn stored_preferences(
-    store: &SqliteStateStore,
-    worktree: &WorktreeId,
-) -> Vec<ProjectPreference> {
-    store.list_project_preferences(worktree).await.unwrap()
+fn stored_preferences(store: &SqliteStateStore) -> Vec<MemoryItem> {
+    MemoryFile::beside(store.database_path()).items().unwrap()
 }

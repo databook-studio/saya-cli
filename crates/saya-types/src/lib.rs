@@ -86,7 +86,7 @@ pub use profile::{DatabaseProfile, MySqlSslMode, PostgresSslMode, SecretRef, Sno
 pub use project_preference::{
     MAX_PREFERENCE_RECALL_BYTES, MAX_PREFERENCE_RECORD_BYTES, MAX_PREFERENCE_TEXT_BYTES,
     MAX_PROJECT_PREFERENCES, PROJECT_PREFERENCE_VERSION, PreferenceError, PreferenceId,
-    PreferenceSource, ProjectPreference, WorktreeId, validate_set,
+    PreferenceSource, ProjectPreference, WorktreeId,
 };
 pub use query::{QueryRequest, QueryResult};
 pub use redaction::{CREDENTIAL_ENV_PREFIX, redact, redact_counted};

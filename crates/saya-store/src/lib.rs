@@ -11,9 +11,9 @@ mod filesystem;
 mod history;
 mod investigations;
 mod knowledge_items;
+mod memory_file;
 mod migration;
 mod private_file;
-mod project_preferences;
 mod redaction;
 mod replace;
 mod runs;
@@ -21,10 +21,13 @@ mod schema_store;
 mod session;
 mod session_journal;
 mod session_lifecycle;
+mod session_search;
 mod session_store;
 mod sqlite;
 mod sqlite_support;
 mod state_contracts;
+mod steps;
+mod turn_ending;
 
 pub use checkpoints::{
     CheckpointStoreError, NewCheckpoint, RecoveryReport, ScreenRefusal, screen_private_content,
@@ -58,7 +61,10 @@ pub use knowledge_items::{
     MAX_PENDING_BATCH_ITEMS, MAX_SCHEMA_BINDING_BYTES, NewKnowledgeItem, knowledge_item_id_for,
     validate_new_item,
 };
-pub use project_preferences::ProjectPreferenceStore;
+pub use memory_file::{
+    Added, MAX_MEMORY_FILE_BYTES, MEMORY_FILE_NAME, MemoryError, MemoryFile, MemoryItem,
+    MemoryScope, move_project_preferences,
+};
 pub use redaction::redact;
 pub use runs::{
     NewRun, RunBudgets, RunCapabilityFlags, RunRecord, RunStatus, RunStepRecord, RunStepStatus,
@@ -74,6 +80,7 @@ pub use session_journal::{
 pub use session_lifecycle::{
     DeleteStatus, SESSION_WARN_BYTES, SessionCapacity, SessionCapacityStatus, SuccessorOutcome,
 };
+pub use session_search::{SNIPPET_CHARS, SearchBounds, SearchHit, SearchOutcome};
 pub use session_store::{SessionHistoryQuery, SessionStore, SessionSummary};
 pub use sqlite::{OPEN_BUSY_CEILING, SqliteStateStore};
 pub use sqlite_support::state_sidecar_path;
@@ -81,6 +88,8 @@ pub use state_contracts::{
     AuditEntry, AuditOperation, AuditRecord, AuditStatus, AuditStore, CachedSchema, SCHEMA_VERSION,
     SchemaCacheEntry, SchemaStore,
 };
+pub use steps::{RedactedStep, STEPS_PER_TURN_MAX, STEPS_RECORD_MAX_BYTES, StepStatus};
+pub use turn_ending::{ENDING_FILES_MAX, TurnEndKind, TurnEnding};
 
 pub use coding::{
     CodingCompletion, CodingCompletionPage, MAX_COMPLETION_PAGE_SIZE, MAX_COMPLETIONS_PER_JOB,

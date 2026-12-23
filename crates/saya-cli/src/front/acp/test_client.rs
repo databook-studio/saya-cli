@@ -50,6 +50,10 @@ pub(super) enum Ask {
     Hold,
 }
 
+/// The longest a script waits for one frame: a frame the server never sends
+/// fails the test instead of hanging it.
+const FRAME_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 pub(super) struct Client {
     writer: DuplexStream,
     reader: LineReader<DuplexStream>,
@@ -89,7 +93,10 @@ impl Client {
 
     /// The next frame the server wrote; `None` once it closed its end.
     pub(super) async fn frame(&mut self) -> Option<Value> {
-        match self.reader.next().await.unwrap() {
+        let next = tokio::time::timeout(FRAME_WAIT, self.reader.next())
+            .await
+            .unwrap_or_else(|_| panic!("no frame from the server; parked: {:?}", self.parked));
+        match next.unwrap() {
             Next::Line(line) => {
                 let value: Value = serde_json::from_slice(&line)
                     .unwrap_or_else(|_| panic!("stdout carried a non-JSON line: {line:?}"));
@@ -226,6 +233,7 @@ pub(super) fn bare_settings() -> Settings {
         keys: Arc::new(saya_config::MemoryKeyStore::new()),
         close_wait: super::server::CLOSE_WAIT,
         close_gate: None,
+        holds: None,
     }
 }
 

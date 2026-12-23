@@ -8,6 +8,7 @@
 //! and the keymap that walks it, belong to the runtime.
 
 use super::palette_match::{self, Entry};
+use crate::front::tui::invocables::SkillRow;
 use crate::front::tui::theme::Charset;
 
 /// The pane's title, on its top border.
@@ -35,6 +36,8 @@ pub(crate) struct Palette {
     pub(crate) selected: usize,
     /// Which glyph set the pane draws with.
     pub(crate) charset: Charset,
+    /// The session's skills, listed after the commands they match as well as.
+    pub(crate) skills: Vec<SkillRow>,
 }
 
 impl Default for Palette {
@@ -43,6 +46,7 @@ impl Default for Palette {
             query: String::new(),
             selected: 0,
             charset: Charset::Utf8,
+            skills: Vec::new(),
         }
     }
 }
@@ -54,8 +58,8 @@ impl Palette {
     }
 
     /// The rows the query matches, best first.
-    pub(crate) fn entries(&self) -> Vec<Entry> {
-        palette_match::entries(&self.query)
+    pub(crate) fn entries(&self) -> Vec<Entry<'_>> {
+        palette_match::entries_with(&self.query, &self.skills)
     }
 
     /// The selected row's index, clamped to the list.
@@ -65,7 +69,7 @@ impl Palette {
     }
 
     /// The selected row, when the query matches anything.
-    pub(crate) fn selected_entry(&self) -> Option<Entry> {
+    pub(crate) fn selected_entry(&self) -> Option<Entry<'_>> {
         self.entries().into_iter().nth(self.selected())
     }
 

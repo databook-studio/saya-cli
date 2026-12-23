@@ -112,10 +112,13 @@ clears each blocked step; it installs and enables nothing.
 
 ## Delegation with `helpers`
 
-`helpers` is the whole delegation surface, advertised only when the request
-text asks for it — it names a helper, subagent or sub-agent, parallel or
-fan-out work, or delegation. A `[tools] allow` entry naming `helpers` also
-advertises it. One call is one helper, and several
+`helpers` is the whole delegation surface, advertised only when what you typed
+asks for it: it names a helper, subagent or sub-agent, parallel or fan-out work,
+or delegation, or it asks for workers, agents, teammates or a team ("use two
+workers", "split this between three agents"; "fix the worker process" does not).
+In a chat any message can ask, and the tool stays for the rest of the run.
+Attached files, editor buffers and `!` command output are not read for this. A
+`[tools] allow` entry naming `helpers` also advertises it. One call is one helper, and several
 `helpers` calls in one turn run at the same time, bounded by
 `[agents] max_children`. The call waits for its helpers and returns a redacted,
 capped summary per helper — its outcome, its failure class and its answer —

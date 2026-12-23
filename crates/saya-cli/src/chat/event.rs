@@ -80,6 +80,9 @@ pub(crate) struct Question {
     /// session was opened in. Read from the value the executor works in, never
     /// computed again; presentation only, no answer reads it.
     pub(crate) checkout: Option<Checkout>,
+    /// The call's own arguments, for a surface that states more of the call
+    /// than the facts body (the protocol's title, diff and raw input).
+    pub(crate) call: Option<Box<serde_json::Value>>,
 }
 
 /// A stuck run's offer to move to the stronger endpoint, put to the person.

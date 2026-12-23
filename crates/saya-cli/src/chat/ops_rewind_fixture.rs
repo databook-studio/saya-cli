@@ -54,6 +54,11 @@ pub(super) struct FakeRun {
     restored: Mutex<Vec<u32>>,
     /// The paths another run changed since: reported, never written.
     changed_elsewhere: Vec<String>,
+    /// The turn each checkpoint was taken in, oldest first.
+    turns: Vec<u64>,
+    /// What the run started on, when it can be restored.
+    start: Option<&'static str>,
+    missing: bool,
 }
 
 impl FakeRun {
@@ -63,6 +68,9 @@ impl FakeRun {
             recorded,
             restored: Mutex::new(Vec::new()),
             changed_elsewhere: Vec::new(),
+            turns: Vec::new(),
+            start: None,
+            missing: false,
         }
     }
 
@@ -70,6 +78,22 @@ impl FakeRun {
     /// them: the restore leaves them as they stand.
     pub(super) fn with_changed_elsewhere(mut self, paths: &[&str]) -> Self {
         self.changed_elsewhere = paths.iter().map(|path| (*path).to_owned()).collect();
+        self
+    }
+
+    /// The same run, each checkpoint taken in the turn named for it.
+    pub(super) fn in_turns(mut self, turns: &[u64]) -> Self {
+        self.turns = turns.to_vec();
+        self
+    }
+
+    pub(super) fn started_on(mut self, bytes: &'static str) -> Self {
+        self.start = Some(bytes);
+        self
+    }
+
+    pub(super) fn with_a_state_missing(mut self) -> Self {
+        self.missing = true;
         self
     }
 
@@ -90,12 +114,27 @@ impl Checkpoints for FakeRun {
         Ok(self
             .recorded
             .iter()
-            .map(|recorded| Checkpoint {
+            .enumerate()
+            .map(|(at, recorded)| Checkpoint {
                 turn: recorded.turn,
                 files: 1,
                 first_words: recorded.words.map(str::to_owned),
+                run_turn: self.turns.get(at).map(|turn| (1, *turn)),
             })
             .collect())
+    }
+
+    fn state_missing_after(&self, _turn: u32) -> bool {
+        self.missing
+    }
+
+    async fn restore_start(&self) -> Result<Restored, String> {
+        let start = self.start.ok_or("no start")?;
+        fs::write(self.folder.join(EDITED), start).unwrap();
+        Ok(Restored {
+            restored: vec![EDITED.to_owned()],
+            changed_elsewhere: Vec::new(),
+        })
     }
 
     async fn restore(&self, turn: u32) -> Result<Restored, String> {

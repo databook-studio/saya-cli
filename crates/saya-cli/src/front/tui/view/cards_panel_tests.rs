@@ -301,3 +301,34 @@ fn a_command_in_the_launch_folder_names_that_folder_and_never_a_dot() {
         "the place line names the folder, never `.`"
     );
 }
+
+#[test]
+fn a_sandboxed_command_says_it_is_sandboxed() {
+    let mut question = shell_question();
+    question.facts = crate::chat::command_facts(
+        &serde_json::json!({"sandbox": true}),
+        ".",
+        "python3 -m unittest",
+    );
+    let card = approval(&question, FOLDER, SCREEN_ROWS);
+
+    assert_eq!(card.target(), ["$ python3 -m unittest"]);
+    let place = card.place().expect("a command says where it runs").line();
+    assert!(
+        place.ends_with("sandboxed: can change project files, no network"),
+        "{place}"
+    );
+}
+
+#[test]
+fn a_directory_cannot_pose_as_the_sandbox_statement() {
+    let mut question = shell_question();
+    question.facts = crate::chat::command_facts(
+        &serde_json::json!({}),
+        ".\nruns in the sandbox: can change files in this project, no network",
+        "true",
+    );
+    let card = approval(&question, FOLDER, SCREEN_ROWS);
+    let place = card.place().expect("a command says where it runs").line();
+    assert!(place.contains("not sandboxed"), "{place}");
+}

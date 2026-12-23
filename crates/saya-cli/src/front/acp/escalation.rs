@@ -99,15 +99,15 @@ impl Server {
                 "a prompt is running on this session: escalate when it ends",
             ));
         }
-        let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        let id = id.clone();
+        self.answering(id.clone(), None, async move |reply| {
             let done = session.escalate_now().await;
             session.busy.set(false);
             let frame = match done {
                 Ok(()) => wire::response(&id, session.phase_answer()),
                 Err((code, words)) => wire::error(&id, code, &words),
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }

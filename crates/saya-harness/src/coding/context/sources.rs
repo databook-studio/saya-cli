@@ -1,6 +1,7 @@
 use std::{fmt, path::Path};
 
-use saya_types::{ProjectPreference, Sha256Digest, WorktreeId};
+use saya_store::MemoryItem;
+use saya_types::{Sha256Digest, WorktreeId};
 
 use crate::instructions::InstructionLimits;
 use crate::{instructions, workspace::Workspace};
@@ -41,7 +42,7 @@ pub struct OriginalProjectContext {
     pub(super) worktree_id: WorktreeId,
     pub(super) instruction_sources: Vec<InstructionSourceFact>,
     pub(super) skipped_sources: Vec<instructions::SkippedSource>,
-    pub(super) preferences: Vec<ProjectPreference>,
+    pub(super) preferences: Vec<MemoryItem>,
 }
 
 impl fmt::Debug for OriginalProjectContext {
@@ -57,13 +58,13 @@ impl fmt::Debug for OriginalProjectContext {
 }
 
 impl OriginalProjectContext {
-    /// Captures fixed instruction files and already-fetched explicit preferences.
+    /// Captures fixed instruction files and the choices the caller already read.
     /// The caller must supply the original workspace; this operation never
     /// infers a root, reads a child checkout, or fetches additional state.
     pub fn capture(
         original_workspace: &Workspace,
         personal_instruction_dir: Option<&Path>,
-        preferences: Vec<ProjectPreference>,
+        preferences: Vec<MemoryItem>,
     ) -> Result<Self, ChildContextError> {
         let limits = InstructionLimits {
             personal_max_bytes: MAX_PERSONAL_INSTRUCTION_BYTES,
@@ -85,7 +86,7 @@ impl OriginalProjectContext {
     pub fn capture_with_policy(
         original_workspace: &Workspace,
         personal_instruction_dir: Option<&Path>,
-        mut preferences: Vec<ProjectPreference>,
+        preferences: Vec<MemoryItem>,
         project_enabled: bool,
         limits: &InstructionLimits,
     ) -> Result<Self, ChildContextError> {
@@ -106,8 +107,7 @@ impl OriginalProjectContext {
             .ok_or(ChildContextError::OriginalProjectPathNotUtf8)?;
         let worktree_id = WorktreeId::from_canonical_path(canonical_path)
             .map_err(|_| ChildContextError::OriginalProjectIdentity)?;
-        validate_preferences(&preferences, &worktree_id)?;
-        preferences.sort_by(|left, right| left.id.as_str().cmp(right.id.as_str()));
+        validate_preferences(&preferences)?;
 
         let loaded = instructions::load_instructions(
             project_enabled.then_some(original_workspace.root()),

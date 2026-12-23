@@ -101,8 +101,8 @@ pub(super) struct RetryContext<'a> {
 /// Classifies a failed attempt into the provider-recovery events and either a
 /// further retry after the scheduled backoff delay or the error that ends the
 /// receive. Emission order and the cancellation checks are the loop's
-/// contract: the reset, the recovery phase, the backoff metric, and only then
-/// the next attempt.
+/// contract: the wait is told, then the reset, the recovery phase, the backoff
+/// metric, and only then the next attempt.
 pub(super) async fn plan_retry(
     error: attempt::AttemptError,
     retries: u8,
@@ -118,14 +118,27 @@ pub(super) async fn plan_retry(
     } = context;
     let limit = super::delays::max_attempts(delays);
     match error {
-        attempt::AttemptError::Retryable { error: _, reason }
-            if usize::from(retries) < delays.len() =>
-        {
+        attempt::AttemptError::Retryable {
+            error: failed,
+            reason,
+        } if usize::from(retries) < delays.len() => {
             let remaining = remaining_wall(wall_deadline);
             if !retry_allowed(remaining) {
                 return stop_on_the_clock(events, sink, retries, limit, cancellation).await;
             }
             let next_attempt = retries.saturating_add(2);
+            let delay = clamped_backoff(delays[usize::from(retries)], remaining);
+            emit(
+                events,
+                sink,
+                AgentEvent::provider_waiting(
+                    failed.wait_cause(),
+                    delay,
+                    usize::from(retries) + 1,
+                    delays.len(),
+                ),
+            )
+            .await;
             emit(events, sink, AgentEvent::turn_reset()).await;
             emit(
                 events,
@@ -139,7 +152,6 @@ pub(super) async fn plan_retry(
             )
             .await;
             let backoff_started = std::time::Instant::now();
-            let delay = clamped_backoff(delays[usize::from(retries)], remaining);
             let waited = wait(delay, cancellation).await;
             sink.metric(AgentMetric::Phase {
                 phase: AgentMetricPhase::RetryBackoff,

@@ -1,21 +1,14 @@
-use saya_types::{MAX_PROJECT_PREFERENCES, ProjectPreference, WorktreeId, validate_set};
+use saya_store::MemoryItem;
+use saya_types::{MAX_PREFERENCE_RECALL_BYTES, MAX_PROJECT_PREFERENCES};
 
 use super::limits::ChildContextError;
 
-pub(super) fn validate_preferences(
-    preferences: &[ProjectPreference],
-    worktree_id: &WorktreeId,
-) -> Result<(), ChildContextError> {
-    if preferences.len() > MAX_PROJECT_PREFERENCES {
+/// The choices a child may be handed: the same count and byte bounds one
+/// section of `MEMORY.md` holds.
+pub(super) fn validate_preferences(preferences: &[MemoryItem]) -> Result<(), ChildContextError> {
+    let bytes: usize = preferences.iter().map(|item| item.text.len()).sum();
+    if preferences.len() > MAX_PROJECT_PREFERENCES || bytes > MAX_PREFERENCE_RECALL_BYTES {
         return Err(ChildContextError::TooManyPreferences);
     }
-    for preference in preferences {
-        preference
-            .validate()
-            .map_err(ChildContextError::InvalidPreference)?;
-        if &preference.worktree != worktree_id {
-            return Err(ChildContextError::ForeignPreference);
-        }
-    }
-    validate_set(preferences).map_err(ChildContextError::InvalidPreferenceSet)
+    Ok(())
 }

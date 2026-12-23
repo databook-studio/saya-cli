@@ -174,3 +174,37 @@ fn a_headless_run_answers_where_a_session_has_no_workspace() {
         "a run with no workspace is offered no file-changing or shell tool: {body}"
     );
 }
+
+/// A run that failed is still a turn of its session: resuming it shows the
+/// model the request and that it was not finished.
+#[test]
+fn a_failed_headless_run_is_remembered_by_the_resumed_one() {
+    let root = temp_root("failed");
+    let repo = repository(&root);
+    let gone = answering(Vec::new());
+    let id = "failed-then-resumed";
+    let (code, result, stderr) = run_json(
+        &root,
+        &repo,
+        &gone.address,
+        "first question",
+        &["--job-id", id],
+    );
+    assert_ne!(code, 0, "the run fails: {result} {stderr}");
+    let saved = record(&root, id);
+    assert_eq!(saved["turns"][0]["user"], "first question", "{saved}");
+    assert_eq!(saved["turns"][0]["ended"]["how"], "failed", "{saved}");
+
+    let second = answering(vec!["second answer"]);
+    let (code, resumed, stderr) = run_json(
+        &root,
+        &repo,
+        &second.address,
+        "try again",
+        &["--resume", id],
+    );
+    assert_eq!(code, 0, "{resumed} {stderr}");
+    let body = second.bodies.lock().unwrap()[0].clone();
+    assert!(body.contains("first question"), "{body}");
+    assert!(body.contains("not finished"), "{body}");
+}

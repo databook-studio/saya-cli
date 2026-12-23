@@ -2,6 +2,7 @@ mod consume;
 mod progress;
 
 use super::{attempt, attempt_metrics::AttemptTiming, emit};
+use crate::providers::retry_notice;
 use crate::{
     AgentEvent, AgentEventSink, AgentMetric, AgentMetricCount, AgentMetricOutcome,
     CancellationToken, ChatProvider, ChatRequest, ControlledProviderError, PhysicalAttemptControl,
@@ -100,10 +101,14 @@ async fn stream_attempt_inner(
             _ = cancellation.cancelled() => Establishment::Cancelled,
             result = tokio::time::timeout_at(
                 deadline.at,
-                provider.stream_with_physical_attempts(
-                    provider_request,
-                    provider_cancellation,
-                    &mut *control,
+                heard(
+                    provider.stream_with_physical_attempts(
+                        provider_request,
+                        provider_cancellation,
+                        &mut *control,
+                    ),
+                    events,
+                    sink,
                 ),
             ) => match result {
                 Ok(result) => Establishment::Returned(result.map_err(controlled_failure)),
@@ -143,7 +148,11 @@ async fn stream_attempt_inner(
                     None,
                 );
             }
-            result = provider.stream(provider_request, provider_cancellation) => {
+            result = heard(
+                provider.stream(provider_request, provider_cancellation),
+                events,
+                sink,
+            ) => {
                 result.map_err(establishment_failure)
             }
         }
@@ -256,6 +265,23 @@ fn establishment_failure(error: ProviderError) -> attempt::AttemptError {
     match consume::provider_failure(error) {
         attempt::AttemptError::Retryable { error, reason } => consume::terminal(error, reason),
         error => error,
+    }
+}
+
+/// `send`, telling the sink each retry wait the transport announces meanwhile.
+async fn heard<F: std::future::Future>(
+    send: F,
+    events: &mut Vec<AgentEvent>,
+    sink: &dyn AgentEventSink,
+) -> F::Output {
+    let (send, mut waits) = retry_notice::listening(send);
+    let mut send = std::pin::pin!(send);
+    loop {
+        tokio::select! {
+            biased;
+            Some(event) = waits.recv() => emit(events, sink, event).await,
+            output = &mut send => return output,
+        }
     }
 }
 

@@ -30,6 +30,9 @@
               "childSessions": {
                 "maxChildren": 64
               },
+              "commands": {
+                "byFolder": true
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,
@@ -48,6 +51,9 @@
                   "newCell"
                 ]
               },
+              "instructions": {
+                "maxBytes": 16384
+              },
               "jobs": {
                 "maxCommandChars": 200,
                 "maxJobs": 12,
@@ -57,6 +63,14 @@
                 "maxErrorChars": 200,
                 "maxServers": 32
               },
+              "memory": {
+                "add": true,
+                "forget": true,
+                "scopes": [
+                  "everywhere",
+                  "project"
+                ]
+              },
               "modelPicker": {
                 "version": 1
               },
@@ -64,11 +78,21 @@
                 "version": 2
               },
               "rewind": {
+                "beforeFirst": "msg-0",
                 "scopes": [
                   "conversation",
                   "files",
                   "both"
                 ]
+              },
+              "sessionSearch": {
+                "maxHits": 50,
+                "maxQueryChars": 100,
+                "minQueryChars": 2
+              },
+              "skills": {
+                "byFolder": true,
+                "maxSkills": 50
               },
               "team": {
                 "maxBackground": 3,
@@ -121,6 +145,13 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "workspace": {
+              "access": "writable"
+            }
+          }
+        },
         "configOptions": [
           {
             "category": "mode",
@@ -256,9 +287,22 @@
         ],
         "sessionId": "<session>",
         "toolCall": {
+          "content": [
+            {
+              "content": {
+                "text": "in: .\n$ mkdir -p one",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
           "kind": "execute",
+          "rawInput": {
+            "command": "mkdir -p one",
+            "cwd": "."
+          },
           "status": "pending",
-          "title": "in: .",
+          "title": "mkdir -p one",
           "toolCallId": "call-1"
         }
       }

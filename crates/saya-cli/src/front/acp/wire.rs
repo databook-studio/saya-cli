@@ -211,10 +211,29 @@ pub(crate) fn error(id: &Value, code: i64, message: &str) -> String {
     }))
 }
 
+/// An error that also names, for a program, why.
+pub(crate) fn error_because(id: &Value, code: i64, message: &str, reason: &str) -> String {
+    line(json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": code, "message": message, "data": { "reason": reason } },
+    }))
+}
+
 pub(crate) fn notification(method: &str, params: Value) -> String {
     line(json!({ "jsonrpc": "2.0", "method": method, "params": params }))
 }
 
 pub(crate) fn request(id: &Value, method: &str, params: Value) -> String {
     line(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))
+}
+
+/// An error frame that also names, in its `data`, the message the failed
+/// prompt was recorded as.
+pub(super) fn naming_message(frame: String, message_id: &str) -> String {
+    let Ok(mut value) = serde_json::from_str::<Value>(&frame) else {
+        return frame;
+    };
+    value["error"]["data"]["messageId"] = Value::from(message_id);
+    line(value)
 }

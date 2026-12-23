@@ -63,7 +63,7 @@ impl SkillTool {
         Self { skills }
     }
 
-    fn instructions(skill: &Skill) -> Result<Value, ToolError> {
+    pub(super) fn instructions(skill: &Skill) -> Result<Value, ToolError> {
         let path = skill.dir.join("SKILL.md");
         let text = match read_text(&path) {
             Ok(text) => text,

@@ -19,6 +19,7 @@ pub(super) use report::review_command;
 use report::{writer_body, writer_changes};
 
 use crate::cli::RootMode;
+use saya_agent::ApprovalPolicy;
 use saya_agent::CancellationToken;
 use saya_types::{AgentId, JobId};
 use serde_json::{Value, json};
@@ -54,6 +55,13 @@ impl NativeCodingJob {
         extras: super::HelperExtras,
     ) -> Result<Value, CodingError> {
         self.validate_delegate_tasks(std::slice::from_ref(&task))?;
+        // A writer under a mode that writes nothing could only add a checkout.
+        if matches!(
+            self.approval_policy(),
+            ApprovalPolicy::ReadOnly | ApprovalPolicy::Never
+        ) {
+            return Err(CodingError::BackgroundWriterReadOnly);
+        }
         let token = CancellationToken::new();
         // Creating the job captures the folder's snapshot, whose future is not
         // `Send`: it runs on a blocking thread, as the panel's own worker runs
@@ -113,7 +121,7 @@ impl NativeCodingJob {
             .await?;
         let (application, proposed, plan, _) = application.plan_for_start(&request, &token).await?;
         if application.is_in_place() {
-            return Err(CodingError::BackgroundWriter);
+            return Err(CodingError::needs_git(CodingError::BackgroundWriter));
         }
         let consent = CodingAuthorization::scoped(&proposed)?;
         let job_id = request.job_id.clone();
@@ -149,11 +157,13 @@ impl NativeCodingJob {
         )
         .await
         .map_err(|error| match error {
-            CodingError::CheckoutNeedsRepository => CodingError::BackgroundWriter,
+            CodingError::CheckoutNeedsRepository => {
+                CodingError::needs_git(CodingError::BackgroundWriter)
+            }
             other => other,
         })?;
         if fallback.is_some() || application.is_in_place() {
-            return Err(CodingError::BackgroundWriter);
+            return Err(CodingError::needs_git(CodingError::BackgroundWriter));
         }
         let shape = super::helper_shape::helper_shape(
             self.helper_agents(),

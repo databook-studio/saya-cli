@@ -16,7 +16,7 @@ use crate::cli::CodingCommand;
 use crate::slash::SlashCommand;
 
 /// The name the palette's selected row carries, if the palette is open.
-fn selected(model: &Model) -> Option<&'static str> {
+fn selected(model: &Model) -> Option<&str> {
     model
         .palette()
         .and_then(|palette| palette.selected_entry())
@@ -86,16 +86,22 @@ fn typing_narrows_the_palette_to_the_commands_it_matches() {
 fn up_and_down_walk_the_palettes_rows_and_stop_at_both_ends() {
     let mut model = Model::default();
     update(&mut model, ctrl_k());
-    let first = selected(&model).expect("an empty query offers the catalogue");
+    let first = selected(&model)
+        .expect("an empty query offers the catalogue")
+        .to_owned();
 
     update(&mut model, press(KeyCode::Down));
     let second = selected(&model).expect("the second row is offered");
-    assert_ne!(first, second, "down moves the selection");
+    assert_ne!(first.as_str(), second, "down moves the selection");
 
     update(&mut model, press(KeyCode::Up));
-    assert_eq!(selected(&model), Some(first), "up comes back to the first");
+    assert_eq!(
+        selected(&model),
+        Some(first.as_str()),
+        "up comes back to the first"
+    );
     update(&mut model, press(KeyCode::Up));
-    assert_eq!(selected(&model), Some(first), "and stops there");
+    assert_eq!(selected(&model), Some(first.as_str()), "and stops there");
 
     typed(&mut model, "zzzz");
     assert_eq!(

@@ -164,6 +164,7 @@ fn stalling_session(label: &str) -> (PathBuf, LineSession, Silent) {
         runtime: Arc::new(runtime),
         store,
         mode: ApprovalPolicy::Ask,
+        plan: false,
         overrides: crate::agent::turn_config::PromptOverrides::default(),
         format: RenderFormat::Text,
         sink: None,
@@ -175,6 +176,7 @@ fn stalling_session(label: &str) -> (PathBuf, LineSession, Silent) {
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        typed: None,
         skills: Default::default(),
     };
     (root, parts, silent)

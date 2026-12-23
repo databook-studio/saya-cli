@@ -36,6 +36,7 @@ fn step_line_words(step: &Step, root: Option<&Path>) -> String {
         "web_fetch" => named("Fetch", text(arguments, "url").map(host)),
         "web_search" => "Search web".to_owned(),
         "helpers" => named("Helper", helper_id(arguments)),
+        "remember" => named("Remember", text(arguments, "text")),
         other => other.to_owned(),
     };
     match settled_rows(step) {

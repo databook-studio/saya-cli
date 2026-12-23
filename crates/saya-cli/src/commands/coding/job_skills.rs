@@ -9,10 +9,11 @@
 //! it was asked and nothing else, and two identical questions send identical
 //! bytes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::{NativeCodingJob, TurnInputs};
+use super::{CodingApplication, NativeCodingJob, TurnInputs};
+use crate::plugins::packages::provided::PackageSet;
 use crate::plugins::skills::Skills;
 
 impl NativeCodingJob {
@@ -24,25 +25,42 @@ impl NativeCodingJob {
 
     /// The same over an explicit config home.
     pub(crate) fn load_skills_from(&self, config_home: &Path) -> Arc<Skills> {
-        let workspace = self
-            .has_workspace()
-            .then(|| self.application.root_path().to_path_buf());
-        // A job has no operator: an untrusted project package is skipped, with
-        // one stderr line, never fetched or loaded.
-        let packages =
-            crate::plugins::packages::session::headless(config_home, workspace.as_deref());
-        Arc::new(Skills::load_with(
-            config_home,
-            workspace.as_deref(),
-            &packages,
-        ))
+        offered(&self.application, config_home).skills
+    }
+}
+
+/// What a job's run over one application offers: its skills, and the package
+/// set they and the user commands are read with.
+pub(crate) struct Offered {
+    pub(crate) skills: Arc<Skills>,
+    pub(crate) packages: PackageSet,
+    /// The workspace the project's own files are read from, when there is one.
+    pub(crate) workspace: Option<PathBuf>,
+}
+
+pub(crate) fn offered(application: &CodingApplication, config_home: &Path) -> Offered {
+    let workspace = application
+        .has_workspace()
+        .then(|| application.root_path().to_path_buf());
+    // A job has no operator: an untrusted project package is skipped, with
+    // one stderr line, never fetched or loaded.
+    let packages = crate::plugins::packages::session::headless(config_home, workspace.as_deref());
+    let skills = Arc::new(Skills::load_with(
+        config_home,
+        workspace.as_deref(),
+        &packages,
+    ));
+    Offered {
+        skills,
+        packages,
+        workspace,
     }
 }
 
 impl TurnInputs {
     /// The inputs of a job's root run: the conversation it begins with, and the
     /// skills plugin when `skills` holds any.
-    pub(crate) fn for_job(seed: Vec<(String, String)>, skills: &Arc<Skills>) -> Self {
+    pub(crate) fn for_job(seed: Vec<crate::chat::SettledTurn>, skills: &Arc<Skills>) -> Self {
         Self {
             seed,
             plugins: crate::plugins::skills::job_plugins(skills),

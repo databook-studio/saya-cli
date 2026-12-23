@@ -296,9 +296,13 @@ pub(in crate::loop_runner) async fn receive(
                 attempt::AttemptOutcome::Failed { error, usage } => {
                     // The send cap after nothing but availability failures is the
                     // retries running out: the receive ends with that error.
-                    if let Some(exhausted) =
-                        trail.exhausted_by_cap(&error, provider.has_route_left())
-                    {
+                    let route_left = provider.has_route_left();
+                    let exhausted = trail.exhausted_by_cap(&error, route_left).or_else(|| {
+                        (!route_left)
+                            .then(|| trail.retried_until_cap(&error))
+                            .flatten()
+                    });
+                    if let Some(exhausted) = exhausted {
                         break Err(attempt::ReceiveFailure {
                             error: exhausted,
                             usage: recovered_usage,
@@ -370,7 +374,7 @@ pub(in crate::loop_runner) async fn receive(
         effect_admission,
         permit,
         response_received,
-        &physical_attempts,
+        &mut physical_attempts,
         reported_usage.flatten(),
         usage_complete,
         cancellation,

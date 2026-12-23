@@ -156,6 +156,7 @@ impl Rig {
             keys: Arc::new(saya_config::MemoryKeyStore::new()),
             close_wait: super::server::CLOSE_WAIT,
             close_gate: None,
+            holds: None,
         }
     }
 }

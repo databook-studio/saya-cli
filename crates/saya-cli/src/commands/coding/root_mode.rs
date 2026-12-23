@@ -129,11 +129,10 @@ pub(crate) async fn open_start(
     if checkout && requested == RootMode::Managed {
         let service = GitService::new(git, state_root).map_err(CodingError::owner)?;
         let folder = std::fs::canonicalize(repository).map_err(CodingError::owner)?;
-        if matches!(
-            service.open_repository(&folder, token).await,
-            Err(GitError::NotRepository)
-        ) {
-            return Err(CodingError::CheckoutNeedsRepository);
+        match service.open_repository(&folder, token).await {
+            Err(GitError::NotRepository) => return Err(CodingError::CheckoutNeedsRepository),
+            Err(GitError::NotInstalled) => return Err(CodingError::GitMissing),
+            _ => {}
         }
     }
     match CodingApplication::open_default_with_mode(

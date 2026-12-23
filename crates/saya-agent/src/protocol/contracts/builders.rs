@@ -4,8 +4,8 @@
 
 use super::{
     BudgetDimension, KnowledgeOutcome, LearningSkipReason, OverrideFindingDto, ProposedClaimDto,
-    ProviderContinuationPhase, ProviderRecoveryPhase, ProviderRecoveryReason, SuppliedContractDto,
-    ToolEffect, UsageCall,
+    ProviderContinuationPhase, ProviderRecoveryPhase, ProviderRecoveryReason, ProviderWaitCause,
+    SuppliedContractDto, ToolEffect, UsageCall,
 };
 use crate::AgentEvent;
 use crate::protocol::streaming::TokenUsage;
@@ -56,6 +56,23 @@ impl AgentEvent {
             reason,
             attempt,
             limit,
+        }
+    }
+
+    /// Builds the line-worthy wait before retry `attempt` of `limit`: whole
+    /// seconds, rounded up, never zero.
+    pub fn provider_waiting(
+        cause: ProviderWaitCause,
+        delay: std::time::Duration,
+        attempt: usize,
+        limit: usize,
+    ) -> Self {
+        let seconds = delay.as_secs() + u64::from(delay.subsec_nanos() > 0);
+        Self::ProviderWaiting {
+            cause,
+            seconds: u32::try_from(seconds.max(1)).unwrap_or(u32::MAX),
+            attempt: u8::try_from(attempt).unwrap_or(u8::MAX),
+            limit: u8::try_from(limit).unwrap_or(u8::MAX),
         }
     }
 

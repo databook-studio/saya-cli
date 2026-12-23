@@ -59,7 +59,7 @@ async fn connect(job: &NativeCodingJob, caller: Caller) -> Option<Arc<McpTools>>
     }
     let resolver: Arc<dyn saya_config::SecretResolver> =
         Arc::new(job.runtime_config().secret_resolver());
-    McpTools::connect_async(
+    let client = McpTools::connect_async(
         servers,
         resolver,
         job.approval_policy(),
@@ -67,5 +67,6 @@ async fn connect(job: &NativeCodingJob, caller: Caller) -> Option<Arc<McpTools>>
         caller,
         job.cancellation(),
     )
-    .await
+    .await?;
+    McpTools::following_mode(client, job.approval_mode())
 }

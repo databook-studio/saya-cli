@@ -192,12 +192,19 @@ pub(crate) fn approval_waiting(
         target,
         details,
         in_facts,
+        sandboxed,
     } = cards_body::parts(&question.facts, family);
     Card {
         kind: kind_of(family),
         family,
         title: cards_family::title(family, waiting.max(1), question.background.as_deref()),
-        place: cards_family::place(family, in_facts, folder, question.checkout.as_ref()),
+        place: cards_family::place(
+            family,
+            in_facts,
+            folder,
+            question.checkout.as_ref(),
+            sandboxed,
+        ),
         target,
         change: question.change.clone(),
         details,

@@ -4,6 +4,8 @@
 use std::io::Read;
 use std::net::TcpStream;
 
+use super::Reply;
+
 pub(super) fn read_request(stream: &mut TcpStream) -> Option<(String, String)> {
     let mut bytes = Vec::new();
     let mut buffer = [0; 4096];
@@ -71,5 +73,20 @@ pub(super) fn tool_call(id: &str, name: &str, arguments: &serde_json::Value) -> 
     format!(
         "data: {delta}\n\ndata: {}\n\ndata: [DONE]\n\n",
         serde_json::json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+    )
+}
+
+/// A text or tool-call reply as Ollama's `/api/chat` streams it.
+pub(super) fn ollama(reply: Option<&Reply>, turn: usize) -> String {
+    let message = match reply {
+        Some(Reply::Call { name, arguments }) => serde_json::json!({"content": "", "tool_calls": [
+            {"id": format!("call-{turn}"), "function": {"name": name, "arguments": arguments}}]}),
+        Some(Reply::Text(text)) => serde_json::json!({"content": text}),
+        _ => serde_json::json!({"content": format!("turn {turn} answered")}),
+    };
+    format!(
+        "{}\n{}\n",
+        serde_json::json!({"message": message, "done": false}),
+        serde_json::json!({"done": true, "done_reason": "stop", "prompt_eval_count": 10, "eval_count": 5})
     )
 }

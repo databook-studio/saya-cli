@@ -24,7 +24,7 @@ fn delete_removes_exactly_one_session_and_says_what_it_kept() {
     let out = stdout(&output);
     assert!(
         out.contains(
-            "Project preferences and typed database knowledge are stored \
+            "Remembered choices and typed database knowledge are stored \
              separately and were not deleted."
         ),
         "{out}"

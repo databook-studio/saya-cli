@@ -50,6 +50,7 @@ fn composed(extra: &str, operator: Option<Arc<dyn Operator>>) -> super::Composed
         &MapSecretResolver::new([]),
         operator,
         std::sync::Arc::default(),
+        &std::sync::Arc::default(),
     )
 }
 
@@ -168,6 +169,7 @@ fn a_review_endpoint_joins_the_chain_and_follows_the_flag() {
         &MapSecretResolver::new([]),
         None,
         Arc::clone(&flag),
+        &Arc::default(),
     );
     assert!(chain.switching);
     assert!(chain.provider.begin_run().is_none());

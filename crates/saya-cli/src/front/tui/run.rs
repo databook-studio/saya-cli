@@ -119,6 +119,7 @@ impl<S: Screen, C: Clock, P: CmdPort> Runtime<S, C, P> {
         } else {
             self.model.open_package_trust(facts.packages.clone());
         }
+        self.model.set_invocables(facts.invocables.clone());
         self.facts = facts;
         self
     }

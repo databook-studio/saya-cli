@@ -2,7 +2,7 @@
 //!
 //! The parser stays a `match` in `slash/dispatch.rs` (a table lookup would
 //! cost the per-command argument grammars their types), but every other list
-//! reads this table: [`crate::slash::registry::closest_command`] for the
+//! reads this table: [`crate::slash::registry::closest_command_where`] for the
 //! "did you mean" suggestion, `/help`'s grouped listing and per-name
 //! description, the completion popup (`interactive::tui::complete`), and the
 //! refusal of a user command file that would shadow a built-in.
@@ -62,10 +62,7 @@ impl Category {
 /// A surface that runs slash commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Surface {
-    /// The line REPL. Its reader lands with the line adapter, so today only
-    /// the popup's [`Surface::Tui`] lookup is a production call site.
-    #[allow(dead_code)]
-    // no line REPL reads it yet: `Surface::Tui` is the one production lookup
+    /// The line REPL.
     Line,
     Tui,
 }
@@ -247,8 +244,9 @@ const SESSION_ROWS: &[CommandSpec] = &[
     aliased("sessions", Session, BOTH, "Browse saved sessions: list, delete or export one; bare opens the picker, and choosing a row resumes it",
         Some(("/sessions [list|delete <id>|export [path]]", 32)),
         &[Alias { name: "history", description: "Deprecated alias for /sessions: the same listing (removed next release)" }]),
-    cmd("preferences", Memory, BOTH, "Explicit per-worktree guidance you confirmed: list, add, edit, forget; never permissions; separate from /remember",
-        Some(("/preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all]", 48))),
+    aliased("preferences", Memory, BOTH, "What Saya remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember",
+        Some(("/preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all]", 48)),
+        &[Alias { name: "memory", description: "The everyday name for /preferences: the same verbs" }]),
     cmd("resume", Session, BOTH, "Resume a saved session by id, in a running session too; bare opens the picker (the recent ids on the line REPL)",
         Some(("/resume [<id>]", 33))),
     cmd("setup", Session, TUI, "Run the guided setup (full-screen terminal only)",

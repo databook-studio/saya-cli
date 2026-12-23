@@ -27,6 +27,9 @@
               "bypass": {
                 "allowed": false
               },
+              "commands": {
+                "byFolder": true
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,
@@ -42,6 +45,17 @@
                   "newCell"
                 ]
               },
+              "instructions": {
+                "maxBytes": 16384
+              },
+              "memory": {
+                "add": true,
+                "forget": true,
+                "scopes": [
+                  "everywhere",
+                  "project"
+                ]
+              },
               "modelPicker": {
                 "version": 1
               },
@@ -49,11 +63,21 @@
                 "version": 2
               },
               "rewind": {
+                "beforeFirst": "msg-0",
                 "scopes": [
                   "conversation",
                   "files",
                   "both"
                 ]
+              },
+              "sessionSearch": {
+                "maxHits": 50,
+                "maxQueryChars": 100,
+                "minQueryChars": 2
+              },
+              "skills": {
+                "byFolder": true,
+                "maxSkills": 50
               }
             }
           },
@@ -100,6 +124,13 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "workspace": {
+              "access": "writable"
+            }
+          }
+        },
         "configOptions": [
           {
             "category": "mode",
@@ -244,16 +275,18 @@
         "toolCall": {
           "content": [
             {
-              "content": {
-                "text": "@@ -0,0 +1,1 @@\n+one\n\\ No newline at end of file",
-                "type": "text"
-              },
-              "type": "content"
+              "newText": "one",
+              "oldText": null,
+              "path": "out.txt",
+              "type": "diff"
             }
           ],
           "kind": "edit",
+          "rawInput": {
+            "path": "out.txt"
+          },
           "status": "pending",
-          "title": "path: out.txt",
+          "title": "Write out.txt",
           "toolCallId": "call-1"
         }
       }
@@ -413,16 +446,18 @@
         "toolCall": {
           "content": [
             {
-              "content": {
-                "text": "@@ -0,0 +1,1 @@\n+two\n\\ No newline at end of file",
-                "type": "text"
-              },
-              "type": "content"
+              "newText": "two",
+              "oldText": null,
+              "path": "out.txt",
+              "type": "diff"
             }
           ],
           "kind": "edit",
+          "rawInput": {
+            "path": "out.txt"
+          },
           "status": "pending",
-          "title": "path: out.txt",
+          "title": "Write out.txt",
           "toolCallId": "call-2"
         }
       }
@@ -532,6 +567,7 @@
       "id": 5,
       "jsonrpc": "2.0",
       "result": {
+        "commandsRan": false,
         "dryRun": true,
         "files": [
           "out.txt"
@@ -561,6 +597,7 @@
       "id": 6,
       "jsonrpc": "2.0",
       "result": {
+        "commandsRan": false,
         "dryRun": false,
         "files": [
           "out.txt"

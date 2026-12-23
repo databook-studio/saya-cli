@@ -10,7 +10,9 @@ use serde_json::json;
 
 use super::SessionOperator;
 use crate::agent::tools::consent::{Answer, Operator};
-use crate::chat::operator_front_fixture::{ask, helper_subject, interactive, root_subject};
+use crate::chat::operator_front_fixture::{
+    ask, helper_subject, interactive, non_interactive, root_subject,
+};
 
 #[tokio::test]
 async fn a_session_yes_records_the_questions_grant() {
@@ -119,4 +121,36 @@ async fn the_caller_line_names_a_helper_and_its_job() {
     );
     question.answer(Answer::Once);
     assert_eq!(asked.await.expect("the ask finished"), Answer::Once);
+}
+
+#[tokio::test]
+async fn a_yes_for_a_sandboxed_command_records_a_sandbox_grant() {
+    let mut fixture = interactive();
+    let operator = Arc::new(SessionOperator::new(fixture.front()));
+    operator.set_turn(CancellationToken::new());
+    assert!(operator.attended());
+
+    let asked = ask(
+        &operator,
+        root_subject(),
+        json!({"command": "cargo test -p saya-cli", "sandbox": true}),
+    );
+    let question = fixture.next().await;
+    assert_eq!(
+        question.question.grant.as_deref(),
+        Some("sandbox:cargo test")
+    );
+    assert!(question.question.facts.contains("runs in the sandbox"));
+    question.answer(Answer::Session);
+    asked.await.expect("the ask finished");
+
+    let grants = operator.grants().expect("the run's store");
+    assert!(grants.is_granted("sandbox:cargo test"));
+    assert!(!grants.is_granted("shell:cargo test"), "not the host");
+}
+
+#[test]
+fn a_front_with_nobody_at_it_is_unattended() {
+    let operator = SessionOperator::new(non_interactive().front());
+    assert!(!operator.attended());
 }

@@ -36,7 +36,7 @@ pub(crate) enum JobReport {
         /// The job asking, by the id the drawer lists it under.
         job: String,
         /// The call itself, as the chat layer's operator states it.
-        question: Question,
+        question: Box<Question>,
     },
 }
 
@@ -80,7 +80,7 @@ impl Model {
             }
             JobReport::Ask { job, question } => {
                 self.owe(&job, question.id);
-                self.ask(question)
+                self.ask(*question)
             }
         }
     }

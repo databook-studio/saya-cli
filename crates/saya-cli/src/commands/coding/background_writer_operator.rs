@@ -71,6 +71,10 @@ impl Operator for AsHelper {
             .await
     }
 
+    fn attended(&self) -> bool {
+        self.inner.attended()
+    }
+
     fn grants(&self) -> Option<SessionGrants> {
         self.inner.grants()
     }

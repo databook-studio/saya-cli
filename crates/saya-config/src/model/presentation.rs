@@ -35,6 +35,9 @@ pub struct UiFile {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MemoryFile {
+    /// Whether the choices kept in `MEMORY.md` are read and written. User
+    /// configuration only.
+    pub choices: Option<bool>,
     pub mode: Option<MemoryMode>,
     pub max_contracts: Option<u32>,
     pub max_claims_per_contract: Option<u32>,

@@ -171,8 +171,7 @@ impl Session {
         if after != before {
             self.restate(after).await?;
         }
-        self.front
-            .set_window(crate::chat::window_tokens(&self.runtime, value));
+        self.front.set_window(self.window_of(value));
         Ok(words)
     }
 }
@@ -224,14 +223,14 @@ impl Server {
                 Err(message) => return invalid(message),
             };
             let held = session.hold_for_phase();
-            let (server, id) = (Rc::clone(self), id.clone());
-            self.tasks.borrow_mut().spawn_local(async move {
+            let id = id.clone();
+            self.answering(id.clone(), held.then(|| Rc::clone(&session)), async move |reply| {
                 if held {
                     session.settle_phase().await;
                     session.busy.set(false);
                 }
                 let options = config_options(&session);
-                server.out.send(wire::response(&id, json!({"configOptions": options}))).await;
+                reply.send(wire::response(&id, json!({"configOptions": options}))).await;
                 let mode = json!({"sessionUpdate": "current_mode_update", "currentModeId": current});
                 session.chunks().send(mode).await;
                 let update = json!({"sessionUpdate": "config_option_update", "configOptions": config_options(&session)});
@@ -247,9 +246,9 @@ impl Server {
                 "a prompt is already running on this session",
             ));
         }
-        let (server, id) = (Rc::clone(self), id.clone());
+        let id = id.clone();
         let option = option.to_owned();
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), Some(Rc::clone(&session)), async move |reply| {
             let stated = match option.as_str() {
                 "effort" => session.set_effort(&value).await,
                 "provider" => session.set_provider(&value).await,
@@ -265,8 +264,7 @@ impl Server {
                     let options = config_options(&session);
                     let update =
                         json!({"sessionUpdate": "config_option_update", "configOptions": options});
-                    server
-                        .out
+                    reply
                         .send(wire::response(&id, json!({"configOptions": options})))
                         .await;
                     session.chunks().send(update).await;
@@ -276,7 +274,7 @@ impl Server {
                     wire::error(&id, INVALID_PARAMS, &super::updates::one_line(&message))
                 }
             };
-            server.out.send(frame).await;
+            reply.send(frame).await;
         });
         None
     }

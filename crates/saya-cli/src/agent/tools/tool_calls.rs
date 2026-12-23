@@ -34,6 +34,12 @@ pub(crate) fn tool_call_detail(name: &str, arguments: &serde_json::Value) -> Opt
         // headless reader has no approval prompt to look at instead. The
         // command is stripped and bounded by `shell_command`, which owns both
         // rules.
+        // What is being remembered is shown as it happens.
+        "remember" => arguments
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(collapse_whitespace),
         "shell" => shell_command_detail(
             arguments
                 .get("command")

@@ -29,6 +29,7 @@ use crate::render::RenderFormat;
 /// application.
 pub(super) fn next_run(name: &str) -> SessionRun {
     SessionRun {
+        hold: Default::default(),
         front: Arc::new(Front),
         session: name.to_owned(),
         mode: ApprovalPolicy::Ask,
@@ -46,6 +47,7 @@ pub(super) fn next_run(name: &str) -> SessionRun {
         facts: None,
         skipped_primary: None,
         skills: Default::default(),
+        typed: None,
     }
 }
 

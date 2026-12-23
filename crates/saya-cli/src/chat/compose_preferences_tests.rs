@@ -19,8 +19,6 @@ use super::compose::RunComposition;
 use super::compose_fixture;
 use super::operator_front_fixture;
 use crate::commands::coding::{CodingApplication, parent_turn_provider::Scripted};
-use crate::commands::preferences::operations::add_preference;
-use crate::commands::preferences::{PreferenceOutcome, worktree_id_for};
 use crate::slash::SlashCommand;
 
 /// Load ceiling, not a product bound: how long one scripted turn may take.
@@ -56,10 +54,11 @@ async fn composed(
 async fn a_forgotten_preference_is_gone_from_the_next_request() {
     let (composition, application, provider, root) = composed("preferences-forget").await;
     let store = application.store().clone();
-    let worktree = worktree_id_for(&root.checkout_root()).expect("the run's folder is a worktree");
-    let PreferenceOutcome::Added(record) = add_preference(&store, &worktree, TEXT).await else {
-        panic!("the fixture's preference is stored");
-    };
+    let scope = crate::memory::project_scope(&root.checkout_root());
+    let record = crate::memory::file(&store)
+        .add(&scope, TEXT, None)
+        .expect("the fixture's preference is stored")
+        .item;
 
     // Turn 1: the block rides the user turn.
     tokio::time::timeout(

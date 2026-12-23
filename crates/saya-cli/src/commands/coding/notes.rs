@@ -45,11 +45,15 @@ impl CodingApplication {
         if !completion.acknowledged {
             return Err(CodingError::ApprovalRequired);
         }
-        let worktree = crate::commands::preferences::worktree_id_for(self.root_path())
-            .map_err(|_| CodingError::NotOwned)?;
-        let result =
-            crate::commands::preferences::operations::add_preference(&self.store, &worktree, text)
-                .await;
+        let result = crate::commands::preferences::execute(
+            crate::cli::PreferencesCommand::Add {
+                text: text.to_owned(),
+                everywhere: false,
+            },
+            Some(self.root_path()),
+            &self.store,
+        )
+        .await;
         let (code, message) = crate::commands::preferences::render::render(&result);
         if code != 0 {
             return Err(CodingError::InvalidRequest);

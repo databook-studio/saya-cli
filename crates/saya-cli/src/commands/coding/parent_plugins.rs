@@ -87,7 +87,8 @@ impl Routed {
     /// here, before the call it is used for executes.
     async fn owner(&self, name: &str) -> Option<Arc<dyn ToolExecutor>> {
         let owner = self.plugins.route(name);
-        if owner.is_some() {
+        // `remember` touches no database, so it spends none of that budget.
+        if owner.is_some() && name != crate::plugins::memory::NAME {
             self.arming.arm_on_route().await;
         }
         owner

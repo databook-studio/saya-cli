@@ -38,6 +38,11 @@ impl OpsContext {
         Self { mode, allow_bypass }
     }
 
+    /// The mode the run's next call reads.
+    pub(crate) fn mode(&self) -> saya_agent::ApprovalPolicy {
+        self.mode.get()
+    }
+
     /// What the run's next call reads, in the mode module's own words.
     pub(crate) fn mode_words(&self) -> String {
         format!(
@@ -70,6 +75,7 @@ impl OpsContext {
         self.mode
             .set(posture)
             .map_err(|_| mode::FROZEN_REFUSAL.to_owned())?;
+        self.mode.set_planning(next == PermissionMode::Plan);
         Ok(format!(
             "mode: {} — the run's next call reads {}",
             mode::name(next),
@@ -208,7 +214,7 @@ pub(crate) enum ReadOp {
     /// `/sessions export [<path>] [--overwrite]` — the current session as a
     /// redacted Markdown file.
     SessionsExport(crate::slash::SessionsExportRequest),
-    /// `/preferences …` — the worktree's project preferences.
+    /// `/preferences …` — the choices remembered for this project.
     Preferences(PreferencesCommand),
     /// `/runs [id]` — the run engine's own store.
     Runs(Option<String>),

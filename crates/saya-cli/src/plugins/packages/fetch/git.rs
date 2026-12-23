@@ -46,7 +46,9 @@ pub(super) struct Git {
 
 impl Git {
     fn command(&self) -> Command {
-        let mut command = Command::new("git");
+        // With no usable git this spawns nothing, and reads as git missing.
+        let git = saya_harness::coding::git::usable_git();
+        let mut command = Command::new(git.unwrap_or(Path::new("")));
         command.env_clear();
         for key in [
             "PATH",

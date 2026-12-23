@@ -21,7 +21,7 @@ pub(super) struct Settled {
 
 /// The first turn's inputs, so a repair continues its conversation.
 pub(super) struct FirstTurn {
-    pub seed: Vec<(String, String)>,
+    pub seed: Vec<crate::chat::SettledTurn>,
     pub task: String,
     pub output: AgentOutput,
 }
@@ -69,7 +69,12 @@ pub(super) async fn settle(
         }
         Err(errors) => errors,
     };
-    seed.push((task, answer));
+    // The same endpoint answers the repair, so nothing is withheld from it.
+    seed.push(crate::chat::SettledTurn {
+        prompt: task,
+        answer,
+        data_derived: false,
+    });
     // The folder is the next job's to take.
     job.release_folder_lease();
     request.task = schema.repair_message(&errors);

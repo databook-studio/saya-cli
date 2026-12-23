@@ -43,6 +43,12 @@ async fn bodies_of(label: &str, context: Option<Value>) -> (Value, Vec<String>) 
         (answer, rig.provider.bodies())
     })
     .await;
+    // The folder's name ends in a counter, so its length differs by run.
+    let folder = rig.root.file_name().unwrap().to_string_lossy().into_owned();
+    let bodies = bodies
+        .iter()
+        .map(|b| b.replace(&folder, "<folder>"))
+        .collect();
     (answer, bodies)
 }
 
@@ -254,6 +260,6 @@ async fn a_prompt_with_no_context_sends_the_bytes_it_always_sent() {
     assert_eq!(tools_a, tools_b);
     assert_eq!(tail_a, tail_b);
     assert_eq!(size_a, size_b, "an empty list adds no byte");
-    // The two folders' names have the same length, and nothing else differs.
+    // Nothing else differs.
     assert_eq!(system_a.to_string().len(), system_b.to_string().len());
 }

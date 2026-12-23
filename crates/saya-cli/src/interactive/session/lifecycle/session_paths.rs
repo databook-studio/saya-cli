@@ -1,7 +1,4 @@
-use std::{
-    env,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 /// Returns the path to the interactive session input history file.
 pub fn default_history_file() -> PathBuf {
@@ -21,9 +18,19 @@ pub(crate) fn create_state_dir(sessions_root: &Path, id: &str) -> Result<PathBuf
         return Err(format!("session id {id:?} is not path-safe"));
     }
     let dir = sessions_root.join(id);
+    // With no home to resolve from, the folder would land wherever Saya was
+    // started.
+    if dir.is_relative() {
+        return Err(
+            "Saya cannot find your home folder: set HOME (on Windows, APPDATA), \
+             or point SAYA_SESSION_DIR at a folder"
+                .to_owned(),
+        );
+    }
     std::fs::create_dir_all(&dir).map_err(|error| {
         format!(
-            "could not create the session state dir {}: {error}",
+            "Saya cannot write its data folder {} ({error}): make it a folder you can \
+             write, or point SAYA_SESSION_DIR somewhere else",
             dir.display()
         )
     })?;
@@ -38,10 +45,10 @@ pub(crate) fn create_state_dir(sessions_root: &Path, id: &str) -> Result<PathBuf
 }
 
 pub fn default_session_dir() -> PathBuf {
-    let override_dir = env::var_os("SAYA_SESSION_DIR").map(PathBuf::from);
-    let xdg = env::var_os("XDG_DATA_HOME").map(PathBuf::from);
-    let appdata = env::var_os("APPDATA").map(PathBuf::from);
-    let home = env::var_os("HOME").map(PathBuf::from);
+    let override_dir = crate::user_env::var_os("SAYA_SESSION_DIR").map(PathBuf::from);
+    let xdg = crate::user_env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    let appdata = crate::user_env::var_os("APPDATA").map(PathBuf::from);
+    let home = crate::user_env::var_os("HOME").map(PathBuf::from);
     resolve_paths(
         override_dir.as_deref(),
         xdg.as_deref(),

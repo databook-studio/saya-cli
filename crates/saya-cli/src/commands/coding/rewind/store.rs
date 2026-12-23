@@ -17,6 +17,15 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 const VERSION: u32 = 1;
+
+/// The turns a checkpoint is taken in.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Stamp {
+    /// The conversation message the surface is running, when it numbers them.
+    pub(crate) after_turn: Option<u32>,
+    /// The run's epoch and its own turn count.
+    pub(crate) run_turn: Option<(u64, u64)>,
+}
 const RECORD_NAME: &str = "record.json";
 const NOTE_NAME: &str = "last-rewind.json";
 const FAILURE_NAME: &str = "capture-failure.json";
@@ -28,6 +37,13 @@ struct Record {
     turn: u32,
     created_unix_ms: i64,
     entries: Vec<RecordEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    after_turn: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    run_turn: Option<(u64, u64)>,
+    /// A state of an earlier turn was not captured before this one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    after_gap: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -60,6 +76,8 @@ struct CaptureFailure {
     version: u32,
     turn: u32,
     class: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    run_turn: Option<(u64, u64)>,
 }
 
 /// One job's checkpoint store. `open` performs no I/O: the directory is created
@@ -67,13 +85,25 @@ struct CaptureFailure {
 /// nothing.
 pub(crate) struct RewindStore {
     root: PathBuf,
+    stamp: Stamp,
 }
 
 impl RewindStore {
     pub(crate) fn open(root: &Path) -> Self {
         Self {
             root: root.to_path_buf(),
+            stamp: Stamp::default(),
         }
+    }
+
+    /// The same store, naming the turn the checkpoints it captures belong to.
+    pub(crate) fn stamped(mut self, stamp: Stamp) -> Self {
+        self.stamp = stamp;
+        self
+    }
+
+    pub(super) fn root(&self) -> &Path {
+        &self.root
     }
 
     fn turn_dir(&self, turn: u32) -> PathBuf {
@@ -121,6 +151,9 @@ impl RewindStore {
                 Ok(RewindCheckpoint {
                     turn: record.turn,
                     created_unix_ms: record.created_unix_ms,
+                    after_turn: record.after_turn,
+                    run_turn: record.run_turn,
+                    after_gap: record.after_gap,
                     entries: record
                         .entries
                         .into_iter()
@@ -189,6 +222,11 @@ impl RewindStore {
             turn,
             created_unix_ms: now_ms,
             entries: Vec::with_capacity(captured.len()),
+            after_turn: self.stamp.after_turn,
+            run_turn: self.stamp.run_turn,
+            after_gap: self
+                .failure()
+                .is_some_and(|missed| missed.run_turn != self.stamp.run_turn),
         };
         for (index, path) in captured.iter().enumerate() {
             let image = path.bytes.as_ref().map(|_| format!("{index:04}.bin"));
@@ -213,6 +251,14 @@ impl RewindStore {
             }
         }
         context::write_new(&dir.join(RECORD_NAME), &encoded, MAX_REWIND_RECORD_BYTES)?;
+        // The capture is the newest word on these paths.
+        super::own_writes::forget(
+            &self.root,
+            record
+                .entries
+                .iter()
+                .map(|entry| (entry.path.as_str(), entry.sha256.as_deref())),
+        )?;
         self.prune()?;
         Ok(())
     }
@@ -302,6 +348,7 @@ impl RewindStore {
             version: VERSION,
             turn,
             class: class.to_owned(),
+            run_turn: self.stamp.run_turn,
         };
         let bytes = serde_json::to_vec(&note).map_err(CodingError::owner)?;
         let path = dir.join(FAILURE_NAME);
@@ -325,8 +372,12 @@ impl RewindStore {
 
     /// The last capture failure, as the listing reports it.
     pub(crate) fn capture_failure(&self) -> Option<(u32, String)> {
+        self.failure().map(|note| (note.turn, note.class))
+    }
+
+    fn failure(&self) -> Option<CaptureFailure> {
         let bytes = context::read(&self.root.join(FAILURE_NAME), MAX_REWIND_RECORD_BYTES).ok()?;
         let note: CaptureFailure = serde_json::from_slice(&bytes).ok()?;
-        (note.version == VERSION).then_some((note.turn, note.class))
+        (note.version == VERSION).then_some(note)
     }
 }

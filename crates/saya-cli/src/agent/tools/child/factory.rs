@@ -19,13 +19,13 @@ use super::{ChildTools, TrustedCheckoutPair, child_toolset, decider};
 mod builders;
 #[path = "factory_team.rs"]
 mod team;
-use crate::agent::provider;
 use crate::agent::tools::consent::OwnedToolApproval;
 use crate::agent::tools::shell_policy::ShellTool;
 #[cfg(feature = "databases")]
 use crate::agent::tools::shell_policy::{self, BackgroundOwner};
 #[cfg(feature = "databases")]
 use crate::commands::coding::database::CodingDatabaseTools;
+use crate::data_hold::DataHold;
 
 /// Composes one verified, confined child's runtime dependencies from pieces
 /// already prepared by the composition root: a trusted checkout pairing, the
@@ -62,6 +62,9 @@ pub(crate) struct CliChildFactory {
     /// attaches it only where the view admits at least one of them.
     #[cfg(feature = "databases")]
     databases: Option<Arc<CodingDatabaseTools>>,
+    /// The run's hold on database data and its own model, for a helper model
+    /// that may not receive query data.
+    guard: Option<(Arc<DataHold>, ResolvedAi)>,
     coding: Option<Arc<crate::commands::coding::checks::ChildCodingOperations>>,
     team: Option<crate::commands::coding::team::TeamLink>,
     /// The job's `[tools] allow` set as a helper sees it: the job's list minus
@@ -237,8 +240,7 @@ impl ChildFactory for CliChildFactory {
         let definitions = tools.advertisement();
         let mut ai = self.ai.clone();
         ai.model = spec.request().model.clone();
-        let provider =
-            provider::build(&ai, self.resolver.as_ref()).map_err(ChildFactoryError::new)?;
+        let provider = self.provider(&ai)?;
         // A `shell` call is decided by the shell's own lane policy — host
         // versus sandbox, and who is asked — and a web call by the tool's own
         // consent rule, while every other call keeps the child's exact-write

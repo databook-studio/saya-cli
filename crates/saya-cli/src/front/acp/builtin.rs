@@ -79,7 +79,7 @@ pub(super) async fn run(session: &Session, line: &str) -> Ran {
         .next()
         .unwrap_or_default()
         .to_owned();
-    let command = match slash::parse_slash_command(line) {
+    let command = match slash::parse_slash_command_where(line, |name| RUNNING.contains(&name)) {
         Ok(Some(command)) => command,
         Ok(None) => return said("that is not a command; /help lists them."),
         Err(error) => return said(format!("{error}. /help lists the commands that run here.")),
@@ -164,7 +164,7 @@ impl Server {
         dropped: bool,
     ) {
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), Some(Rc::clone(&session)), async move |reply| {
             let (mode, model) = (
                 session.mode_id(),
                 session.record.borrow().state.model.clone(),
@@ -183,14 +183,14 @@ impl Server {
                     session.announce_changes(mode, &model).await;
                     session.keep_record().await;
                     session.busy.set(false);
-                    server
-                        .out
+                    reply
                         .send(wire::response(&id, json!({"stopReason": "end_turn"})))
                         .await;
                 }
                 Ran::Turn { prompt, review } => {
                     match session.compose(Prompt {
                         text: prompt,
+                        said: String::new(),
                         images: Vec::new(),
                         context: String::new(),
                         slash: None,
@@ -200,7 +200,7 @@ impl Server {
                         Err(message) => {
                             session.busy.set(false);
                             let frame = wire::error(&id, INVALID_PARAMS, &one_line(&message));
-                            server.out.send(frame).await;
+                            reply.send(frame).await;
                         }
                     }
                 }

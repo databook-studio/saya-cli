@@ -14,6 +14,8 @@ mod destination;
 mod destination_commit;
 #[path = "snapshot_capture/destination_rootlock.rs"]
 mod destination_rootlock;
+#[path = "snapshot_capture/first_open.rs"]
+mod first_open;
 #[path = "snapshot_capture/fixtures.rs"]
 mod fixtures;
 #[path = "snapshot_capture/read.rs"]

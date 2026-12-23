@@ -94,12 +94,12 @@ impl Server {
             Ok(extra) => targets.extend(extra),
             Err(message) => return Some(wire::error(id, INVALID_PARAMS, &message)),
         }
-        let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        let id = id.clone();
+        self.answering(id.clone(), None, async move |reply| {
             let found = discover_with(&targets, Limits::default()).await;
             let checked = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
             let answer = json!({"runtimes": rows(found), "checkedAt": checked});
-            server.out.send(wire::response(&id, answer)).await;
+            reply.send(wire::response(&id, answer)).await;
         });
         None
     }

@@ -154,13 +154,6 @@ fn resume_args(env: &TestEnv, format: &str) -> Vec<String> {
         "local".into(),
     ]
 }
-/// The first `wt-…` worktree label in a listing — 67 chars, `wt-` plus 64
-/// lowercase hex.
-fn first_worktree_label(text: &str) -> Option<String> {
-    text.split_whitespace()
-        .find(|token| token.len() == 67 && token.starts_with("wt-"))
-        .map(str::to_owned)
-}
 #[path = "turn_file/activation_notice.rs"]
 mod activation_notice;
 #[path = "turn_file/ask_context.rs"]

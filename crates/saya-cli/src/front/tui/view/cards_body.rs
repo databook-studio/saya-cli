@@ -13,6 +13,7 @@
 //! crowding the four lines an operator actually decides on.
 
 use super::cards::Family;
+use crate::agent::tools::shell_policy::SANDBOX_FACT;
 use crate::interactive::tui::wrap::wrap_cells;
 
 /// One card's body split into the block and the place its facts named.
@@ -25,6 +26,8 @@ pub(crate) struct Parts {
     pub(crate) details: Vec<String>,
     /// Where it runs, as the facts state it (`in ~/shop`, `on connection demo`).
     pub(crate) in_facts: Option<String>,
+    /// Whether a command's facts say it runs in the sandbox.
+    pub(crate) sandboxed: bool,
 }
 
 /// The parts of `facts`, read as `family`.
@@ -40,11 +43,20 @@ pub(crate) fn parts(facts: &str, family: Family) -> Parts {
     match family {
         Family::Command => match first.strip_prefix("in: ") {
             // A command whose facts name no directory is the whole block.
-            Some(directory) if !rest().is_empty() => Parts {
-                target: rest(),
-                details: Vec::new(),
-                in_facts: Some(format!("in {directory}")),
-            },
+            // The statement is its own line, ahead of the command's.
+            Some(directory) if !rest().is_empty() => {
+                let mut target = rest();
+                let sandboxed = target.first().is_some_and(|line| line == SANDBOX_FACT);
+                if sandboxed {
+                    target.remove(0);
+                }
+                Parts {
+                    target,
+                    details: Vec::new(),
+                    in_facts: Some(format!("in {directory}")),
+                    sandboxed,
+                }
+            }
             _ => whole(&lines),
         },
         Family::Query => match first.strip_prefix("on: ") {
@@ -52,6 +64,7 @@ pub(crate) fn parts(facts: &str, family: Family) -> Parts {
                 target: rest(),
                 details: Vec::new(),
                 in_facts: Some(format!("on connection {connection}")),
+                sandboxed: false,
             },
             _ => whole(&lines),
         },
@@ -60,6 +73,7 @@ pub(crate) fn parts(facts: &str, family: Family) -> Parts {
                 target: vec![path.to_owned()],
                 details: Vec::new(),
                 in_facts: None,
+                sandboxed: false,
             },
             None => whole(&lines),
         },
@@ -75,6 +89,7 @@ fn whole(lines: &[&str]) -> Parts {
         target: lines.iter().map(|line| (*line).to_owned()).collect(),
         details: Vec::new(),
         in_facts: None,
+        sandboxed: false,
     }
 }
 
@@ -88,6 +103,7 @@ fn machine_lines(lines: &[&str]) -> Parts {
         target: target.iter().map(|line| (*line).to_owned()).collect(),
         details: details.iter().map(|line| (*line).to_owned()).collect(),
         in_facts: None,
+        sandboxed: false,
     }
 }
 

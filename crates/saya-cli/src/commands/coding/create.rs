@@ -95,6 +95,17 @@ impl CodingApplication {
             return Err(CodingError::ApprovalRequired);
         }
         request.database_identities = self.database_selection(&request)?;
+        // An in-place job that states a write scope holds the folder's lease; a
+        // job that only reads takes none, so it may read a folder another run
+        // holds. Taken before the job is recorded: a busy folder leaves nothing.
+        let parent = self.session_parent();
+        let in_place_lease = super::in_place_lease::take_lease(
+            request.has_write_scope()?,
+            &plan,
+            &self.state_root,
+            &request,
+            parent.as_deref(),
+        )?;
         lifecycle.enter("context");
         let workspace = Workspace::open(self.root_path()).map_err(CodingError::owner)?;
         let project = self.capture_original_project_context(&workspace).await?;
@@ -208,24 +219,8 @@ impl CodingApplication {
         let records = private_directory(&self.state_root.join(request.job_id.as_str()))?;
         job_files::write(&request, &plan, &records, &self.service, &token).await?;
         lifecycle.attach(&records);
-        // An in-place job that states a write scope records edit-time
-        // before-images and holds the one-live-job lease over its folder; a
-        // job that only reads takes neither, so another session may hold the
-        // folder's lease while this run reads it. A managed checkout needs
-        // neither part either way. The lease names the session this job is a
-        // job of when a surface stated one, so the session's own folder admits
-        // it beside the session's run.
-        let parent = self.session_parent();
-        let owner = parent.as_deref().unwrap_or(request.job_id.as_str());
-        let (before_images, in_place_lease) = super::in_place_lease::job_parts(
-            &plan,
-            &records,
-            &self.state_root,
-            request.has_write_scope()?,
-            owner,
-            parent.as_deref(),
-            request.job_id.as_str(),
-        )?;
+        // Edit-time recovery goes with the write scope, as the lease does.
+        let before_images = super::in_place_lease::before_images(&plan, &records)?;
         let (root_steering, root_mailbox) = saya_agent::agent_mailbox();
         Ok(Arc::new(NativeCodingJob {
             observation_sequence: std::sync::atomic::AtomicU64::new(1),

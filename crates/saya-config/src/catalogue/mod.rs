@@ -75,6 +75,19 @@ pub fn context_window_tokens(model: &str) -> Option<u64> {
     model_info(model)?.context_window_tokens
 }
 
+/// The suffixes a gateway adds to a model id to choose where it is served.
+/// They change no fact about the model, unlike a tag or `:free` and `:extended`,
+/// which can.
+const ROUTING_VARIANTS: [&str; 4] = ["floor", "nitro", "online", "exacto"];
+
+/// `model` without a routing variant suffix.
+pub fn routed_base(model: &str) -> &str {
+    match model.rsplit_once(':') {
+        Some((base, variant)) if ROUTING_VARIANTS.contains(&variant) => base,
+        _ => model,
+    }
+}
+
 /// The catalogue rows each gateway preset serves, by preset name. A preset
 /// absent here serves no catalogued row: it lists only its own default model,
 /// because the catalogue holds no fact about what else it hosts.

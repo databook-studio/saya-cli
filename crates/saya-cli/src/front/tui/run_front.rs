@@ -249,6 +249,7 @@ impl ChatFront for Forward {
             // Nobody is left to read the card, so nobody will answer it: the
             // ask denies rather than waiting for a queue that is gone.
             self.pending().remove(&question.id);
+            saya_agent::nobody_answered();
             return Answer::Deny;
         }
         self.await_answer(answer, question.id, ended).await

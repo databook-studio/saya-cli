@@ -27,6 +27,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::compose::{RunComposition, SessionRun};
 use super::link;
+use super::transcript::SettledTurn;
 use super::transcript::Transcript;
 use super::workspace_shape::decide as workspace_shape;
 use crate::commands::coding::{CodingApplication, CodingError, NativeCodingJob};
@@ -194,7 +195,7 @@ impl Rollover {
         }
         // The run's own last answer, as the surface recorded it, is the answer
         // its terminal record states.
-        let answer = transcript.turns().last().map(|turn| turn.answer.clone());
+        let answer = transcript.last_answer();
         job.run_finish(answer)
             .await
             .map_err(RolloverError::Engine)?;
@@ -263,7 +264,7 @@ pub(super) const SUMMARY_ACK: &str = "Understood. I have the summary of the earl
 /// The conversation a run is seeded with, oldest pair first: the transcript's
 /// settled pairs and, once a compaction saved a summary, that summary ahead of
 /// them — a compaction keeps the newest tail pairs, `/clear` keeps none.
-fn seeded(transcript: &Transcript, change: RolloverCause) -> Vec<(String, String)> {
+fn seeded(transcript: &Transcript, change: RolloverCause) -> Vec<SettledTurn> {
     if change.clears_transcript() {
         return Vec::new();
     }
@@ -277,14 +278,13 @@ fn seeded(transcript: &Transcript, change: RolloverCause) -> Vec<(String, String
         .record()
         .compaction_summary
         .clone()
-        .map(|summary| (summary, SUMMARY_ACK.to_owned()));
+        .map(|prompt| SettledTurn {
+            prompt,
+            answer: SUMMARY_ACK.to_owned(),
+            data_derived: transcript.summary_data_derived(),
+        });
     summary
         .into_iter()
-        .chain(
-            turns
-                .into_iter()
-                .skip(kept)
-                .map(|turn| (turn.prompt, turn.answer)),
-        )
+        .chain(turns.into_iter().skip(kept))
         .collect()
 }

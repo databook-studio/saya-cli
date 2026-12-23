@@ -41,6 +41,7 @@ use super::bounds::MAX_CONNECT_TOTAL;
 use super::name;
 use super::server::McpServer;
 use crate::agent::tools::consent::{Caller, Operator};
+use crate::agent::tools::shell_policy::ModeCell;
 
 use approval::definition;
 
@@ -113,7 +114,11 @@ pub(crate) struct McpTools {
     /// The servers this session switched off (`status::set_enabled`): their
     /// tools are neither advertised nor served. Per session, never persisted.
     disabled: Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
+    /// The mode the client was connected under.
     policy: ApprovalPolicy,
+    /// The mode cell of the job this client serves, where it has one: a mode
+    /// stated after the connect holds for every later call.
+    live: Option<ModeCell>,
     consent: Consent,
     caller: Caller,
     cancellation: CancellationToken,
@@ -183,6 +188,7 @@ impl McpTools {
             outcomes: Arc::new(outcomes),
             disabled: Arc::default(),
             policy,
+            live: None,
             consent: operator.map_or(Consent::Absent, Consent::Operator),
             caller: caller.clone(),
             cancellation,
@@ -214,6 +220,20 @@ impl McpTools {
         .await
         .ok()
         .flatten()
+    }
+
+    /// This client, deciding each call by `mode` as it stands at that call.
+    /// `None` where the client is already shared and could not be told: a job
+    /// then has no MCP tools rather than tools fixed to an earlier mode.
+    pub(crate) fn following_mode(client: Arc<Self>, mode: ModeCell) -> Option<Arc<Self>> {
+        let mut client = Arc::into_inner(client)?;
+        client.live = Some(mode);
+        Some(Arc::new(client))
+    }
+
+    /// The mode in force now.
+    fn mode(&self) -> ApprovalPolicy {
+        self.live.as_ref().map_or(self.policy, ModeCell::get)
     }
 
     /// What the connection pass has to report: servers that could not be
@@ -250,7 +270,7 @@ impl McpTools {
     /// mode serves one. Read by both `approve` and `call`, so the two cannot
     /// disagree about whether a call may run.
     fn refusal(&self) -> Option<&'static str> {
-        match self.policy {
+        match self.mode() {
             ApprovalPolicy::Bypass => None,
             ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits
                 if !matches!(self.consent, Consent::Absent) =>

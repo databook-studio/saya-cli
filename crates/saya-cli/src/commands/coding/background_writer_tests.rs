@@ -232,3 +232,34 @@ async fn a_rewind_of_the_folder_does_not_mark_a_writers_result() {
         "the writer never saw the folder: {text}"
     );
 }
+
+/// A mode that writes nothing launches no writing worker: no checkout is made
+/// in the user's repository and no model is called.
+#[tokio::test]
+async fn read_only_launches_no_writer_and_adds_no_checkout() {
+    let provider = script();
+    let f = job("writer-read-only", &provider, "").await;
+    let checkouts = || {
+        let listed = std::process::Command::new("git")
+            .arg("-C")
+            .arg(f.repository())
+            .args(["worktree", "list", "--porcelain"])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&listed.stdout).into_owned()
+    };
+    let before = checkouts();
+    f.job
+        .approval_mode()
+        .set(saya_agent::ApprovalPolicy::ReadOnly)
+        .unwrap();
+    let refused = f
+        .job
+        .task_run(call("general", "helper-1", true))
+        .await
+        .expect_err("read-only starts no writer");
+    assert!(refused.to_string().contains("read-only"), "{refused}");
+    assert_eq!(checkouts(), before, "no checkout was added");
+    assert_eq!(f.job.background_running(), 0);
+    assert_eq!(provider.arrived(), 0, "no helper ever ran");
+}

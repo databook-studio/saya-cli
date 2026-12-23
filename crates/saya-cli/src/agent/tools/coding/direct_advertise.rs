@@ -68,23 +68,23 @@ impl DirectCodingTools {
             .clone()
     }
 
-    /// States the text this run was asked, once: the first turn's own words.
+    /// States the text a turn was asked with.
     ///
-    /// A job root is opened with its task, so its first turn's text is the task
-    /// the composition already stated — nothing moves. A chat session's request
-    /// names the session and never the operator's message, so this is where the
-    /// message the run actually answers takes that place. Latching it keeps the
-    /// advertisement — and so the request prefix a provider caches — still for
-    /// the whole run, exactly as one stated at composition was.
+    /// The first turn's replaces the composition's: a job root's is its task,
+    /// so nothing moves, and a chat session's composition names the session
+    /// and never the operator's message. A later turn only adds, so a tool
+    /// once offered stays offered, and a run that is never asked for one sends
+    /// the list it began with. The one change to the list, and so to the
+    /// request prefix a provider caches, is on the turn that first asks.
     pub(super) fn note_request_text(&self, text: &str) {
-        // The first turn states it, and no later one restates it: the
-        // advertisement, and so the request prefix, is the run's.
-        if self.evidence_stated.swap(true, Ordering::AcqRel) {
-            return;
-        }
+        let first = !self.evidence_stated.swap(true, Ordering::AcqRel);
         let mut evidence = self.evidence.lock().unwrap_or_else(PoisonError::into_inner);
-        *evidence =
-            crate::agent::tools::advertisement::Evidence::new(text, evidence.web_configured());
+        if first {
+            *evidence =
+                crate::agent::tools::advertisement::Evidence::new(text, evidence.web_configured());
+        } else {
+            evidence.add(text);
+        }
     }
 
     /// Whether the notebook edit is advertised: the workspace holds a

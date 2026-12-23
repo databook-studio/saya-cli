@@ -30,6 +30,7 @@ fn preferences_command_maps_to_the_same_action() {
     let mut state = SessionState::new("test", None, "gpt-4o");
     let command = PreferencesCommand::Add {
         text: "prefer tabs over spaces".into(),
+        everywhere: false,
     };
     let action = state.apply(SlashCommand::Preferences(command.clone()), &[]);
     assert_eq!(action, SessionAction::Preferences(command));

@@ -190,6 +190,18 @@ fn same_question_sigint_keeps_consumed_failed_attempt_usage() {
         .find(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
         .map(|entry| fs::read_to_string(entry.path()).unwrap())
         .unwrap();
-    assert!(!saved.contains("cancel after a safe query"));
+    let session: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    let turns = session["turns"].as_array().unwrap();
+    assert_eq!(turns.len(), 1, "{saved}");
+    assert_eq!(turns[0]["user"], "cancel after a safe query");
+    assert_eq!(turns[0]["assistant"], "cancel-marker");
+    assert_eq!(turns[0]["ended"], serde_json::json!({"how": "cancelled"}));
+    // The turn had queried the database: its words are data-derived, and
+    // neither the statement nor its result is kept.
+    assert_eq!(turns[0]["database_derived"], true, "{saved}");
+    assert!(turns[0]["tools"].as_array().is_none_or(Vec::is_empty));
+    assert!(!saved.contains("SELECT 1"), "{saved}");
+    assert!(!saved.contains("mock-secret"));
+    assert!(!output.contains("Learning call"), "usage: {output}");
     let _ = fs::remove_dir_all(root);
 }

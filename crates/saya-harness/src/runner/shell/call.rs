@@ -9,6 +9,7 @@ use std::time::Duration;
 use saya_types::WorkspacePath;
 
 use crate::runner::StreamCapture;
+use crate::runner::sandbox::RunnerSpawn;
 
 /// One workspace shell call.
 #[derive(Debug, Clone)]
@@ -37,6 +38,10 @@ pub struct ShellCall {
     /// child's stdin at EOF, as an inherited null device would. Bounded by
     /// [`MAX_STDIN_BYTES`](super::MAX_STDIN_BYTES).
     pub input: Option<Vec<u8>>,
+    /// A sandbox for this call alone, in place of the shell's own: how a
+    /// caller runs one command under a narrower confinement. It applies to the
+    /// sandboxed path only, and must cover the same workspace with no network.
+    pub confinement: Option<RunnerSpawn>,
 }
 
 impl ShellCall {
@@ -48,6 +53,7 @@ impl ShellCall {
             sandbox: true,
             background: false,
             input: None,
+            confinement: None,
         }
     }
 
@@ -64,6 +70,12 @@ impl ShellCall {
     /// Asks for the sandboxed path (`true`) or the host path (`false`).
     pub fn with_sandbox(mut self, sandbox: bool) -> Self {
         self.sandbox = sandbox;
+        self
+    }
+
+    /// Runs this sandboxed call under `spawn` instead of the shell's own.
+    pub fn with_confinement(mut self, spawn: RunnerSpawn) -> Self {
+        self.confinement = Some(spawn);
         self
     }
 

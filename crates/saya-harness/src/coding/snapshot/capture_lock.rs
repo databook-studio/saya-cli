@@ -36,13 +36,24 @@ pub(super) const ROOT_LOCK_NAME: &str = ".lock";
 /// another — resolves to the same inode. Called once from
 /// `SnapshotArtifacts::open`; the descriptor is dropped, the flock is
 /// taken per operation instead.
+///
+/// The create is exclusive and the loser opens what the winner made: on
+/// macOS a shared `O_CREAT` of one new name can fail with `ENOENT` for one of
+/// those racing, which a first use by two sessions at once would hit.
 pub(super) fn ensure_root_lock(root_dir: &fs::File) -> Result<(), SnapshotError> {
-    match open_file_at(
-        root_dir.as_raw_fd(),
-        OsStr::new(ROOT_LOCK_NAME),
-        libc::O_WRONLY | libc::O_CREAT,
-        0o600,
-    ) {
+    let open = |flags| {
+        open_file_at(
+            root_dir.as_raw_fd(),
+            OsStr::new(ROOT_LOCK_NAME),
+            flags,
+            0o600,
+        )
+    };
+    let lock = match open(libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL) {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => open(libc::O_WRONLY),
+        created => created,
+    };
+    match lock {
         Ok(lock) => drop(lock),
         Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
             // A link at the coordination name is not the root's own file.

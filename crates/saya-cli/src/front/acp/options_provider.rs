@@ -85,8 +85,7 @@ impl Session {
             self.restate(after).await?;
         }
         let model = self.record.borrow().state.model.clone();
-        self.front
-            .set_window(crate::chat::window_tokens(&self.runtime, &model));
+        self.front.set_window(self.window_of(&model));
         Ok(())
     }
 

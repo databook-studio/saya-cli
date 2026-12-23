@@ -141,7 +141,15 @@ impl Model {
     /// Opens `02` §11's command palette on an empty query: every command the
     /// catalogue lists is offered until the operator narrows it.
     pub(crate) fn open_palette(&mut self) {
-        self.overlay = Some(Overlay::Palette(Palette::default()));
+        self.overlay = Some(Overlay::Palette(Palette {
+            skills: self.invocables.skills.clone(),
+            ..Palette::default()
+        }));
+    }
+
+    /// States the own commands and skills a `/name` line runs.
+    pub(crate) fn set_invocables(&mut self, invocables: super::invocables::Invocables) {
+        self.invocables = invocables;
     }
 
     /// Opens `02` §11's key sheet: the whole keyboard, grouped, read at paint

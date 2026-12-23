@@ -38,6 +38,24 @@ pub(crate) fn shell_token_for_host_route(arguments: &Value) -> Option<String> {
     Some(format!("shell:{}", normalised_prefix(command)?))
 }
 
+/// `sandbox:<w1> <w2>`: the key of an answer given for the sandbox alone, so
+/// it admits the same command there and never on the host. It is recorded only
+/// by answering a prompt: `/allow` states no such scope.
+pub(crate) fn sandbox_token(arguments: &Value) -> Option<String> {
+    let command = arguments.get("command")?.as_str()?;
+    Some(format!("sandbox:{}", normalised_prefix(command)?))
+}
+
+/// The key a yes to this call records. `arguments` are what the operator was
+/// shown, where `sandbox: true` means the call runs in the sandbox.
+pub(crate) fn shell_token_for_call(arguments: &Value) -> Option<String> {
+    if arguments.get("sandbox") == Some(&Value::Bool(true)) {
+        sandbox_token(arguments)
+    } else {
+        shell_token_for_host_route(arguments)
+    }
+}
+
 /// The **legacy** `command:<program>` key this shell call answers to, for one
 /// release: the token the old `run_command` spelling recorded for a program,
 /// read by the tool that replaced it.

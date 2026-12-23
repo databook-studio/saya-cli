@@ -1,4 +1,3 @@
-use saya_types::PreferenceError;
 use thiserror::Error;
 
 use crate::coding::child::ChildSpecError;
@@ -48,13 +47,7 @@ pub enum ChildContextError {
     OriginalProjectIdentity,
     #[error("instruction limits exceed their established capture ceilings")]
     InvalidInstructionLimits,
-    #[error("project preference belongs to a different worktree")]
-    ForeignPreference,
-    #[error("project preference record is invalid")]
-    InvalidPreference(#[source] PreferenceError),
-    #[error("project preference set is invalid")]
-    InvalidPreferenceSet(#[source] PreferenceError),
-    #[error("project preference count exceeds its established bound")]
+    #[error("remembered choices exceed their count or byte bound")]
     TooManyPreferences,
     #[error("instruction source digest is invalid")]
     InvalidInstructionDigest,

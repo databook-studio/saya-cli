@@ -124,10 +124,10 @@ impl Server {
             }
         }
         let (server, id) = (Rc::clone(self), id.clone());
-        self.tasks.borrow_mut().spawn_local(async move {
+        self.answering(id.clone(), None, async move |reply| {
             let answer = list(&server, &request).await;
             remember(&server, slot, &answer);
-            server.out.send(wire::response(&id, answer)).await;
+            reply.send(wire::response(&id, answer)).await;
         });
         None
     }
@@ -180,7 +180,13 @@ async fn list(server: &Rc<Server>, request: &Request) -> Value {
             let rows: Vec<Value> = models
                 .iter()
                 .take(MAX_ROWS)
-                .map(|model| row(&model.id, model.context_window_tokens, "live"))
+                .map(|model| {
+                    let mut row = row(&model.id, model.context_window_tokens, "live");
+                    if model.chat == Some(false) {
+                        row["chat"] = json!(false);
+                    }
+                    row
+                })
                 .collect();
             json!({"models": rows, "live": true, "fetchedAt": now()})
         }

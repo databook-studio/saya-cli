@@ -17,6 +17,8 @@ mod const_join;
 #[cfg(feature = "databases")]
 #[allow(dead_code)] // contract ops surface, not yet wired into an adapter
 mod contracts;
+mod data_hold;
+mod data_replay;
 #[cfg(feature = "databases")]
 mod demo;
 #[allow(dead_code)] // theme + view model land before the screens that read them
@@ -38,11 +40,13 @@ mod local_metrics_index;
 mod local_metrics_tests;
 mod local_models;
 mod mcp;
+mod memory;
 mod metrics_sink;
 #[cfg(test)]
 mod perf_guard;
 #[allow(dead_code)] // the contract's first built-in plugin, not yet loaded by a run
 mod plugins;
+mod provider_words;
 mod render;
 pub mod render_run;
 mod render_usage;
@@ -54,6 +58,7 @@ mod stream_render;
 mod terminal_input;
 #[cfg(test)]
 mod test_support;
+mod turn_ending;
 
 #[cfg(test)]
 mod privacy_tests;
@@ -62,6 +67,9 @@ mod prompt_approval;
 mod prompt_approval_metrics;
 mod state_path;
 mod update;
+mod user_env;
+#[cfg(test)]
+mod user_env_tests;
 
 use clap::Parser;
 

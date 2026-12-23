@@ -42,7 +42,7 @@ is not in this table.
 | `/compact` | `[--new-session]` | Summarise older turns to shrink working memory; --new-session continues in a smaller successor | `/rotate` |
 | `/notes` | `[set <text>\|clear]` | Your notes on this session's saved summary: show, set, clear; separate from /preferences and /remember | — |
 | `/sessions` | `[list\|delete <id>\|export [path]]` | Browse saved sessions: list, delete or export one; bare opens the picker, and choosing a row resumes it | `/history` |
-| `/preferences` | `[list\|add <text>\|edit <id> <text>\|forget <id>\|forget-all]` | Explicit per-worktree guidance you confirmed: list, add, edit, forget; never permissions; separate from /remember | — |
+| `/preferences` | `[list\|add <text>\|edit <id> <text>\|forget <id>\|forget-all]` | What Saya remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember | `/memory` |
 | `/resume` | `[<id>]` | Resume a saved session by id, in a running session too; bare opens the picker (the recent ids on the line REPL) | — |
 | `/setup` | — | Run the guided setup (full-screen terminal only) | — |
 | `/reload` | — | Re-read the configuration between turns: applies what is safe now, says what needs a new session. Data sharing and host commands never change in a running session. | — |
@@ -66,6 +66,18 @@ is not in this table.
 | `/exit` | — | Exit the REPL | `/quit` |
 
 <!-- end: slash commands -->
+
+A line is read as a command only when its first word is a plain `/word`. One
+that starts with a path (`/usr/bin/env what does this do?`, or `/tmp ...` when
+`/tmp` exists) is a message. An unknown `/word` is refused, with a "did you
+mean" hint that names only commands this surface runs.
+
+## Running a skill: `/<name>`
+
+`/<name> [words]` runs the [skill](../capabilities/skills.md) of that name as an
+ordinary turn. Built-in commands and your own command files keep their names
+ahead of a skill. Skills are not in the table above, which lists built-ins only;
+the `/` palette and `/skills` list the session's.
 
 ## Charting a query: `/chart`
 

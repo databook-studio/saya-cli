@@ -198,3 +198,20 @@ fn a_second_turn_opens_its_own_message_and_block() {
         activity(second).steps
     );
 }
+
+#[test]
+fn a_retry_wait_is_a_notice_in_the_turn() {
+    let delay = std::time::Duration::from_secs(8);
+    let wait = saya_agent::AgentEvent::provider_waiting(
+        saya_agent::ProviderWaitCause::ServerError,
+        delay,
+        1,
+        8,
+    );
+    let view = fold(&[crate::chat::ChatEvent::Agent(wait)]);
+    let said = view.turns()[0].entries().iter().any(|entry| {
+        matches!(entry, Entry::Notice(notice)
+            if notice.message == "the provider had an error; trying again in 8 s (1 of 8)")
+    });
+    assert!(said, "{:?}", view.turns()[0].entries());
+}

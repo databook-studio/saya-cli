@@ -44,7 +44,7 @@ pub use agents::{
 };
 pub use catalogue::{
     CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, accepts_images,
-    all_models, context_window_tokens, cost, default_model, model_info, models_for,
+    all_models, context_window_tokens, cost, default_model, model_info, models_for, routed_base,
 };
 pub use cloud::{CloudAuth, CloudFile, CloudRoute, ResolvedCloud};
 pub use coding::{

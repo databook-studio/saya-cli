@@ -12,8 +12,8 @@ policy.
 
 | mode | what it does |
 | --- | --- |
-| `ask` | every call is put to you (the default) |
-| `accept-edits` | the workspace file family (`write`, `edit`) runs unasked; everything else still asks |
+| `ask` | every call that changes something is put to you, a sandboxed command included (the default) |
+| `accept-edits` | the workspace file family (`write`, `edit`) and sandboxed commands run unasked; host commands still ask |
 | `plan` | write-shaped tools are hidden and refuse; `submit_plan` puts a plan to your approval |
 | `bypass` | every call runs without asking; every structural guard still applies |
 | `read-only` | read-shaped calls run; every call that would need approval is denied instead |

@@ -108,3 +108,12 @@ pub(super) fn options(model: &str) -> ChildProjectionOptions {
 
 #[path = "../approval_support.rs"]
 mod approval_support;
+
+/// One remembered choice, as the caller hands it to the capture.
+pub(super) fn choice(scope: saya_store::MemoryScope, text: &str) -> saya_store::MemoryItem {
+    saya_store::MemoryItem {
+        id: saya_types::PreferenceId::parse(&format!("pp-{:032x}", text.len())).unwrap(),
+        scope,
+        text: text.to_owned(),
+    }
+}

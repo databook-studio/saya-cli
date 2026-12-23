@@ -52,6 +52,8 @@ pub(crate) struct Facts {
     /// Project packages awaiting a trust decision; asked once the workspace
     /// itself is no longer in question.
     pub(crate) packages: Vec<crate::plugins::packages::registry::Pending>,
+    /// The own commands and skills a `/name` line runs.
+    pub(crate) invocables: super::invocables::Invocables,
     /// The model's short id, for the status line's segment.
     pub(crate) model: String,
     /// Whether host commands run outside the sandbox: the approval card states
@@ -80,6 +82,7 @@ impl Default for Facts {
             workspace: None,
             untrusted: false,
             packages: Vec::new(),
+            invocables: Default::default(),
             model: String::new(),
             host_unsandboxed: false,
             sharing: false,

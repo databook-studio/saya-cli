@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::ModeCell;
 use super::arguments::validate;
+use super::confinement::Confinements;
 use super::model_output::{self, OutputSpool};
 use super::policy::{Lane, ShellPolicy};
 use super::schema::{Operation, operation};
@@ -24,6 +25,9 @@ use crate::agent::tools::consent::OwnApproval;
 pub(crate) struct ShellTool {
     pub(super) shell: WorkspaceShell,
     pub(super) policy: ShellPolicy,
+    /// The sandboxes this shell may run a command in, chosen per call. `None`
+    /// for a shell over the host alone.
+    pub(super) confinements: Option<Confinements>,
     /// Whether this shell advertises — and serves — the background family.
     /// Composed where the shell is, because it is the same decision as the
     /// lanes: a surface whose shell does not outlive a call must not offer a
@@ -59,6 +63,7 @@ impl ShellTool {
         Self {
             shell,
             policy,
+            confinements: None,
             background,
             spool,
             reads: super::poll::ReadBook::default(),
@@ -198,12 +203,17 @@ impl ShellTool {
             .ok_or(ToolError::UnsupportedProperty)?;
         let (sandboxed, lane_notice) = match lane {
             Lane::Sandbox(notice) => (true, notice),
+            // Reached only once `approve` got the operator's yes.
+            Lane::AskSandbox => (true, None),
             Lane::Host(_) => (false, None),
             // `approve` refuses this call before `execute` is reached; one
             // that arrives here anyway is refused with the same reason.
             Lane::Refused(reason) => return Err(ToolError::Runner(reason.to_owned())),
         };
         let mut call = ShellCall::new(command).with_sandbox(sandboxed);
+        if sandboxed && let Some(spawn) = self.confinement().await? {
+            call = call.with_confinement(spawn);
+        }
         if let Some(workdir) = arguments
             .get("workdir")
             .and_then(Value::as_str)

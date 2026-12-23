@@ -31,7 +31,7 @@ impl NativeCodingJob {
     pub(crate) async fn run_as_session_seeded(
         self: &Arc<Self>,
         sink: Arc<dyn AgentEventSink>,
-        seed: Vec<(String, String)>,
+        seed: Vec<crate::chat::SettledTurn>,
         task: String,
         skills: Arc<crate::plugins::skills::Skills>,
     ) -> Result<AgentOutput, CodingError> {

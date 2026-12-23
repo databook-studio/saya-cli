@@ -59,6 +59,8 @@ impl Line {
             .approval_mode
             .parse()
             .unwrap_or(saya_agent::ApprovalPolicy::Ask);
+        parts.plan = loaded.agent_mode_parsed() == saya_agent::AgentMode::Plan;
+        parts.typed = parts.typed.map(|_| std::sync::Arc::clone(&loaded.typed));
         parts.overrides = loaded.prompt_overrides();
         parts.seed = loaded.replayed_pairs();
         // A resumed session inherits no grant: the grants are this process's facts

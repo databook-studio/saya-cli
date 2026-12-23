@@ -71,6 +71,7 @@ fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeCo
             ui_update_check: true,
             ui_status_cost: true,
             memory: ResolvedMemory {
+                choices: true,
                 mode: MemoryMode::Off,
                 max_contracts: 5,
                 max_claims_per_contract: 12,

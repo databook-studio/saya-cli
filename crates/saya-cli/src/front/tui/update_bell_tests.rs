@@ -76,7 +76,7 @@ fn a_jobs_call_rings_like_the_sessions() {
     let mut model = Model::default();
     let report = JobReport::Ask {
         job: String::from("pty-job"),
-        question: shell_question(),
+        question: Box::new(shell_question()),
     };
 
     let cmds = update(

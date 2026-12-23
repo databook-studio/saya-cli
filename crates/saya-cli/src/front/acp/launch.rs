@@ -46,6 +46,7 @@ pub(crate) fn serve_process(options: &GlobalOptions) -> i32 {
         keys: saya_config::os_key_store(),
         close_wait: super::server::CLOSE_WAIT,
         close_gate: None,
+        holds: None,
     })
 }
 

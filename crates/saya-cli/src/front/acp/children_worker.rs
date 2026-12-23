@@ -12,6 +12,7 @@ use super::{
 };
 use crate::commands::coding::{HelperEnd, HelperFacts};
 use crate::front::acp::record::Record;
+use crate::front::acp::titles;
 use crate::front::acp::updates::one_line;
 use crate::front::acp::wire;
 use tokio::sync::mpsc;
@@ -73,13 +74,15 @@ impl Worker {
         }
         self.made += 1;
         let line: String = one_line(description).chars().take(TITLE_CHARS).collect();
+        let name = self.titles.then(|| titles::worker_name(prompt)).flatten();
         let open = Open {
             id: crate::commands::coding::generate_job_id().to_string(),
             title: if line.is_empty() {
-                "helper".to_owned()
+                name.clone().unwrap_or_else(|| "helper".to_owned())
             } else {
                 line
             },
+            name,
             prompt: bounded(prompt, TURN_BYTES),
             number: self.made,
             facts,
@@ -146,6 +149,7 @@ impl Worker {
     async fn write(&self, open: &Open, report: &str) {
         let mut record = self.template.clone();
         record.id = open.id.clone();
+        record.title.clone_from(&open.name);
         record.parent = Some(ParentLink {
             id: self.parent.clone(),
             rotation_id: format!("{MARK}{}", open.number),

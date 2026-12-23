@@ -1,6 +1,7 @@
 #[test]
 fn bounds_from_config_copy_the_resolved_numbers() {
     let memory = ResolvedMemory {
+        choices: true,
         mode: MemoryMode::Assisted,
         max_contracts: 3,
         max_claims_per_contract: 7,

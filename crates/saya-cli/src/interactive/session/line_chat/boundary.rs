@@ -44,6 +44,8 @@ pub(super) struct Turn<'a> {
     pub(super) prompt: &'a str,
     pub(super) answer: &'a str,
     pub(super) output: Option<AgentOutput>,
+    /// The turn read database data.
+    pub(super) data_derived: bool,
 }
 
 /// The line a boundary event states, on the channel it belongs on.
@@ -179,9 +181,8 @@ pub(super) async fn settle(
     transcript: &mut Transcript,
     turn: &Turn<'_>,
 ) -> Compacted {
-    // A turn that did not answer leaves no words a person read, so there is
-    // nothing to shrink — the rule the run's own history follows.
-    if !transcript.settle(turn.prompt, turn.answer, turn.outcome) {
+    // A turn that did not answer is recorded, and nothing is shrunk on it.
+    if !transcript.settle(turn.prompt, turn.answer, turn.outcome, turn.data_derived) {
         return Compacted::Idle;
     }
     let Some(output) = turn.output.as_ref() else {

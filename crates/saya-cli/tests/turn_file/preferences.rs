@@ -3,8 +3,8 @@ use super::*;
 /// `/preferences` through the real headless binary: the slash forms drive
 /// the same shared operations `saya preferences` uses, scoped to the
 /// SESSION's bound worktree root (`--workspace`), never the launch cwd —
-/// and the worktree label the session shows is the one the headless CLI
-/// shows for the same root (one identity derivation). Add exits zero, the
+/// and the line the session saves is the one the headless CLI lists for
+/// the same root (one identity derivation). Add exits zero, the
 /// listing carries the text with a `pp-` id, the forget removes it, and an
 /// unknown subcommand exits non-zero naming the usage. One turn per run;
 /// stdin is null throughout — the forms never prompt.
@@ -50,8 +50,8 @@ fn turn_file_preferences_slash_forms_drive_the_shared_operations() {
         "the add names the id: {added_out}"
     );
 
-    // Run 2: the listing shows the text, a `pp-` id, and the same
-    // worktree label the headless CLI shows for the same root.
+    // Run 2: the listing shows the text and a `pp-` id, and the headless CLI
+    // lists the same line for the same root.
     let listing = run("/preferences list");
     assert_eq!(
         listing.status.code(),
@@ -85,8 +85,6 @@ fn turn_file_preferences_slash_forms_drive_the_shared_operations() {
         .find(|token| token.len() == 35 && token.starts_with("pp-"))
         .expect("the listing carries a pp- id")
         .to_owned();
-    let session_label =
-        first_worktree_label(&listing_message).expect("the listing names the worktree");
     let cli_listing = {
         // The headless subcommand from the same workspace cwd, against the
         // same state db the `saya` helper isolates into the scratch root.
@@ -108,10 +106,9 @@ fn turn_file_preferences_slash_forms_drive_the_shared_operations() {
         );
         String::from_utf8_lossy(&output.stdout).into_owned()
     };
-    let cli_label = first_worktree_label(&cli_listing).expect("the CLI listing names the worktree");
-    assert_eq!(
-        session_label, cli_label,
-        "one identity derivation: the session and the CLI name the same worktree"
+    assert!(
+        cli_listing.contains(&session_id) && cli_listing.contains("prefer tabs over spaces"),
+        "one identity derivation: the session and the CLI name the same project: {cli_listing}"
     );
 
     // Run 3: the forget removes it; the listing is empty again.
@@ -130,7 +127,7 @@ fn turn_file_preferences_slash_forms_drive_the_shared_operations() {
     );
     let empty = run("/preferences list");
     assert!(
-        String::from_utf8_lossy(&empty.stdout).contains("No project preferences for"),
+        String::from_utf8_lossy(&empty.stdout).contains("Nothing remembered for"),
         "{}",
         String::from_utf8_lossy(&empty.stdout)
     );

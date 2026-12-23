@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use crate::data_hold::{DataHold, Withheld};
 use async_trait::async_trait;
 use saya_agent::{
     ChatProvider, EscalationAsker, EscalationMode, EscalationTrigger, RouteChange, RouteMember,
@@ -55,18 +56,23 @@ fn member(
     resolved: &ResolvedConfig,
     resolver: &dyn SecretResolver,
     endpoint: &ResolvedEndpoint,
+    (role, hold): (&'static str, &Arc<DataHold>),
 ) -> Result<RouteMember, String> {
     let ai = endpoint_ai(&resolved.ai, endpoint);
     if let Some(problem) = crate::agent::missing_key::unavailable(&ai, resolver) {
         return Err(problem);
     }
     let built = provider::build(&ai, resolver).map_err(|error| error.to_string())?;
-    Ok(RouteMember::new(
+    let member = RouteMember::new(
         Some(endpoint.name.clone()),
         endpoint.provider.as_str().to_owned(),
         endpoint.model.clone(),
         built,
-    ))
+    );
+    Ok(match crate::data_replay::data_allowed(&ai) {
+        true => member,
+        false => member.gated(Withheld::gate(hold, role, &ai.model)),
+    })
 }
 
 /// Wraps `primary` (the provider of `ai`, what the run starts on) with the
@@ -78,6 +84,7 @@ pub(crate) fn compose(
     resolver: &dyn SecretResolver,
     operator: Option<Arc<dyn Operator>>,
     review_flag: Arc<std::sync::atomic::AtomicBool>,
+    hold: &Arc<DataHold>,
 ) -> Composed {
     let roles = &resolved.roles;
     let mut skipped = Vec::new();
@@ -89,7 +96,7 @@ pub(crate) fn compose(
         if same_route(ai, endpoint) {
             continue;
         }
-        match member(resolved, resolver, endpoint) {
+        match member(resolved, resolver, endpoint, ("fallback", hold)) {
             Ok(member) => fallbacks.push(member),
             Err(why) => skipped.push((name.clone(), why)),
         }
@@ -112,7 +119,7 @@ pub(crate) fn compose(
             }
         };
         if let Some(mode) = mode {
-            match member(resolved, resolver, endpoint) {
+            match member(resolved, resolver, endpoint, ("escalation", hold)) {
                 Ok(member) => escalation = Some((member, mode)),
                 Err(why) => skipped.push((name.to_owned(), why)),
             }
@@ -123,7 +130,7 @@ pub(crate) fn compose(
         && let Some(endpoint) = resolved.endpoints.get(name)
         && !same_route(ai, endpoint)
     {
-        match member(resolved, resolver, endpoint) {
+        match member(resolved, resolver, endpoint, ("review", hold)) {
             Ok(member) => review = Some(member),
             Err(why) => skipped.push((name.to_owned(), why)),
         }

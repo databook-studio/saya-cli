@@ -340,6 +340,7 @@ fn reason(error: &GitError) -> ShellUnrecorded {
         GitError::UnsupportedConfiguration(_) => ShellUnrecorded::GitConfigFilters,
         GitError::RepositoryBoundExceeded { .. } => ShellUnrecorded::TooManyDirtyPaths,
         GitError::InvalidGitExecutable
+        | GitError::NotInstalled
         | GitError::UnsupportedPlatform
         | GitError::UnsupportedGitVersion
         | GitError::UnsupportedGitVersionTooOld { .. }

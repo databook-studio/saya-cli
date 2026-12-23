@@ -18,6 +18,7 @@ use super::updates::Chunks;
 use crate::agent::tools::consent::Answer;
 use crate::chat::{AskHost, ChatEvent, ChatFront, ChatOutcome, EditorHost, Question};
 use crate::interactive::session::tasks::SessionTasks;
+use crate::plugins::memory::TypedWords;
 
 /// One session's front.
 pub(super) struct AcpFront {
@@ -57,6 +58,7 @@ impl AcpFront {
             calls: Mutex::default(),
             answer: Mutex::default(),
             tasks: Mutex::new(None),
+            typed: Mutex::new(None),
             window: AtomicU64::new(0),
             usage: Mutex::default(),
             measured: AtomicU64::new(0),
@@ -98,8 +100,14 @@ impl AcpFront {
         &self.sink.chunks
     }
 
-    /// Reads this task list when the model writes it, to send the plan.
-    pub(super) fn watch(&self, tasks: SessionTasks) {
+    /// Reads this task list when the model writes it, to send the plan, and
+    /// what `remember` saved, to state it on its call.
+    pub(super) fn watch(&self, tasks: SessionTasks, typed: Arc<TypedWords>) {
+        *self
+            .sink
+            .typed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(typed);
         *self
             .sink
             .tasks
@@ -127,8 +135,19 @@ impl AcpFront {
         }
     }
 
-    /// Starts counting a prompt's usage afresh.
+    /// Call ids continue past `last`, the newest one a loaded record holds.
+    pub(super) fn number_calls_after(&self, last: u64) {
+        self.sink.calls().after(last);
+    }
+
+    /// The turn's steps as the record keeps them, taken once.
+    pub(super) fn take_steps(&self) -> (Vec<saya_store::RedactedStep>, u32) {
+        self.sink.calls().kept.take()
+    }
+
+    /// Starts counting a prompt's usage and steps afresh.
     pub(super) fn reset_usage(&self) {
+        self.sink.calls().kept.take();
         *self
             .sink
             .usage
@@ -198,15 +217,19 @@ impl ChatFront for AcpFront {
     /// closed transport, an error or anything unclear is a no; the answer is
     /// never [`Answer::Always`].
     async fn ask(&self, question: &Question) -> Answer {
-        let call = self.sink.calls().awaiting();
+        // A worker's call says whose it is, and the worker says it waits.
+        let children = self.sink.children.get();
+        let worker = children.and_then(|children| children.worker_of(question));
+        // It is none of the session's own calls, so it takes no card of theirs.
+        let workers = worker.is_some()
+            || question.checkout.is_some()
+            || question.caller.starts_with("Helper ");
+        let call = (!workers).then(|| self.sink.calls().awaiting()).flatten();
         let (id, tool) = match call {
             Some(call) => call,
             None => (self.sink.calls().spare_id(), String::new()),
         };
         let mut params = permission::request(&self.session, &id, &tool, question);
-        // A worker's call says whose it is, and the worker says it waits.
-        let children = self.sink.children.get();
-        let worker = children.and_then(|children| children.worker_of(question));
         let _waiting = children
             .zip(worker.as_ref())
             .map(|(children, worker)| children.wait_on(worker));
@@ -220,10 +243,7 @@ impl ChatFront for AcpFront {
             reply = self.peer.request("session/request_permission", params) => reply,
             _ = cancelled.changed() => return Answer::Deny,
         };
-        let answer = match reply {
-            Ok(reply) => permission::answer_of(&reply, question.grant.is_some()),
-            Err(_) => Answer::Deny,
-        };
+        let answer = permission::settled(reply.ok(), question.grant.is_some());
         if matches!(answer, Answer::Once | Answer::Session) {
             let update = self.sink.calls().granted(&id);
             if let Some(update) = update {

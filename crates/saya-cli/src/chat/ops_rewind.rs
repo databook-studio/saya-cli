@@ -11,10 +11,9 @@
 //!
 //! * **A session op never runs while a turn runs.** Both commands move files
 //!   under the turn in flight, so both refuse with one sentence until it ends.
-//! * **`/undo` restores the checkpoint taken before the last turn.** The store
-//!   records the working checkout at a turn boundary, so the newest checkpoint
-//!   holds what the last editing turn left and the one before it is the state
-//!   that turn began with.
+//! * **`/undo` restores the checkpoint taken before the last editing turn.**
+//!   The store records the working checkout before each model request, so one
+//!   turn may hold several; the newest of an earlier turn is where it began.
 //!
 //! Files only: a checkpoint never holds a command, a download or a database
 //! effect, and neither command pretends otherwise.
@@ -22,6 +21,10 @@
 use async_trait::async_trait;
 
 use crate::slash::RewindRequest;
+
+/// What `/undo` answers when a state between could not be checkpointed.
+const MISSING: &str = "a state of this run could not be checkpointed, so /undo would go back further \
+                       than the last turn: /rewind lists what can be restored";
 
 /// What both commands answer while a turn is running: a session op moves files
 /// under the turn, so it waits — it is never queued behind it, and never runs
@@ -40,6 +43,8 @@ pub(crate) struct Checkpoint {
     /// the operator's own message, cut short. `None` when the surface has no
     /// words for it — a checkpoint is never given words it did not have.
     pub(crate) first_words: Option<String>,
+    /// The run turn it was taken in; `None` on a record that states none.
+    pub(crate) run_turn: Option<(u64, u64)>,
 }
 
 /// What one restore changed, and what it left as it stands.
@@ -61,6 +66,22 @@ pub(crate) trait Checkpoints: Send + Sync {
     /// The run's checkpoints, oldest first: the order the rewind operation
     /// lists them in.
     async fn checkpoints(&self) -> Result<Vec<Checkpoint>, String>;
+
+    /// Whether the run's latest turn moved a file.
+    fn last_turn_edited(&self) -> bool {
+        true
+    }
+
+    /// Whether a state after checkpoint `turn` could not be captured, so
+    /// going back to it would pass one by unseen.
+    fn state_missing_after(&self, _turn: u32) -> bool {
+        false
+    }
+
+    /// Restores what the run started on, before its first edit.
+    async fn restore_start(&self) -> Result<Restored, String> {
+        Err("this run's start cannot be restored".to_owned())
+    }
 
     /// Restores `turn` and answers what the restore changed.
     async fn restore(&self, turn: u32) -> Result<Restored, String>;
@@ -94,9 +115,8 @@ impl Refusal {
                 "no turn of this run has edited a file yet, so there is nothing to undo".to_owned()
             }
             Self::NoEarlierCheckpoint { turn } => format!(
-                "checkpoint {turn} is this run's only one, taken after the turn that edited: \
-                 /undo needs the checkpoint before it, and `saya job rewind <job> --baseline` \
-                 restores the run's baseline"
+                "the checkpoints before {turn} were dropped, so /undo cannot tell where the last \
+                 turn began: `saya job rewind <job> --baseline` restores the run's baseline"
             ),
             Self::NoCheckpoint => {
                 "this run has taken no checkpoint yet: /rewind has nothing to restore".to_owned()
@@ -115,13 +135,43 @@ pub(crate) async fn undo(
     turn_running: bool,
 ) -> Result<String, Refusal> {
     let all = list(checkpoints, turn_running).await?;
-    let Some(index) = all.len().checked_sub(2) else {
-        return Err(match all.last() {
-            Some(only) => Refusal::NoEarlierCheckpoint { turn: only.turn },
-            None => Refusal::NothingToUndo,
-        });
+    // A turn that wrote more than once holds more than one checkpoint: the one
+    // before the turn is the newest of any other turn.
+    let index = all.last().and_then(|last| {
+        all.iter().rposition(|earlier| {
+            earlier.turn != last.turn
+                && (last.run_turn.is_none() || earlier.run_turn != last.run_turn)
+        })
+    });
+    let missing = |turn| {
+        checkpoints
+            .state_missing_after(turn)
+            .then(|| Refusal::Refused(MISSING.to_owned()))
+    };
+    let Some(index) = index else {
+        if let Some(refusal) = missing(0) {
+            return Err(refusal);
+        }
+        return match all.first() {
+            None => Err(Refusal::NothingToUndo),
+            // With the oldest checkpoints dropped, the start is further back
+            // than this turn's beginning.
+            Some(first) if first.turn != 1 => {
+                Err(Refusal::NoEarlierCheckpoint { turn: first.turn })
+            }
+            Some(_) => {
+                let paths = checkpoints
+                    .restore_start()
+                    .await
+                    .map_err(Refusal::Refused)?;
+                Ok(restored_start(&paths))
+            }
+        };
     };
     let target = &all[index];
+    if let Some(refusal) = missing(target.turn) {
+        return Err(refusal);
+    }
     let paths = checkpoints
         .restore(target.turn)
         .await
@@ -213,6 +263,23 @@ fn restored(lead: &str, turn: u32, paths: &Restored) -> String {
         text.push_str(&skipped(&paths.changed_elsewhere));
     }
     text
+}
+
+/// What restoring the run's start answers.
+fn restored_start(paths: &Restored) -> String {
+    let lead = "undid the last turn's edits";
+    let mut said = match paths.restored.as_slice() {
+        [] => format!("{lead}: nothing changed"),
+        files => format!(
+            "{lead}: restored {} to what it held before the run's first edit",
+            files.join(", ")
+        ),
+    };
+    if !paths.changed_elsewhere.is_empty() {
+        said.push_str("; ");
+        said.push_str(&skipped(&paths.changed_elsewhere));
+    }
+    said
 }
 
 /// The one sentence a skipped path gets: never overwritten, always named.

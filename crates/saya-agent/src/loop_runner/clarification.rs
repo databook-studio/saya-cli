@@ -173,7 +173,7 @@ pub(super) async fn handle(
             )
             .await;
             (
-                serde_json::json!({"error": format!("tool call denied by approval policy: {reason}")}),
+                serde_json::json!({"error": denial.told(Some(&reason))}),
                 "read-only database tool denied".to_owned(),
                 true,
                 false,

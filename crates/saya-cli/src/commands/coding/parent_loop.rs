@@ -20,7 +20,8 @@ use std::sync::Arc;
 
 impl NativeCodingJob {
     /// Runs one root turn on the run's composition and returns its output.
-    pub(super) async fn run_turn(
+    /// [`NativeCodingJob::run_turn`] records it in the run's history.
+    pub(super) async fn answer_turn(
         &self,
         session: &RootSession,
         sink: &dyn AgentEventSink,
@@ -148,11 +149,9 @@ impl NativeCodingJob {
             }
         }
         session.tools.start_shell_composition();
-        // The text this turn asks with is the run's own request, and the
-        // optional tools are advertised from it: a job root's first turn is its
-        // task, a chat session's is the message the operator sent. Stated once,
-        // so the advertisement — and the request prefix a provider caches — is
-        // stable across the run's turns.
+        // The optional tools are advertised from what the run has been asked: a
+        // job root's first turn is its task, a chat session's is the message
+        // the operator sent, and a later message can only add a tool.
         session.tools.note_request_text(&asked);
         let request = AgentRequest {
             prompt,
@@ -271,11 +270,6 @@ impl NativeCodingJob {
             .note_elapsed("rewind_checkpoint", started.elapsed());
         match outcome {
             Ok(output) => {
-                // The run keeps this turn for the next one to replay: the
-                // prompt it answered and the answer it settled on, partial
-                // included. A failed or cancelled turn is recorded by
-                // neither chat nor this run.
-                session.history.record(&asked, &output.answer);
                 // The question budget stopped THIS turn, not the run: chat's
                 // partial wording says so, and the next turn is admitted afresh.
                 if let Some(dimension) = turn_budget

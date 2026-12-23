@@ -15,8 +15,9 @@
 //!   child inherits this process's environment minus the secrets
 //!   [`host_policy`](super::coding::shell_secrets::host_policy) names.
 //! - **Sandboxed** — `sandbox: true`, on a host where the sandbox proved. The
-//!   call runs with no prompt in every mode but `never`: the confinement is
-//!   the consent. Under `read-only` the root is write-denied, so the command
+//!   call is put to the operator only under `ask`, where the root is writable
+//!   and someone is there to answer (not for a rule-allowed, remembered or
+//!   vetted read-only command); every other mode but `never` runs it. Under `read-only` the root is write-denied, so the command
 //!   can read and run but change nothing.
 //!
 //! Two fallbacks keep a host call from ever running unasked. A host call under
@@ -69,6 +70,7 @@ pub(crate) use super::coding::shell_secrets::host_policy;
 mod arguments;
 mod check;
 mod compose;
+mod confinement;
 mod model_output;
 mod placement;
 mod policy;
@@ -104,6 +106,10 @@ mod policy_grant_tests;
 mod policy_tests;
 
 #[cfg(test)]
+#[path = "sandbox_ask_tests.rs"]
+mod sandbox_ask_tests;
+
+#[cfg(test)]
 #[path = "read_only_repository_tests.rs"]
 mod read_only_repository_tests;
 
@@ -116,6 +122,10 @@ mod read_only_tests;
 #[cfg(test)]
 #[path = "schema_tests.rs"]
 mod schema_tests;
+
+#[cfg(test)]
+#[path = "switch_tests.rs"]
+mod switch_tests;
 
 #[cfg(test)]
 #[path = "user_tests.rs"]
@@ -139,6 +149,8 @@ mod spool_read_tests;
 pub(crate) struct ModeCell {
     mode: SessionPolicy,
     frozen: Arc<AtomicBool>,
+    /// Raised in plan mode, which reads like `read-only` but is its own word.
+    planning: Arc<AtomicBool>,
     /// Raised while a review turn runs, for the provider chain to start the run
     /// on the review endpoint. Shared by every view of the cell.
     review: Arc<AtomicBool>,
@@ -160,6 +172,7 @@ impl ModeCell {
         Self {
             mode: SessionPolicy::new(mode),
             frozen: Arc::new(AtomicBool::new(false)),
+            planning: Arc::new(AtomicBool::new(false)),
             review: Arc::new(AtomicBool::new(false)),
             ceiling: None,
         }
@@ -173,9 +186,19 @@ impl ModeCell {
         Self {
             mode: self.mode.clone(),
             frozen: Arc::clone(&self.frozen),
+            planning: Arc::clone(&self.planning),
             review: Arc::clone(&self.review),
             ceiling: Some(ceiling),
         }
+    }
+
+    /// States whether the session is in plan mode.
+    pub(crate) fn set_planning(&self, planning: bool) {
+        self.planning.store(planning, Ordering::Relaxed);
+    }
+
+    pub(crate) fn planning(&self) -> bool {
+        self.planning.load(Ordering::Relaxed)
     }
 
     /// The flag a review turn raises: the provider chain reads it at the start
@@ -254,7 +277,7 @@ pub(crate) use poll::WallClock;
 pub(crate) use policy::Lane;
 #[allow(unused_imports)]
 pub(crate) use policy::{HOST_APPROVAL_UNAVAILABLE, SANDBOX_DOWNGRADE_NOTICE, ShellPolicy};
-pub(crate) use prompt::prompt;
+pub(crate) use prompt::{SANDBOX_FACT, prompt};
 // The prompt's line is read only from test code, which asserts the wording the
 // operator is shown; callers still name it through this module.
 #[cfg(test)]

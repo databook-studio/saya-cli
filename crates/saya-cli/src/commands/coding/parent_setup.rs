@@ -79,6 +79,7 @@ impl NativeCodingJob {
             &self.application.runtime.secret_resolver(),
             self.application.operator.clone(),
             self.application.mode.review_flag(),
+            self.data_hold(),
         )
         .provider;
         self.lifecycle().enter("tools");
@@ -219,7 +220,11 @@ impl NativeCodingJob {
             // A run opens with no completed turn, ahead of the conversation it
             // was seeded with: an unseeded run's first turn carries no history,
             // exactly as it always did.
-            history: TurnHistory::seeded(inputs.seed.clone()),
+            history: TurnHistory::seeded(
+                inputs.seed.clone(),
+                crate::data_replay::data_allowed(&ai),
+                self.data_hold(),
+            ),
             plugins,
             project_context,
             // The session facts a chat run's requests carry, when the session

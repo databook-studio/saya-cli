@@ -39,7 +39,7 @@ pub(crate) async fn run(
     schema: Option<StructuredSchema>,
 ) -> Result<i32, Box<dyn std::error::Error>> {
     let (state_root, program_dir) = session_inputs(&runtime)?;
-    let git = find_git()?;
+    let git = find_git();
     let session = match resume.as_deref() {
         Some(id) => HeadlessSession::resume(id, &runtime).await?,
         None => {
@@ -98,11 +98,17 @@ pub(crate) async fn run(
     let mode = request.mode;
     let task = request.task.clone();
     let repair_request = request.clone();
+    // The skills a job's run offers, read once like a session's, before the
+    // run opens: a `/name` task may name one, or an own command.
+    let config_home = crate::config::sources::user_config_dir();
+    let offered = super::job_skills::offered(&application, &config_home);
+    let message = super::oneshot_invoke::turn_text(&task, &offered, &config_home)?;
+    let skills = offered.skills;
     // The instruction rides on the turn's message only when the flag is
     // stated; the session still records the task as the user wrote it.
     let turn_task = match schema.as_ref() {
-        Some(schema) => schema.task_with_instruction(&task),
-        None => task.clone(),
+        Some(schema) => schema.task_with_instruction(&message),
+        None => message,
     };
     let opened = session
         .open(&application, &state_root, async || {
@@ -112,9 +118,8 @@ pub(crate) async fn run(
     let job = opened.job;
     emit_started(&application, &job, mode, &plan, format);
 
-    // The skills a job's run offers, read once like a session's: a skipped file
-    // is said once on stderr, where `-p` keeps its notes, and never on stdout.
-    let skills = job.load_skills();
+    // A skipped skill file is said once on stderr, where `-p` keeps its notes,
+    // and never on stdout.
     // Counted, never quoted: a skipped name comes from the repository, and
     // stderr is a terminal.
     let skipped = skills.notices().count();
@@ -196,7 +201,7 @@ fn sink_for(format: RenderFormat) -> Arc<dyn AgentEventSink> {
 pub(super) async fn drive(
     job: &Arc<super::NativeCodingJob>,
     sink: Arc<dyn AgentEventSink>,
-    seed: Vec<(String, String)>,
+    seed: Vec<crate::chat::SettledTurn>,
     task: String,
     skills: Arc<crate::plugins::skills::Skills>,
 ) -> Result<AgentOutput, CodingError> {

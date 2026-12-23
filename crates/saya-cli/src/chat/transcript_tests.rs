@@ -1,8 +1,8 @@
-//! One pair per answered turn and nothing for a turn that ended any other way;
+//! One pair per turn, a turn that did not answer saying how it ended;
 //! a record saved before the run link existed comes back byte for byte.
 
 use saya_agent::BudgetDimension;
-use saya_store::{RedactedSession, RedactedTurn};
+use saya_store::{RedactedSession, RedactedTurn, TurnEndKind};
 
 use super::{SettledTurn, Transcript};
 use crate::chat::{Budget, ChatOutcome};
@@ -34,6 +34,7 @@ fn saved_turn(prompt: &str, answer: &str) -> RedactedTurn {
 
 fn pair(prompt: &str, answer: &str) -> SettledTurn {
     SettledTurn {
+        data_derived: false,
         prompt: prompt.to_owned(),
         answer: answer.to_owned(),
     }
@@ -46,7 +47,7 @@ fn load(text: &str) -> RedactedSession {
 #[test]
 fn an_answered_turn_records_one_pair() {
     let mut transcript = Transcript::from_record(saved());
-    let recorded = transcript.settle("and the second?", "two", &ChatOutcome::Answered);
+    let recorded = transcript.settle("and the second?", "two", &ChatOutcome::Answered, false);
     assert!(recorded, "a turn that answered is recorded");
     assert_eq!(
         transcript.turns(),
@@ -64,44 +65,38 @@ fn an_answered_turn_records_one_pair() {
 }
 
 #[test]
-fn a_cancelled_turn_records_nothing() {
-    let mut transcript = Transcript::from_record(saved());
-    let recorded = transcript.settle("stop that", "half an answer", &ChatOutcome::Cancelled);
-    assert!(!recorded, "a cancelled turn is not recorded");
-    assert_eq!(
-        transcript.turns(),
-        vec![pair("how many rows?", "four")],
-        "a cancelled turn leaves the transcript as it was"
-    );
-    assert_eq!(
-        transcript.record().turns.len(),
-        1,
-        "a cancelled turn leaves the saved record as it was"
-    );
-}
-
-#[test]
-fn an_unanswered_turn_records_nothing() {
+fn a_turn_that_did_not_answer_is_recorded_with_how_it_ended() {
     let outcomes = [
-        ChatOutcome::Stopped(Budget {
-            dimension: BudgetDimension::LogicalRequests,
-        }),
-        ChatOutcome::Paused {
-            message: "stopped: no progress for 8 of 8 turns".to_owned(),
-        },
-        ChatOutcome::Failed {
-            message: "stopped: the logical_requests backstop was reached".to_owned(),
-        },
+        (ChatOutcome::Cancelled, TurnEndKind::Cancelled),
+        (
+            ChatOutcome::Stopped(Budget {
+                dimension: BudgetDimension::LogicalRequests,
+            }),
+            TurnEndKind::Limit,
+        ),
+        (
+            ChatOutcome::Paused {
+                message: "stopped: no progress for 8 of 8 turns".to_owned(),
+            },
+            TurnEndKind::Paused,
+        ),
+        (
+            ChatOutcome::Failed {
+                message: "stopped: the logical_requests backstop was reached".to_owned(),
+            },
+            TurnEndKind::Failed,
+        ),
     ];
-    for outcome in outcomes {
+    for (outcome, how) in outcomes {
         let mut transcript = Transcript::from_record(saved());
-        let recorded = transcript.settle("carry on", "an unfinished answer", &outcome);
-        assert!(!recorded, "a turn that ended {outcome:?} is not recorded");
-        assert_eq!(
-            transcript.turns(),
-            vec![pair("how many rows?", "four")],
-            "a turn that ended {outcome:?} leaves the transcript as it was"
-        );
+        let answered = transcript.settle("carry on", "an unfinished answer", &outcome, false);
+        assert!(!answered, "a turn that ended {outcome:?} did not answer");
+        let turn = &transcript.record().turns[1];
+        assert_eq!(turn.assistant, "an unfinished answer", "{outcome:?}");
+        assert_eq!(turn.ended.as_ref().map(|ended| ended.how), Some(how));
+        let replayed = &transcript.turns()[1].answer;
+        assert!(replayed.contains("not finished"), "{replayed}");
+        assert_eq!(transcript.last_answer().as_deref(), Some("four"));
     }
 }
 
@@ -130,4 +125,18 @@ fn the_saved_turns_read_back_as_pairs() {
         vec![pair("first", "one"), pair("second", "two")],
         "the saved turns read back as pairs, oldest first"
     );
+}
+
+#[test]
+fn compaction_gets_no_data_turn_or_its_summary_unless_allowed() {
+    let mut record = saved();
+    record.turns[0].database_derived = true;
+    record.turns.push(saved_turn("say hello", "hello"));
+    record.compaction_summary = Some("four rows were counted".to_owned());
+    let transcript = Transcript::from_record(record);
+    let words = |allowed| serde_json::to_string(&transcript.replayed(allowed)).unwrap();
+    let withheld = words(false);
+    assert!(!withheld.contains("four"), "{withheld}");
+    assert!(withheld.contains("say hello"), "{withheld}");
+    assert!(words(true).contains("four rows were counted"));
 }

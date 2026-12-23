@@ -89,6 +89,7 @@ fn session(base: &Path) -> LineSession {
         runtime: Arc::new(runtime),
         store: SqliteStateStore::new(records.join("state.sqlite3")),
         mode: ApprovalPolicy::Bypass,
+        plan: false,
         overrides: PromptOverrides::default(),
         format: RenderFormat::Text,
         sink: None,
@@ -100,6 +101,7 @@ fn session(base: &Path) -> LineSession {
         tasks: None,
         facts: None,
         seed: Vec::new(),
+        typed: None,
         skills: Default::default(),
     }
 }

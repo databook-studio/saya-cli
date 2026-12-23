@@ -75,7 +75,7 @@ impl WorkspaceShell {
         let (validated, cwd) = self.validated_call(&call)?;
         let unread = Unread::new(self.capture_cap);
         let spawned = spawn::spawn_background(
-            self.exec_target(sandboxed),
+            self.exec_target(sandboxed, call.confinement.as_ref()),
             &validated,
             &cwd,
             &unread,

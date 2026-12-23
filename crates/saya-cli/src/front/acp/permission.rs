@@ -7,16 +7,13 @@
 
 use serde_json::{Value, json};
 
-use super::tool_kind::kind_of;
-use super::updates::one_line;
+use super::approval;
 use crate::agent::tools::consent::Answer;
 use crate::chat::Question;
 
 const ALLOW_ONCE: &str = "allow_once";
 const ALLOW_SESSION: &str = "allow_always";
 const REJECT: &str = "reject_once";
-/// The most diff rows carried on a permission request.
-const MAX_ROWS: usize = 40;
 
 /// The options offered: the session-wide yes only when the call has a grant.
 pub(super) fn options(grant_offered: bool) -> Value {
@@ -34,28 +31,19 @@ pub(super) fn options(grant_offered: bool) -> Value {
 }
 
 /// The request's params for `question`, about the call `call_id` of `tool`.
+/// `tool` is empty for a call that is not one the session reported: a
+/// worker's.
 pub(super) fn request(session: &str, call_id: &str, tool: &str, question: &Question) -> Value {
-    let facts = one_line(&question.facts);
-    let title = if facts.is_empty() {
-        one_line(&question.caller)
-    } else {
-        facts
-    };
+    let shown = approval::shown(tool, question);
     let mut call = json!({
         "toolCallId": call_id,
-        "title": title,
-        "kind": kind_of(tool),
+        "title": shown.title,
+        "kind": shown.kind,
         "status": "pending",
+        "content": [shown.content],
     });
-    if !question.change.is_empty() {
-        let rows: Vec<&str> = question
-            .change
-            .iter()
-            .map(String::as_str)
-            .take(MAX_ROWS)
-            .collect();
-        let text = saya_types::redact(&rows.join("\n"));
-        call["content"] = json!([{"type": "content", "content": {"type": "text", "text": text}}]);
+    if let Some(raw) = shown.raw_input {
+        call["rawInput"] = raw;
     }
     json!({
         "sessionId": session,
@@ -64,10 +52,24 @@ pub(super) fn request(session: &str, call_id: &str, tool: &str, question: &Quest
     })
 }
 
+/// The answer to a request, `None` when it failed. A failed or cancelled one
+/// is not the person's own.
+pub(super) fn settled(reply: Option<Value>, grant_offered: bool) -> Answer {
+    if !reply.as_ref().is_some_and(chosen) {
+        saya_agent::nobody_answered();
+    }
+    reply.map_or(Answer::Deny, |reply| answer_of(&reply, grant_offered))
+}
+
+/// Whether the reply says a person picked an option.
+fn chosen(reply: &Value) -> bool {
+    reply["outcome"]["outcome"] == "selected"
+}
+
 /// The engine's answer to the editor's reply. Never [`Answer::Always`].
 pub(super) fn answer_of(reply: &Value, grant_offered: bool) -> Answer {
     let outcome = &reply["outcome"];
-    if outcome["outcome"] != "selected" {
+    if !chosen(reply) {
         return Answer::Deny;
     }
     match outcome["optionId"].as_str() {

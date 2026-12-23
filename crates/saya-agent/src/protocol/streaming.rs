@@ -2,6 +2,8 @@ mod cancellation;
 mod events;
 mod physical_attempt;
 mod physical_observation;
+#[cfg(test)]
+mod physical_pending_tests;
 pub use physical_observation::{PhysicalAttemptObservation, client_clock_stamp_ns};
 mod provider;
 mod usage;

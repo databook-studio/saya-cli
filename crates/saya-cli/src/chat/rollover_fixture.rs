@@ -63,6 +63,7 @@ pub(super) async fn open(
 /// consumes them — and a model change re-resolves none of them.
 pub(super) fn next_run(front: Arc<dyn ChatFront>, session: &str) -> SessionRun {
     SessionRun {
+        hold: Default::default(),
         front,
         session: session.to_owned(),
         mode: ApprovalPolicy::Ask,
@@ -80,6 +81,7 @@ pub(super) fn next_run(front: Arc<dyn ChatFront>, session: &str) -> SessionRun {
         facts: None,
         skipped_primary: None,
         skills: Default::default(),
+        typed: None,
     }
 }
 

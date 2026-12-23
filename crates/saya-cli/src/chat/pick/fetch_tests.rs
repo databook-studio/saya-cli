@@ -201,3 +201,31 @@ async fn two_context_spellings_on_one_model_do_not_fail_the_listing() {
     let got = windows(fetch_models(&spec(AiProvider::OpenaiCompatible, base)).await);
     assert_eq!(got, vec![("a".to_owned(), Some(8192))]);
 }
+
+#[tokio::test]
+async fn a_listing_that_names_outputs_marks_the_models_that_write_no_text() {
+    let body = r#"{"data":[
+        {"id":"draw","architecture":{"output_modalities":["image"]}},
+        {"id":"speak","output_modalities":["audio"]},
+        {"id":"both","architecture":{"output_modalities":["image","text"]}},
+        {"id":"embed-image-audio-by-name"},
+        {"id":"empty","architecture":{"output_modalities":[]}},
+        {"id":"odd","architecture":{"output_modalities":"image"}}]}"#;
+    let (base, _server) = serve(json("200 OK", body), false);
+    let listing = fetch_models(&spec(AiProvider::OpenaiCompatible, base)).await;
+    let Listing::Listed(models) = listing else {
+        panic!("a listing");
+    };
+    let chat: Vec<(&str, Option<bool>)> = models.iter().map(|m| (m.id.as_str(), m.chat)).collect();
+    assert_eq!(
+        chat,
+        [
+            ("draw", Some(false)),
+            ("speak", Some(false)),
+            ("both", None),
+            ("embed-image-audio-by-name", None),
+            ("empty", None),
+            ("odd", None),
+        ]
+    );
+}

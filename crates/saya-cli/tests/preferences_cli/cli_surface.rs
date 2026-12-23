@@ -60,6 +60,6 @@ fn the_command_never_reads_stdin() {
         .unwrap()
         .read_to_string(&mut stdout)
         .unwrap();
-    assert!(stdout.contains("No project preferences for "), "{stdout}");
+    assert!(stdout.contains("Nothing remembered for "), "{stdout}");
     cleanup(&root);
 }

@@ -125,6 +125,15 @@ pub(crate) fn current(state: &SessionState) -> Option<PermissionMode> {
     ))
 }
 
+/// The mode a new run under `consent` and `agent_mode` works in: `plan`
+/// reads only, whatever consent it carries.
+pub(crate) fn in_force(consent: ApprovalPolicy, agent_mode: AgentMode) -> ApprovalPolicy {
+    match agent_mode {
+        AgentMode::Plan => stated_posture(None, consent).unwrap_or(consent),
+        _ => consent,
+    }
+}
+
 /// The mode the keyboard cycle moves to from the session's own pair — the
 /// next member of [`CYCLE`], `bypass` skipped where the configuration
 /// withholds it.

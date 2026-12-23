@@ -20,7 +20,6 @@ use saya_harness::runner::{RunStatus, RunView};
 use serde_json::{Value, json};
 
 use super::server::Server;
-use super::session::Session;
 use super::wire::{self, INVALID_PARAMS, RESOURCE_NOT_FOUND};
 
 /// The most bytes of output one answer carries.
@@ -29,15 +28,6 @@ pub(super) const MAX_OUTPUT_BYTES: usize = 64 * 1024;
 pub(super) const MAX_JOBS: usize = MAX_BACKGROUND_RUNS + MAX_RECENT_RUNS;
 /// The longest command summary, in characters.
 pub(super) const MAX_COMMAND: usize = MAX_COMMAND_CHARS;
-
-impl Session {
-    /// The registry of the run's background commands, once the run's shell is
-    /// composed (a shell composes with the run's first turn).
-    fn job_runs(&self) -> Option<Arc<BackgroundRuns>> {
-        let job = self.line.borrow().run_job();
-        job.and_then(|job| job.handles().runs())
-    }
-}
 
 fn started_at(row: &RunView) -> Option<String> {
     let millis = i64::try_from(row.started_unix_ms).ok()?;

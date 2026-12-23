@@ -32,6 +32,9 @@ const OTHER: &str = "Allow this call?";
 /// the line has no room for it.
 const NOT_SANDBOXED: &str = "on your machine, not sandboxed";
 
+/// The same fact for a command that stays in the sandbox.
+const SANDBOXED: &str = "sandboxed: can change project files, no network";
+
 /// What a workspace write's place states beside the folder it lands in.
 const IN_WORKSPACE: &str = "inside the workspace";
 
@@ -81,9 +84,8 @@ pub(crate) fn title(family: Family, waiting: usize, helper: Option<&str>) -> Str
 /// Where the call runs: the folder and the lane for a command, the workspace
 /// for a write, the connection for a query, this machine for a fetch.
 ///
-/// A shell reaches the operator only on the host lane — the policy asks on the
-/// sandbox lane's behalf only to reroute the call, never to allow it
-/// (`shell_policy::policy::lane`) — so the panel states what the ask means.
+/// A shell reaches the operator for the host lane, or — under `ask` — for the
+/// writable sandbox, which `sandboxed` says, so the panel states which.
 /// `in_facts` is the place the call's own facts name; `folder` is the launch's
 /// workspace, where one is bound.
 pub(crate) fn place(
@@ -91,11 +93,12 @@ pub(crate) fn place(
     in_facts: Option<String>,
     folder: Option<&str>,
     checkout: Option<&Checkout>,
+    sandboxed: bool,
 ) -> Option<Place> {
     match family {
         Family::Command => {
             let place = command_place(in_facts.as_deref(), folder, checkout)?;
-            Some(place.noting(NOT_SANDBOXED))
+            Some(place.noting(if sandboxed { SANDBOXED } else { NOT_SANDBOXED }))
         }
         Family::FileChange => Some(match (checkout, folder) {
             (Some(checkout), _) => Place::in_checkout(checkout, Some(IN_WORKSPACE)),

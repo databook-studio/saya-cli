@@ -19,14 +19,21 @@
 //!   `_saya/askUser {sessionId, question, options [{label, description}],
 //!   allowFreeText}` and read `{answer}` or `{cancelled: true}`; the model's
 //!   tool `ask_user` exists only then (`asker.rs`).
-//! - `forkSession {messageIds}` and `rewind {scopes}`: `_saya/forkSession
+//! - `forkSession {messageIds}` and `rewind {scopes, beforeFirst}`: `_saya/forkSession
 //!   {sessionId, messageId?}` answers `{sessionId}` of a new session holding
 //!   the conversation up to and including that message (`fork.rs`);
 //!   `_saya/rewind {sessionId, messageId, scope, dryRun}` answers `{dryRun,
-//!   turnsRemoved, files, skipped}` (`rewind.rs`). A message id is `msg-<n>`,
-//!   `n` counting the session's recorded turns from one: the answered
-//!   prompt's `_meta.saya.messageId` and the replayed messages' `_meta`
+//!   turnsRemoved, files, skipped, commandsRan}` (`rewind.rs`). A message id
+//!   is `msg-<n>`, `n` counting the session's recorded turns from one (`msg-0`
+//!   is before the first, for a rewind): the answered prompt's `_meta.saya.messageId` and the replayed messages' `_meta`
 //!   state it (`messages.rs`).
+//! - `agentCapabilities._meta.saya.sessionSearch {minQueryChars, maxQueryChars,
+//!   maxHits}` and `_saya/sessions/search {query, limit?}` answering `{hits
+//!   [{sessionId, cwd, title?, updatedAt, snippet}], truncated, cancelled?}`:
+//!   saved chats of every folder by their words (`search.rs`).
+//! - `agentCapabilities._meta.saya.{skills, commands}.byFolder`, with
+//!   `_saya/skills/list {cwd}` and `_saya/commands/list {cwd}`: what a session
+//!   opened on that folder would list, with none opened (`skills.rs`).
 //! - `_saya/grants/list {sessionId}` and `_saya/grants/remove {sessionId, id}`:
 //!   the session's and the folder's "always allow" rules; a grant is only
 //!   ever narrowed from here (`grants.rs`).
@@ -41,10 +48,15 @@
 //! - `sessionDetails.mcpServers [{name, status, tools, error?}]` and
 //!   `_saya/mcp/setEnabled {sessionId, name, enabled}`: the configured MCP
 //!   servers and a per-session switch (`mcp.rs`).
-//! - `sessionDetails.memory.items [{id, text}]` and `_saya/memory/forget
-//!   {sessionId, id}` answering `{forgotten}`: the folder's project
-//!   preferences (`details.rs`).
+//! - `sessionDetails.memory {file, choices, items [{id, text, scope}]}`,
+//!   `_saya/memory/add {sessionId, text, everywhere?}` answering
+//!   `{added, item}` and `_saya/memory/forget {sessionId, id}` answering
+//!   `{forgotten}`: the choices in `MEMORY.md` (`memory.rs`).
 //! - `clientCapabilities._meta.saya.insertText: true` lets the agent send
 //!   `_saya/insertText {sessionId, text, language?, target?}` and read
 //!   `{applied}`; the model's tool `insert_into_editor` exists only then
 //!   (`editor.rs`).
+//! - `_meta.saya.workspace {access, reason?}` on the results of `session/new`,
+//!   `session/load` and `_saya/forkSession`, and on a `session_info_update`
+//!   when it changes: `access` is `writable`, `read-only` or `none`; `reason`
+//!   is plain words with no path, present unless writable (`session_run.rs`).

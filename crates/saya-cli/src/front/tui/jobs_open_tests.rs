@@ -160,13 +160,13 @@ fn a_consent_queued_behind_an_open_card_waits_its_turn() {
         Msg::Worker(Worker {
             job: Some(JobReport::Ask {
                 job: String::from("pty-job"),
-                question: Question {
+                question: Box::new(Question {
                     id: 7,
                     caller: String::from("pty-job"),
                     facts: String::from(CONSENT),
                     grant: None,
                     ..Default::default()
-                },
+                }),
             }),
             ..Worker::default()
         }),

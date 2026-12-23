@@ -56,7 +56,11 @@ mod continuation_roundtrip;
 mod history;
 #[path = "sessions/run_link.rs"]
 mod run_link;
+#[path = "sessions/search.rs"]
+mod search;
 #[path = "sessions/session_storage.rs"]
 mod session_storage;
 #[path = "sessions/steers.rs"]
 mod steers;
+#[path = "sessions/steps.rs"]
+mod steps;

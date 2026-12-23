@@ -4,7 +4,10 @@ use super::*;
 async fn failed_candidate_receipt_survives_later_sqlite_answer_once() {
     let root = temp_root();
     let requests = Arc::new(Mutex::new(Vec::new()));
-    let (base_url, source) = candidate_source(Arc::clone(&requests));
+    let (base_url, source) = candidate_source(
+        Arc::clone(&requests),
+        &[BAD_TOOL_RESPONSE, TOOL_RESPONSE, ANSWER_RESPONSE],
+    );
     let runtime = runtime_with_sqlite(&root, base_url).await;
     let events = Arc::new(Mutex::new(Vec::new()));
     let sink = RecordingSink(Arc::clone(&events));

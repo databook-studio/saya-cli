@@ -20,12 +20,20 @@ use serde_json::Value;
 use crate::agent::tools::workspace::{MAX_IMAGE_BYTES, media_type};
 use crate::chat::image_attach::MAX_IMAGES;
 use crate::chat::mention_attach::{MAX_FILE_BYTES, MAX_TOTAL_BYTES, private_sentence};
+use crate::plugins::skills::Skills;
+use crate::slash::catalog;
+use crate::slash::parse_slash_command;
 use crate::slash::user_commands::{UserCommands, UserLine};
+
+use super::uri::{self, Platform};
 
 /// What a prompt becomes.
 #[derive(Debug)]
 pub(super) struct Prompt {
     pub(super) text: String,
+    /// The text blocks alone: what the person typed, without mentions, editor
+    /// buffers, attached context or a command file's expansion.
+    pub(super) said: String,
     pub(super) images: Vec<ImageBlock>,
     /// The host's attached context (`_meta.saya.context`), already rendered as
     /// untrusted blocks; empty when none. It rides ahead of the composed
@@ -45,6 +53,7 @@ pub(super) fn parse(
     params: &Value,
     cwd: &Path,
     commands: &UserCommands,
+    skills: &Skills,
     cap: usize,
 ) -> Result<Prompt, String> {
     let Some(blocks) = params.get("prompt").and_then(Value::as_array) else {
@@ -85,13 +94,18 @@ pub(super) fn parse(
     }
     let context = super::context::render(&super::context::parse(params)?);
     let said = words.join("\n\n");
+    let typed = said.clone();
     if said.trim().is_empty() && mentions.is_empty() && buffers.is_empty() && images.is_empty() {
         return Err("the prompt is empty".to_owned());
     }
     let mut text = match commands.route(said.trim()) {
         UserLine::Prompt(expanded) => expanded,
         UserLine::Refused(reason) => return Err(reason),
-        UserLine::Builtin if said.trim_start().starts_with('/') => {
+        // A skill line, and a line that starts with a path, are messages.
+        UserLine::Builtin
+            if skills.named(&said).is_none()
+                && !matches!(parse_slash_command(said.trim()), Ok(None)) =>
+        {
             let slash = Some(said.trim().to_owned());
             let attachments_dropped = !(mentions.is_empty()
                 && buffers.is_empty()
@@ -99,6 +113,7 @@ pub(super) fn parse(
                 && context.is_empty());
             return Ok(Prompt {
                 text: String::new(),
+                said: String::new(),
                 images: Vec::new(),
                 context: String::new(),
                 slash,
@@ -114,6 +129,7 @@ pub(super) fn parse(
     text.push_str(&buffers);
     Ok(Prompt {
         text,
+        said: typed,
         images,
         context,
         slash: None,
@@ -123,20 +139,26 @@ pub(super) fn parse(
 
 /// The folder-relative path a file URI names, when it names a file inside `cwd`.
 fn inside(uri: &str, cwd: &Path) -> Result<PathBuf, String> {
-    let Some(raw) = uri.strip_prefix("file://") else {
-        return Err("only file:// resources are supported".to_owned());
-    };
-    let raw = raw.strip_prefix("localhost").unwrap_or(raw);
-    let path = PathBuf::from(percent_decode(raw));
+    let folder = cwd.to_string_lossy();
+    let path = PathBuf::from(uri::file_uri_path(uri, Platform::HOST, &folder)?);
     if !path.is_absolute() {
         return Err("a resource uri must be an absolute file path".to_owned());
     }
     // A path that does not exist yet (an unsaved buffer) is judged as stated.
-    let real = std::fs::canonicalize(&path).unwrap_or(path);
+    let resolved = std::fs::canonicalize(&path);
+    let unsaved = resolved.is_err();
+    let real = resolved.unwrap_or(path);
     match real.strip_prefix(cwd) {
-        Ok(relative) if !relative.as_os_str().is_empty() => Ok(relative.to_path_buf()),
-        _ => Err("a resource must be a file inside the session's folder".to_owned()),
+        Ok(relative) if !relative.as_os_str().is_empty() => return Ok(relative.to_path_buf()),
+        _ => {}
     }
+    if cfg!(windows)
+        && unsaved
+        && let Some(relative) = uri::unsaved_relative(&real.to_string_lossy(), &folder)
+    {
+        return Ok(PathBuf::from(relative));
+    }
+    Err("a resource must be a file inside the session's folder".to_owned())
 }
 
 fn link_mention(block: &Value, cwd: &Path) -> Result<String, String> {
@@ -218,34 +240,12 @@ fn image(block: &Value) -> Result<ImageBlock, String> {
     })
 }
 
-fn percent_decode(raw: &str) -> String {
-    let bytes = raw.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        let hex = bytes
-            .get(at + 1..at + 3)
-            .and_then(|pair| std::str::from_utf8(pair).ok())
-            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
-        match (bytes[at], hex) {
-            (b'%', Some(byte)) => {
-                out.push(byte);
-                at += 3;
-            }
-            (byte, _) => {
-                out.push(byte);
-                at += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 /// The `available_commands_update`: the user's own commands, then the
 /// built-ins that run over the protocol (a command of the user's with the same
-/// name replaces the built-in). Names and descriptions only, local data that
+/// name replaces the built-in), then the skills neither of those names, marked
+/// `_meta.saya.kind: "skill"`. Names and descriptions only, local data that
 /// adds nothing to any request.
-pub(super) fn available_commands(commands: &UserCommands) -> Value {
+pub(super) fn available_commands(commands: &UserCommands, skills: &Skills) -> Value {
     let mut list: Vec<Value> = commands
         .ready()
         .map(|command| {
@@ -258,6 +258,19 @@ pub(super) fn available_commands(commands: &UserCommands) -> Value {
     for name in super::builtin::RUNNING {
         if !commands.ready().any(|command| command.name == name) {
             list.push(super::builtin::announced(name));
+        }
+    }
+    for skill in skills.iter() {
+        if !catalog::is_command(&skill.name) && !commands.claimed().any(|name| name == skill.name) {
+            let description: String = super::updates::one_line(&skill.description)
+                .chars()
+                .take(super::details::MAX_DESCRIPTION_CHARS)
+                .collect();
+            list.push(serde_json::json!({
+                "name": skill.name,
+                "description": description,
+                "_meta": {"saya": {"kind": "skill"}},
+            }));
         }
     }
     serde_json::json!({ "sessionUpdate": "available_commands_update", "availableCommands": list })

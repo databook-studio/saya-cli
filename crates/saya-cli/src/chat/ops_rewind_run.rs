@@ -26,31 +26,6 @@ impl RunCheckpoints {
     }
 }
 
-impl RunCheckpoints {
-    /// The paths the checkpoints newer than `turn` hold, each once, in
-    /// first-seen order: the files a later turn edited, which restoring `turn`
-    /// may change. A dry run states them; nothing is read from the checkout.
-    pub(crate) fn edited_after(&self, turn: u32) -> Result<Vec<String>, String> {
-        let listed = self
-            .job
-            .rewind_store()
-            .list()
-            .map_err(|error| error.to_string())?;
-        let mut paths: Vec<String> = Vec::new();
-        for checkpoint in listed
-            .into_iter()
-            .filter(|checkpoint| checkpoint.turn > turn)
-        {
-            for entry in checkpoint.entries {
-                if !paths.contains(&entry.path) {
-                    paths.push(entry.path);
-                }
-            }
-        }
-        Ok(paths)
-    }
-}
-
 #[async_trait]
 impl Checkpoints for RunCheckpoints {
     async fn checkpoints(&self) -> Result<Vec<Checkpoint>, String> {
@@ -64,9 +39,44 @@ impl Checkpoints for RunCheckpoints {
             .map(|checkpoint| Checkpoint {
                 turn: checkpoint.turn,
                 files: checkpoint.entries.len(),
+                run_turn: checkpoint.run_turn,
                 first_words: None,
             })
             .collect())
+    }
+
+    fn state_missing_after(&self, turn: u32) -> bool {
+        let store = self.job.rewind_store();
+        store.capture_failure().is_some()
+            || store
+                .list()
+                .is_ok_and(|all| all.iter().any(|c| c.turn > turn && c.after_gap))
+    }
+
+    async fn restore_start(&self) -> Result<Restored, String> {
+        let done = self.job.restore_to_start().await?;
+        Ok(Restored {
+            restored: done.files,
+            changed_elsewhere: done.skipped,
+        })
+    }
+
+    fn last_turn_edited(&self) -> bool {
+        // An uncaptured state may hold an edit: `/undo` then says why it cannot.
+        if self.job.rewind_store().capture_failure().is_some() {
+            return true;
+        }
+        let now = self.job.run_turn_now();
+        match self
+            .job
+            .rewind_store()
+            .list()
+            .ok()
+            .and_then(|mut all| all.pop())
+        {
+            Some(last) => last.run_turn.is_none() || last.run_turn == now,
+            None => true,
+        }
     }
 
     async fn restore(&self, turn: u32) -> Result<Restored, String> {

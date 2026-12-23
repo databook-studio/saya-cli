@@ -241,3 +241,24 @@ fn choosing_a_cloud_row_is_the_typed_provider_command() {
         SlashCommand::Provider(Some("vertex".into()))
     );
 }
+
+#[test]
+fn a_model_the_listing_says_writes_no_text_is_not_offered() {
+    let src = source(AiProvider::OpenaiCompatible, None, "talker");
+    let model = |id: &str, chat| ListedModel {
+        id: id.to_owned(),
+        chat,
+        ..ListedModel::default()
+    };
+    let list = models(
+        &src,
+        Listing::Listed(vec![
+            model("talker", None),
+            model("painter", Some(false)),
+            model("image-only-by-name", None),
+        ]),
+    );
+    let names = values(&list);
+    assert!(names.contains(&"talker") && names.contains(&"image-only-by-name"));
+    assert!(!names.contains(&"painter"), "{names:?}");
+}

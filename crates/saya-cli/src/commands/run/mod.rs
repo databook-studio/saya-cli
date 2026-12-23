@@ -75,8 +75,20 @@ pub async fn run_management(
 
 /// The runs root: `SAYA_RUNS_DIR` when set, the platform data home otherwise.
 /// Resolved at call time, like every path the run surface touches.
-pub(super) fn runs_dir() -> PathBuf {
-    saya_harness::paths::default_runs_dir()
+pub(crate) fn runs_dir() -> PathBuf {
+    #[cfg(not(test))]
+    return saya_harness::paths::default_runs_dir();
+    // The harness reads the environment itself, which a test build must not.
+    #[cfg(test)]
+    {
+        let var = |name| crate::user_env::var_os(name).and_then(|value| value.into_string().ok());
+        saya_harness::paths::resolve_runs_dir(
+            var(saya_harness::paths::RUNS_DIR_ENV).as_deref(),
+            var("XDG_DATA_HOME").as_deref(),
+            var("APPDATA").as_deref(),
+            var("HOME").as_deref(),
+        )
+    }
 }
 
 /// Parses a run-id argument. A malformed id is a usage error, so an untrusted

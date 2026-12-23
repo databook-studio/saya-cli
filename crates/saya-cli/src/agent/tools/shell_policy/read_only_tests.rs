@@ -280,7 +280,9 @@ fn the_modes_that_already_decide_are_unchanged() {
 fn a_sandboxed_call_is_decided_by_its_own_confinement() {
     let (shell, asked) = reviewing(ApprovalPolicy::Ask, CommandRules::default());
     let sandboxed = json!({ "command": "npm install", "sandbox": true });
-    assert_eq!(shell.lane(&sandboxed), Lane::Sandbox(None));
-    assert!(!shell.would_ask(&sandboxed));
+    assert_eq!(shell.lane(&sandboxed), Lane::AskSandbox);
+    assert!(shell.would_ask(&sandboxed));
+    let vetted = json!({ "command": "ls -la", "sandbox": true });
+    assert_eq!(shell.lane(&vetted), Lane::Sandbox(None));
     assert_eq!(asked.load(Ordering::Relaxed), 0);
 }

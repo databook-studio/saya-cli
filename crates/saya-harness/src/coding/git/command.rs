@@ -53,6 +53,8 @@ pub enum GitError {
     UnsupportedPlatform,
     #[error("path is not a Git working tree")]
     NotRepository,
+    #[error("git is not installed")]
+    NotInstalled,
     #[error("bare Git repositories cannot back a managed checkout")]
     BareRepository,
     #[error("repository identity changed since it was opened")]

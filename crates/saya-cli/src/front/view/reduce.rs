@@ -82,6 +82,14 @@ fn apply_agent(turn: &mut TurnView, event: &AgentEvent) {
                 answer.text.clear();
             }
         }
+        AgentEvent::ProviderWaiting {
+            cause,
+            seconds,
+            attempt,
+            limit,
+        } => turn.push(Entry::Notice(Notice {
+            message: crate::provider_words::waiting(*cause, *seconds, *attempt, *limit),
+        })),
         // What recall supplied this turn: the same shaper the text front
         // prints, so a line front and the TUI say the same words. An event that
         // shapes to nothing (recall ran and found nothing, nothing dropped)

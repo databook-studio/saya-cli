@@ -290,6 +290,7 @@ fn resumed(model: &mut Model, view: super::msg::ResumedView) {
             .push(Entry::Answer(Answer { text: answered }));
     }
     super::direct::land(model, super::direct::DirectOutcome::Notice(view.notice));
+    model.set_invocables(view.invocables);
     model.restated(view.model, view.database);
 }
 

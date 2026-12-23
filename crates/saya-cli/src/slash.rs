@@ -13,6 +13,7 @@ pub(crate) mod init;
 mod job;
 mod job_request;
 pub(crate) mod param_redact;
+pub(crate) mod path_message;
 pub(crate) mod registry;
 pub(crate) mod review;
 pub(crate) mod user_commands;

@@ -47,6 +47,7 @@ impl AgentEventSink for RecordingSink {
 
 fn candidate_source(
     requests: Arc<Mutex<Vec<String>>>,
+    responses: &'static [&'static str],
 ) -> (String, thread::JoinHandle<Result<(), String>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind candidate source");
     listener
@@ -54,7 +55,7 @@ fn candidate_source(
         .expect("candidate source listener becomes nonblocking");
     let address = listener.local_addr().expect("candidate source address");
     let source = thread::spawn(move || {
-        for response in [BAD_TOOL_RESPONSE, TOOL_RESPONSE, ANSWER_RESPONSE] {
+        for response in responses {
             let deadline = std::time::Instant::now() + SOURCE_ACCEPT_GUARD;
             let (mut stream, _) = loop {
                 match listener.accept() {
@@ -226,6 +227,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
             ui_update_check: true,
             ui_status_cost: true,
             memory: ResolvedMemory {
+                choices: true,
                 mode: saya_config::MemoryMode::Off,
                 max_contracts: 5,
                 max_claims_per_contract: 12,
@@ -284,3 +286,5 @@ const ANSWER_RESPONSE: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"The
 
 #[path = "receipt_tests/candidate_receipt.rs"]
 mod candidate_receipt;
+#[path = "receipt_tests/repeat_ask.rs"]
+mod repeat_ask;

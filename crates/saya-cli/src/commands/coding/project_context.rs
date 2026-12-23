@@ -7,25 +7,22 @@ use saya_harness::{
     instructions::InstructionLimits,
     workspace::Workspace,
 };
-use saya_store::ProjectPreferenceStore;
-use saya_types::WorktreeId;
 
 impl CodingApplication {
+    /// Whether the user keeps choices (`[memory] choices`).
+    pub(crate) fn remembers_choices(&self) -> bool {
+        self.runtime.resolved.memory.choices
+    }
+
     pub(super) async fn capture_original_project_context(
         &self,
         workspace: &Workspace,
     ) -> Result<OriginalProjectContext, CodingError> {
-        let canonical_path = workspace
-            .root()
-            .to_str()
-            .ok_or(CodingError::InvalidRequest)?;
-        let worktree =
-            WorktreeId::from_canonical_path(canonical_path).map_err(CodingError::owner)?;
-        let preferences = self
-            .store
-            .list_project_preferences(&worktree)
-            .await
-            .map_err(CodingError::owner)?;
+        let preferences = if self.remembers_choices() {
+            crate::memory::choices(&self.store, Some(workspace.root())).await
+        } else {
+            Vec::new()
+        };
         let config = self.runtime.resolved.instructions;
         let limits = InstructionLimits {
             personal_max_bytes: config

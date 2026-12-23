@@ -5,16 +5,21 @@
 fn test_parse_preferences_forms() {
     assert_eq!(
         parse_slash_command("/preferences"),
-        Ok(Some(SlashCommand::Preferences(PreferencesCommand::List)))
+        Ok(Some(SlashCommand::Preferences(PreferencesCommand::List {
+            everywhere: false
+        })))
     );
     assert_eq!(
         parse_slash_command("/preferences list"),
-        Ok(Some(SlashCommand::Preferences(PreferencesCommand::List)))
+        Ok(Some(SlashCommand::Preferences(PreferencesCommand::List {
+            everywhere: false
+        })))
     );
     assert_eq!(
         parse_slash_command("/preferences add prefer tabs over spaces"),
         Ok(Some(SlashCommand::Preferences(PreferencesCommand::Add {
-            text: "prefer tabs over spaces".into()
+            text: "prefer tabs over spaces".into(),
+            everywhere: false
         })))
     );
     assert_eq!(
@@ -46,7 +51,8 @@ fn preferences_keeps_interior_spacing_verbatim() {
     assert_eq!(
         parse_slash_command("/preferences add  a  b"),
         Ok(Some(SlashCommand::Preferences(PreferencesCommand::Add {
-            text: "a  b".into()
+            text: "a  b".into(),
+            everywhere: false
         })))
     );
     assert_eq!(
@@ -101,4 +107,26 @@ fn preferences_malformed_forms_are_usage_errors() {
             && unknown.0.contains("/preferences forget-all"),
         "the unknown-subcommand error names every valid form: {unknown}"
     );
+}
+
+/// `--everywhere` leads `list` and `add`, and `/memory` is the everyday name.
+#[test]
+fn everywhere_and_the_memory_alias() {
+    let add = SlashCommand::Preferences(PreferencesCommand::Add {
+        text: "use British spelling".into(),
+        everywhere: true,
+    });
+    for line in [
+        "/preferences add --everywhere use British spelling",
+        "/memory add --everywhere use British spelling",
+    ] {
+        assert_eq!(parse_slash_command(line), Ok(Some(add.clone())), "{line}");
+    }
+    assert_eq!(
+        parse_slash_command("/memory"),
+        Ok(Some(SlashCommand::Preferences(PreferencesCommand::List {
+            everywhere: false
+        })))
+    );
+    assert!(parse_slash_command("/preferences forget --everywhere pp-1").is_err());
 }

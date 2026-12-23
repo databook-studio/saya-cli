@@ -178,9 +178,21 @@ fn map_root_error(
             if let Some(failure) = backstop {
                 return CodingError::Failed(Box::new(failure));
             }
-            CodingError::Failed(Box::new(CodingRunFailure::root(
+            let mut failure = CodingRunFailure::root(
                 saya_harness::coding::coordinator::classify_agent_failure(&error),
-            )))
+            );
+            // Saya's own sentence for what the transport learned; never the
+            // provider's text.
+            if let AgentError::Provider(provider) = &error {
+                failure.message = provider
+                    .failure_kind()
+                    // Unreachable keeps the class's own wording, which also
+                    // says what to run in a terminal.
+                    .filter(|kind| *kind != saya_agent::ProviderFailureKind::Unreachable)
+                    .and_then(crate::provider_words::sentence)
+                    .map(Into::into);
+            }
+            CodingError::Failed(Box::new(failure))
         }
     }
 }
@@ -209,6 +221,8 @@ mod parent_run;
 mod parent_setup;
 #[path = "parent_turn.rs"]
 mod parent_turn;
+#[path = "parent_unfinished.rs"]
+mod parent_unfinished;
 #[path = "user_shell.rs"]
 mod user_shell;
 pub(super) use parent_run::RootRun;

@@ -121,6 +121,7 @@ mod responses_items;
 mod responses_replay;
 mod responses_request;
 mod responses_stream;
+pub(crate) mod retry_notice;
 mod settings;
 mod stall;
 mod switching;
@@ -154,7 +155,7 @@ pub use openai::OpenAiCompatibleProvider;
 pub use quirks::{MAX_QUIRK_NOTES, QuirkNote, provider_quirk_notes};
 pub use responses::OpenAiResponsesProvider;
 pub use settings::ProviderSettings;
-pub use switching::{EscalationAsker, EscalationMode, RouteMember, SwitchingProvider};
+pub use switching::{EscalationAsker, EscalationMode, RouteGate, RouteMember, SwitchingProvider};
 pub use url_style::{UrlStyle, VertexPublisher, vertex_host};
 // The turn-level retry in `loop_runner::receive` shares the default backoff
 // schedule and the per-delay ceiling the HTTP establishment path uses, and the

@@ -29,6 +29,9 @@
               "childSessions": {
                 "maxChildren": 64
               },
+              "commands": {
+                "byFolder": true
+              },
               "contextAttach": {
                 "maxItemBytes": 16384,
                 "maxItems": 8,
@@ -47,6 +50,9 @@
                   "newCell"
                 ]
               },
+              "instructions": {
+                "maxBytes": 16384
+              },
               "jobs": {
                 "maxCommandChars": 200,
                 "maxJobs": 12,
@@ -56,6 +62,14 @@
                 "maxErrorChars": 200,
                 "maxServers": 32
               },
+              "memory": {
+                "add": true,
+                "forget": true,
+                "scopes": [
+                  "everywhere",
+                  "project"
+                ]
+              },
               "modelPicker": {
                 "version": 1
               },
@@ -63,11 +77,21 @@
                 "version": 2
               },
               "rewind": {
+                "beforeFirst": "msg-0",
                 "scopes": [
                   "conversation",
                   "files",
                   "both"
                 ]
+              },
+              "sessionSearch": {
+                "maxHits": 50,
+                "maxQueryChars": 100,
+                "minQueryChars": 2
+              },
+              "skills": {
+                "byFolder": true,
+                "maxSkills": 50
               },
               "team": {
                 "maxBackground": 3,
@@ -120,6 +144,13 @@
       "id": 2,
       "jsonrpc": "2.0",
       "result": {
+        "_meta": {
+          "saya": {
+            "workspace": {
+              "access": "writable"
+            }
+          }
+        },
         "configOptions": [
           {
             "category": "mode",
@@ -457,16 +488,18 @@
         "toolCall": {
           "content": [
             {
-              "content": {
-                "text": "@@ -0,0 +1,1 @@\n+from the worker",
-                "type": "text"
-              },
-              "type": "content"
+              "newText": "from the worker\n",
+              "oldText": null,
+              "path": "made.txt",
+              "type": "diff"
             }
           ],
-          "kind": "other",
+          "kind": "edit",
+          "rawInput": {
+            "path": "made.txt"
+          },
           "status": "pending",
-          "title": "path: made.txt",
+          "title": "Write made.txt",
           "toolCallId": "call-2"
         }
       }

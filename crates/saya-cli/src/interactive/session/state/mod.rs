@@ -134,6 +134,8 @@ pub struct SessionState {
     /// a resumed session starts with a fresh total. `/clear` resets it.
     #[serde(skip)]
     pub(crate) usage: SessionUsage,
+    /// The saved name of the chat, when one was written.
+    pub(crate) title: Option<String>,
     /// This session's cost ceiling in micro-USD, seeded from
     /// `[limits] session_cost_usd` and movable by `/usage --limit <usd>`.
     /// `None` means no ceiling. In-memory only (`#[serde(skip)]`, the `usage`
@@ -201,6 +203,10 @@ pub struct SessionState {
     /// authority (`plugins::skills`).
     #[serde(skip)]
     pub(crate) skills: std::sync::Arc<crate::plugins::skills::Skills>,
+    /// What the person typed in this session, for `remember` to check a quote
+    /// against. In-memory only: a resumed session starts with none.
+    #[serde(skip)]
+    pub(crate) typed: std::sync::Arc<crate::plugins::memory::TypedWords>,
     /// The one-release alias notes this session has already said: `/usage`,
     /// `/workspace`, `/context`, `/history`, `/rotate` each say theirs once
     /// (`chat::ops_status`). In-memory only (`#[serde(skip)]`, the
