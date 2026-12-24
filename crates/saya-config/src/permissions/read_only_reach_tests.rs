@@ -195,7 +195,7 @@ fn words_are_read_the_way_the_shell_reads_them() {
             "grep 'a,b' file",
             "ls > /dev/null 2>&1",
         ],
-        cfg!(unix),
+        true,
     );
 }
 
