@@ -263,3 +263,23 @@ fn a_program_the_path_finds_in_the_folder_is_asked() {
     check(&place, &["ls", "pwd && ls"], false);
     check(&place, &["cat a", "git status"], true);
 }
+
+/// A shell passes over a same-named file it cannot run, and over an entry that
+/// has none, so the folder's own program counts wherever its entry stands.
+#[test]
+fn a_program_later_on_the_path_is_asked_too() {
+    let workspace = Workspace::new("reach-later-program");
+    let first = Workspace::new("reach-first-entry");
+    let bin = workspace.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(first.path().join("ls"), "not a program").unwrap();
+    let name = if cfg!(windows) { "ls.exe" } else { "ls" };
+    std::fs::write(bin.join(name), "").unwrap();
+    let joined = std::env::join_paths([first.path(), &bin]).unwrap();
+    let place = ShellPlace {
+        search_path: Some(&joined),
+        ..quiet_git(workspace.path())
+    };
+    check(&place, &["ls"], false);
+    check(&place, &["cat a"], true);
+}

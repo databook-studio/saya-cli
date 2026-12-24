@@ -5,7 +5,7 @@
 //! as is the caller's wider screen for private names.
 
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The place one command line would run in.
 #[derive(Clone, Copy)]
@@ -46,21 +46,38 @@ impl<'a> ShellPlace<'a> {
             .is_some_and(|path| std::env::split_paths(path).any(|entry| !entry.has_root()))
     }
 
-    /// Whether the first `program` on the `PATH` is one the folder holds, as
-    /// with a `bin` the folder's own environment put there.
+    /// Whether the `PATH` could find `program` in the folder, as with a `bin`
+    /// the folder's own environment put there. Which candidate a shell takes
+    /// depends on modes and extensions, so any of them is enough.
     pub(super) fn path_finds_in(&self, root: &Path, program: &str) -> bool {
         let Some(path) = self.search_path else {
             return false;
         };
-        std::env::split_paths(path)
-            .map(|entry| entry.join(program))
-            .find(|file| file.is_file())
-            .and_then(|file| {
-                Some((
-                    file.parent()?.canonicalize().ok()?,
-                    file.canonicalize().ok()?,
-                ))
+        std::env::split_paths(path).any(|entry| {
+            let held = entry
+                .canonicalize()
+                .is_ok_and(|entry| entry.starts_with(root));
+            candidates(&entry, program).into_iter().any(|file| {
+                (held && file.symlink_metadata().is_ok())
+                    || file.canonicalize().is_ok_and(|file| file.starts_with(root))
             })
-            .is_some_and(|(entry, file)| entry.starts_with(root) || file.starts_with(root))
+        })
     }
+}
+
+/// The files a shell may take for `program` in one `PATH` entry.
+fn candidates(entry: &Path, program: &str) -> Vec<PathBuf> {
+    let mut files = vec![entry.join(program)];
+    if cfg!(windows) {
+        let extensions = std::env::var("PATHEXT").unwrap_or_default();
+        let standard = ".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WSF;.PS1";
+        files.extend(
+            extensions
+                .split(';')
+                .chain(standard.split(';'))
+                .filter(|extension| !extension.is_empty())
+                .map(|extension| entry.join(format!("{program}{extension}"))),
+        );
+    }
+    files
 }

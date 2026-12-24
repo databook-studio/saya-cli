@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 
 use super::resolve::resolve;
 use super::scan::{Scan, Sep, scan, tokens};
-use super::words::words;
+use super::words::readings;
 
 mod catalogue;
 mod paths;
@@ -131,10 +131,10 @@ pub fn named_paths(command: &str) -> Vec<String> {
         .flat_map(|segment| {
             // The program is not a path: the arguments are what a vetted command
             // may read.
-            let arguments = words(segment).unwrap_or_else(|| tokens(segment));
-            arguments
+            readings(segment, cfg!(windows))
+                .unwrap_or_else(|| vec![tokens(segment)])
                 .into_iter()
-                .skip(1)
+                .flat_map(|words| words.into_iter().skip(1))
                 .flat_map(|argument| {
                     paths::spellings(&argument)
                         .map(str::to_owned)
@@ -155,9 +155,15 @@ fn segment_qualifies(segment: &str, place: &ShellPlace<'_>, root: &Path, dir: &P
     if cfg!(windows) && (segment.contains('!') || segment.matches('%').count() > 1) {
         return false;
     }
-    let Some(raw) = words(segment) else {
-        return false;
-    };
+    readings(segment, cfg!(windows)).is_some_and(|readings| {
+        readings
+            .into_iter()
+            .all(|raw| words_qualify(raw, place, root, dir))
+    })
+}
+
+/// The rest of the question, for one reading of the segment's words.
+fn words_qualify(raw: Vec<String>, place: &ShellPlace<'_>, root: &Path, dir: &Path) -> bool {
     // The deny side's own reading. Whatever it changes — an assignment, a
     // wrapper, an opener, a path — is a program the segment does not name.
     if resolve(raw.clone()) != raw {

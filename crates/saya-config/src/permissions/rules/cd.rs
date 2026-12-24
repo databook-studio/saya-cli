@@ -3,7 +3,7 @@
 use std::path::{Component, Path};
 
 use super::scan::{Scan, Sep};
-use super::words::words;
+use super::words::readings;
 
 /// Strips one leading `cd <dir>` segment when it is the first of several and
 /// the directory stays inside the workspace (or is relative with no `..`), and
@@ -15,7 +15,9 @@ pub(super) fn strip_leading_cd(scan: &mut Scan, workspace: Option<&Path>) -> Opt
     }
     // The shell's own words: `a""b` is the directory `ab`. A backslash is
     // kept by that reading and dropped by the shell, so it is not followed.
-    let first = words(&scan.segments[0])?;
+    // Where the words can be read two ways, the directory is not known.
+    let mut read = readings(&scan.segments[0], cfg!(windows))?;
+    let first = read.pop().filter(|_| read.is_empty())?;
     if !cfg!(windows) && scan.segments[0].contains('\\') {
         return None;
     }

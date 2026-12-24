@@ -2,16 +2,27 @@
 //! operators taken out. The vetted set decides on these, so that what it reads
 //! is what runs (`.e""nv` is `.env`).
 
+/// Every way the words of one segment may reach the program, all of which have
+/// to be harmless. `cmd.exe` takes `'` as text, and some programs started from
+/// it still read it as a quote, so there a `'` has both readings.
+pub(super) fn readings(segment: &str, cmd: bool) -> Option<Vec<Vec<String>>> {
+    let mut readings = vec![words(segment, true)?];
+    if cmd && segment.contains('\'') {
+        readings.push(words(segment, false)?);
+    }
+    Some(readings)
+}
+
 /// The words of one segment, or `None` where the shell would do something this
 /// reading does not follow: brace expansion, a read-write redirect, a control
-/// character, an open quote.
-pub(super) fn words(segment: &str) -> Option<Vec<String>> {
+/// character, an open quote. `'` is a quote only where `single` says so.
+fn words(segment: &str, single: bool) -> Option<Vec<String>> {
     let mut reader = Reader::default();
     let mut chars = segment.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             ' ' | '\t' => reader.end(),
-            '\'' => loop {
+            '\'' if single => loop {
                 match chars.next()? {
                     '\'' => {
                         reader.open();
@@ -116,5 +127,21 @@ impl Reader {
         }
         self.last = Some(c);
         Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::readings;
+
+    #[test]
+    fn a_single_quote_is_read_both_ways_for_cmd_only() {
+        let both = readings("type 'a b'", true).unwrap();
+        assert_eq!(both, [vec!["type", "a b"], vec!["type", "'a", "b'"]]);
+        assert_eq!(
+            readings("type 'a b'", false).unwrap(),
+            [vec!["type", "a b"]]
+        );
+        assert_eq!(readings("type a", true).unwrap(), [vec!["type", "a"]]);
     }
 }
