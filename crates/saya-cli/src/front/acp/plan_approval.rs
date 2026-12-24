@@ -22,6 +22,7 @@ fn request(session: &str, plan: &str) -> Value {
         .chars()
         .take(MAX_PLAN_CHARS)
         .collect();
+    let text = crate::front::acp::approval::cleaned(&text.into());
     json!({
         "sessionId": session,
         "toolCall": {

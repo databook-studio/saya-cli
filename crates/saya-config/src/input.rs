@@ -58,6 +58,8 @@ pub struct ResolutionInput {
     pub(crate) env_file: BTreeMap<String, String>,
     pub(crate) process_env: BTreeMap<String, String>,
     pub(crate) cli: CliOverrides,
+    /// The project layer is a file the user named, kept outside the folder.
+    pub(crate) named_by_user: bool,
 }
 
 impl ResolutionInput {
@@ -69,6 +71,7 @@ impl ResolutionInput {
             env_file: BTreeMap::new(),
             process_env: BTreeMap::new(),
             cli: CliOverrides::default(),
+            named_by_user: false,
         }
     }
 
@@ -105,6 +108,14 @@ impl ResolutionInput {
             .into_iter()
             .map(|(k, v)| (k.into(), v.into()))
             .collect();
+        self
+    }
+
+    /// The project layer came from a file the user named and no folder chose,
+    /// so it may say which provider answers. Its keys and addresses are still
+    /// not taken.
+    pub fn with_named_project_file(mut self, named_by_user: bool) -> Self {
+        self.named_by_user = named_by_user;
         self
     }
 

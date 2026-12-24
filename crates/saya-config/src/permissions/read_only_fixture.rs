@@ -29,16 +29,9 @@ impl Workspace {
     }
 
     /// A workspace that holds no repository at all.
+    #[cfg(unix)]
     pub(super) fn bare(tag: &str) -> Self {
         Self(Self::root(tag))
-    }
-
-    /// Adds a repository of its own at `dir`, below this workspace's root.
-    pub(super) fn nested(&self, dir: &str, config: &str) -> &Self {
-        let root = self.0.join(dir);
-        std::fs::create_dir_all(root.join(".git")).expect("the nested repository must create");
-        std::fs::write(root.join(".git/config"), config).expect("the config must be writable");
-        self
     }
 
     fn root(tag: &str) -> PathBuf {

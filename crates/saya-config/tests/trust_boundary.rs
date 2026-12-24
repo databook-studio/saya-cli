@@ -15,6 +15,8 @@ fn project_with(toml: &str) -> ResolutionInput {
 
 #[path = "trust_boundary/agents.rs"]
 mod agents;
+#[path = "trust_boundary/destinations.rs"]
+mod destinations;
 #[path = "trust_boundary/endpoints.rs"]
 mod endpoints;
 #[path = "trust_boundary/hooks.rs"]

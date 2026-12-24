@@ -48,6 +48,21 @@ pub(crate) fn user_config_dir() -> PathBuf {
         .join(".config/saya")
 }
 
+/// Whether `--config` names a file of the user's own: one outside the folder
+/// being worked in and in no `.saya` directory.
+pub(crate) fn users_own_file(config: Option<&PathBuf>, folder: &Path) -> bool {
+    let Some(path) = config.map(|path| folder.join(path)) else {
+        return false;
+    };
+    let kept_there = path.parent().and_then(|parent| parent.canonicalize().ok());
+    let (Some(parent), Ok(real)) = (kept_there, path.canonicalize()) else {
+        return false;
+    };
+    [parent, real].iter().all(|place| {
+        !place.starts_with(folder) && place.components().all(|part| part.as_os_str() != ".saya")
+    })
+}
+
 pub(crate) fn read_config(path: &Option<PathBuf>) -> Result<Option<ConfigFile>, RuntimeError> {
     let Some(path) = path else { return Ok(None) };
     if !path.exists() {

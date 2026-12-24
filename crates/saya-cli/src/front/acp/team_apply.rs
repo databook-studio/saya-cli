@@ -145,7 +145,8 @@ impl Server {
                 Ok(review) => review,
                 Err(error) => return refuse(&error.to_string()),
             };
-            let asked = request(&session.id, &worker, &review);
+            let asked =
+                crate::front::acp::approval::cleaned(&request(&session.id, &worker, &review));
             let reply = session
                 .front
                 .peer

@@ -16,9 +16,15 @@ const CALLS: &[(&str, &[&str])] = &[
     ("make", &[]),
 ];
 
+/// The command line that hands `args` to `program`: a parenthesis is shell
+/// syntax, so the argument holding one is quoted.
 fn line(program: &str, args: &[&str]) -> String {
-    std::iter::once(program)
-        .chain(args.iter().copied())
+    let quoted = args.iter().map(|arg| match arg.contains('(') {
+        true => format!("\"{arg}\""),
+        false => (*arg).to_owned(),
+    });
+    std::iter::once(program.to_owned())
+        .chain(quoted)
         .collect::<Vec<_>>()
         .join(" ")
 }

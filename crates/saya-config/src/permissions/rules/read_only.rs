@@ -39,13 +39,17 @@
 use std::path::{Path, PathBuf};
 
 use super::resolve::resolve;
-use super::scan::{Scan, scan, tokens};
+use super::scan::{Scan, Sep, scan, tokens};
+use super::words::words;
 
 mod catalogue;
 mod paths;
-mod repository;
+mod place;
+mod reach;
 
-use catalogue::{GIT, SET, git_dir, git_qualifies};
+use catalogue::{GIT, SET, git_dirs, git_qualifies};
+pub use place::ShellPlace;
+use reach::Reading;
 
 /// The switch that offers the set: `[permissions] read_only_commands`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -65,53 +69,50 @@ impl ReadOnlySet {
     }
 }
 
-/// Where a command's own `git` would run, as far as the command line states
-/// it: the workspace root, and the leading `cd` the scanner stripped. Both are
-/// the command's own words, so a vetted `git` is read against the repository
-/// those words point at rather than against an assumed one.
-#[derive(Clone, Copy)]
-pub(super) struct WorkingDir<'a> {
-    root: Option<&'a Path>,
-    cd: Option<&'a str>,
-}
-
-impl<'a> WorkingDir<'a> {
-    pub(super) fn new(root: Option<&'a Path>, cd: Option<&'a str>) -> Self {
-        Self { root, cd }
-    }
-
-    pub(super) fn root(self) -> Option<&'a Path> {
-        self.root
-    }
-
-    /// The directory a `git` segment given `-C <git_dir>` starts in, or `None`
-    /// where the command line does not place it inside the workspace.
-    pub(super) fn starts_in(self, git_dir: Option<&str>) -> Option<PathBuf> {
-        let mut path = self.root?.to_path_buf();
-        for part in self.cd.into_iter().chain(git_dir) {
-            // A rooted or traversal-carrying directory is not placed here: the
-            // path rule already asks for one, and this refuses to guess.
-            if part.starts_with('/') || part.split('/').any(|component| component == "..") {
-                return None;
-            }
-            path = path.join(part);
-        }
-        Some(path)
-    }
-}
-
-/// Whether every part of the command only reads, over the workspace `dir`
-/// states.
-pub(super) fn qualifies(scan: &Scan, dir: WorkingDir<'_>) -> bool {
+/// Whether every part of the command only reads, in the place it would run.
+/// `cd` is the leading directory change the scanner stripped, with the
+/// separator that followed it.
+pub(super) fn qualifies(scan: &Scan, place: &ShellPlace<'_>, cd: Option<&(String, Sep)>) -> bool {
     // The shapes that make the written command not the command that runs: a
     // substitution, an expansion, an unquoted glob, an unbalanced quote, an
     // unsafe redirect.
-    if scan.substitution || scan.unbalanced || scan.unsafe_redirect || scan.expansion || scan.glob {
+    if scan.substitution || scan.unbalanced || scan.unsafe_redirect || scan.expansion {
         return false;
     }
+    if scan.glob || scan.unknown {
+        return false;
+    }
+    if place.path_is_relative() {
+        return false;
+    }
+    let Some((root, dir)) = start(place, cd) else {
+        return false;
+    };
     scan.segments
         .iter()
-        .all(|segment| segment_qualifies(segment, dir))
+        .all(|segment| segment_qualifies(segment, place, &root, &dir))
+}
+
+/// The resolved root, and the directory inside it the command starts in.
+fn start(place: &ShellPlace<'_>, cd: Option<&(String, Sep)>) -> Option<(PathBuf, PathBuf)> {
+    let root = place.root?.canonicalize().ok()?;
+    let mut dir = root.clone();
+    if let Some(workdir) = place.workdir.filter(|workdir| !workdir.is_empty()) {
+        dir = reach::directory(&root, &dir, workdir)?;
+    }
+    if let Some((target, after)) = cd {
+        // After anything but `&&` the rest may run where the `cd` did not go.
+        if *after != Sep::And || (place.cdpath && !target.starts_with(['.', '/'])) {
+            return None;
+        }
+        dir = if Path::new(target).has_root() {
+            let target = Path::new(target).canonicalize().ok()?;
+            (target.starts_with(&root) && target.is_dir()).then_some(target)?
+        } else {
+            reach::directory(&root, &dir, target)?
+        };
+    }
+    Some((root, dir))
 }
 
 /// Every name the set would read as a path in `command`, in the spelling the
@@ -130,7 +131,7 @@ pub fn named_paths(command: &str) -> Vec<String> {
         .flat_map(|segment| {
             // The program is not a path: the arguments are what a vetted command
             // may read.
-            let arguments = tokens(segment);
+            let arguments = words(segment).unwrap_or_else(|| tokens(segment));
             arguments
                 .into_iter()
                 .skip(1)
@@ -146,13 +147,17 @@ pub fn named_paths(command: &str) -> Vec<String> {
 
 /// Whether one segment only reads: the program it really runs is the program
 /// written, that program is vetted with these arguments, every path the
-/// arguments name is one the workspace tools would also read, and — for `git`
-/// — the repository's own configuration runs nothing.
-fn segment_qualifies(segment: &str, dir: WorkingDir<'_>) -> bool {
-    let raw = tokens(segment);
-    if raw.is_empty() {
+/// arguments name stays inside the folder once resolved, and — for `git` — the
+/// repository itself names no program.
+fn segment_qualifies(segment: &str, place: &ShellPlace<'_>, root: &Path, dir: &Path) -> bool {
+    // `cmd.exe` expands these inside quotes too, to text the command never
+    // stated; a `%` needs a second one.
+    if cfg!(windows) && (segment.contains('!') || segment.matches('%').count() > 1) {
         return false;
     }
+    let Some(raw) = words(segment) else {
+        return false;
+    };
     // The deny side's own reading. Whatever it changes — an assignment, a
     // wrapper, an opener, a path — is a program the segment does not name.
     if resolve(raw.clone()) != raw {
@@ -161,16 +166,51 @@ fn segment_qualifies(segment: &str, dir: WorkingDir<'_>) -> bool {
     let Some((program, arguments)) = raw.split_first() else {
         return false;
     };
-    if !paths::vetted(arguments) {
+    if !paths::vetted(arguments) || (cfg!(windows) && shadowed(&[root, dir], program)) {
+        return false;
+    }
+    if place.path_finds_in(root, program) {
         return false;
     }
     if program == GIT {
-        return git_qualifies(arguments)
-            && !repository::runs_programs(dir, git_dir(arguments).as_deref());
+        if !git_qualifies(arguments) {
+            return false;
+        }
+        let mut start = dir.to_path_buf();
+        for part in git_dirs(arguments) {
+            let Some(next) = reach::directory(root, &start, part) else {
+                return false;
+            };
+            start = next;
+        }
+        let reading = Reading {
+            no_directories: false,
+            revisions: true,
+        };
+        return reach::within(place, root, &start, arguments, reading) && (place.git)(&start, root);
     }
     SET.iter()
         .find(|vetted| vetted.program == program)
-        .is_some_and(|vetted| vetted.qualifies(arguments))
+        .is_some_and(|vetted| {
+            let reading = Reading {
+                no_directories: vetted.no_directories,
+                revisions: false,
+            };
+            vetted.qualifies(arguments) && reach::within(place, root, dir, arguments, reading)
+        })
+}
+
+/// Whether a file beside the command would be run in place of `program`:
+/// `cmd.exe` looks in the current directory before `PATH`.
+fn shadowed(directories: &[&Path], program: &str) -> bool {
+    const EXTENSIONS: &[&str] = &[
+        "com", "exe", "bat", "cmd", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msc", "ps1",
+    ];
+    directories.iter().any(|directory| {
+        EXTENSIONS
+            .iter()
+            .any(|extension| directory.join(format!("{program}.{extension}")).exists())
+    })
 }
 
 /// One vetted program, with the arguments that put it outside the set.
@@ -187,6 +227,8 @@ struct Vetted {
     /// Option-and-value pairs refused together, for a value that changes what
     /// the program reads rather than what it prints (`grep -d recurse`).
     values: &'static [(&'static str, &'static str)],
+    /// A directory argument makes it walk a tree, links in it included.
+    no_directories: bool,
 }
 
 impl Vetted {
@@ -202,6 +244,7 @@ impl Vetted {
             letters,
             positionals,
             values: &[],
+            no_directories: false,
         }
     }
 
@@ -209,6 +252,12 @@ impl Vetted {
     /// the program back in the question.
     const fn refusing_values(mut self, values: &'static [(&'static str, &'static str)]) -> Self {
         self.values = values;
+        self
+    }
+
+    /// Refuses a directory argument.
+    const fn refusing_directories(mut self) -> Self {
+        self.no_directories = true;
         self
     }
 
@@ -231,7 +280,7 @@ impl Vetted {
                 if self
                     .refuses
                     .iter()
-                    .any(|spelling| argument.starts_with(spelling))
+                    .any(|spelling| states(argument, spelling))
                 {
                     return false;
                 }
@@ -255,4 +304,16 @@ impl Vetted {
 /// Whether the argument after `index` is `value`.
 fn follows(arguments: &[String], index: usize, value: &str) -> bool {
     arguments.get(index + 1).is_some_and(|next| next == value)
+}
+
+/// Whether the option token states the refused spelling: itself, anything it
+/// begins, or — for a long option — a shortening of it, which GNU programs and
+/// `git` accept.
+fn states(argument: &str, spelling: &str) -> bool {
+    if argument.starts_with(spelling) {
+        return true;
+    }
+    let name = argument.split('=').next().unwrap_or(argument);
+    // `--text` is an option of its own, not a shortened `--textconv`.
+    name.len() > 2 && name.starts_with("--") && name != "--text" && spelling.starts_with(name)
 }

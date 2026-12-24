@@ -87,6 +87,19 @@ Environment-only SQLite uses `SAYA_DB_TYPE=sqlite` and `SAYA_DB_PATH`, with opti
 `SAYA_DB_READ_ONLY` (defaults to `true`). `:memory:` is unsupported. Saya
 enforces bounded read-only SQL regardless of the setting.
 
+## What a project's files may set
+
+The `.saya/config.toml` of the folder you open is not trusted. Anything that
+decides where requests and keys go, what runs, or what may leave the machine is
+ignored: the provider, `api`, `base_url`, keys and `[ai.roles]`, an endpoint's
+`provider`, `api`, `base_url` and `api_key`, adding an endpoint, and the tool,
+permission, hook, MCP, web search, job and limit tables. A project may still
+name a model. Saya says how many settings it ignored, and `saya config doctor`
+names them.
+A file named with `--config` is treated the same way, except that one kept
+outside the folder (and in no `.saya` directory) may choose the provider, `api`
+and roles. `--trust-project-config` accepts them all.
+
 ## Configuration pages
 
 | Page | Covers |

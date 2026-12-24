@@ -6,6 +6,7 @@
 //! the terminal's own transcript pairs them in). Every string that leaves is
 //! redacted, one line where it is a title, and bounded.
 
+use crate::front::acp::approval::cleaned;
 use serde_json::{Value, json};
 
 use saya_store::StepStatus;
@@ -59,7 +60,7 @@ impl Calls {
         let mut call = json!({
             "sessionUpdate": "tool_call",
             "toolCallId": id,
-            "title": title_of(tool, arguments),
+            "title": cleaned(&title_of(tool, arguments).into()),
             "kind": kind_of(tool),
             "status": "pending",
             "locations": locations_of(arguments),
@@ -68,7 +69,7 @@ impl Calls {
             call["content"] = json!([diff]);
         }
         if sends_raw_input(tool) {
-            let raw = redact_leaves(arguments);
+            let raw = cleaned(&redact_leaves(arguments));
             if raw.to_string().len() <= MAX_RAW {
                 call["rawInput"] = raw;
             }

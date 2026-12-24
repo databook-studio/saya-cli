@@ -5,7 +5,7 @@
 //! an in-place root is a plain folder that may sit inside a working tree, and
 //! the job only needs its changed paths. It reads the local config first (a
 //! folder outside a repository answers `NotRepository` there), refuses a
-//! config with filters or includes, and then reads porcelain-v2 status with
+//! config with filters or includes (the worktree config too, where it is read), and then reads porcelain-v2 status with
 //! optional locks disabled so the index lock is never taken.
 
 use std::path::{Path, PathBuf};
@@ -72,8 +72,13 @@ impl GitService {
             Err(GitError::CommandFailed { .. }) => return Err(GitError::NotRepository),
             Err(error) => return Err(error),
         };
-        if let Some(risk) = super::repository_check::config_risk(&config.stdout)? {
-            return Err(GitError::UnsupportedConfiguration(risk));
+        let mut worktree_config = false;
+        refuse_risk(&config.stdout, &mut worktree_config)?;
+        if worktree_config {
+            let worktree = self
+                .read_until(root, GitRequest::WorktreeConfig, cancellation, deadline_at)
+                .await?;
+            refuse_risk(&worktree.stdout, &mut false)?;
         }
         let top = self
             .read_until(root, GitRequest::RepositoryRoot, cancellation, deadline_at)
@@ -193,6 +198,13 @@ impl GitService {
             .run_request_until(root, request, cancellation, deadline)
             .await?;
         require_success(output, GitOperation::Read)
+    }
+}
+
+fn refuse_risk(config: &[u8], worktree_config: &mut bool) -> Result<(), GitError> {
+    match super::repository_check::config_risk(config, worktree_config)? {
+        Some(risk) => Err(GitError::UnsupportedConfiguration(risk)),
+        None => Ok(()),
     }
 }
 

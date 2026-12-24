@@ -148,8 +148,13 @@ entry is a configuration diagnostic, not a startup failure.
   covers exactly what it names, as it always did.
 - Output redirection is not covered by a prefix rule (`git diff > ~/.zshrc`,
   `cargo test > out.txt`, `&>`, `>>`, `>|`, `2>`), except a redirect to
-  `/dev/null` and an fd duplication such as `2>&1` or `>&2`. Input
-  redirection from a file (`< input.txt`) stays covered.
+  `/dev/null` (`NUL` on Windows) and a descriptor copy or close such as `2>&1`,
+  `>&2` or `2>&-`. The whole target word must be one of these: `>&1x` writes a
+  file, and asks. Input redirection from a file (`< input.txt`) stays covered.
+- A command holding a character the reading does not follow (a control
+  character such as a carriage return, or unquoted punctuation with no known
+  meaning) is covered by no rule and is not in the read-only set. On Windows
+  this includes an unquoted `,`, `;`, `^`, `%`, `!` or `'`.
 - A command containing a command substitution (`$(`, backticks), process
   substitution, or a heredoc is never auto-allowed: the matcher cannot see
   what it would run. The same holds for unbalanced quotes. A backslash-newline
@@ -207,23 +212,34 @@ read-only set. With it on, a `shell` call whose every part only reads runs under
 `-u`, `--no-ignore*`, `-L`, `-z`), `sort` (not `-o`), `uniq` (one file), `cut`,
 `diff`, and `git` with `status`, `log`, `diff`, `show`, `branch` (no argument,
 `-a`, `-r`, `--list`), `rev-parse`, `ls-files`, `blame`, or `remote -v`. Every
-path such a command names must be relative, stay inside the workspace after
-lexical normalisation, and be one the workspace tools also read — never a
-`.env`, a key or certificate, or a credential directory — the rule the `read`
-tool applies to its own arguments. A pipeline of such commands qualifies, and
-so does a chain of `&&`, `||`, `;` — but only when every part of it qualifies.
-One output redirect to a file, a substitution, a `$`/`~` expansion, an unquoted
+path such a command names must be relative and stay inside the workspace once
+links are followed, from the directory the command runs in (and the program
+`PATH` finds for it must not be a file in the workspace), and be one the
+workspace tools also read — never a `.env`, a key or certificate, or a
+credential directory. A pipeline of such commands qualifies, and so does a chain
+of `&&`, `||`, `;` — but only when every part of it qualifies. One output
+redirect to a file, a substitution, a `$`/`~` or brace expansion, an unquoted
 glob, a heredoc, a leading `NAME=value`, a wrapper (`env`, `xargs`, `timeout`,
-`sudo`, …), an interpreter's inline code, a path outside the workspace or on the
-private list, a recursive content read (`grep -r`), or any program outside the
-list keeps the question, and so does any `git` spelling that pages, execs, or
-writes (`-c`, `--exec-path`, `--ext-diff`, `--output`) or whose repository
-configuration names a program of its own (`core.fsmonitor`, `core.pager`,
-`diff.external`, `*.textconv`, `filter.*.process`, `core.sshCommand`, an
-`include`), since the model's own tools can write `.git/config`. The deny list
-is unchanged by it — a denied program in the set is still refused — and
-`bypass`, `read-only` and `never` read exactly as before. Set it to `false` to
-answer every call yourself; the key can withhold the set, never state one.
+`sudo`, …), an interpreter's inline code, a recursive or link-following option
+(`grep -r`, `ls -L`, `find -follow`, `git diff --no-index`), or any program
+outside the list keeps the question, and so does any `git` spelling that pages,
+execs, or writes (`-c`, `--exec-path`, `--ext-diff`, `--output`).
+
+`git` can also run programs a repository names, so an unasked `git` command
+needs a repository that would run none. Saya asks git which settings it would
+use and runs unasked only when every setting the repository supplies is on a
+short list known to be harmless (ordinary remotes, branches, `user.*`, core
+defaults, colours, the keys editors and `gh` write). Any other setting, an
+include, a `post-index-change` hook, a partial clone, a repository kept outside
+the folder, a bare folder, or a `GIT_*` variable that changes what runs keeps
+the question. Checked-out submodules are each judged the same way, and a linked
+worktree is trusted when its repository names it back. Your own user and system
+git settings are trusted, `git lfs install` among them; `git lfs install
+--local` writes a filter into the repository, so such a repository is asked.
+
+The deny list is unchanged by the set — a denied program in it is still refused —
+and `bypass`, `read-only` and `never` read exactly as before. Set it to `false`
+to answer every call yourself; the key can withhold the set, never state one.
 
 A change inside the repository's git directory is always yours to approve. A
 model `write`, `edit` or `delete` call whose target resolves inside `.git/` — or

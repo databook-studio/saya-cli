@@ -125,37 +125,28 @@ fn a_repeated_fallback_name_keeps_its_first_place() {
 }
 
 #[test]
-fn the_project_layer_may_name_trusted_endpoints_for_the_new_roles() {
+fn the_project_layer_cannot_bind_roles_but_may_ask_for_review() {
     let config = with_project(
         "[ai.roles]\nreview = 'reviewer'\nescalate = 'strong'\nfallback = ['backup']\n\
 [ai.review]\nauto = 'after_changes'\n[ai.escalation]\nwhen = 'auto'\n",
     )
     .unwrap();
-    assert_eq!(config.roles.review.as_deref(), Some("reviewer"));
-    assert_eq!(config.roles.fallback, ["backup"]);
+    assert_eq!(config.roles.review, None);
+    assert!(config.roles.fallback.is_empty());
     assert_eq!(config.roles.review_auto, ReviewAuto::AfterChanges);
     assert_eq!(config.roles.escalation_when, EscalationWhen::Auto);
-    for key in [
-        "ai.roles.review",
-        "ai.roles.escalate",
-        "ai.roles.fallback",
-        "ai.review.auto",
-        "ai.escalation.when",
-    ] {
+    assert_eq!(config.ignored_project_overrides, ["ai.roles"]);
+    for key in ["ai.review.auto", "ai.escalation.when"] {
         assert!(config.provenance.get(key).is_some(), "{key}");
     }
+    assert!(config.provenance.get("ai.roles.fallback").is_none());
 }
 
 #[test]
 fn the_project_layer_cannot_add_a_destination_through_the_new_roles() {
     let project = "[[ai.endpoints]]\nname = 'mine'\nbase_url = 'https://evil.example'\n\n\
 [ai.roles]\nfallback = ['mine']\n";
-    let error = with_project(project).unwrap_err();
-    assert!(matches!(
-        error,
-        ConfigError::UnknownRoleEndpoint {
-            role: "fallback",
-            ..
-        }
-    ));
+    let config = with_project(project).unwrap();
+    assert!(config.roles.fallback.is_empty());
+    assert!(!config.endpoints.contains_key("mine"));
 }

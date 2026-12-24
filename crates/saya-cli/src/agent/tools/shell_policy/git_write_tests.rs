@@ -60,7 +60,13 @@ fn rules(allow: &[&str], deny: &[&str]) -> CommandRules {
 }
 
 fn policy(mode: ApprovalPolicy, operator: Arc<Counting>, rules: CommandRules) -> ShellPolicy {
-    ShellPolicy::new(mode, Some(prompt(operator)), true, rules, None)
+    ShellPolicy::new(
+        mode,
+        Some(prompt(operator)),
+        true,
+        rules,
+        Some(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+    )
 }
 
 fn git_write() -> Value {

@@ -3,6 +3,34 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.11 — 2026-12-24
+
+### Security
+
+- **A folder's git settings no longer run programs without a question.** An unasked `git` command
+  needs a repository whose own settings, hooks and submodules are known to run nothing. Saya's own
+  git reads skip them too.
+- **A redirect is unasked only when it can write nothing**, and a command holding characters Saya
+  does not read is asked about.
+- **Unasked reads stay inside the folder.** Links are followed before a path is judged, and words are
+  read the way the shell reads them.
+- **A project cannot choose your provider or where your requests and keys go.** The provider,
+  protocol and role settings in its `.saya/config.toml` are ignored unless you pass
+  `--trust-project-config`.
+- **An approval request shows what will run.** Characters that could hide or reorder its text are
+  replaced in what editors draw, and the request says so.
+
+### What you may notice
+
+- **More questions in some cases.** A command that redirects to anything but the null device or
+  another descriptor is asked about, as is one with unusual unquoted punctuation and, on Windows,
+  `^`, `!` or a pair of `%`.
+- **Git commands may ask in some repositories.** For example one with git-lfs or other filters set up
+  for that repository, a partial clone, or a git directory kept outside the folder. Ordinary clones,
+  worktrees and submodules stay unasked.
+- **A project's provider and role settings no longer apply.** Set them in your own config file, or
+  pass `--trust-project-config` for a project you trust.
+
 ## 0.5.10 — 2026-12-23
 
 ### Changed

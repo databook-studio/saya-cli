@@ -11,6 +11,10 @@ use super::tool_report::{diff_of, redact_leaves};
 use crate::agent::tools::shell_policy::sanitise_prompt_text;
 use crate::chat::Question;
 
+#[path = "approval/visible.rs"]
+mod visible;
+pub(in crate::front::acp) use visible::cleaned;
+
 /// The longest title, in characters.
 const MAX_TITLE: usize = 200;
 /// The largest `rawInput`, serialized: the bound of a reported call's.
@@ -24,6 +28,8 @@ pub(super) struct Shown {
     pub(super) title: String,
     pub(super) kind: &'static str,
     pub(super) content: Value,
+    /// Said when a character had to be replaced to draw the request.
+    pub(super) note: Option<Value>,
     pub(super) raw_input: Option<Value>,
 }
 
@@ -39,8 +45,9 @@ pub(super) fn shown(tool: &str, question: &Question) -> Shown {
     Shown {
         title: title(kind, call, question),
         kind,
-        content: content(call, question),
-        raw_input: raw_input(call),
+        content: cleaned(&content(call, question)),
+        note: visible::note(call, question),
+        raw_input: raw_input(call).map(|raw| cleaned(&raw)),
     }
 }
 

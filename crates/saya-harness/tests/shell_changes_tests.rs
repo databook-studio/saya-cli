@@ -10,7 +10,7 @@ use saya_harness::coding::{
     git::GitService,
     local::shell_changes::{
         ShellChange, ShellChangeKind, ShellChanges, ShellStart, ShellUnrecorded, capture_start,
-        shell_changes,
+        shell_changes, shell_diff,
     },
 };
 
@@ -149,4 +149,55 @@ async fn a_plain_folder_is_unrecorded() {
             reason: ShellUnrecorded::NotAGitRepository
         }
     );
+}
+
+/// A submodule's own settings and hooks are read by a `git` that enters it, so
+/// the record of a job's changes must not.
+#[tokio::test]
+async fn a_submodules_programs_are_not_run_by_the_record() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = TempRoot::new("shell-submodule");
+    let git = git_executable();
+    let root = repository(temp.path(), &git);
+    let marker = temp.path().join("ran");
+    let program = temp.path().join("program.sh");
+    let script = format!("#!/bin/sh\necho ran >> '{}'\ncat\n", marker.display());
+    fs::write(&program, script).unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let sub = root.join("sub");
+    fs::create_dir(&sub).unwrap();
+    for args in [
+        vec!["init", "-q"],
+        vec!["config", "user.name", "T"],
+        vec!["config", "user.email", "t@example.invalid"],
+    ] {
+        run_git(&git, temp.path(), git_args(&sub, &args));
+    }
+    fs::write(sub.join("a.txt"), "a\n").unwrap();
+    fs::write(sub.join(".gitattributes"), "*.txt filter=x diff=x\n").unwrap();
+    run_git(&git, temp.path(), git_args(&sub, &["add", "."]));
+    run_git(&git, temp.path(), git_args(&sub, &["commit", "-qm", "a"]));
+    run_git(&git, temp.path(), git_args(&root, &["add", "sub"]));
+    let name = program.to_str().unwrap();
+    for key in ["core.fsmonitor", "filter.x.clean", "diff.x.textconv"] {
+        run_git(&git, temp.path(), git_args(&sub, &["config", key, name]));
+    }
+    fs::copy(&program, sub.join(".git/hooks/post-index-change")).unwrap();
+
+    let service = service(&temp);
+    let token = CancellationToken::new();
+    let start = capture_start(&service, &root, &token, DEADLINE).await;
+    fs::write(sub.join("a.txt"), "changed\n").unwrap();
+    fs::write(root.join("tracked.txt"), b"changed\n").unwrap();
+    let changes = shell_changes(&service, &root, &start, &HashSet::new(), &token).await;
+    let diff = shell_diff(&service, &root, &start, &changes, &token).await;
+    assert!(!marker.exists(), "{start:?} {changes:?} {diff:?}");
+    assert!(
+        matches!(changes, ShellChanges::Recorded { .. }),
+        "{changes:?}"
+    );
+    assert!(diff.is_some_and(|diff| diff.contains("tracked.txt")));
+    // The fixture is armed: a `git` without these guards runs the program.
+    run_git(&git, temp.path(), git_args(&root, &["status"]));
+    assert!(marker.exists());
 }

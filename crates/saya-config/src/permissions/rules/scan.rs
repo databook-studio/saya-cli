@@ -5,6 +5,8 @@
 //! unbalanced quotes) and splits the command at the separators a shell would
 //! honour.
 
+mod understood;
+
 /// A command split into segments, and the facts that make a prefix claim
 /// untrue: a substitution, an unsafe output redirect, an expansion, or
 /// unbalanced quotes.
@@ -21,6 +23,9 @@ pub(super) struct Scan {
     /// hidden and private ones included.
     pub(super) glob: bool,
     pub(super) unbalanced: bool,
+    /// Something this reading does not follow: a control character, or an
+    /// unquoted character with no known meaning.
+    pub(super) unknown: bool,
 }
 
 /// The separator that ends a segment.
@@ -41,6 +46,13 @@ pub(crate) enum Sep {
 }
 
 pub(super) fn scan(command: &str) -> Scan {
+    scan_as(command, cfg!(windows))
+}
+
+/// The reading for `cmd.exe` when `cmd` is true, else for a POSIX shell. It has
+/// no `#` comment, and `^ % !` change what it runs. It has no `\` escape and no
+/// `'` quote either: both are followed only where that cannot matter.
+fn scan_as(command: &str, cmd: bool) -> Scan {
     let mut segments = Vec::new();
     let mut seps = Vec::new();
     let mut current = String::new();
@@ -50,26 +62,56 @@ pub(super) fn scan(command: &str) -> Scan {
     let mut unsafe_redirect = false;
     let mut expansion = false;
     let mut glob = false;
+    // `cmd.exe` expands a `%name%` pair anywhere, quotes included.
+    let mut unknown = cmd && command.matches('%').count() > 1;
+    // Whether the next character starts a word, where `#` opens a comment.
+    // `cmd.exe` has no `#` comment, so there it is read as text.
+    let mut word_start = true;
     while let Some(c) = chars.next() {
+        if c == '#' && word_start && !single && !double && !cmd {
+            // The shell ignores the rest of the line, quotes included: read
+            // as text, a quote in a comment would hide the lines after it.
+            while chars.peek().is_some_and(|next| *next != '\n') {
+                chars.next();
+            }
+            continue;
+        }
+        unknown |= c.is_control() && !matches!(c, '\n' | '\t');
+        unknown |= !single && !double && !understood::character(c, word_start, cmd);
+        // `cmd.exe` takes `'` as text, so it acts on what a `'` seems to hold.
+        unknown |= cmd && single && cmd_acts_on(c);
+        let started = word_start;
+        word_start = !single
+            && !double
+            && matches!(
+                c,
+                ' ' | '\t' | '\n' | '\r' | ';' | '&' | '|' | '(' | '<' | '>'
+            );
         match c {
-            '\\' if !single => match chars.peek().copied() {
-                // A backslash-newline joins the lines; it is not a separator.
-                Some('\n') => {
-                    chars.next();
-                }
-                Some('\r') => {
-                    chars.next();
-                    if chars.peek() == Some(&'\n') {
+            // `cmd.exe` acts on the character a `\` seems to escape.
+            '\\' if !single && !(cmd && chars.peek().copied().is_some_and(cmd_acts_on)) => {
+                match chars.peek().copied() {
+                    // A backslash-newline joins the lines; it is not a separator.
+                    Some('\n') => {
+                        chars.next();
+                        word_start = started;
+                    }
+                    Some('\r') => {
+                        unknown = true;
+                        chars.next();
+                        if chars.peek() == Some(&'\n') {
+                            chars.next();
+                        }
+                    }
+                    Some(next) => {
+                        unknown |= next.is_control() && next != '\t';
+                        current.push(c);
+                        current.push(next);
                         chars.next();
                     }
+                    None => current.push(c),
                 }
-                Some(next) => {
-                    current.push(c);
-                    current.push(next);
-                    chars.next();
-                }
-                None => current.push(c),
-            },
+            }
             '\'' if !double => {
                 single = !single;
                 current.push(c);
@@ -109,13 +151,23 @@ pub(super) fn scan(command: &str) -> Scan {
                 if matches!(chars.peek(), Some('<') | Some('(')) {
                     substitution = true;
                 }
+                // `<>` creates the file it opens.
+                unsafe_redirect |= chars.peek() == Some(&'>');
             }
             '>' if !single && !double => {
+                // `&>` and `{fd}>` name their descriptor in ways not read here.
+                let named = current.ends_with(['&', '}']);
                 current.push(c);
-                if matches!(chars.peek(), Some('>') | Some('|')) {
-                    current.push(chars.next().expect("peeked"));
+                let second = chars.next_if(|next| matches!(next, '>' | '|'));
+                current.extend(second);
+                if named
+                    || second == Some('|')
+                    || !understood::harmless_target(&mut chars, second == Some('>'), cmd)
+                {
+                    unsafe_redirect = true;
+                    // Kept, so `>&name` is not read as a background job.
+                    current.extend(chars.next_if_eq(&'&'));
                 }
-                unsafe_redirect |= !consume_redirect_target(&mut chars);
             }
             '&' if !single && !double => match chars.peek() {
                 Some('&') => {
@@ -165,41 +217,13 @@ pub(super) fn scan(command: &str) -> Scan {
         expansion,
         glob,
         unbalanced: single || double,
+        unknown,
     }
 }
 
-/// Consumes the word after an output redirect and reports whether the allow
-/// side may cover it: `/dev/null` (`NUL` on Windows) and an fd duplication (`>&2`) are safe,
-/// every other target is not.
-fn consume_redirect_target(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> bool {
-    while matches!(chars.peek(), Some(' ') | Some('\t')) {
-        chars.next();
-    }
-    if chars.peek() == Some(&'&') {
-        let mut lookahead = chars.clone();
-        lookahead.next();
-        let digits: String = lookahead
-            .by_ref()
-            .take_while(char::is_ascii_digit)
-            .collect();
-        if digits.is_empty() {
-            return false;
-        }
-        chars.next();
-        for _ in 0..digits.len() {
-            chars.next();
-        }
-        return true;
-    }
-    let mut word = String::new();
-    while let Some(&next) = chars.peek() {
-        if next.is_whitespace() || matches!(next, '&' | '|' | ';' | '<' | '>') {
-            break;
-        }
-        word.push(chars.next().expect("peeked"));
-    }
-    let word = word.trim_matches(|c| c == '\'' || c == '"');
-    word == "/dev/null" || (cfg!(windows) && word.eq_ignore_ascii_case("nul"))
+/// What `cmd.exe` acts on, whatever a `'` or `\` before it suggests.
+fn cmd_acts_on(c: char) -> bool {
+    matches!(c, '&' | '|' | '<' | '>' | '^' | '"' | '(' | ')')
 }
 
 /// Splits a segment into tokens. Whitespace separates; a matching pair of
@@ -213,3 +237,7 @@ pub(super) fn tokens(text: &str) -> Vec<String> {
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "scan/tests.rs"]
+mod tests;

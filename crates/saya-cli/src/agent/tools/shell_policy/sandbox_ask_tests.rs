@@ -69,7 +69,13 @@ fn shell(
 ) -> ShellPolicy {
     let operator: Arc<dyn Operator> = seen.clone();
     let prompt = crate::agent::tools::shell_policy::prompt(operator, Caller::Session);
-    ShellPolicy::new(mode, Some(prompt), has_sandbox, rules, None)
+    ShellPolicy::new(
+        mode,
+        Some(prompt),
+        has_sandbox,
+        rules,
+        Some(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))),
+    )
 }
 
 fn ask_shell(seen: &Arc<Seen>) -> ShellPolicy {

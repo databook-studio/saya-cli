@@ -196,11 +196,14 @@ fn validate_config(bytes: &[u8], allow_worktree_config: bool) -> Result<bool, Gi
 }
 
 /// The first configuration risk in one `git config --null --list` output, or
-/// `None`. The shell-change path reads the same risks without opening the
-/// repository, so the classification lives here once.
-pub(super) fn config_risk(bytes: &[u8]) -> Result<Option<GitConfigRisk>, GitError> {
-    let mut worktree_config = false;
-    scan_config(bytes, true, &mut worktree_config)
+/// `None`, noting whether worktree settings are read besides. The shell-change
+/// path reads the same risks without opening the repository, so the
+/// classification lives here once.
+pub(super) fn config_risk(
+    bytes: &[u8],
+    worktree_config: &mut bool,
+) -> Result<Option<GitConfigRisk>, GitError> {
+    scan_config(bytes, true, worktree_config)
 }
 
 fn scan_config(

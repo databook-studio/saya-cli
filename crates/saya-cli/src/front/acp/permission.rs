@@ -40,7 +40,7 @@ pub(super) fn request(session: &str, call_id: &str, tool: &str, question: &Quest
         "title": shown.title,
         "kind": shown.kind,
         "status": "pending",
-        "content": [shown.content],
+        "content": shown.note.into_iter().chain([shown.content]).collect::<Vec<_>>(),
     });
     if let Some(raw) = shown.raw_input {
         call["rawInput"] = raw;

@@ -24,19 +24,27 @@ impl ShellPolicy {
     /// Whether a sandboxed call, whose root is writable under `ask`, needs a
     /// yes: somebody is there to give it, the command is not one of the vetted
     /// read-only ones, and nothing pre-answered it.
-    pub(super) fn asks_for_sandbox(&self, arguments: &Value) -> bool {
+    pub(super) fn asks_for_sandbox(
+        &self,
+        arguments: &Value,
+        decision: CommandDecision<'_>,
+    ) -> bool {
         self.mode.get() == ApprovalPolicy::Ask
             && self.prompt.as_ref().is_some_and(|prompt| prompt.attended())
-            && self.decision(arguments) != CommandDecision::ReadOnly
-            && !self.pre_answered(arguments, true)
+            && decision != CommandDecision::ReadOnly
+            && !self.pre_answered(arguments, true, decision)
     }
 
     /// Whether a rule or a remembered answer covers this call. A write into the
     /// git directory is never pre-answered: the operator sees it.
-    pub(super) fn pre_answered(&self, arguments: &Value, sandboxed: bool) -> bool {
-        !self.git_write(arguments)
-            && (self.decision(arguments) == CommandDecision::Allow
-                || self.remembered(arguments, sandboxed))
+    pub(super) fn pre_answered(
+        &self,
+        arguments: &Value,
+        sandboxed: bool,
+        decision: CommandDecision<'_>,
+    ) -> bool {
+        !self.git_write(arguments, decision)
+            && (decision == CommandDecision::Allow || self.remembered(arguments, sandboxed))
     }
 
     /// Whether this job's remembered answers pre-answer this call without the

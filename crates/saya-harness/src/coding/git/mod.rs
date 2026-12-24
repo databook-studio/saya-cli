@@ -14,6 +14,7 @@ mod process;
 mod process_group;
 mod process_journal;
 mod process_observer;
+mod quiet;
 mod repository;
 mod repository_check;
 mod request;
@@ -47,6 +48,7 @@ pub use inventory_types::{GitPathStatus, GitRepositoryInventory, GitWorktreeInve
 pub use process_observer::{
     GitProcessEffect, GitProcessOutcome, GitProcessReceipt, GitProcessSnapshot,
 };
+pub use quiet::runs_no_repository_program;
 pub use repository::{GitBranchState, GitHeadState, GitInventoryError, GitRepositoryIdentity};
 pub use service::GitService;
 #[cfg(any(unix, windows))]

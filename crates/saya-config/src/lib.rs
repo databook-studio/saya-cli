@@ -98,7 +98,7 @@ pub use permissions::saved::{
 };
 pub use permissions::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
-    PermissionsFile, ReadOnlySet, ResolvedPermissions, decide, named_paths,
+    PermissionsFile, ReadOnlySet, ResolvedPermissions, ShellPlace, decide, decide_at, named_paths,
 };
 pub use presets::{PRESETS, ProviderPreset, preset};
 pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facing_keys};
