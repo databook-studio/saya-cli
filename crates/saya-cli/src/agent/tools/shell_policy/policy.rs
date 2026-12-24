@@ -1,10 +1,10 @@
 //! The lane decision: where a call runs, why it was refused, and the one
 //! resolution `approve` and `execute` both read.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use saya_agent::{ApprovalPolicy, SessionGrants};
-use saya_config::{CommandDecision, CommandRules};
+use saya_config::{CommandDecision, CommandRules, ShellPlace};
 use serde_json::Value;
 
 use super::ModeCell;
@@ -152,27 +152,33 @@ impl ShellPolicy {
 
     /// The command-prefix decision for this call, if the call names one.
     ///
-    /// The vetted read-only set skips the operator's question, so it has to
-    /// read what the workspace tools would read: a command naming a path the
-    /// read tool refuses — [`saya_config::sensitive_path`], the store's screen,
-    /// or the shared redactor, which is the one [`saya_harness::workspace::
-    /// private_path`] rule — keeps its question. The configuration crate states
-    /// the names the set reads ([`saya_config::named_paths`]); the screen those
-    /// names are read against lives here, because a configuration crate cannot
-    /// see the harness's list.
+    /// The vetted read-only set skips the operator's question, so it is read
+    /// over the place the command would run: the call's own `workdir`, the
+    /// shared private-path screen ([`saya_harness::workspace::private_path`],
+    /// which a configuration crate cannot see), and, for `git`, what `git`
+    /// itself would take from the repository there. Nothing is kept between
+    /// calls.
     fn decision<'a>(&'a self, arguments: &Value) -> CommandDecision<'a> {
         let Some(command) = arguments.get("command").and_then(Value::as_str) else {
             return CommandDecision::Unmatched;
         };
-        let decision = saya_config::decide(&self.rules, command, self.workspace.as_deref());
-        if decision == CommandDecision::ReadOnly
-            && saya_config::named_paths(command)
-                .iter()
-                .any(|path| saya_harness::workspace::private_path(path))
-        {
-            return CommandDecision::Unmatched;
-        }
-        decision
+        let search_path = std::env::var_os("PATH");
+        let git = |dir: &Path, root: &Path| {
+            let Some(git) = saya_harness::coding::git::usable_git() else {
+                return false;
+            };
+            let env: Vec<_> = std::env::vars_os().collect();
+            saya_harness::coding::git::runs_no_repository_program(git, dir, root, &env)
+        };
+        let place = ShellPlace {
+            root: self.workspace.as_deref(),
+            workdir: arguments.get("workdir").and_then(Value::as_str),
+            search_path: search_path.as_deref(),
+            cdpath: std::env::var_os("CDPATH").is_some(),
+            private: &saya_harness::workspace::private_path,
+            git: &git,
+        };
+        saya_config::decide_at(&self.rules, command, &place)
     }
 
     /// Whether this command changes the checkout's git directory, as an
@@ -183,8 +189,8 @@ impl ShellPolicy {
     /// run's remembered answers read. The same reading the write tools use
     /// decides the names, so a `.git` pointer file's gitdir is covered here
     /// too.
-    fn git_write(&self, arguments: &Value) -> bool {
-        if self.decision(arguments) == CommandDecision::ReadOnly {
+    fn git_write(&self, arguments: &Value, decision: CommandDecision<'_>) -> bool {
+        if decision == CommandDecision::ReadOnly {
             return false;
         }
         let Some(command) = arguments.get("command").and_then(Value::as_str) else {
@@ -220,28 +226,28 @@ impl ShellPolicy {
     /// root write-denied, refusing when no sandbox is proven; and `never` has
     /// no shell to run it in.
     pub(crate) fn lane(&self, arguments: &Value) -> Lane {
-        if let CommandDecision::Deny(rule) = self.decision(arguments) {
+        let decision = self.decision(arguments);
+        if let CommandDecision::Deny(rule) = decision {
             return Lane::Refused(format!(
                 "the command is denied by the permission rule `{}`",
                 rule.text()
             ));
         }
         if !self.wants_host(arguments) && self.mode.get() != ApprovalPolicy::Never {
-            return if self.asks_for_sandbox(arguments) {
+            return if self.asks_for_sandbox(arguments, decision) {
                 Lane::AskSandbox
             } else {
                 Lane::Sandbox(None)
             };
         }
-        let rule_allowed = self.decision(arguments) == CommandDecision::Allow;
+        let rule_allowed = decision == CommandDecision::Allow;
         match self.mode.get() {
             ApprovalPolicy::Bypass => Lane::Host(rule_allowed),
             ApprovalPolicy::Ask | ApprovalPolicy::AcceptEdits => {
-                let pre_answered = self.pre_answered(arguments, false);
+                let pre_answered = self.pre_answered(arguments, false, decision);
                 // The vetted read-only set skips a question, not the consent
                 // path: with no operator to skip, today's fallback stands.
-                let read_only =
-                    self.prompt.is_some() && self.decision(arguments) == CommandDecision::ReadOnly;
+                let read_only = self.prompt.is_some() && decision == CommandDecision::ReadOnly;
                 if pre_answered || self.prompt.is_some() {
                     Lane::Host(pre_answered || read_only)
                 } else if self.has_sandbox {

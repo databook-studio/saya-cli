@@ -19,7 +19,7 @@ const STAY: &str = "reject_once";
 
 /// The request's params for `ask`.
 fn request(session: &str, id: u64, ask: &EscalationAsk) -> Value {
-    let reason = one_line(&ask.reason);
+    let reason = crate::front::acp::approval::cleaned(&one_line(&ask.reason).into());
     json!({
         "sessionId": session,
         "toolCall": {

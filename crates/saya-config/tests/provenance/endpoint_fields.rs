@@ -12,11 +12,12 @@ fn endpoint_field_provenance_follows_the_overlay() {
         ConfigFile::from_toml("[[ai.endpoints]]\nname = 'planner'\nmodel = 'planner-model'\n")
             .unwrap();
     let project =
-        ConfigFile::from_toml("[[ai.endpoints]]\nname = 'planner'\nprovider = 'openai'\n").unwrap();
+        ConfigFile::from_toml("[[ai.endpoints]]\nname = 'planner'\ndescription = 'plans'\n")
+            .unwrap();
     let resolved = resolve(empty().with_user(user).with_project(project)).unwrap();
     assert_eq!(resolved.endpoints["planner"].model, "planner-model");
     assert_eq!(
-        source_of(&resolved, "ai.endpoints[\"planner\"].provider"),
+        source_of(&resolved, "ai.endpoints[\"planner\"].description"),
         SettingSource::ProjectFile
     );
     assert_eq!(

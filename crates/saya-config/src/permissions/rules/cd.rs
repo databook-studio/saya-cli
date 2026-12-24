@@ -2,21 +2,28 @@
 
 use std::path::{Component, Path};
 
-use super::scan::{Scan, tokens};
+use super::scan::{Scan, Sep};
+use super::words::readings;
 
 /// Strips one leading `cd <dir>` segment when it is the first of several and
 /// the directory stays inside the workspace (or is relative with no `..`), and
 /// reports the directory it stripped: a command that changes where it runs is
 /// read against the repository it changes to.
-pub(super) fn strip_leading_cd(scan: &mut Scan, workspace: Option<&Path>) -> Option<String> {
+pub(super) fn strip_leading_cd(scan: &mut Scan, workspace: Option<&Path>) -> Option<(String, Sep)> {
     if scan.segments.len() < 2 {
         return None;
     }
-    let first = tokens(&scan.segments[0]);
+    // The shell's own words: `a""b` is the directory `ab`. A backslash is
+    // kept by that reading and dropped by the shell, so it is not followed.
+    // Where the words can be read two ways, the directory is not known.
+    let mut read = readings(&scan.segments[0], cfg!(windows))?;
+    let first = read.pop().filter(|_| read.is_empty())?;
+    if !cfg!(windows) && scan.segments[0].contains('\\') {
+        return None;
+    }
     if first.len() == 2 && first[0] == "cd" && cd_within(&first[1], workspace) {
         scan.segments.remove(0);
-        scan.seps.remove(0);
-        return Some(first[1].clone());
+        return Some((first[1].clone(), scan.seps.remove(0)));
     }
     None
 }

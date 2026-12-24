@@ -16,6 +16,10 @@ const SNAPSHOT_BLOB_STDOUT_BYTES: usize = match MAX_SNAPSHOT_FILE_BYTES.checked_
     None => panic!("snapshot blob stdout limit overflows"),
 };
 
+/// Git looks for a submodule's uncommitted changes by running `git` inside
+/// it, under the submodule's own settings and the programs they name.
+const IGNORE_DIRTY: &str = "--ignore-submodules=dirty";
+
 #[derive(Debug, Clone, Copy)]
 pub(super) enum GitRequest<'a> {
     Version,
@@ -180,6 +184,7 @@ impl GitRequest<'_> {
                     "--name-only",
                     "--no-ext-diff",
                     "--no-textconv",
+                    IGNORE_DIRTY,
                     "--",
                 ]
             }
@@ -189,6 +194,7 @@ impl GitRequest<'_> {
                 "--name-only",
                 "--no-ext-diff",
                 "--no-textconv",
+                IGNORE_DIRTY,
                 "--",
             ],
             Self::Status => vec![
@@ -197,6 +203,7 @@ impl GitRequest<'_> {
                 "-z",
                 "--untracked-files=all",
                 "--ignored=traditional",
+                IGNORE_DIRTY,
             ],
             Self::StatusChangedZ => vec![
                 "--no-optional-locks",
@@ -204,9 +211,17 @@ impl GitRequest<'_> {
                 "--porcelain=v2",
                 "-z",
                 "--untracked-files=normal",
-                "--ignore-submodules=dirty",
+                IGNORE_DIRTY,
             ],
-            Self::DiffPaths { .. } => vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"],
+            Self::DiffPaths { .. } => vec![
+                "diff",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-color",
+                // Never a diff made by running `git` inside the submodule.
+                "--submodule=short",
+                IGNORE_DIRTY,
+            ],
             Self::CountSince { .. } => vec!["rev-list", "--count"],
             Self::IgnoredPaths => vec![
                 "status",
@@ -214,6 +229,7 @@ impl GitRequest<'_> {
                 "-z",
                 "--untracked-files=normal",
                 "--ignored=traditional",
+                IGNORE_DIRTY,
             ],
             Self::CheckIgnored(_) => vec!["check-ignore", "-q", "--"],
             Self::WorktreeListPorcelainZ => vec!["worktree", "list", "--porcelain", "-z"],
@@ -225,6 +241,7 @@ impl GitRequest<'_> {
                 "--branch",
                 "--untracked-files=all",
                 "--ignored=matching",
+                IGNORE_DIRTY,
             ],
             Self::VerifyCommit(_) => vec!["cat-file", "-e"],
             Self::VerifyCommits(_) => vec!["cat-file", "--batch-check=%(objectname) %(objecttype)"],

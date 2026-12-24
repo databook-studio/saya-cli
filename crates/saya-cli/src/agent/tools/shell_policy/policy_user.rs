@@ -18,7 +18,15 @@ impl ShellPolicy {
     /// command; `read-only` serves the command from the write-denied sandbox
     /// (or refuses it where none is proven); `never` runs no shell.
     pub(crate) fn user_lane(&self, arguments: &Value) -> Lane {
-        if let CommandDecision::Deny(_) = self.decision(arguments) {
+        // Only the deny answer matters for a command the user typed, so the
+        // repository is not read.
+        let command = arguments.get("command").and_then(Value::as_str);
+        if command.is_some_and(|command| {
+            matches!(
+                saya_config::decide(&self.rules, command, self.workspace.as_deref()),
+                CommandDecision::Deny(_)
+            )
+        }) {
             return self.lane(arguments);
         }
         match self.mode.get() {

@@ -1,4 +1,5 @@
 use super::sources::Paths;
+use super::sources::users_own_file;
 use crate::cli::{GlobalOptions, ThemeArg};
 use saya_config::{CliOverrides, ConnectionsFile, ResolutionInput, resolve};
 use std::{
@@ -97,12 +98,7 @@ fn warn_ignored_project_overrides(runtime: &RuntimeConfig) {
     if ignored.is_empty() {
         return;
     }
-    // One short line, every run. It cannot be less frequent without knowing
-    // whether this invocation is interactive, which `load` is not told — and
-    // it should not be silent, because the project layer trying to redirect an
-    // API key is worth saying out loud. The detail lives in `config doctor`,
-    // which is where someone goes to find out what is wrong with their setup;
-    // repeating four key names on every command trains people to skip the line.
+    // One short line, every run; `config doctor` has the detail.
     let count = ignored.len();
     let noun = if count == 1 { "setting" } else { "settings" };
     eprintln!(
@@ -195,6 +191,7 @@ fn load_with_provider(
     let input = ResolutionInput::new(connections.clone())
         .with_user(user.unwrap_or_default())
         .with_project(project.unwrap_or_default())
+        .with_named_project_file(users_own_file(options.config.as_ref(), &source_cwd))
         .with_env_file(env_file)
         .with_process_env(process)
         .with_cli(CliOverrides {

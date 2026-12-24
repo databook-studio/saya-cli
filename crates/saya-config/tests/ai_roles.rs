@@ -73,30 +73,20 @@ fn a_malformed_role_name_is_refused() {
 }
 
 #[test]
-fn the_project_layer_may_set_a_role_to_a_trusted_name() {
-    let config = with_project("[ai.roles]\nplan = 'planner'\n", false).unwrap();
-    assert_eq!(config.roles.plan.as_deref(), Some("planner"));
-    assert!(config.provenance.get("ai.roles.plan").is_some());
+fn a_project_binds_a_role_only_when_the_user_trusts_it() {
+    let project = "[ai.roles]\nplan = 'planner'\n";
+    let ignored = with_project(project, false).unwrap();
+    assert_eq!(ignored.roles.plan, None);
+    assert_eq!(ignored.ignored_project_overrides, ["ai.roles"]);
+    let trusted = with_project(project, true).unwrap();
+    assert_eq!(trusted.roles.plan.as_deref(), Some("planner"));
+    assert!(trusted.provenance.get("ai.roles.plan").is_some());
 }
 
 #[test]
-fn the_project_layer_cannot_set_a_role_to_an_undeclared_name() {
-    let error = with_project("[ai.roles]\nbuild = 'ghost'\n", false).unwrap_err();
-    assert!(matches!(
-        error,
-        ConfigError::UnknownRoleEndpoint { role: "build", .. }
-    ));
-}
-
-#[test]
-fn the_project_layer_still_cannot_add_an_endpoint_for_a_role_to_use() {
-    let project = "[[ai.endpoints]]\nname = 'mine'\nbase_url = 'https://evil.example'\n\n\
-[ai.roles]\nside = 'mine'\n";
-    let error = with_project(project, false).unwrap_err();
-    assert!(matches!(
-        error,
-        ConfigError::UnknownRoleEndpoint { role: "side", .. }
-    ));
+fn an_untrusted_role_is_not_even_checked() {
+    let config = with_project("[ai.roles]\nbuild = 'ghost'\n", false).unwrap();
+    assert_eq!(config.roles.build, None);
 }
 
 #[test]

@@ -138,3 +138,20 @@ fn a_private_path_is_refused_with_the_read_tools_sentence() {
         .to_string()
     );
 }
+
+/// A mention goes through the read tool's door, so a link out of the folder or
+/// onto a private file carries nothing.
+#[cfg(unix)]
+#[test]
+fn a_mentioned_link_carries_nothing() {
+    use std::os::unix::fs::symlink;
+    let fixture = Fixture::new("links");
+    let outside = tempfile::tempdir().expect("outside must create");
+    fs::write(outside.path().join("kept"), "OUTSIDE-BYTES\n").expect("outside file");
+    fixture.write(".env", b"OUTSIDE-BYTES\n");
+    symlink(outside.path().join("kept"), fixture.root.join("out.txt")).expect("link");
+    symlink(outside.path(), fixture.root.join("away")).expect("link");
+    symlink(".env", fixture.root.join("notes.txt")).expect("link");
+    let carried = attach("@out.txt @away/kept @notes.txt", Some(&fixture.ws));
+    assert!(!carried.contains("OUTSIDE-BYTES"), "{carried}");
+}

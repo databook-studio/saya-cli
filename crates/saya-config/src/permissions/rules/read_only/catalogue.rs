@@ -7,7 +7,7 @@
 //! are vetted here, and every other program is listed with the arguments that
 //! would take it out of the set.
 
-use super::Vetted;
+use super::{Vetted, states};
 
 /// `git`'s subcommand decides, so it is read separately from [`SET`].
 pub(super) const GIT: &str = "git";
@@ -32,6 +32,10 @@ const GIT_REFUSES: &[&str] = &[
     "--exec-path",
     "--config-env",
     "--paginate",
+    // Compares two paths as files, inside a repository or not.
+    "--no-index",
+    // Runs `git` again inside a nested repository, under its configuration.
+    "--submodule",
 ];
 
 /// Whether a `git` command only reads: a vetted subcommand, and no argument
@@ -60,7 +64,7 @@ pub(super) fn git_qualifies(arguments: &[String]) -> bool {
     if rest.iter().any(|argument| {
         GIT_REFUSES
             .iter()
-            .any(|spelling| argument.starts_with(spelling))
+            .any(|spelling| states(argument, spelling))
     }) {
         return false;
     }
@@ -79,14 +83,14 @@ pub(super) fn git_qualifies(arguments: &[String]) -> bool {
     }
 }
 
-/// The directory the last `-C <dir>` points at: `git` reads the repository it
-/// finds there, so the configuration read is that one's.
-pub(super) fn git_dir(arguments: &[String]) -> Option<String> {
-    let mut dir = None;
+/// The `-C <dir>` values in order: each is read from the one before, and `git`
+/// reads the repository it ends in.
+pub(super) fn git_dirs(arguments: &[String]) -> Vec<&str> {
+    let mut dirs = Vec::new();
     let mut index = 0;
     while let Some(token) = arguments.get(index) {
         if token == "-C" {
-            dir = arguments.get(index + 1).cloned();
+            dirs.extend(arguments.get(index + 1).map(String::as_str));
             index += 2;
             continue;
         }
@@ -95,7 +99,7 @@ pub(super) fn git_dir(arguments: &[String]) -> Option<String> {
         }
         index += 1;
     }
-    dir
+    dirs
 }
 
 /// `git branch` reads only as a listing: no arguments, a listing flag, or a
@@ -120,8 +124,22 @@ pub(super) const SET: &[Vetted] = &[
     Vetted::plain("cat"),
     Vetted::plain("cut"),
     Vetted::plain("df"),
-    Vetted::plain("diff"),
-    Vetted::plain("du"),
+    // `diff` on a directory reads the files under it, links included, and `-l`
+    // pipes through another program.
+    Vetted::new(
+        "diff",
+        &["--recursive", "--paginate"],
+        &['r', 'l'],
+        usize::MAX,
+    )
+    .refusing_directories(),
+    // `du -L`, `-H` and `-D` follow links; `--files0-from` reads a list of names.
+    Vetted::new(
+        "du",
+        &["--dereference", "--files0-from"],
+        &['L', 'H', 'D'],
+        usize::MAX,
+    ),
     Vetted::plain("echo"),
     // `grep -r` reads every file under a directory, hidden files included — the
     // `.env` a path rule would refuse — so a recursive grep keeps asking.
@@ -137,15 +155,22 @@ pub(super) const SET: &[Vetted] = &[
     )
     .refusing_values(&[("-d", "recurse")]),
     Vetted::plain("head"),
-    Vetted::plain("ls"),
+    // `ls -L` follows the links it lists.
+    Vetted::new("ls", &["--dereference"], &['L'], usize::MAX),
     Vetted::plain("pwd"),
     Vetted::plain("stat"),
     Vetted::plain("type"),
-    Vetted::plain("wc"),
+    Vetted::new("wc", &["--files0-from"], &[], usize::MAX),
     Vetted::plain("which"),
     // `file -C` compiles a magic database into the user's tree, in a cluster
     // (`-bC`) as much as at the front of the token.
-    Vetted::new("file", &["-C", "--compile"], &['C'], usize::MAX),
+    // `-f` reads names from a file, and `-z` may run a decompressor.
+    Vetted::new(
+        "file",
+        &["-C", "--compile", "--files-from", "--uncompress"],
+        &['C', 'f', 'z', 'Z'],
+        usize::MAX,
+    ),
     // `tail --follow` never returns: the capture would wait on it.
     Vetted::new("tail", &["--follow"], &['f', 'F'], usize::MAX),
     // `sort -o`/`--output` writes the sorted file, and `-T` its temporaries.
@@ -156,6 +181,7 @@ pub(super) const SET: &[Vetted] = &[
             "--compress-program",
             "--temporary-directory",
             "--random-source",
+            "--files0-from",
         ],
         &['o', 'T'],
         usize::MAX,
@@ -163,13 +189,23 @@ pub(super) const SET: &[Vetted] = &[
     // `uniq in out` writes `out`.
     Vetted::new("uniq", &[], &[], 1),
     // `tree -o`/`--output` writes the tree to a file.
-    Vetted::new("tree", &["--output"], &['o'], usize::MAX),
+    Vetted::new("tree", &["--output"], &['o', 'l'], usize::MAX),
     // `find`'s actions run a program, delete a path, or write a file.
     Vetted::new(
         "find",
         &[
-            "-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf",
+            "-exec",
+            "-execdir",
+            "-ok",
+            "-okdir",
+            "-delete",
+            "-fprint",
+            "-fprint0",
+            "-fprintf",
             "-fls",
+            "-follow",
+            "-L",
+            "-files0-from",
         ],
         &[],
         usize::MAX,
@@ -190,6 +226,7 @@ pub(super) const SET: &[Vetted] = &[
             "--follow",
             "--search-zip",
             "-.",
+            "--hostname-bin",
         ],
         &['u', 'L', 'z'],
         usize::MAX,

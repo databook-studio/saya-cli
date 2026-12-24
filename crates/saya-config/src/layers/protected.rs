@@ -2,6 +2,8 @@ use super::*;
 
 #[path = "protected/agents.rs"]
 mod agents;
+#[path = "protected/destinations.rs"]
+mod destinations;
 #[path = "protected/job.rs"]
 mod job;
 #[path = "protected/limits.rs"]
@@ -20,18 +22,11 @@ mod limits;
 /// a deliberate decision, not an oversight; this is that decision recorded
 /// next to the list it joins.
 ///
-/// `[[ai.endpoints]]` is protected per entry, not as a whole: the set of
-/// *names* itself (the project layer may not add an endpoint the trusted
-/// layers did not declare — an unnamed endpoint is still an attacker-chosen
-/// destination), and per existing endpoint exactly the two fields that
-/// redirect traffic or inject a credential, `base_url` and `api_key`. Those
-/// are the whole point of the boundary: `base_url` decides where the request
-/// goes and `api_key` decides which credential authenticates it, so either
-/// one landing in a repository-controlled config points the user's model
-/// traffic — and their key — at an attacker. An endpoint's `provider` and
-/// `model` stay ordinary settings, like `[ai] model`: they name which model
-/// answers, not where the request goes or what it authenticates with.
-///
+/// `[[ai.endpoints]]` is protected per entry, not as a whole: the project
+/// layer may not add an endpoint the trusted layers did not declare, and may
+/// not change `provider`, `base_url`, `api_key` or `api` on one they did. Each
+/// decides where a request goes or what it authenticates with. `model` stays
+/// an ordinary setting, like `[ai] model`.
 pub(crate) struct ProtectedSettings {
     job: crate::JobFile,
     /// The `[agents]` table, protected whole like `[job]`: it decides which
@@ -67,6 +62,7 @@ pub(crate) struct ProtectedSettings {
     /// untrusted input, so a model-writable file must not be able to grant
     /// it.
     permissions: crate::PermissionsFile,
+    destinations: destinations::ProtectedDestinations,
     ai_base_url: Option<String>,
     ai_api_key: Option<SecretRef>,
     ai_allow_data_sharing: Option<bool>,
@@ -96,8 +92,10 @@ pub(crate) struct ProtectedSettings {
 
 #[derive(Clone)]
 struct ProtectedEndpoint {
+    provider: Option<crate::ProviderName>,
     base_url: Option<String>,
     api_key: Option<SecretRef>,
+    api: Option<crate::OpenAiApi>,
 }
 
 pub(crate) fn snapshot_protected(file: &ConfigFile) -> ProtectedSettings {
@@ -109,6 +107,7 @@ pub(crate) fn snapshot_protected(file: &ConfigFile) -> ProtectedSettings {
         web_search: file.web_search.clone(),
         mcp_servers: file.mcp_servers.clone(),
         permissions: file.permissions.clone(),
+        destinations: destinations::snapshot(file),
         ai_base_url: file.ai.base_url.clone(),
         ai_api_key: file.ai.api_key.clone(),
         ai_allow_data_sharing: file.ai.allow_data_sharing,
@@ -128,8 +127,10 @@ pub(crate) fn snapshot_protected(file: &ConfigFile) -> ProtectedSettings {
                 (
                     endpoint.name.clone(),
                     ProtectedEndpoint {
+                        provider: endpoint.provider,
                         base_url: endpoint.base_url.clone(),
                         api_key: endpoint.api_key.clone(),
+                        api: endpoint.api,
                     },
                 )
             })
@@ -139,7 +140,11 @@ pub(crate) fn snapshot_protected(file: &ConfigFile) -> ProtectedSettings {
 
 /// Restores the protected settings to their pre-project values and returns
 /// the dotted names the project layer tried (and failed) to override.
-pub(crate) fn revert_untrusted(file: &mut ConfigFile, before: &ProtectedSettings) -> Vec<String> {
+pub(crate) fn revert_untrusted(
+    file: &mut ConfigFile,
+    before: &ProtectedSettings,
+    named_by_user: bool,
+) -> Vec<String> {
     let mut ignored = Vec::new();
     if job::revert(file, &before.job) {
         ignored.push("job".into());
@@ -166,6 +171,9 @@ pub(crate) fn revert_untrusted(file: &mut ConfigFile, before: &ProtectedSettings
     if file.permissions != before.permissions {
         file.permissions = before.permissions.clone();
         ignored.push("permissions".into());
+    }
+    if !named_by_user {
+        ignored.append(&mut destinations::revert(file, &before.destinations));
     }
     if file.ai.base_url != before.ai_base_url {
         file.ai.base_url = before.ai_base_url.clone();
@@ -240,6 +248,14 @@ pub(crate) fn revert_untrusted(file: &mut ConfigFile, before: &ProtectedSettings
         let Some(protected) = before.endpoints.get(&endpoint.name) else {
             continue;
         };
+        if !named_by_user && endpoint.provider != protected.provider {
+            endpoint.provider = protected.provider;
+            ignored.push(format!("ai.endpoints[{:?}].provider", endpoint.name));
+        }
+        if !named_by_user && endpoint.api != protected.api {
+            endpoint.api = protected.api;
+            ignored.push(format!("ai.endpoints[{:?}].api", endpoint.name));
+        }
         if endpoint.base_url != protected.base_url {
             endpoint.base_url = protected.base_url.clone();
             ignored.push(format!("ai.endpoints[{:?}].base_url", endpoint.name));

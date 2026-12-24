@@ -42,8 +42,13 @@ impl Operator for Counting {
 fn reviewing(policy: ApprovalPolicy, rules: CommandRules) -> (ShellPolicy, Arc<AtomicUsize>) {
     let (operator, asked) = Counting::new();
     let prompt = super::prompt(operator, Caller::Session);
-    let shell = ShellPolicy::new(policy, Some(prompt), true, rules, None);
+    let shell = ShellPolicy::new(policy, Some(prompt), true, rules, root());
     (shell, asked)
+}
+
+/// The set reads names on disk, so it answers only over a real root.
+fn root() -> Option<std::path::PathBuf> {
+    Some(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")))
 }
 
 fn call(command: &str) -> Value {

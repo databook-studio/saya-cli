@@ -46,7 +46,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         );
         Vec::new()
     } else {
-        let ignored = revert_untrusted(&mut file, &protected);
+        let ignored = revert_untrusted(&mut file, &protected, input.named_by_user);
         // The boundary reverted those keys to their trusted values, so the
         // recorder rolls them back to what they were attributed as before
         // the project layer merged — the ignored list is the key set.

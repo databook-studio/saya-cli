@@ -11,18 +11,31 @@ use std::path::Path;
 
 use super::read_only_cases::{ASKING, QUALIFYING};
 use super::read_only_fixture::Workspace;
-use super::{CommandDecision, CommandRule, CommandRules, ReadOnlySet, decide, named_paths};
+use super::{
+    CommandDecision, CommandRule, CommandRules, ReadOnlySet, ShellPlace, decide, decide_at,
+    named_paths,
+};
 
 /// Whether the default table reads the command as a vetted read-only one.
 fn qualifies(root: &Path, command: &str) -> bool {
-    let rules = CommandRules::default();
-    decide(&rules, command, Some(root)) == CommandDecision::ReadOnly
+    read(root, command) == CommandDecision::ReadOnly
 }
 
 /// Whether the default table leaves the command to the lane decision.
 fn asks(root: &Path, command: &str) -> bool {
-    let rules = CommandRules::default();
-    decide(&rules, command, Some(root)) == CommandDecision::Unmatched
+    read(root, command) == CommandDecision::Unmatched
+}
+
+/// The decision over a repository the caller found to run nothing: this table
+/// is about the command line, and what `git` reads is the caller's answer.
+fn read(root: &Path, command: &str) -> CommandDecision<'static> {
+    static RULES: std::sync::LazyLock<CommandRules> =
+        std::sync::LazyLock::new(CommandRules::default);
+    let place = ShellPlace {
+        git: &|_, _| true,
+        ..ShellPlace::new(Some(root))
+    };
+    decide_at(&RULES, command, &place)
 }
 
 /// Every part of these commands only reads: plain programs with flags that
@@ -32,6 +45,10 @@ fn asks(root: &Path, command: &str) -> bool {
 #[test]
 fn a_vetted_read_only_command_qualifies() {
     let workspace = Workspace::new("qualifying");
+    // The directories the rows change to.
+    for dir in ["src", "crates"] {
+        std::fs::create_dir(workspace.path().join(dir)).unwrap();
+    }
     let failed: Vec<&str> = QUALIFYING
         .iter()
         .copied()

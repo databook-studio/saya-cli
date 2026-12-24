@@ -23,7 +23,7 @@ pub(crate) struct Reading {
 /// Reads `command` the way [`super::decide`] does.
 pub(crate) fn read(command: &str, workspace: Option<&Path>) -> Reading {
     let mut scan = scan(command);
-    let cd = strip_leading_cd(&mut scan, workspace);
+    let cd = strip_leading_cd(&mut scan, workspace).map(|(dir, _)| dir);
     Reading {
         cd,
         segments: scan.segments,

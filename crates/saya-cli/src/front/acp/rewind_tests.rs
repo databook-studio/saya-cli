@@ -203,3 +203,63 @@ async fn a_rewind_is_refused_while_the_session_is_busy() {
     .await;
     assert_eq!(answer["error"]["code"], -32001, "{answer}");
 }
+
+/// A repository that names programs for `git` to run, and a written file that
+/// has since become a link out of the folder.
+#[cfg(unix)]
+#[tokio::test]
+async fn rewinding_in_a_hostile_folder_runs_nothing_and_stays_inside_it() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let rig = Rig::new("rw-hostile", writes());
+    let outside = rig.folder.with_file_name("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let marker = outside.join("ran");
+    let program = outside.join("program.sh");
+    let script = format!("#!/bin/sh\necho ran >> '{}'\ncat\n", marker.display());
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&rig.folder)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    };
+    git(&["init", "-q"]);
+    std::fs::write(rig.folder.join(".gitattributes"), "*.txt filter=x diff=x\n").unwrap();
+    for key in [
+        "core.fsmonitor",
+        "filter.x.clean",
+        "filter.x.smudge",
+        "diff.x.textconv",
+    ] {
+        git(&["config", key, program.to_str().unwrap()]);
+    }
+    let hook = rig.folder.join(".git/hooks/post-index-change");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::copy(&program, hook).unwrap();
+    let victim = outside.join("profile");
+    std::fs::write(&victim, "original\n").unwrap();
+    let (_, real) = run(rig.settings("coding"), async |client| {
+        allow_twice(client);
+        let id = open(client, &rig).await;
+        let first = ask(client, &id, "make it one").await;
+        ask(client, &id, "make it two").await;
+        std::fs::remove_file(rig.folder.join("out.txt")).unwrap();
+        symlink(&victim, rig.folder.join("out.txt")).unwrap();
+        rewind(client, &id, &first, "files", false).await
+    })
+    .await;
+    assert_eq!(
+        std::fs::read_to_string(&victim).unwrap(),
+        "original\n",
+        "{real}"
+    );
+    assert!(
+        !marker.exists(),
+        "a program the repository names ran: {real}"
+    );
+}

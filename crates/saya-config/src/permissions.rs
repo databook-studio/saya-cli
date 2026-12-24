@@ -16,7 +16,7 @@
 //! ```
 //!
 //! `allow` and `deny` are command *prefixes*, matched token by token by
-//! [`rules::decide`]. A deny rule refuses the call in every mode, including
+//! [`rules::decide_at`]. A deny rule refuses the call in every mode, including
 //! `bypass`; an allow rule lets every segment of a compound command take the
 //! host lane without asking under `ask`. Neither widens `read-only` or
 //! `never`, and neither auto-allows a command that contains a substitution or
@@ -42,7 +42,7 @@ pub mod saved;
 pub(crate) use merge::merge;
 pub use rules::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
-    ReadOnlySet, decide, named_paths,
+    ReadOnlySet, ShellPlace, decide, decide_at, named_paths,
 };
 
 use serde::Deserialize;

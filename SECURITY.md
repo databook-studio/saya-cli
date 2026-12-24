@@ -20,6 +20,20 @@ with `SAYA_SESSION_DIR`. They are created with mode `0700` and session files
 with mode `0600` on Unix. Treat the directory as sensitive and do not commit
 it.
 
+## Folders you open
+
+A folder is not trusted because you opened it. Under `ask`, a command runs
+unasked only when nothing in the folder can make it run a program or read
+outside the folder; a project's `.saya/config.toml` cannot choose the provider or
+where requests and keys go; and an approval request is drawn without characters
+that could hide or reorder its text. Details are in
+[configuration](docs/reference/configuration.md#what-a-projects-files-may-set)
+and [tools and permissions](docs/reference/config-tools.md).
+
+This is not a sandbox against every file: a search over a whole directory
+(`rg`) still reads the files it walks, and a command you approve runs with your
+own access.
+
 ## Reporting
 
 Please do not open a public issue for an unpatched vulnerability. Email the

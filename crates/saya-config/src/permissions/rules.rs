@@ -51,8 +51,10 @@ mod read_only;
 mod reading;
 mod resolve;
 mod scan;
+mod words;
 
 pub use read_only::ReadOnlySet;
+pub use read_only::ShellPlace;
 pub use read_only::named_paths;
 
 pub(crate) use guards::{PROGRAM_ONLY, is_guarded, script_inside};
@@ -208,13 +210,24 @@ pub enum CommandDecision<'a> {
     Unmatched,
 }
 
-/// The one matcher. `workspace` is the shell's workspace root, when one is
+/// The one matcher, for a caller that cannot look at the repository: a vetted
+/// `git` is asked. `workspace` is the shell's workspace root, when one is
 /// known; it bounds the leading `cd` the allow side may strip.
 pub fn decide<'a>(
     rules: &'a CommandRules,
     command: &str,
     workspace: Option<&Path>,
 ) -> CommandDecision<'a> {
+    decide_at(rules, command, &ShellPlace::new(workspace))
+}
+
+/// The matcher for a command about to run in `place`.
+pub fn decide_at<'a>(
+    rules: &'a CommandRules,
+    command: &str,
+    place: &ShellPlace<'_>,
+) -> CommandDecision<'a> {
+    let workspace = place.root;
     let mut scan = scan(command);
     // The directory a leading `cd` states is part of where the command reads:
     // a vetted `git` is decided over the repository it would reach.
@@ -248,20 +261,19 @@ pub fn decide<'a>(
             }
         }
     }
-    if scan.substitution || scan.unbalanced || scan.unsafe_redirect {
+    if scan.substitution || scan.unbalanced || scan.unsafe_redirect || scan.unknown {
         return CommandDecision::Unmatched;
     }
     // An empty segment (a trailing separator, a backgrounded command) matches
     // no rule, so it is not covered. Nothing is filtered: dropping it would
     // silently widen the command.
-    if cover::covers(rules, &scan, &raw, workspace, cd.as_deref()) {
+    let stripped = cd.as_ref().map(|(dir, _)| dir.as_str());
+    if cover::covers(rules, &scan, &raw, workspace, stripped) {
         return CommandDecision::Allow;
     }
     // A command whose every part only reads is the built-in answer, after the
     // operator's own: it skips a question, and never widens a mode.
-    if rules.read_only_set.permits()
-        && read_only::qualifies(&scan, read_only::WorkingDir::new(workspace, cd.as_deref()))
-    {
+    if rules.read_only_set.permits() && read_only::qualifies(&scan, place, cd.as_ref()) {
         return CommandDecision::ReadOnly;
     }
     CommandDecision::Unmatched
@@ -276,8 +288,12 @@ mod read_only_cases;
 mod read_only_fixture;
 
 #[cfg(test)]
-#[path = "read_only_repository_tests.rs"]
-mod read_only_repository_tests;
+#[path = "read_only_reach_tests.rs"]
+mod read_only_reach_tests;
+
+#[cfg(all(test, unix))]
+#[path = "read_only_redirect_tests.rs"]
+mod read_only_redirect_tests;
 
 #[cfg(test)]
 #[path = "read_only_tests.rs"]
