@@ -40,7 +40,7 @@ tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time", "net",
 toml = "1.2.3"
 futures-util = "0.3"
 # Bounded workspace search: typed Git rules and explicitly limited regex compilation.
-gix-ignore = "=0.22.1"
+gix-ignore = "=0.24.1"
 globset = "=0.4.22"
 regex = "=1.13.2"
 sqlparser = { version = "0.53", features = ["visitor"] }
