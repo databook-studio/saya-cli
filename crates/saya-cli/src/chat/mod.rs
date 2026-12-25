@@ -16,6 +16,7 @@ mod compact;
 mod compose;
 mod compose_memory;
 mod compose_plugins;
+mod compose_request;
 #[cfg_attr(feature = "databases", path = "db.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 pub(crate) mod db;
@@ -26,13 +27,14 @@ mod front;
 mod headless;
 pub(crate) mod image_attach;
 mod image_dims;
-mod image_paths;
+pub(crate) mod image_paths;
 mod link;
 pub(crate) mod mention_attach;
 pub(crate) mod mention_rank;
 pub(crate) mod mentions;
 mod operator;
 mod operator_facts;
+pub(crate) mod plan_handoff;
 pub(crate) use operator_facts::command_facts;
 mod ops;
 mod ops_context;
@@ -50,6 +52,7 @@ pub(crate) mod ops_work;
 pub(crate) mod pick;
 mod port;
 mod queue;
+mod remind;
 pub(crate) mod review_posture;
 mod rollover;
 mod session;
@@ -83,7 +86,7 @@ pub(crate) use headless::run_task as run_headless_task;
 #[allow(unused_imports)]
 pub(crate) use link::{Resume, RunFacts, after_prepare, decide};
 #[allow(unused_imports)]
-pub(crate) use operator::SessionOperator;
+pub(crate) use operator::{SessionOperator, because};
 pub(crate) use operator_facts::MCP_CALL;
 #[allow(unused_imports)]
 pub(crate) use ops::{ChatOps, Fate, Op, OpResult};
@@ -110,6 +113,7 @@ pub(crate) use ops_usage::{window_tokens, window_with_listing};
 pub(crate) use ops_work::{RunWork, Work};
 #[allow(unused_imports)]
 pub(crate) use port::{PortError, Prepared, RunPort};
+pub(crate) use remind::ReminderHost;
 #[allow(unused_imports)]
 pub(crate) use rollover::{Ending, Rollover, RolloverCause, RolloverError};
 #[allow(unused_imports)]

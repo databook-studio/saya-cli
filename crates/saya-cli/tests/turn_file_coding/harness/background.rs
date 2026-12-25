@@ -71,7 +71,7 @@ impl Background {
 pub fn run_background(env: &Env, scripted: &Scripted, mode: &str, turn: &str) -> Background {
     let turn_file = env.root.join("turn.txt");
     std::fs::write(&turn_file, turn).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let mut child = crate::saya_command::saya()
         .args([
             "--workspace",
             env.project.to_str().unwrap(),

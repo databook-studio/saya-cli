@@ -19,7 +19,11 @@ pub(crate) fn of_outcome(outcome: &ChatOutcome) -> Option<TurnEnding> {
     Some(match outcome {
         ChatOutcome::Answered => return None,
         ChatOutcome::Cancelled => TurnEnding::new(TurnEndKind::Cancelled, ""),
-        ChatOutcome::Paused { message } => TurnEnding::new(TurnEndKind::Paused, message),
+        ChatOutcome::Paused { message, guard } => {
+            let mut ending = TurnEnding::new(TurnEndKind::Paused, message);
+            ending.guard = Some((*guard).to_owned());
+            ending
+        }
         ChatOutcome::Stopped(budget) => TurnEnding::new(
             TurnEndKind::Limit,
             &budget_partial_message(budget.dimension),

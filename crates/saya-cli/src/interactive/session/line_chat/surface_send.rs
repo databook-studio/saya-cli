@@ -3,6 +3,14 @@
 // boundary that follows it. The full-screen surface drives [`Line::turn`]
 // instead, and reads its own queue.
 
+/// A composed message: the words the turn is recorded with, the text the turn
+/// is sent as, and a line for each attachment that did not make it.
+pub(crate) struct Outgoing {
+    pub(crate) said: String,
+    pub(crate) sent: String,
+    pub(crate) left_out: Vec<String>,
+}
+
 impl Line {
     /// Sends one operator line as a turn of the run, and crosses the boundary
     /// with the turn's own report: the compaction reads the output the engine
@@ -119,7 +127,7 @@ impl Line {
     /// A model known not to take images refuses the message here, in one line,
     /// before anything is sent.
     fn composed(&mut self, message: String) -> Result<String, String> {
-        self.composed_with(message, Vec::new())
+        Ok(self.composed_with(message, Vec::new(), "")?.sent)
     }
 
     /// The skills the run is composed with.
@@ -135,7 +143,8 @@ impl Line {
         &mut self,
         message: String,
         extra: Vec<saya_agent::ImageBlock>,
-    ) -> Result<String, String> {
+        context: &str,
+    ) -> Result<Outgoing, String> {
         // A `/name words` line carries that skill: its text joins after the
         // attachments are read, so nothing in a skill attaches a file.
         let skill = self.parts.skills.turn_block(&message).transpose()?;
@@ -161,37 +170,70 @@ impl Line {
                 return Err(refusal);
             }
         }
+        let mut left_out: Vec<String> = (attached.lines.iter())
+            .filter(|line| line.starts_with(crate::chat::image_attach::LEFT_OUT))
+            .cloned()
+            .collect();
         for line in attached.lines {
             self.front
                 .emit(crate::chat::ChatEvent::Notice { message: line });
         }
-        let message = self.mentioned(message);
+        let (message, refused) = self.mentioned(message);
+        for line in refused {
+            let event = crate::chat::ChatEvent::Notice {
+                message: line.clone(),
+            };
+            self.front.emit(event);
+            left_out.push(line);
+        }
         let message = match skill {
             Some(block) => format!("{message}\n\n{block}"),
             None => message,
         };
         let message = self.notes.attach(message);
+        // The pictures are held for the turn by its whole text, so what is
+        // staged is exactly what is sent: nothing may be added after this.
+        let sent = match context {
+            "" => message.clone(),
+            context => format!("{context}\n\n{message}"),
+        };
         if let Some(run) = self.run.as_ref() {
-            run.job().stage_images(&message, attached.images);
+            run.job().stage_images(&sent, attached.images);
         }
-        Ok(message)
+        Ok(Outgoing {
+            said: message,
+            sent,
+            left_out,
+        })
     }
 
-    /// The message with the files its `@path` mentions name attached.
-    fn mentioned(&self, message: String) -> String {
+    /// The message with the files its `@path` mentions name attached, and a
+    /// line for each one that was not.
+    fn mentioned(&self, message: String) -> (String, Vec<String>) {
         if crate::chat::mention_attach::mentioned(&message).is_empty()
             || self.shape.workspace() == crate::chat::Workspace::None
         {
-            return message;
+            return (message, Vec::new());
         }
         let Some(folder) = self.parts.folder.as_deref() else {
-            return message;
+            return (message, Vec::new());
         };
         // The run's own contained workspace, opened the one way the file tools open
         // it, so the mention's read is the read tool's read.
         match saya_harness::workspace::Workspace::open(folder) {
-            Ok(workspace) => crate::chat::mention_attach::attach(&message, Some(&workspace)),
-            Err(_) => message,
+            Ok(workspace) => {
+                let mut refused = Vec::new();
+                let carried = crate::chat::mention_attach::attach_noting(
+                    &message,
+                    Some(&workspace),
+                    &mut refused,
+                );
+                (carried, refused)
+            }
+            Err(error) => {
+                let line = format!("mentioned files not attached ({error})");
+                (message, vec![line])
+            }
         }
     }
 }

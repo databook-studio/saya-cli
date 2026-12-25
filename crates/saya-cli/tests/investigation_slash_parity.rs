@@ -15,6 +15,9 @@
 //! (`tui/dispatch_investigation_tests.rs`), and the wrapper is the same
 //! capture-and-push shape `dispatch_contracts` uses.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use clap::Parser as _;
 use saya_cli::{
     Cli, Command, InvestigationCommand, RenderFormat, RuntimeConfig, SlashCommand,

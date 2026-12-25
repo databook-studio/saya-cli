@@ -9,11 +9,15 @@
 pub(crate) mod export;
 pub(crate) mod folder;
 mod operations;
+mod owned;
+mod related;
 pub(crate) mod render;
 mod run_link;
 pub(crate) mod subcommand;
 
 pub(crate) use operations::{delete_saved_session, list_sessions, newest_sessions, unix_ms_now};
+pub(crate) use owned::unforced;
+pub(crate) use related::unapplied_worker;
 pub(crate) use render::{render_delete, render_listing};
 pub(crate) use run_link::RUN_STILL_OPEN;
 pub(crate) use subcommand::run;
@@ -69,6 +73,9 @@ pub(crate) enum DeleteOutcome {
     /// The job the session's record links is still open: its run holds the
     /// folder's lease. Nothing was deleted, the session's record included.
     LiveRun { job: String },
+    /// A writing worker of the session holds changes nobody applied. Nothing
+    /// was deleted; a forced delete takes them too.
+    UnappliedChanges { job: String },
     /// The id is not a filename-safe session id.
     InvalidId,
     /// The target is the calling session itself; only the slash surface

@@ -18,6 +18,12 @@ pub(crate) fn run(
     options: &GlobalOptions,
     command: &McpCommand,
 ) -> Result<i32, Box<dyn std::error::Error>> {
+    if matches!(
+        command,
+        McpCommand::Add(_) | McpCommand::Remove { .. } | McpCommand::Test { .. }
+    ) {
+        return super::terminal::run(options, command);
+    }
     let runtime = config::runtime::load(options, Path::new("."))?;
     let servers = &runtime.resolved.mcp_servers;
     let keys = saya_config::os_key_store();
@@ -36,8 +42,12 @@ pub(crate) fn run(
             )),
         McpCommand::Logout { server } => oauth::sign_out(servers, server, keys, &mut out),
         McpCommand::List => {
-            let listing = super::list::render(servers, keys, options.format);
+            let layer = |name: &str| super::manage::layer_of(&runtime, name);
+            let listing = super::list::render(servers, keys, options.format, &layer);
             out.write_all(listing.as_bytes()).map_err(|e| e.to_string())
+        }
+        McpCommand::Add(_) | McpCommand::Remove { .. } | McpCommand::Test { .. } => {
+            unreachable!("dispatched above")
         }
         #[cfg(feature = "databases")]
         McpCommand::Serve { .. } => unreachable!("`mcp serve` is dispatched on its own"),

@@ -83,7 +83,8 @@ pub use mcp::{
     MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_HEADERS, MAX_MCP_SEARCH_THRESHOLD,
     MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_URL_BYTES,
     McpAuthFile, McpServerFile, McpServersFile, McpTransport, RemoteMcpServer, ResolvedMcpServer,
-    ResolvedMcpServers, StdioMcpServer, check_mcp_url, is_valid_server_name,
+    ResolvedMcpServers, StdioMcpServer, check_mcp_env_name, check_mcp_header_name, check_mcp_url,
+    is_valid_server_name,
 };
 pub use memory::ResolvedMemory;
 pub use model::{
@@ -99,6 +100,7 @@ pub use permissions::saved::{
 pub use permissions::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
     PermissionsFile, ReadOnlySet, ResolvedPermissions, ShellPlace, decide, decide_at, named_paths,
+    why_asks,
 };
 pub use presets::{PRESETS, ProviderPreset, preset};
 pub use provenance::{SettingOrigin, SettingProvenance, SettingSource, user_facing_keys};

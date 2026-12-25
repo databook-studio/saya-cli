@@ -19,7 +19,7 @@ use crate::setup::cloud_route::CloudChoice;
 use crate::setup::draft::ProviderDraft;
 use crate::setup::prompt_provider::{ProviderAsk, provider_choices};
 use crate::setup::user_ai::{UserAiPlan, Wanted, plan_edits, wanted};
-use crate::setup::{user_permissions, user_profiles};
+use crate::setup::{user_mcp, user_permissions, user_profiles, user_web_search};
 
 /// The one setting here that is not an `[ai]` key: whether editors may offer
 /// Bypass permissions (`[permissions] allow_bypass_in_editors`).
@@ -155,7 +155,7 @@ fn settings_edits(settings: &Settings, params: &Value) -> Result<Vec<Wanted>, Re
 }
 
 /// The plan for `params`, or the code and words it is refused with.
-pub(super) fn plan(settings: &Settings, params: &Value) -> Result<UserAiPlan, Refusal> {
+pub(super) fn plan(settings: &Settings, params: &Value) -> Result<(UserAiPlan, Planned), Refusal> {
     let draft = provider_draft(params)?;
     let mut edits = Vec::new();
     if let Some(draft) = &draft {
@@ -165,9 +165,17 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<UserAiPlan, Re
     let profiles = profiles::edits(params)?;
     let bypass = flag_edit(params, BYPASS)?;
     let choices = flag_edit(params, CHOICES)?;
-    if edits.is_empty() && profiles.is_empty() && bypass.is_none() && choices.is_none() {
+    let search = super::setup_web_search::change(settings, params)?;
+    let servers = super::mcp_config::changes(settings, params)?;
+    if edits.is_empty()
+        && profiles.is_empty()
+        && bypass.is_none()
+        && choices.is_none()
+        && search.is_none()
+        && servers.is_empty()
+    {
         return Err(bad(
-            "provider and model, settings, profiles or roles are required",
+            "provider and model, settings, profiles, roles, webSearch or mcp are required",
         ));
     }
     let mut planned = plan_edits(&settings.config_home, draft.as_ref(), edits)
@@ -185,7 +193,39 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<UserAiPlan, Re
                 .map_err(|error| super::setup::refusal(&error))?;
         }
     }
-    Ok(planned)
+    if let Some((change, chosen)) = &search {
+        user_web_search::apply(&settings.config_home, &mut planned, change)
+            .map_err(|error| super::setup::refusal(&error))?;
+        super::setup_web_search::permitted(&planned.content, *chosen)?;
+    }
+    let mut mcp = None;
+    if !servers.is_empty() {
+        let dir = &settings.config_home;
+        let unused = user_mcp::apply(dir, &mut planned, &servers)
+            .map_err(|error| super::setup::refusal(&error))?;
+        let set = servers.iter().filter(|change| change.reach.is_some());
+        mcp = Some(McpPlanned {
+            set: set.map(|change| change.name.clone()).collect(),
+            unused,
+        });
+    }
+    let search = search.is_some();
+    Ok((planned, Planned { mcp, search }))
+}
+
+/// What a plan asked about beyond its change rows.
+pub(super) struct Planned {
+    pub(super) mcp: Option<McpPlanned>,
+    /// Whether it states web search settings.
+    pub(super) search: bool,
+}
+
+/// What a plan's answer says about MCP servers beyond its change rows.
+pub(super) struct McpPlanned {
+    /// The servers the plan sets, whose statements the answer carries.
+    pub(super) set: Vec<String>,
+    /// Stored keys of changed servers that nothing names any more.
+    pub(super) unused: Vec<String>,
 }
 
 /// The requested `name` flag, when the request states one.

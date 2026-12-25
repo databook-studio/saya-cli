@@ -53,7 +53,7 @@ impl Machine {
     }
 
     pub(super) fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+        let mut command = crate::saya_command::saya();
         command
             .args(args)
             .current_dir(&self.folder)

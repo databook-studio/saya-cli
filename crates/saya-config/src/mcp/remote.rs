@@ -158,6 +158,11 @@ fn is_loopback(host: &Host<&str>) -> bool {
     }
 }
 
+/// The header name rule on its own, for a host that checks before writing.
+pub fn check_mcp_header_name(name: &str) -> Result<(), String> {
+    check_header_name(name, false)
+}
+
 /// One header name: a bounded HTTP token the transport does not own.
 pub(crate) fn check_header_name(name: &str, oauth: bool) -> Result<(), String> {
     let token = !name.is_empty()

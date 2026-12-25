@@ -7,9 +7,11 @@
 //! what it found.
 #![cfg(not(feature = "databases"))]
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use clap::CommandFactory;
 use saya_cli::{Cli, documented_commands, parse_slash_command};
-use std::process::Command;
 
 /// Subcommands that only exist to work with a database.
 const DATABASE_COMMANDS: [&str; 5] = ["connection", "query", "contracts", "investigation", "demo"];
@@ -88,7 +90,7 @@ fn no_help_text_names_a_database() {
 
 #[test]
 fn the_real_binary_prints_that_help() {
-    let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .arg("--help")
         .env("HOME", std::env::temp_dir().join("saya-no-database"))
         .output()
@@ -102,7 +104,7 @@ fn the_real_binary_prints_that_help() {
 #[test]
 fn a_database_command_is_a_usage_error() {
     for command in DATABASE_COMMANDS {
-        let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+        let output = crate::saya_command::saya()
             .arg(command)
             .env("HOME", std::env::temp_dir().join("saya-no-database"))
             .output()

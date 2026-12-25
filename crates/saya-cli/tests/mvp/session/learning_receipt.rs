@@ -5,7 +5,7 @@ async fn sigint_during_extraction_keeps_the_answered_turn_and_its_learning_recei
         fs,
         io::{Read, Write},
         net::TcpListener,
-        process::{Command, Stdio},
+        process::{Stdio},
         sync::{Arc, Mutex, mpsc},
         thread,
         time::{Duration, Instant},
@@ -123,7 +123,7 @@ async fn sigint_during_extraction_keeps_the_answered_turn_and_its_learning_recei
     // binary happens to run from.
     let working_dir = root.join("cwd");
     fs::create_dir_all(&working_dir).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--format",

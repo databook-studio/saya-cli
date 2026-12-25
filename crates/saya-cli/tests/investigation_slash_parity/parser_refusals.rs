@@ -40,7 +40,7 @@ fn headless_save_without_sql_refuses_instead_of_reading_stdin() {
     // errored turn exits 5).
     let turn = root.join("turn.txt");
     fs::write(&turn, "/investigation save Total orders\n").unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args([
             "--format",
             "json",

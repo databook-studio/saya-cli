@@ -99,6 +99,34 @@ async fn an_oversize_line_is_refused_and_the_connection_continues() {
 }
 
 #[tokio::test]
+async fn an_oversize_request_is_refused_under_its_own_id() {
+    let (_, (refused, after)) = run(bare_settings(), async |client| {
+        let line = format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":41,\"method\":\"session/prompt\",\"params\":\"{}\"}}\n",
+            "x".repeat(MAX_LINE)
+        );
+        client.send_raw(&line).await;
+        let refused = client.answer().await;
+        (refused, client.initialize().await)
+    })
+    .await;
+    assert_eq!(refused["error"]["code"], -32600);
+    assert_eq!(refused["id"], 41);
+    assert_eq!(after["result"]["protocolVersion"], 1);
+}
+
+#[tokio::test]
+async fn initialize_states_the_longest_request_it_reads() {
+    let (_, answer) = run(bare_settings(), async |client| client.initialize().await).await;
+    let stated = &answer["result"]["agentCapabilities"]["_meta"]["saya"]["maxRequestBytes"];
+    assert_eq!(stated.as_u64(), Some(20 * 1024 * 1024));
+    assert_eq!(MAX_LINE, 20 * 1024 * 1024);
+    // One picture's bound, so a host can shrink one before sending it.
+    let picture = &answer["result"]["agentCapabilities"]["_meta"]["saya"]["maxImageBytes"];
+    assert_eq!(picture, 3 * 1024 * 1024, "{answer}");
+}
+
+#[tokio::test]
 async fn every_line_on_stdout_is_a_protocol_frame() {
     // `frame` asserts each line parses as a JSON-RPC 2.0 frame.
     let (_, answers) = run(bare_settings(), async |client| {

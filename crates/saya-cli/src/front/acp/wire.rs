@@ -8,9 +8,12 @@
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
-/// The largest inbound line, newline excluded. A longer line is discarded as
-/// it streams in (never buffered past this) and answered with `-32600`.
-pub(crate) const MAX_LINE: usize = 1024 * 1024;
+use super::oversize::IdScan;
+
+/// The largest inbound line, newline excluded: room for a prompt's images in
+/// base64. A longer line is discarded as it streams in (never buffered past
+/// this) and answered with `-32600`. Advertised as `maxRequestBytes`.
+pub(crate) const MAX_LINE: usize = 20 * 1024 * 1024;
 
 pub(crate) const PARSE_ERROR: i64 = -32700;
 pub(crate) const INVALID_REQUEST: i64 = -32600;
@@ -30,8 +33,9 @@ const READ_CHUNK: usize = 8192;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Next {
     Line(Vec<u8>),
-    /// A line over the cap, discarded unread to its newline.
-    Oversize,
+    /// A line over the cap, discarded to its newline, with the id to refuse it
+    /// under when it plainly stated one.
+    Oversize(Option<Value>),
     Eof,
 }
 
@@ -43,7 +47,8 @@ pub(crate) struct LineReader<R> {
     start: usize,
     end: usize,
     line: Vec<u8>,
-    discarding: bool,
+    /// Set while an over-long line is being discarded.
+    discarding: Option<IdScan>,
     cap: usize,
 }
 
@@ -59,7 +64,7 @@ impl<R: AsyncRead + Unpin> LineReader<R> {
             start: 0,
             end: 0,
             line: Vec::new(),
-            discarding: false,
+            discarding: None,
             cap,
         }
     }
@@ -77,32 +82,29 @@ impl<R: AsyncRead + Unpin> LineReader<R> {
                 self.end = read;
             }
             let (start, end) = (self.start, self.end);
-            match self.chunk[start..end]
+            let newline = self.chunk[start..end]
                 .iter()
-                .position(|byte| *byte == b'\n')
-            {
-                Some(offset) => {
-                    self.start = start + offset + 1;
-                    let piece = &self.chunk[start..start + offset];
-                    if self.discarding || self.line.len() + piece.len() > self.cap {
-                        self.discarding = false;
-                        self.line.clear();
-                        return Ok(Next::Oversize);
-                    }
-                    self.line.extend_from_slice(piece);
-                    return Ok(Next::Line(std::mem::take(&mut self.line)));
+                .position(|byte| *byte == b'\n');
+            let stop = newline.map_or(end, |offset| start + offset);
+            self.start = newline.map_or(end, |_| stop + 1);
+            let piece = &self.chunk[start..stop];
+            if let Some(scan) = &mut self.discarding {
+                scan.feed(piece);
+            } else if self.line.len() + piece.len() > self.cap {
+                let mut scan = IdScan::default();
+                scan.feed(&self.line);
+                scan.feed(piece);
+                self.discarding = Some(scan);
+                // Given back, not only emptied: the buffer was a whole line.
+                self.line = Vec::new();
+            } else {
+                self.line.extend_from_slice(piece);
+            }
+            if newline.is_some() {
+                if let Some(scan) = self.discarding.take() {
+                    return Ok(Next::Oversize(scan.finish()));
                 }
-                None => {
-                    self.start = end;
-                    if !self.discarding {
-                        if self.line.len() + (end - start) > self.cap {
-                            self.line.clear();
-                            self.discarding = true;
-                        } else {
-                            self.line.extend_from_slice(&self.chunk[start..end]);
-                        }
-                    }
-                }
+                return Ok(Next::Line(std::mem::take(&mut self.line)));
             }
         }
     }
@@ -145,7 +147,7 @@ pub(crate) enum Rejected {
 /// Classifies one line (no newline).
 pub(crate) fn parse(line: &[u8]) -> Result<Inbound, Rejected> {
     let value: Value = serde_json::from_slice(line).map_err(|_| Rejected::Parse)?;
-    let Some(object) = value.as_object() else {
+    let Value::Object(mut object) = value else {
         return Err(Rejected::Invalid(Value::Null));
     };
     let id = object.get("id").filter(|id| !id.is_null()).cloned();
@@ -156,7 +158,8 @@ pub(crate) fn parse(line: &[u8]) -> Result<Inbound, Rejected> {
     if matches!(&id, Some(id) if !(id.is_string() || id.is_number())) {
         return Err(Rejected::Invalid(Value::Null));
     }
-    let params = object.get("params").cloned().unwrap_or(Value::Null);
+    // Moved out, not copied: a prompt with images is many MiB.
+    let params = object.remove("params").unwrap_or(Value::Null);
     if let Some(method) = object.get("method") {
         let Some(method) = method.as_str() else {
             return Err(invalid());
@@ -203,7 +206,18 @@ pub(crate) fn response(id: &Value, result: Value) -> String {
     line(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
+/// The system's words for a full disk carry a path and an internal name; the
+/// person needs only what to do.
+fn plain(message: &str) -> &str {
+    let full = ["(os error 28)", "No space left on device", "(os error 112)"];
+    match full.iter().any(|named| message.contains(named)) {
+        true => "The disk is full. Free some space and try again.",
+        false => message,
+    }
+}
+
 pub(crate) fn error(id: &Value, code: i64, message: &str) -> String {
+    let message = plain(message);
     line(json!({
         "jsonrpc": "2.0",
         "id": id,
@@ -213,6 +227,7 @@ pub(crate) fn error(id: &Value, code: i64, message: &str) -> String {
 
 /// An error that also names, for a program, why.
 pub(crate) fn error_because(id: &Value, code: i64, message: &str, reason: &str) -> String {
+    let message = plain(message);
     line(json!({
         "jsonrpc": "2.0",
         "id": id,
@@ -236,4 +251,27 @@ pub(super) fn naming_message(frame: String, message_id: &str) -> String {
     };
     value["error"]["data"]["messageId"] = Value::from(message_id);
     line(value)
+}
+
+#[cfg(test)]
+mod plain_tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_is_said_in_plain_words() {
+        for raw in [
+            "create run lock /Users/a/x.lock.1.tmp: No space left on device (os error 28)",
+            "write session: There is not enough space on the disk. (os error 112)",
+        ] {
+            let framed = error(&json!(1), INTERNAL_ERROR, raw);
+            assert!(framed.contains("The disk is full"), "{framed}");
+            assert!(
+                !framed.contains("lock") && !framed.contains("/Users"),
+                "{framed}"
+            );
+            let framed = error_because(&json!(1), INTERNAL_ERROR, raw, "x");
+            assert!(framed.contains("The disk is full"), "{framed}");
+        }
+        assert!(error(&json!(1), INTERNAL_ERROR, "no such session").contains("no such session"));
+    }
 }

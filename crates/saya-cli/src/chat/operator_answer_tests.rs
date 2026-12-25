@@ -154,3 +154,32 @@ fn a_front_with_nobody_at_it_is_unattended() {
     let operator = SessionOperator::new(non_interactive().front());
     assert!(!operator.attended());
 }
+
+/// The facts the terminal shows state the reason, and it is kept apart for a
+/// front that draws the call itself.
+#[tokio::test]
+async fn a_reason_is_stated_in_the_question_the_front_is_put() {
+    let mut fixture = crate::chat::operator_front_fixture::interactive();
+    let operator = std::sync::Arc::new(super::SessionOperator::new(fixture.front()));
+    let asking = tokio::spawn(async move {
+        use crate::agent::tools::consent::Operator;
+        operator
+            .ask_because(
+                "shell",
+                &serde_json::json!({"command": "ls"}),
+                None,
+                "of this",
+            )
+            .await
+    });
+    let pending = fixture.next().await;
+    assert_eq!(pending.question.why, Some("of this"));
+    assert!(
+        pending
+            .question
+            .facts
+            .ends_with("\nAsking because of this.")
+    );
+    pending.answer(crate::agent::tools::consent::Answer::Deny);
+    assert!(!asking.await.unwrap());
+}

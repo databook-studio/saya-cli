@@ -11,12 +11,13 @@ use super::asker::AcpAsker;
 use super::editor::AcpEditor;
 use super::peer::Peer;
 use super::permission;
+use super::reminders::AcpReminders;
 use super::schema::Offers;
 use super::sink::Sink;
 use super::turn_usage::TurnUsage;
 use super::updates::Chunks;
 use crate::agent::tools::consent::Answer;
-use crate::chat::{AskHost, ChatEvent, ChatFront, ChatOutcome, EditorHost, Question};
+use crate::chat::{AskHost, ChatEvent, ChatFront, ChatOutcome, EditorHost, Question, ReminderHost};
 use crate::interactive::session::tasks::SessionTasks;
 use crate::plugins::memory::TypedWords;
 
@@ -32,6 +33,8 @@ pub(super) struct AcpFront {
     editor: Option<Arc<dyn EditorHost>>,
     /// The person the client can put a question to, when it advertised it.
     asker: Option<Arc<dyn AskHost>>,
+    /// The reminders the client keeps, when it advertised them.
+    reminders: Option<Arc<dyn ReminderHost>>,
     /// The host's hook for structured SQL events, when it asked for them.
     sql: Option<crate::chat::db::SqlEvents>,
     /// The connections the run could not open, as it told them.
@@ -52,6 +55,9 @@ impl AcpFront {
         let asker = offers
             .asks
             .then(|| Arc::new(AcpAsker::new(Arc::clone(&peer), session)) as Arc<dyn AskHost>);
+        let reminders = offers.reminders.then(|| {
+            Arc::new(AcpReminders::new(Arc::clone(&peer), session)) as Arc<dyn ReminderHost>
+        });
         let sink = Arc::new(Sink {
             chunks,
             thinking,
@@ -73,6 +79,7 @@ impl AcpFront {
         Self {
             editor,
             asker,
+            reminders,
             sql,
             skipped: Mutex::default(),
             peer,
@@ -93,6 +100,13 @@ impl AcpFront {
     pub(super) async fn end_children(&self, cancelled: bool) {
         if let Some(children) = self.sink.children.get() {
             children.end_turn(cancelled).await;
+        }
+    }
+
+    pub(super) async fn end_open_calls(&self) {
+        let left = self.sink.calls().abandoned();
+        for update in left {
+            self.sink.chunks.send(update).await;
         }
     }
 
@@ -146,8 +160,13 @@ impl AcpFront {
     }
 
     /// Starts counting a prompt's usage and steps afresh.
-    pub(super) fn reset_usage(&self) {
+    /// Clears what the last turn kept. A turn that continues a prompt keeps
+    /// that prompt's usage.
+    pub(super) fn begin_turn(&self, continues: bool) {
         self.sink.calls().kept.take();
+        if continues {
+            return;
+        }
         *self
             .sink
             .usage
@@ -273,6 +292,10 @@ impl ChatFront for AcpFront {
 
     fn asker(&self) -> Option<Arc<dyn AskHost>> {
         self.asker.clone()
+    }
+
+    fn reminders(&self) -> Option<Arc<dyn ReminderHost>> {
+        self.reminders.clone()
     }
 
     fn sql_events(&self) -> Option<crate::chat::db::SqlEvents> {

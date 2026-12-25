@@ -6,6 +6,9 @@
 //! records none — the section keeps `unavailable`, and the fixed section
 //! never carries prompt, SQL, or answer text.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::{
     fs,

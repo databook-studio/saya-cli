@@ -2,12 +2,12 @@
 //! store's own history paging, and deletion through the harness lifecycle
 //! owner — the same owner the interactive session holds its lock with.
 
-use super::{DeleteOutcome, LISTING_BOUND, SessionListing, SessionRow, run_link};
+use super::{DeleteOutcome, LISTING_BOUND, SessionListing, SessionRow, owned};
 use crate::commands::coding::job_records;
 use saya_harness::HarnessError;
 use saya_store::{
     DeleteStatus, FsSessionStore, MAX_SESSION_BYTES, MAX_SESSION_HISTORY_PAGE_SIZE,
-    RedactedSession, RunLink, SessionHistoryQuery, SessionStore, StoreError,
+    RedactedSession, RunLink, SessionHistoryCursor, SessionHistoryQuery, SessionStore, StoreError,
 };
 use std::path::Path;
 use std::{fs::symlink_metadata, time::UNIX_EPOCH};
@@ -60,23 +60,29 @@ pub(crate) async fn list_sessions(store: &FsSessionStore) -> Result<SessionListi
     })
 }
 
-/// The newest `limit` saved sessions `keep` accepts, each with its record and
-/// modification stamp. A record is loaded once, to be judged, and no record is
-/// read after the last one taken; at most [`LISTING_BOUND`] are judged.
+/// The newest `limit` saved sessions `keep` accepts after `after`, each with
+/// its record and modification stamp, and the cursor to go on from when more
+/// may follow. A record is loaded once, to be judged, and no record is read
+/// after the last one taken; at most [`LISTING_BOUND`] are judged in one call.
 pub(crate) async fn newest_sessions(
     store: &FsSessionStore,
+    after: Option<SessionHistoryCursor>,
     limit: usize,
     keep: impl Fn(&RedactedSession) -> bool,
-) -> Result<Vec<(u128, RedactedSession)>, StoreError> {
+) -> Result<(Vec<(u128, RedactedSession)>, Option<SessionHistoryCursor>), StoreError> {
     let mut taken = Vec::new();
     let mut judged = 0;
+    let mut last = after.clone();
     let mut query = SessionHistoryQuery::first_page(MAX_SESSION_HISTORY_PAGE_SIZE)?;
+    if let Some(after) = after {
+        query = query.after(after);
+    }
     loop {
         let page = store.history(query.clone()).await?;
         let next_query = query.next_page(&page);
-        for entry in page.entries {
+        for (at, entry) in page.entries.iter().enumerate() {
             if taken.len() == limit || judged == LISTING_BOUND {
-                return Ok(taken);
+                return Ok((taken, last));
             }
             judged += 1;
             // A record that vanished or cannot be read is not offered.
@@ -84,15 +90,19 @@ pub(crate) async fn newest_sessions(
             if let Some(record) = record.filter(|record| keep(record)) {
                 taken.push((entry.modified_unix_ms, record));
             }
+            last = page.cursor_after(at);
         }
         let Some(next) = next_query else {
-            return Ok(taken);
+            return Ok((taken, None));
         };
         query = next;
     }
 }
 
-/// Deletes exactly one saved session through the harness lifecycle owner:
+const LOOK_CUT_SHORT: &str =
+    "could not look through every job folder in time; nothing was deleted, try again";
+
+/// Deletes one saved session, and what belongs only to it, through the harness lifecycle owner:
 /// its record, state directory, staged temps, and quarantined copies, and —
 /// when the record links the session's own finished run — the job that run is
 /// on, through [`job_records::delete_records`].
@@ -107,6 +117,7 @@ pub(crate) fn delete_saved_session(
     jobs_root: &Path,
     id: &str,
     current_session_id: Option<&str>,
+    force: bool,
 ) -> DeleteOutcome {
     if current_session_id.is_some_and(|current| current == id) {
         return DeleteOutcome::CurrentSession;
@@ -122,6 +133,11 @@ pub(crate) fn delete_saved_session(
     // or a crash landed between steps) must stay retryable, never wedged
     // behind "no saved session". Nothing below runs for an absent id with
     // no tombstone — no directory is conjured, no tombstone is written.
+    // Every delete finishes what an earlier one stopped part-way through.
+    job_records::sweep(jobs_root);
+    if spelled_otherwise(sessions_root, id) {
+        return DeleteOutcome::NoSuchSession;
+    }
     let mut exists = match store.stored_capacity(id) {
         Ok(Some(_)) => true,
         Ok(None) => symlink_metadata(sessions_root.join(id))
@@ -135,33 +151,69 @@ pub(crate) fn delete_saved_session(
             Err(error) => return DeleteOutcome::Failed(error.to_string()),
         }
     }
-    if !exists {
-        return DeleteOutcome::NoSuchSession;
+    // A delete by an earlier version left the chat's jobs behind: naming the
+    // chat again takes them.
+    if !exists && owned::interrupted(jobs_root, &[id]) == 0 {
+        let look = owned::look(jobs_root, |chat| chat == id);
+        if look.named.is_empty() {
+            return match look.complete {
+                true => DeleteOutcome::NoSuchSession,
+                false => DeleteOutcome::Failed(LOOK_CUT_SHORT.to_owned()),
+            };
+        }
     }
-    // What the record links is read before anything is removed: a run that is
-    // still open refuses the whole delete, and a job that is not the session's
-    // to remove is left where it is.
+    // What goes is settled before anything is removed: a run that is still
+    // open refuses the whole delete.
+    let related = match store.relatives(id) {
+        Ok(related) => related,
+        Err(error) => return DeleteOutcome::Failed(error.to_string()),
+    };
     let link = stored_link(sessions_root, id);
-    let facts = link
-        .as_ref()
-        .map(|link| job_records::facts(jobs_root, &link.job))
-        .unwrap_or_default();
-    let linked = run_link::decide(link.as_ref(), facts);
-    if let run_link::LinkedRun::Refused { job } = &linked {
-        return DeleteOutcome::LiveRun {
-            job: job.as_str().to_owned(),
-        };
+    let chosen = match owned::jobs(store, jobs_root, id, link, &related, force) {
+        Ok(chosen) => chosen,
+        Err(refused) => return refused,
+    };
+    if let Err(error) = owned::set_unforced(jobs_root, id, !chosen.complete && !force) {
+        return DeleteOutcome::Failed(error.to_string());
     }
-    match saya_harness::session_lifecycle::delete_session(store, sessions_root, id) {
-        Ok(DeleteStatus::Complete) => {
-            remove_linked_job(jobs_root, &linked).unwrap_or(DeleteOutcome::Deleted)
-        }
-        Ok(DeleteStatus::Pending { remaining }) => {
-            remove_linked_job(jobs_root, &linked).unwrap_or(DeleteOutcome::Pending { remaining })
-        }
+    let deleted = saya_harness::session_lifecycle::delete_session_with(
+        store,
+        sessions_root,
+        id,
+        &related.children,
+        || {
+            let mut chats = vec![id];
+            chats.extend(related.children.iter().map(String::as_str));
+            // A look cut short has not seen what else is the chat's, or
+            // what would refuse this: nothing goes until one is complete.
+            if !chosen.complete {
+                return 1;
+            }
+            owned::erase(jobs_root, &chosen.jobs).max(owned::interrupted(jobs_root, &chats))
+        },
+    );
+    match deleted {
+        Ok(DeleteStatus::Complete) => DeleteOutcome::Deleted,
+        Ok(DeleteStatus::Pending { remaining }) => DeleteOutcome::Pending { remaining },
         Err(HarnessError::LockHeld { pid }) => DeleteOutcome::Live { pid },
         Err(error) => DeleteOutcome::Failed(error.to_string()),
     }
+}
+
+/// Whether the sessions folder holds `id` only in another letter case: a disk
+/// that ignores case would act on that chat's files under the wrong name.
+fn spelled_otherwise(sessions_root: &Path, id: &str) -> bool {
+    let names: Vec<String> = std::fs::read_dir(sessions_root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    let record = format!("{id}.json");
+    !names.iter().any(|name| name == id || *name == record)
+        && names
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(id) || name.eq_ignore_ascii_case(&record))
 }
 
 /// The run link a saved record carries, read before anything is removed, and
@@ -177,21 +229,6 @@ fn stored_link(sessions_root: &Path, id: &str) -> Option<RunLink> {
     }
     let bytes = std::fs::read(&path).ok()?;
     serde_json::from_slice::<RedactedSession>(&bytes).ok()?.run
-}
-
-/// Removes the job a deleted record linked, when the link's decision says so.
-/// A job that cannot be removed is a reported failure that states what was
-/// already deleted, so the operator is never told nothing happened.
-fn remove_linked_job(jobs_root: &Path, linked: &run_link::LinkedRun) -> Option<DeleteOutcome> {
-    let run_link::LinkedRun::Delete { job } = linked else {
-        return None;
-    };
-    match job_records::delete_records(jobs_root, job) {
-        Ok(()) => Some(DeleteOutcome::Deleted),
-        Err(error) => Some(DeleteOutcome::Failed(format!(
-            "its job {job} could not be removed: {error}"
-        ))),
-    }
 }
 
 /// The store's own id rule (the same shape `session_paths` guards):

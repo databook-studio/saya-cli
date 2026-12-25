@@ -48,6 +48,7 @@ fn a_pause_keeps_the_guards_own_sentence() {
     let message = "stopped: no progress for 8 of 8 turns (limits.job.no_progress_turns)";
     let entries = after(ChatOutcome::Paused {
         message: message.to_owned(),
+        guard: "no_progress",
     });
     assert!(
         entries.iter().any(|entry| matches!(

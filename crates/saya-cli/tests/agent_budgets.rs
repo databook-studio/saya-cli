@@ -14,6 +14,9 @@
 //! test stops it after the child exited — never on a timer, so a slow runner
 //! (a child that needs many seconds to start) cannot starve the script.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     fs,
     io::{self, Read},

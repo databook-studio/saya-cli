@@ -29,6 +29,12 @@ impl SessionHistoryQuery {
         })
     }
 
+    /// The page that continues after `cursor`.
+    pub fn after(mut self, cursor: SessionHistoryCursor) -> Self {
+        self.cursor = Some(cursor);
+        self
+    }
+
     pub fn next_page(&self, page: &SessionHistoryPage) -> Option<Self> {
         page.next_cursor.clone().map(|cursor| Self {
             limit: self.limit,

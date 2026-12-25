@@ -10,7 +10,7 @@ use std::rc::Rc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use saya_store::{FsSessionStore, RedactedSession};
+use saya_store::{FsSessionStore, RedactedSession, SessionHistoryCursor};
 use serde_json::{Value, json};
 
 use super::server::Server;
@@ -20,8 +20,7 @@ use super::uri::{Platform, host_path};
 use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS};
 use crate::commands::saved_sessions::newest_sessions;
 
-/// The most sessions one listing returns, newest first. There is no next page:
-/// older sessions are `saya --resume`'s to list.
+/// The most sessions one page of a listing returns, newest first.
 const LISTED: usize = 50;
 
 /// A folder as comparisons see it: resolved when it exists.
@@ -55,13 +54,20 @@ fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
 }
 
 impl Server {
-    /// `session/list`: the recorded sessions, newest first, at most
-    /// [`LISTED`]: of the folder `cwd` states, or of every folder without one.
+    /// `session/list`: the recorded sessions, newest first, a page of at most
+    /// [`LISTED`] with `nextCursor` when more follow: of the folder `cwd` states, or of every folder without one.
     pub(super) fn list_sessions(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
         let invalid = |message: &str| Some(wire::error(id, INVALID_PARAMS, message));
-        if params.get("cursor").is_some_and(|cursor| !cursor.is_null()) {
-            return invalid("cursor is not a cursor this agent issued");
-        }
+        let after = match params.get("cursor") {
+            None | Some(Value::Null) => None,
+            Some(cursor) => {
+                let parsed = cursor.as_str().and_then(SessionHistoryCursor::parse);
+                match parsed {
+                    Some(parsed) => Some(parsed),
+                    None => return invalid("cursor is not a cursor this agent issued"),
+                }
+            }
+        };
         let folder = match params.get("cwd") {
             None | Some(Value::Null) => None,
             Some(Value::String(cwd)) if Path::new(cwd).is_absolute() => Some(resolved(cwd)),
@@ -70,7 +76,7 @@ impl Server {
         let (server, id) = (Rc::clone(self), id.clone());
         self.answering(id.clone(), None, async move |reply| {
             let store = FsSessionStore::new(&server.settings.session_dir);
-            let listed = newest_sessions(&store, LISTED, |record| {
+            let listable = |record: &RedactedSession| {
                 record.workspace_root.as_deref().is_some_and(|have| {
                     match folder.as_deref() {
                         Some(want) => resolved(have) == want,
@@ -79,12 +85,33 @@ impl Server {
                         None => Path::new(have).is_dir(),
                     }
                 })
-            });
+            };
+            // A delete that is not finished stays in view, on the first page.
+            let unfinished = match after {
+                None => super::delete::unfinished(&server.settings.session_dir),
+                Some(_) => Vec::new(),
+            };
+            let unfinished: Vec<Value> = (unfinished.iter())
+                .filter(|(_, record)| listable(record))
+                .map(|chat| {
+                    let mut info = row(chat);
+                    info["_meta"]["saya"]["pendingDelete"] = json!(true);
+                    info
+                })
+                .collect();
+            let listed = newest_sessions(&store, after, LISTED, listable);
             let frame = match listed.await {
                 Err(error) => wire::error(&id, INTERNAL_ERROR, &one_line(&error.to_string())),
-                Ok(sessions) => {
-                    let rows: Vec<Value> = sessions.iter().map(row).collect();
-                    wire::response(&id, json!({ "sessions": rows }))
+                Ok((sessions, next)) => {
+                    let rows: Vec<Value> = unfinished
+                        .into_iter()
+                        .chain(sessions.iter().map(row))
+                        .collect();
+                    let mut listed = json!({ "sessions": rows });
+                    if let Some(next) = next {
+                        listed["nextCursor"] = json!(next.encode());
+                    }
+                    wire::response(&id, listed)
                 }
             };
             reply.send(frame).await;

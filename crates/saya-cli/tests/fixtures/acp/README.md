@@ -21,6 +21,7 @@ require these exact frames, so a file cannot drift from the engine.
 | `c8_plan` | the model writes its task list: a `plan` update |
 | `e1` to `e4` | the Saya extensions (`_meta.saya`): host connections, context attach, SQL events, insert text |
 | `d1_ask_user`, `d1_plan_approval`, `d1_effort`, `d1_fork`, `d1_rewind`, `d1_memory` | the round-3 extensions: ask the user, plan mode and its approval, the effort option, fork, rewind (dry run and real), memory items and forget |
+| `d1_reminder` | the reminder tool: list, set, a refusal and cancel, with the app answering |
 | `d2_grants`, `d2_mcp`, `d2_jobs`, `d2_child` | the engine-state extensions: permission rules listed and removed, MCP server status and the per-session switch, a background job listed, read and stopped, a helper announced as a child session and loaded read-only |
 | `e5_session_details` | the session title update, `turnUsage` on the prompt result, `_saya/sessionDetails` |
 

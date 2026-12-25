@@ -19,7 +19,7 @@ pub(crate) async fn run(
 ) -> Result<i32, Box<dyn std::error::Error>> {
     match command {
         SessionsCommand::List => list(format).await,
-        SessionsCommand::Delete { id } => delete(&id, format),
+        SessionsCommand::Delete { id, force } => delete(&id, force, format),
         SessionsCommand::Export {
             id,
             output,
@@ -32,10 +32,22 @@ async fn list(format: RenderFormat) -> Result<i32, Box<dyn std::error::Error>> {
     let sessions_root = default_session_dir();
     let store = FsSessionStore::new(&sessions_root);
     match list_sessions(&store).await {
-        Ok(listing) => result(
-            render_listing(&listing, super::operations::unix_ms_now(), &sessions_root),
-            format,
-        ),
+        Ok(listing) => {
+            let mut text =
+                render_listing(&listing, super::operations::unix_ms_now(), &sessions_root);
+            let (left, complete) =
+                super::owned::leftovers(&store, &sessions_root, &job_records::root());
+            for id in left {
+                text.push_str(&format!(
+                    "\nrecords with no saved session: {id} \
+                     (`saya sessions delete {id}` removes them)"
+                ));
+            }
+            if !complete {
+                text.push_str("\nnot every job folder was looked at for records of deleted chats");
+            }
+            result(text, format)
+        }
         Err(error) => failure_message(
             EXIT_SESSIONS_ERROR,
             format!("could not list saved sessions: {error}"),
@@ -44,10 +56,17 @@ async fn list(format: RenderFormat) -> Result<i32, Box<dyn std::error::Error>> {
     }
 }
 
-fn delete(id: &str, format: RenderFormat) -> Result<i32, Box<dyn std::error::Error>> {
+fn delete(id: &str, force: bool, format: RenderFormat) -> Result<i32, Box<dyn std::error::Error>> {
     let sessions_root = default_session_dir();
     let store = FsSessionStore::new(&sessions_root);
-    let outcome = delete_saved_session(&store, &sessions_root, &job_records::root(), id, None);
+    let outcome = delete_saved_session(
+        &store,
+        &sessions_root,
+        &job_records::root(),
+        id,
+        None,
+        force,
+    );
     let (code, message) = render_delete(&outcome, id);
     if code == 0 {
         result(message, format)

@@ -162,6 +162,17 @@ impl ShellPolicy {
         let Some(command) = arguments.get("command").and_then(Value::as_str) else {
             return CommandDecision::Unmatched;
         };
+        self.in_place(arguments, |place| {
+            saya_config::decide_at(&self.rules, command, place)
+        })
+    }
+
+    /// Reads the place this call would run in and hands it to `read`.
+    pub(super) fn in_place<T>(
+        &self,
+        arguments: &Value,
+        read: impl FnOnce(&ShellPlace<'_>) -> T,
+    ) -> T {
         let search_path = std::env::var_os("PATH");
         let git = |dir: &Path, root: &Path| {
             let Some(git) = saya_harness::coding::git::usable_git() else {
@@ -178,7 +189,7 @@ impl ShellPolicy {
             private: &saya_harness::workspace::private_path,
             git: &git,
         };
-        saya_config::decide_at(&self.rules, command, &place)
+        read(&place)
     }
 
     /// Whether this command changes the checkout's git directory, as an

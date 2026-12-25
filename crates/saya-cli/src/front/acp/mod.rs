@@ -10,11 +10,19 @@ mod asker;
 mod builtin;
 mod child_load;
 mod children;
+mod client_words;
 mod content;
 mod context;
 #[cfg_attr(feature = "databases", path = "db/mod.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 mod db;
+mod delete;
+#[cfg(all(test, unix))]
+mod delete_erase_tests;
+#[cfg(all(test, unix))]
+mod delete_shared_folder_tests;
+#[cfg(test)]
+mod delete_tests;
 mod details;
 mod editor;
 mod ending;
@@ -29,6 +37,7 @@ mod jobs;
 mod kept_steps;
 mod launch;
 mod mcp;
+mod mcp_config;
 mod memory;
 #[cfg(test)]
 mod memory_e2e_tests;
@@ -36,6 +45,7 @@ mod messages;
 mod modes;
 mod opening;
 mod options;
+mod oversize;
 mod peer;
 mod permission;
 mod plan;
@@ -44,6 +54,7 @@ pub(crate) mod protocol;
 pub(crate) mod protocol_database;
 pub(crate) mod protocol_extensions;
 mod record;
+mod reminders;
 mod requests;
 mod rewind;
 mod run_view;
@@ -63,6 +74,7 @@ mod setup_models;
 mod setup_plan_v2;
 mod setup_settings;
 mod setup_status;
+mod setup_web_search;
 mod sink;
 mod skills;
 mod title_request;
@@ -79,11 +91,15 @@ pub(crate) use server::Settings;
 #[cfg(test)]
 mod ask_user_tests;
 #[cfg(test)]
+mod attach_tests;
+#[cfg(test)]
 mod builtin_tests;
 #[cfg(test)]
 mod cancel_tests;
 #[cfg(test)]
 mod children_tests;
+#[cfg(test)]
+mod command_outcome_tests;
 #[cfg(test)]
 mod config_option_tests;
 #[cfg(test)]
@@ -123,17 +139,27 @@ mod instructions_tests;
 #[cfg(test)]
 mod jobs_tests;
 #[cfg(test)]
+mod marks_tests;
+#[cfg(test)]
+mod mcp_both_tests;
+#[cfg(test)]
 mod mcp_tests;
+#[cfg(all(test, unix))]
+mod mcp_words_tests;
 #[cfg(test)]
 mod memory_tests;
 #[cfg(test)]
 mod merge_fixes_tests;
+#[cfg(test)]
+mod oversize_tests;
 #[cfg(test)]
 mod path_message_tests;
 #[cfg(test)]
 mod permission_tests;
 #[cfg(test)]
 mod plan_approval_tests;
+#[cfg(test)]
+mod plan_handoff_tests;
 #[cfg(test)]
 mod plan_usage_tests;
 #[cfg(test)]
@@ -142,6 +168,8 @@ mod provider_failure_tests;
 mod read_only_switch_tests;
 #[cfg(test)]
 mod record_tests;
+#[cfg(test)]
+mod reminder_tests;
 #[cfg(test)]
 mod replayed_steps_tests;
 #[cfg(test)]
@@ -177,6 +205,10 @@ mod setup_probe_tests;
 #[cfg(test)]
 mod setup_tests;
 #[cfg(test)]
+mod setup_web_search_rules_tests;
+#[cfg(test)]
+mod setup_web_search_tests;
+#[cfg(test)]
 mod setup_wire_tests;
 #[cfg(test)]
 mod shared_folder_clobber_tests;
@@ -188,6 +220,8 @@ mod shared_folder_tests;
 mod skill_invocation_tests;
 #[cfg(test)]
 mod skills_list_tests;
+#[cfg(test)]
+mod stop_words_tests;
 #[cfg(test)]
 mod stopped_tests;
 #[cfg(test)]

@@ -63,7 +63,7 @@ fn query_allowed(query: &Query) -> Result<(), Rejection> {
             .cte_tables
             .iter()
             .find_map(|cte| query_allowed(&cte.query).err())
-            .map_or_else(|| Err(Rejection::WriteStatement("CTE")), Err);
+            .map_or(Err(Rejection::WriteStatement("CTE")), Err);
     }
     set_allowed(&query.body)
 }

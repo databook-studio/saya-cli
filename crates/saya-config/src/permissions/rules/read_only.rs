@@ -46,10 +46,12 @@ mod catalogue;
 mod paths;
 mod place;
 mod reach;
+mod why;
 
 use catalogue::{GIT, SET, git_dirs, git_qualifies};
 pub use place::ShellPlace;
 use reach::Reading;
+pub use why::why_asks;
 
 /// The switch that offers the set: `[permissions] read_only_commands`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

@@ -70,7 +70,10 @@ async fn ask_asks_before_a_sandboxed_write_and_a_refusal_writes_nothing() {
     let request = &asked[0]["params"]["toolCall"];
     if proves(&rig) {
         assert_eq!(request["rawInput"]["sandbox"], true, "{request}");
-        let text = request["content"][0]["content"]["text"].as_str().unwrap();
+        // A redirect also says why it is asked, ahead of the command.
+        let why = request["content"][0]["content"]["text"].as_str().unwrap();
+        assert_eq!(why, "Asking because it redirects to or from a file.");
+        let text = request["content"][1]["content"]["text"].as_str().unwrap();
         assert!(
             text.contains("runs in the sandbox: can change files in this project, no network"),
             "{text}"

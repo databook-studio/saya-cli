@@ -2,8 +2,8 @@
 //! and it is put to the host as a `session/request_permission` with two
 //! options. Approving leaves plan mode for the mode the session came from;
 //! anything else (keeping, a cancel, an error, an unknown option) stays in plan
-//! mode. Nothing is run or written by asking: approving only states a mode,
-//! by the rules of `session/set_mode`.
+//! mode. Approving states the mode by the rules of `session/set_mode`, and the
+//! same prompt then carries the plan out as a turn of its own.
 
 use serde_json::{Value, json};
 
@@ -56,23 +56,24 @@ impl AcpFront {
 
 impl Session {
     /// After a turn that ended: offers the plan it made, if it made one in plan
-    /// mode, and leaves plan mode if the host approves it.
-    pub(super) async fn offer_plan(&self) {
+    /// mode, and leaves plan mode if the host approves it. `true` when it did:
+    /// the plan is then to be carried out.
+    pub(super) async fn offer_plan(&self) -> bool {
         let Some(plan) = self.plan.borrow_mut().take() else {
-            return;
+            return false;
         };
         let Some(back) = self.planning.get() else {
-            return;
+            return false;
         };
         if !self.front.ask_plan(&plan).await {
-            return;
+            return false;
         }
         if let Err(message) = self.set_mode(back) {
             eprintln!(
                 "saya acp: the plan was approved but the mode did not change: {}",
                 one_line(&message)
             );
-            return;
+            return false;
         }
         let update =
             json!({"sessionUpdate": "current_mode_update", "currentModeId": self.mode_id()});
@@ -82,5 +83,6 @@ impl Session {
         self.chunks().send(update).await;
         // Leaving plan moves the session back to its build endpoint.
         self.settle_phase().await;
+        true
     }
 }

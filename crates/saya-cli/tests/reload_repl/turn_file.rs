@@ -1,5 +1,3 @@
-use std::process::Command;
-
 use super::support::{isolated, scratch_root, user_config};
 
 /// `--turn-file /reload`: one verbatim turn, the plan printed, exit 0.
@@ -17,7 +15,7 @@ fn turn_file_reload_prints_the_plan_and_exits_zero() {
 
     let workspace = root.join("ws");
     std::fs::create_dir_all(&workspace).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .arg("--workspace")
         .arg(&workspace)

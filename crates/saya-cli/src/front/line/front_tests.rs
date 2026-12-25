@@ -55,6 +55,7 @@ fn a_budget_stop_says_the_partial_sentence_on_stderr() {
 fn a_pause_says_the_guards_own_message() {
     let outcome = ChatOutcome::Paused {
         message: "paused: no progress in limits.job.no_progress_turns turns".to_owned(),
+        guard: "no_progress",
     };
     assert_eq!(
         said(&outcome),

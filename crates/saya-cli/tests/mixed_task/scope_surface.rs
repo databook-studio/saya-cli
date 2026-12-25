@@ -4,7 +4,7 @@
 fn project_preferences_and_notes_never_widen_the_tool_surface() {
     let env = env("q02-preferences");
     let state_db = env.root.join("state.sqlite3");
-    let added = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    let added = crate::saya_command::saya()
         .args([
             "preferences",
             "add",

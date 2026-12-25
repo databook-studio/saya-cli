@@ -56,9 +56,18 @@ fn state_root(fixture: &Fixture) -> PathBuf {
     fixture.root.join("coding")
 }
 
-/// The lease files the state root holds. A lease folder no run created reads
+/// The folder leases the state root holds. A lease folder no run created reads
 /// as none.
 fn lease_files(fixture: &Fixture) -> Vec<PathBuf> {
+    locks(fixture, false)
+}
+
+/// The marks of running jobs, which lie beside the leases and exclude nobody.
+fn job_marks(fixture: &Fixture) -> Vec<PathBuf> {
+    locks(fixture, true)
+}
+
+fn locks(fixture: &Fixture, marks: bool) -> Vec<PathBuf> {
     let directory = state_root(fixture).join("inplace-leases");
     let Ok(entries) = fs::read_dir(&directory) else {
         return Vec::new();
@@ -67,8 +76,8 @@ fn lease_files(fixture: &Fixture) -> Vec<PathBuf> {
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
         .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "lock")
+            let name = path.file_name().and_then(|name| name.to_str());
+            name.is_some_and(|name| name.ends_with(".lock") && name.starts_with("job-") == marks)
         })
         .collect()
 }
@@ -99,6 +108,7 @@ async fn a_run_with_no_write_scope_takes_no_folder_lease() {
         "a read-only run holds no folder lease: {:?}",
         lease_files(&fixture)
     );
+    assert!(job_marks(&fixture).is_empty(), "and marks no job");
     let records = state_root(&fixture).join(job.job_id().as_str());
     assert!(
         records.join("inplace-root.json").is_file(),
@@ -124,6 +134,7 @@ async fn a_write_scoped_run_holds_the_lease_and_a_second_is_refused() {
         1,
         "the write-scoped run holds the folder's one lease"
     );
+    assert_eq!(job_marks(&fixture).len(), 1, "and marks its own job");
 
     let second = create(&fixture, "lease-write-scope-two", true).await;
     let Err(error) = second else {
@@ -138,6 +149,7 @@ async fn a_write_scoped_run_holds_the_lease_and_a_second_is_refused() {
         1,
         "the refused job leaves the first run's one lease file"
     );
+    assert_eq!(job_marks(&fixture).len(), 1, "and marks no job of its own");
     drop(first);
 }
 

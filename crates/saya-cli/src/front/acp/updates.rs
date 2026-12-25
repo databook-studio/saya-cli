@@ -133,7 +133,7 @@ pub(super) fn stop_of(outcome: &ChatOutcome) -> Stop {
     match outcome {
         ChatOutcome::Answered => Stop::Reason("end_turn", None),
         ChatOutcome::Cancelled => Stop::Reason("cancelled", None),
-        ChatOutcome::Paused { message } => Stop::Reason("end_turn", Some(one_line(message))),
+        ChatOutcome::Paused { message, .. } => Stop::Reason("end_turn", Some(one_line(message))),
         ChatOutcome::Stopped(budget) => Stop::Reason(
             match budget.dimension {
                 BudgetDimension::ReportedTokens
@@ -147,9 +147,4 @@ pub(super) fn stop_of(outcome: &ChatOutcome) -> Stop {
     }
 }
 
-/// Redacted, one line, bounded: what may cross the protocol as a message.
-pub(super) fn one_line(message: &str) -> String {
-    let redacted = saya_types::redact(message);
-    let line = redacted.lines().next().unwrap_or_default().trim();
-    line.chars().take(500).collect()
-}
+pub(super) use crate::render::one_line;

@@ -37,8 +37,25 @@ pub fn ui_output(result: &Value) -> Option<String> {
         }
         _ => String::new(),
     };
-    let text = redact(text.trim_end());
+    let text = match ending(result) {
+        Some(ending) => format!("{}\n{ending}", text.trim_end()),
+        None => text,
+    };
+    let text = redact(text.trim());
     (!text.trim().is_empty()).then(|| bound(&text))
+}
+
+/// The line that says how a command ended, when it did not simply succeed.
+fn ending(result: &Value) -> Option<String> {
+    let running = result.get("status").and_then(Value::as_str) == Some("running");
+    let ran_out = result.get("timed_out").and_then(Value::as_bool) == Some(true);
+    match result.get("exit_code").and_then(Value::as_i64) {
+        _ if running && ran_out => Some("still running in the background".to_owned()),
+        Some(0) => None,
+        Some(code) => Some(format!("exit code {code}")),
+        None if ran_out => Some("timed out".to_owned()),
+        None => None,
+    }
 }
 
 /// Head and tail of `text` around a marker, within the line and byte bounds.

@@ -143,7 +143,7 @@ async fn status_of_a_file_key_names_no_path() {
 }
 
 #[tokio::test]
-async fn status_states_the_host_only_never_a_url_with_userinfo() {
+async fn status_states_the_address_without_userinfo_or_query() {
     let rig = Rig::new("setup-host", vec![]);
     rig.write_config(
         "config.toml",
@@ -156,9 +156,14 @@ async fn status_states_the_host_only_never_a_url_with_userinfo() {
         "{answer}"
     );
     let text = answer.to_string();
-    for leaked in ["hunter2", "user:", "token=abc", "/v1/path", "8443"] {
+    // The port and path are shown, in `baseUrl`, as a profile's are.
+    for leaked in ["hunter2", "user:", "token=abc"] {
         assert!(!text.contains(leaked), "{leaked} in {text}");
     }
+    assert_eq!(
+        answer["result"]["baseUrl"], "https://gw.example.com:8443/v1/path",
+        "{answer}"
+    );
 }
 
 #[tokio::test]

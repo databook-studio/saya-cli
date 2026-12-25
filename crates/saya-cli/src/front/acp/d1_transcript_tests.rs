@@ -68,7 +68,11 @@ async fn ask_user_transcript_is_stable() {
 
 #[tokio::test]
 async fn plan_approval_transcript_is_stable() {
-    let rig = Rig::new("d1-plan", vec![Reply::Text("1. add the table\n2. migrate")]);
+    let replies = vec![
+        Reply::Text("1. add the table\n2. migrate"),
+        Reply::Text("Done."),
+    ];
+    let rig = Rig::new("d1-plan", replies);
     let (_, transcript) = run(rig.settings("coding"), async |client| {
         client.policy.push_back(Perm::Select("approve_plan"));
         let id = open(client, &rig, json!({})).await;

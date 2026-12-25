@@ -41,7 +41,11 @@ pub(crate) enum TurnStop {
     },
     /// A progress guard stopped the turn. It is a pause, and the message is the
     /// guard's own, naming the key to raise.
-    Paused { message: String },
+    Paused {
+        message: String,
+        /// The guard's class, for a surface that words the pause itself.
+        reason: &'static str,
+    },
     /// Anything else stopped the turn: a failure, with its own message.
     Failed { message: String },
 }
@@ -69,7 +73,10 @@ impl TurnStop {
             (None, None) => format!("stopped: the run failed ({})", failure.class.as_str()),
         };
         if super::failure::is_guard(failure.class) {
-            Self::Paused { message }
+            Self::Paused {
+                message,
+                reason: failure.class.as_str(),
+            }
         } else {
             Self::Failed { message }
         }
@@ -85,9 +92,9 @@ impl TurnStop {
     #[allow(dead_code)] // no production reader yet: only `turn_stop_tests` prints it
     pub(crate) fn message(&self) -> &str {
         match self {
-            Self::Budget { message, .. } | Self::Paused { message } | Self::Failed { message } => {
-                message
-            }
+            Self::Budget { message, .. }
+            | Self::Paused { message, .. }
+            | Self::Failed { message } => message,
         }
     }
 

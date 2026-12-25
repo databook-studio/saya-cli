@@ -9,7 +9,11 @@
 pub(crate) mod auth_command;
 pub(crate) mod client;
 mod list;
+pub(crate) mod manage;
 pub(crate) mod oauth;
+pub(crate) mod program;
+pub(crate) mod statement;
+pub(crate) mod terminal;
 
 #[cfg_attr(feature = "databases", path = "host.rs")]
 #[cfg_attr(not(feature = "databases"), path = "host_none.rs")]

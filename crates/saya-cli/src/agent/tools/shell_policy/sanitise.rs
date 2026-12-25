@@ -27,7 +27,7 @@ pub(crate) fn sanitise_prompt_text(text: &str) -> String {
 /// bidi isolates, the zero-width marks and joiners, and the byte-order mark.
 /// Listed as explicit ranges — the standard library exposes no general-category
 /// table, and a prompt must not grow a dependency to get one.
-fn is_invisible_format(c: char) -> bool {
+pub(crate) fn is_invisible_format(c: char) -> bool {
     matches!(
         c,
         '\u{00AD}'

@@ -55,7 +55,7 @@ fn confirmed_time_column_changes_expected_result() {
 
 /// Stores a confirmed time-column claim via the real contracts CLI.
 fn remember_time_column(fixture: &common::DemoFixture, table: &str, column: &str) {
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--non-interactive",

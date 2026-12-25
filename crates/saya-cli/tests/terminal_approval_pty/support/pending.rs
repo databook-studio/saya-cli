@@ -3,7 +3,7 @@ fn warm_up_saya() {
     // pay that one-time cost here, outside the tests' 15s timed windows.
     static WARM_UP: Once = Once::new();
     WARM_UP.call_once(|| {
-        let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+        let mut child = crate::saya_command::saya()
             .arg("--version")
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())

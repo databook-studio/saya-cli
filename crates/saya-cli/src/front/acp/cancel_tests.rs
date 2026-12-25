@@ -94,3 +94,46 @@ async fn a_cancel_with_nothing_running_is_ignored() {
     assert_eq!(answer["result"]["stopReason"], "end_turn", "{answer}");
     assert!(notes >= 1, "the answer still streamed");
 }
+
+/// Stop ends the command that is running, not only the turn around it, and the
+/// command's step gets its final state.
+#[cfg(unix)]
+#[tokio::test]
+async fn cancel_ends_the_command_that_is_running() {
+    let rig = Rig::new(
+        "cancel-command",
+        vec![
+            Reply::Call {
+                name: "shell",
+                arguments: json!({"command": "touch started && sleep 30"}),
+            },
+            Reply::Text("done"),
+        ],
+    );
+    let started = rig.folder.join("started");
+    let (_, (answer, took, notes)) = run(rig.settings("coding"), async |client| {
+        client.policy.push_back(Perm::Select("allow_once"));
+        let id = open(client, &rig).await;
+        let turn = client.begin("session/prompt", prompt(&id)).await;
+        while !started.exists() {
+            tokio::select! {
+                () = client.pump() => {}
+                () = tokio::time::sleep(std::time::Duration::from_millis(20)) => {}
+            }
+        }
+        let at = std::time::Instant::now();
+        client
+            .notify("session/cancel", json!({"sessionId": id}))
+            .await;
+        let answer = client.answer().await;
+        assert_eq!(answer["id"], turn);
+        (answer, at.elapsed(), client.notes.clone())
+    })
+    .await;
+    assert_eq!(answer["result"]["stopReason"], "cancelled", "{answer}");
+    assert!(took < std::time::Duration::from_secs(15), "{took:?}");
+    let last = (notes.iter())
+        .rfind(|n| n["params"]["update"]["sessionUpdate"] == "tool_call_update")
+        .unwrap_or_else(|| panic!("no step update: {notes:?}"));
+    assert_eq!(last["params"]["update"]["status"], "failed", "{last}");
+}

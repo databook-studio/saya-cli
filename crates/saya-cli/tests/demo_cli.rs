@@ -4,6 +4,9 @@
 //! the normal CLI read path (SELECT ok, DELETE refused), and reuse/reset
 //! behave as pinned by the release contract.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -27,7 +30,7 @@ fn conn_path(root: &Path) -> PathBuf {
 }
 
 fn demo_command(root: &Path) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut cmd = crate::saya_command::saya();
     cmd.env("SAYA_DEMO_DIR", root.join("demo"))
         .env("SAYA_CONFIG_HOME", root.join("user-config"))
         .env("SAYA_STATE_DB", root.join("state.sqlite3"))
@@ -36,7 +39,7 @@ fn demo_command(root: &Path) -> Command {
 }
 
 fn query_command(root: &Path, sql: &str) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut cmd = crate::saya_command::saya();
     cmd.args(["--non-interactive", "--format", "json", "--connections"])
         .arg(conn_path(root))
         .args(["--profile", "demo", "query", "--sql", sql])
@@ -182,7 +185,7 @@ fn demo_opens_read_only_and_needs_no_database_server() {
 #[test]
 fn demo_defaults_to_the_state_db_parent_directory() {
     let root = isolated_root("default-dir");
-    let out = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let out = crate::saya_command::saya()
         .args(["demo", "--non-interactive", "--format", "json"])
         .env("SAYA_CONFIG_HOME", root.join("user-config"))
         .env("SAYA_STATE_DB", root.join("state.sqlite3"))

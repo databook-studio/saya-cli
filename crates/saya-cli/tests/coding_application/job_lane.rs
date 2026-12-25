@@ -46,7 +46,7 @@ fn saya_job_refuses_a_session_control_naming_the_spelling_that_works() {
         let root =
             std::env::temp_dir().join(format!("saya-job-lane-{}-{}", std::process::id(), argv[1]));
         std::fs::create_dir_all(&root).unwrap();
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+        let output = crate::saya_command::saya()
             .args(*argv)
             .env("HOME", &root)
             .env("SAYA_CONFIG_HOME", root.join("user-config"))

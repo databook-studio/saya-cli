@@ -35,12 +35,20 @@ pub(super) fn options(grant_offered: bool) -> Value {
 /// worker's.
 pub(super) fn request(session: &str, call_id: &str, tool: &str, question: &Question) -> Value {
     let shown = approval::shown(tool, question);
+    // First, and as plain content, so a host that knows nothing of it shows it.
+    let reason = question.why.map(|why| {
+        json!({"type": "content", "content": {"type": "text", "text": crate::chat::because(why)}})
+    });
     let mut call = json!({
         "toolCallId": call_id,
         "title": shown.title,
         "kind": shown.kind,
         "status": "pending",
-        "content": shown.note.into_iter().chain([shown.content]).collect::<Vec<_>>(),
+        "content": reason
+            .into_iter()
+            .chain(shown.note)
+            .chain([shown.content])
+            .collect::<Vec<_>>(),
     });
     if let Some(raw) = shown.raw_input {
         call["rawInput"] = raw;

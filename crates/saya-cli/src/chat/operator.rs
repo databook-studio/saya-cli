@@ -58,6 +58,11 @@ pub(crate) struct SessionOperator {
     always: std::sync::OnceLock<crate::always_allow::AlwaysAllow>,
 }
 
+/// The line a question states its reason in, the same on every front.
+pub(crate) fn because(why: &str) -> String {
+    format!("Asking because {why}.")
+}
+
 impl SessionOperator {
     pub(crate) fn new(front: Arc<dyn ChatFront>) -> Self {
         Self {
@@ -116,6 +121,7 @@ impl SessionOperator {
             id: self.next_id.fetch_add(1, Ordering::Relaxed) + 1,
             caller: caller.to_owned(),
             facts,
+            why: None,
             grant: mcp_grant(arguments)
                 .or_else(|| crate::grant_token::shell_token_for_call(arguments)),
             always: self.always.get().and_then(|always| always.offer(arguments)),
@@ -171,15 +177,42 @@ impl Operator for SessionOperator {
         }
     }
 
+    async fn ask_because(
+        &self,
+        caller: &str,
+        arguments: &Value,
+        checkout: Option<&Checkout>,
+        why: &'static str,
+    ) -> bool {
+        self.put(caller, arguments, checkout, Some(why)).await != Answer::Deny
+    }
+
     async fn answer_at(
         &self,
         caller: &str,
         arguments: &Value,
         checkout: Option<&Checkout>,
     ) -> Answer {
-        let Some(question) = self.question(caller, arguments, checkout) else {
+        self.put(caller, arguments, checkout, None).await
+    }
+}
+
+impl SessionOperator {
+    /// Puts one call to the front and reads its answer back.
+    async fn put(
+        &self,
+        caller: &str,
+        arguments: &Value,
+        checkout: Option<&Checkout>,
+        why: Option<&'static str>,
+    ) -> Answer {
+        let Some(mut question) = self.question(caller, arguments, checkout) else {
             return Answer::Deny;
         };
+        if let Some(why) = why {
+            question.facts = format!("{}\n{}", question.facts, because(why));
+            question.why = Some(why);
+        }
         let turn = self.current_turn();
         // Waiting its turn is a wait of this ask's own: a stopped turn ends it
         // here, before the front is ever reached.

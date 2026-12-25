@@ -11,7 +11,7 @@ fn bypass_activation_notice_does_not_corrupt_ndjson_stdout() {
     let (address, _bodies) = mock("unused");
     let mut args = base_args(&env);
     args[1] = "bypass".into();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command.args(&args);
     isolate(&mut command, &env);
     command

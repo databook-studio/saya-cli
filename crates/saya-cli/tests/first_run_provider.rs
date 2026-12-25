@@ -3,6 +3,9 @@
 //! with no `config.toml`. Two keys are never guessed between, and a provider a
 //! layer states wins.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[allow(dead_code)]
 #[path = "first_run_provider/harness.rs"]
 mod harness;

@@ -88,7 +88,7 @@ fn turn_file_preferences_slash_forms_drive_the_shared_operations() {
     let cli_listing = {
         // The headless subcommand from the same workspace cwd, against the
         // same state db the `saya` helper isolates into the scratch root.
-        let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+        let output = crate::saya_command::saya()
             .args(["preferences", "list"])
             .current_dir(&workspace)
             .env("SAYA_STATE_DB", env.root.join("state.sqlite3"))

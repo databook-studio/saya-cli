@@ -198,6 +198,17 @@ impl RootShell {
         self.prepared().await?.call(name, arguments).await
     }
 
+    /// [`Self::call`], ending a command being waited for when `stop` does.
+    async fn call_until(
+        &self,
+        name: &str,
+        arguments: &serde_json::Value,
+        stop: saya_agent::CancellationToken,
+    ) -> Result<serde_json::Value, ToolError> {
+        let tool = self.prepared().await?;
+        tool.call_until(name, arguments, Some(stop)).await
+    }
+
     /// Runs one command the user typed (`!git status`) through the same shell
     /// and policy as a model call, with the typing as the consent.
     pub(crate) async fn user_call(&self, command: &str) -> Result<serde_json::Value, ToolError> {
@@ -283,9 +294,10 @@ impl ToolExecutor for RootShell {
         &self,
         name: &str,
         arguments: serde_json::Value,
-        _context: ToolExecutionContext,
+        context: ToolExecutionContext,
     ) -> Result<serde_json::Value, ToolError> {
-        self.call(name, &arguments).await
+        self.call_until(name, &arguments, context.cancellation)
+            .await
     }
 
     async fn execute(

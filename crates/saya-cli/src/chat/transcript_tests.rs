@@ -77,6 +77,7 @@ fn a_turn_that_did_not_answer_is_recorded_with_how_it_ended() {
         (
             ChatOutcome::Paused {
                 message: "stopped: no progress for 8 of 8 turns".to_owned(),
+                guard: "no_progress",
             },
             TurnEndKind::Paused,
         ),

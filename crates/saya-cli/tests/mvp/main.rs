@@ -1,3 +1,6 @@
+#[path = "../support/saya_command.rs"]
+mod saya_command;
+
 mod clarification;
 mod cli;
 mod common;

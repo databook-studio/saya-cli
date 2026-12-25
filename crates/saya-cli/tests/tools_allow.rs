@@ -10,6 +10,9 @@
 //! the first request body the mock served, not the composition the test
 //! believes it built.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     fs,
     io::{self, Read, Write},
@@ -48,7 +51,7 @@ fn build_demo(label: &str) -> DemoFixture {
     let demo_dir = root.join("demo");
     let config_home = root.join("user-config");
     let state_db = root.join("state.sqlite3");
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args(["demo", "--non-interactive", "--format", "json"])
         .env("SAYA_DEMO_DIR", &demo_dir)
         .env("SAYA_CONFIG_HOME", &config_home)
@@ -75,7 +78,7 @@ fn build_demo(label: &str) -> DemoFixture {
 /// Runs the real headless `saya ask` with the mock as provider. `stated` is
 /// the `--tools` argument list, empty for none.
 fn run_ask(fixture: &DemoFixture, mock_address: &str, stated: &[&str]) -> std::process::Output {
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command.args(["--non-interactive", "--format", "ndjson"]);
     if !stated.is_empty() {
         command.arg("--tools").arg(stated.join(","));
@@ -182,7 +185,7 @@ fn a_stated_list_narrows_the_ask_surface_and_leaves_the_database_tools() {
 #[test]
 fn a_subcommand_that_does_not_honour_the_flag_refuses_it() {
     let root = test_root("tools-refused-subcommand");
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args(["job", "list", "--tools", "read"])
         .env("HOME", &root)
         .env("SAYA_CONFIG_HOME", root.join("user-config"))

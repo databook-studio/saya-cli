@@ -31,6 +31,9 @@ fn tui_command(home: &Path, config: &Path, connections: &Path) -> CommandBuilder
     cmd.env_remove("XDG_DATA_HOME");
     cmd.env_remove("APPDATA");
     // No provider env can leak in (and we never want to log one).
+    for name in crate::provider_env::PROVIDER_ENV {
+        cmd.env_remove(name);
+    }
     cmd.env_remove("SAYA_API_KEY");
     cmd.env_remove("SAYA_AI_API_KEY");
     cmd.args([

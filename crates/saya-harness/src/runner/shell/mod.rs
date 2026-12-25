@@ -272,12 +272,16 @@ impl WorkspaceShell {
         }
         let sandboxed = self.resolve_lane(&call)?;
         let (validated, cwd) = self.validated_call(&call)?;
+        let stop = match &call.stop {
+            Some(stop) => self.cancellation.either(stop),
+            None => self.cancellation.clone(),
+        };
         if !self.detach_on_timeout {
             let outcome = spawn::run_shell(
                 self.exec_target(sandboxed, call.confinement.as_ref()),
                 validated,
                 &cwd,
-                &self.cancellation,
+                &stop,
                 self.capture_cap,
             )
             .await?;
@@ -289,7 +293,7 @@ impl WorkspaceShell {
             self.exec_target(sandboxed, call.confinement.as_ref()),
             validated,
             &cwd,
-            &self.cancellation,
+            &stop,
             unread,
             self.capture_cap,
         )

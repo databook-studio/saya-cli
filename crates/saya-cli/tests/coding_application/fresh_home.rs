@@ -49,7 +49,7 @@ fn fresh(label: &str) -> Fresh {
 }
 
 fn saya(fresh: &Fresh) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .current_dir(&fresh.repo)
         .env_clear()

@@ -85,7 +85,10 @@ async fn plan_is_an_offered_mode_after_the_others() {
 async fn approving_the_plan_leaves_plan_mode_for_the_mode_before_it() {
     let rig = Rig::new(
         "plan-approve",
-        vec![Reply::Text("1. add the table\n2. migrate")],
+        vec![
+            Reply::Text("1. add the table\n2. migrate"),
+            Reply::Text("carried out"),
+        ],
     );
     let (_, (asked, updates, mode)) = run(rig.settings("coding"), async |client| {
         client.policy.push_back(Perm::Select("approve_plan"));

@@ -76,6 +76,7 @@ mod placement;
 mod policy;
 mod poll;
 mod prompt;
+mod run;
 mod sanitise;
 mod schema;
 mod tool;
@@ -104,6 +105,10 @@ mod policy_grant_tests;
 #[cfg(test)]
 #[path = "policy_tests.rs"]
 mod policy_tests;
+
+#[cfg(test)]
+#[path = "why_tests.rs"]
+mod why_tests;
 
 #[cfg(test)]
 #[path = "sandbox_ask_tests.rs"]
@@ -287,7 +292,7 @@ pub(crate) use arguments::validate as validate_arguments;
 pub(crate) use model_output::spool_dir;
 #[allow(unused_imports)]
 pub(crate) use prompt::line;
-pub(crate) use sanitise::sanitise_prompt_text;
+pub(crate) use sanitise::{is_invisible_format, sanitise_prompt_text};
 #[cfg(test)]
 pub(crate) use schema::definition;
 pub(crate) use schema::{

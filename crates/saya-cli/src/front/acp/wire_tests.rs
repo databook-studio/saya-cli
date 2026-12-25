@@ -79,7 +79,19 @@ async fn an_oversize_line_is_dropped_whole_and_the_next_line_still_reads() {
     input.extend_from_slice(b"\nafter\ntrailing fragment");
     let mut reader = LineReader::with_cap(&input[..], 100);
     assert_eq!(reader.next().await.unwrap(), Next::Line(b"short".to_vec()));
-    assert_eq!(reader.next().await.unwrap(), Next::Oversize);
+    assert!(matches!(reader.next().await.unwrap(), Next::Oversize(_)));
     assert_eq!(reader.next().await.unwrap(), Next::Line(b"after".to_vec()));
     assert_eq!(reader.next().await.unwrap(), Next::Eof);
+}
+
+#[tokio::test]
+async fn an_oversize_line_still_names_its_request_however_it_arrives() {
+    for before in [0usize, 50, 9_000] {
+        let mut input = b"{\"method\":\"x\",\"p\":\"".to_vec();
+        input.extend(std::iter::repeat_n(b'y', before + 40_000));
+        input.extend_from_slice(b"\",\"id\":7}\n");
+        let mut reader = LineReader::with_cap(&input[..], 100);
+        let next = reader.next().await.unwrap();
+        assert_eq!(next, Next::Oversize(Some(serde_json::json!(7))), "{before}");
+    }
 }

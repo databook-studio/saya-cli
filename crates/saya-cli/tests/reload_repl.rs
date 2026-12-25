@@ -8,6 +8,9 @@
 //!
 //! No provider and no database: slash commands need neither.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "reload_repl/arc.rs"]
 mod arc;
 #[path = "reload_repl/privacy.rs"]

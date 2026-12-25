@@ -31,6 +31,24 @@ pub enum McpCommand {
     /// refresh token is kept). Reads the OS key store; prints no URL and no
     /// token.
     List,
+    /// Add an MCP server to your own configuration, or change one with
+    /// `--replace`. Shows the whole command or address and the keys it would be
+    /// handed, then asks. Keys are named, never typed.
+    Add(crate::mcp::terminal::Add),
+    /// Remove an MCP server from your own configuration. Stored keys are named,
+    /// not deleted.
+    Remove {
+        /// The server's name in `[mcp_servers.<name>]`.
+        #[arg(value_name = "SERVER")]
+        server: String,
+    },
+    /// Start or contact one configured server, list its tools and stop it.
+    /// Says what it starts first.
+    Test {
+        /// The server's name in `[mcp_servers.<name>]`.
+        #[arg(value_name = "SERVER")]
+        server: String,
+    },
     /// Forget the stored sign-in for a remote MCP server.
     Logout {
         /// The server's name in `[mcp_servers.<name>]`.
@@ -48,6 +66,10 @@ pub enum SessionsCommand {
         /// The id of the saved session to delete.
         #[arg(value_name = "SESSION_ID")]
         id: String,
+        /// Delete it even though a writing worker's changes were not applied;
+        /// those changes go with it.
+        #[arg(long)]
+        force: bool,
     },
     #[cfg_attr(
         not(feature = "databases"),

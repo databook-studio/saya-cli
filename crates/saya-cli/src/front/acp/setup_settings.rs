@@ -6,7 +6,6 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use saya_config::SettingSource;
 use serde_json::{Value, json};
 
 #[path = "setup_profiles.rs"]
@@ -14,21 +13,9 @@ mod profiles;
 
 use super::server::Server;
 use super::wire;
+use crate::config::layer_name::layer;
 use crate::config::runtime::RuntimeConfig;
 use crate::setup::ai_settings::{ALLOWED, current};
-
-/// The wire name of the layer that wins.
-pub(super) fn layer(source: &SettingSource) -> &'static str {
-    match source {
-        SettingSource::Default | SettingSource::WindowDerived => "default",
-        SettingSource::UserFile => "user",
-        SettingSource::ProjectFile => "project",
-        SettingSource::EnvFile { .. }
-        | SettingSource::Env { .. }
-        | SettingSource::AutoEnv { .. } => "env",
-        SettingSource::Cli { .. } | SettingSource::Prompt => "cli",
-    }
-}
 
 /// The winning layer of an allowlisted key; no record means the default.
 pub(super) fn layer_of(runtime: &RuntimeConfig, key: &str) -> &'static str {

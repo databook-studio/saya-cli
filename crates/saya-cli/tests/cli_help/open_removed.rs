@@ -1,5 +1,4 @@
 use super::*;
-use std::process::Command;
 
 /// `saya open` was removed with the CSV/Parquet file staging. The word is an
 /// unknown subcommand: clap refuses it as a usage error (exit `2`) before any
@@ -7,7 +6,7 @@ use std::process::Command;
 /// half-runs anything.
 #[test]
 fn open_is_an_unknown_subcommand() {
-    let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args(["open", "x.csv"])
         .env("HOME", std::env::temp_dir().join("saya-open-gone"))
         .env(

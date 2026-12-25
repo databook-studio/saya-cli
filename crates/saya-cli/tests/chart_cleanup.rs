@@ -20,10 +20,13 @@
 //! process's real temp directory (what `std::env::temp_dir()` returns here)
 //! before the run and must still exist afterwards.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     io::{Read, Write},
     net::TcpListener,
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
@@ -127,7 +130,7 @@ fn the_retired_render_chart_is_refused_headlessly_and_nothing_is_written() {
 
     // Piped stdin/stdout makes this the headless (non-TTY) session path, which
     // funnels through the interactive session loop and ends at session teardown.
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--approval-mode",

@@ -76,9 +76,19 @@ pub(super) fn status(loaded: Result<RuntimeConfig, String>, keys: Arc<dyn KeySto
         if let Some(host) = endpoint_host(ai) {
             answer["endpointHost"] = json!(host);
         }
+        if let Some(shown) = ai
+            .base_url
+            .as_deref()
+            .and_then(crate::setup::shown_base_url)
+        {
+            answer["baseUrl"] = json!(shown);
+        }
     }
     if let Some(name) = key_name {
         answer["keyName"] = json!(name);
+    }
+    if let Some(search) = super::setup_web_search::status(&runtime, &resolver) {
+        answer["webSearch"] = search;
     }
     answer
 }

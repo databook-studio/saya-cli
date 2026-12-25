@@ -33,7 +33,7 @@ pub(crate) fn initialize_result(max_background: usize, allow_bypass: bool) -> Va
                 "embeddedContext": true,
             },
             "mcpCapabilities": { "http": false, "sse": false },
-            "sessionCapabilities": { "list": {}, "close": {} },
+            "sessionCapabilities": { "list": {}, "close": {}, "delete": {} },
             "_meta": { "saya": saya_capabilities(max_background, allow_bypass) },
         },
         "authMethods": [],
@@ -51,6 +51,8 @@ pub(crate) fn initialize_result(max_background: usize, allow_bypass: bool) -> Va
 /// the client states `clientCapabilities._meta.saya.insertText: true`.
 fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
     let mut saya = json!({
+        "maxRequestBytes": super::wire::MAX_LINE,
+        "maxImageBytes": crate::agent::tools::workspace::MAX_IMAGE_BYTES,
         "contextAttach": {
             "maxItems": super::context::MAX_ITEMS,
             "maxItemBytes": super::context::MAX_ITEM_BYTES,
@@ -75,6 +77,9 @@ fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
             "maxQuestionChars": crate::chat::ask::MAX_QUESTION_CHARS,
             "maxOptions": crate::chat::ask::MAX_OPTIONS,
         },
+        "reminders": {"version": super::reminders::VERSION},
+        // A client that sees this does not send its own "carry it out".
+        "planApproval": {"version": 1, "continues": true},
         "childSessions": {"maxChildren": super::children::MAX_CHILDREN},
         "team": {
             "version": 2,
@@ -91,9 +96,11 @@ fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
         "mcp": {
             "maxServers": super::mcp::MAX_SERVERS,
             "maxErrorChars": super::mcp::MAX_ERROR_CHARS,
+            "config": super::mcp_config::capability(),
         },
         "setup": {
             "version": 3,
+            "webSearch": super::setup_web_search::capability(),
             "maxModels": super::setup_status::MAX_MODELS,
             "maxProblems": super::setup_status::MAX_PROBLEMS,
             "maxPlans": super::setup::MAX_PLANS,
@@ -132,6 +139,8 @@ pub(super) struct Offers {
     pub(super) inserts: bool,
     /// The client can put a question to the person (`askUser`).
     pub(super) asks: bool,
+    /// The client keeps reminders (`reminders`).
+    pub(super) reminders: bool,
     /// The client wants model-written titles (`generateTitles`).
     pub(super) titles: bool,
     /// The client takes structured SQL events (`sqlEvents`); never set in a
@@ -145,6 +154,8 @@ impl Offers {
             inserts: params.pointer("/clientCapabilities/_meta/saya/insertText")
                 == Some(&Value::Bool(true)),
             asks: params.pointer("/clientCapabilities/_meta/saya/askUser")
+                == Some(&Value::Bool(true)),
+            reminders: params.pointer("/clientCapabilities/_meta/saya/reminders")
                 == Some(&Value::Bool(true)),
             titles: params.pointer("/clientCapabilities/_meta/saya/generateTitles")
                 == Some(&Value::Bool(true)),

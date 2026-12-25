@@ -45,6 +45,9 @@ pub(crate) struct McpTool {
     pub(crate) parameters: Value,
 }
 
+/// The most of a server's own last line a report quotes.
+const LAST_WORDS_CHARS: usize = 120;
+
 /// One live server.
 pub(crate) struct McpServer {
     name: String,
@@ -85,13 +88,39 @@ impl McpServer {
             drops: Vec::new(),
             failure: Mutex::new(None),
         };
-        connected
-            .handshake(server.startup_timeout())
-            .map_err(|error| format!("mcp server {:?}: {error}", server.name()))?;
-        connected.tools = connected
-            .list_tools(server.startup_timeout())
-            .map_err(|error| format!("mcp server {:?}: {error}", server.name()))?;
+        if let Err(error) = connected.handshake(server.startup_timeout()) {
+            return Err(connected.refusal(error));
+        }
+        connected.tools = match connected.list_tools(server.startup_timeout()) {
+            Ok(tools) => tools,
+            Err(error) => return Err(connected.refusal(error)),
+        };
         Ok(connected)
+    }
+
+    /// Why the server could not be used, named, with its own last words.
+    fn refusal(&self, reason: String) -> String {
+        format!(
+            "mcp server {:?}: {}",
+            self.name,
+            self.with_last_words(reason)
+        )
+    }
+
+    /// `reason`, and the last line the server wrote to stderr: its words, not
+    /// Saya's, so marked as such, scrubbed and bounded.
+    fn with_last_words(&self, reason: String) -> String {
+        let tail = self.transport.diagnostics();
+        let Some(line) = tail.lines().rev().find(|line| !line.trim().is_empty()) else {
+            return reason;
+        };
+        let line = super::probe::clean(line.trim(), &self.secrets, LAST_WORDS_CHARS);
+        format!("{reason}; the server said: {line}")
+    }
+
+    /// The values it was handed.
+    pub(crate) fn secrets(&self) -> Vec<String> {
+        self.secrets.clone()
     }
 
     /// The server's configured name.
@@ -255,12 +284,7 @@ impl McpServer {
     /// Why this server stopped answering, once it has: the reason the
     /// transport recorded, plus the tail of its own stderr.
     fn note_failure(&self, reason: String) {
-        let tail = self.transport.diagnostics();
-        let full = if tail.is_empty() {
-            reason
-        } else {
-            format!("{reason}; its last output was: {tail}")
-        };
+        let full = self.with_last_words(reason);
         let mut failure = self
             .failure
             .lock()

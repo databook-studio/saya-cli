@@ -88,6 +88,33 @@ pub fn delete_session(
     sessions_root: &Path,
     id: &str,
 ) -> Result<DeleteStatus, HarnessError> {
+    delete_session_and(store, sessions_root, id, &[])
+}
+
+/// [`delete_session`], taking the records `owned` by the session with it, all
+/// under the session's lock. Their tombstones are written first and the
+/// session's last, so a stop part-way leaves either the session still listed
+/// or nothing of it.
+pub fn delete_session_and(
+    store: &FsSessionStore,
+    sessions_root: &Path,
+    id: &str,
+    owned: &[String],
+) -> Result<DeleteStatus, HarnessError> {
+    delete_session_with(store, sessions_root, id, owned, || 0)
+}
+
+/// [`delete_session_and`], with `outside` removing what the session owns
+/// elsewhere, once the tombstones are written and under the session's lock. It
+/// returns how much it could not remove; while that is not zero the records
+/// stay behind their tombstones, so a retry still knows what to remove.
+pub fn delete_session_with(
+    store: &FsSessionStore,
+    sessions_root: &Path,
+    id: &str,
+    owned: &[String],
+    outside: impl FnOnce() -> usize,
+) -> Result<DeleteStatus, HarnessError> {
     // Validates the id through the store before anything is created. The
     // value is deliberately unused: a pending tombstone must retry.
     store.is_deleted(id).map_err(store_error)?;
@@ -114,10 +141,29 @@ pub fn delete_session(
             return Err(error);
         }
     };
-    let outcome = store
-        .begin_delete(id)
+    let outcome = owned
+        .iter()
+        .map(String::as_str)
+        .chain([id])
+        .try_for_each(|each| store.begin_delete(each))
         .map_err(store_error)
-        .and_then(|()| store.finish_delete(id).map_err(store_error));
+        .and_then(|()| {
+            let mut remaining = outside();
+            if remaining > 0 {
+                return Ok(DeleteStatus::Pending { remaining });
+            }
+            for each in owned.iter().map(String::as_str).chain([id]) {
+                if let DeleteStatus::Pending { remaining: left } =
+                    store.finish_delete(each).map_err(store_error)?
+                {
+                    remaining += left;
+                }
+            }
+            Ok(match remaining {
+                0 => DeleteStatus::Complete,
+                remaining => DeleteStatus::Pending { remaining },
+            })
+        });
     drop(lock);
     outcome
 }

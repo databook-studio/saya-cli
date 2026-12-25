@@ -59,7 +59,10 @@ fn no_test_roots_its_scratch_directory_at_a_cwd_relative_target() {
 /// developer's own state folder and still passes.
 #[test]
 fn every_test_that_spawns_the_binary_places_its_folders() {
-    let spawns = ["Command::new(env!(\"CARGO_BIN_", "EXE_saya\")"].concat();
+    let spawns = [
+        ["Command::new(env!(\"CARGO_BIN_", "EXE_saya\")"].concat(),
+        ["saya_command::", "saya()"].concat(),
+    ];
     let places = ["\"HOME\"", "SAYA_STATE_DB", "env_clear", "isolate"];
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
@@ -68,7 +71,9 @@ fn every_test_that_spawns_the_binary_places_its_folders() {
         .iter()
         .filter(|file| {
             let text = fs::read_to_string(file).expect("a source file reads");
-            text.contains(&spawns) && !places.iter().any(|needle| text.contains(needle))
+            !file.ends_with("support/saya_command.rs")
+                && spawns.iter().any(|spawn| text.contains(spawn))
+                && !places.iter().any(|needle| text.contains(needle))
         })
         .map(|file| file.display().to_string())
         .collect();

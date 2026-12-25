@@ -5,7 +5,7 @@
 //! out of `--help`, and every spelling it names really runs.
 
 fn saya(args: &[&str]) -> std::process::Output {
-    std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    crate::saya_command::saya()
         .args(args)
         .env("HOME", std::env::temp_dir().join("saya-retired-cli"))
         .output()

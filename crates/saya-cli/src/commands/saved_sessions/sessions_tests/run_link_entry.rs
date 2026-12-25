@@ -36,7 +36,7 @@ fn the_three_surfaces_run_the_one_delete() {
             Some("completed"),
         );
         let store = FsSessionStore::new(sessions);
-        let outcome = delete_saved_session(&store, sessions, &jobs, id, None);
+        let outcome = delete_saved_session(&store, sessions, &jobs, id, None, false);
         assert_eq!(outcome, DeleteOutcome::Deleted, "{id}: {outcome:?}");
         assert!(!sessions.join(format!("{id}.json")).exists(), "{id}");
         assert!(!jobs.join(format!("job-{id}")).exists(), "{id}");

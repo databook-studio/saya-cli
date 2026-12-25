@@ -16,24 +16,21 @@
 //! server writes. stderr is drained to `null` beyond its retained tail, so a
 //! chatty server cannot fill a pipe and deadlock itself.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::io::Write;
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::bounds::{MAX_FRAME_BYTES, MAX_SKIPPED_FRAMES, MAX_STDERR_BYTES};
+use super::bounds::{MAX_FRAME_BYTES, MAX_SKIPPED_FRAMES};
+use super::process_io::{Line, drain_stderr, read_frames};
+use super::stop::{Stop, sweep};
+use super::transport::NOT_PROTOCOL;
+use crate::mcp::program::Search;
 
-/// One line the reader thread produced.
-enum Line {
-    /// A complete frame, without its terminator.
-    Frame(Vec<u8>),
-    /// A line longer than the frame ceiling; its bytes were discarded.
-    Oversized,
-    /// stdout reached end of file: the server is gone.
-    Closed,
-}
+/// The longest a report waits for an ended server's stderr to drain.
+const LAST_WORDS_WAIT: Duration = Duration::from_millis(300);
 
 /// A started server process and the pipes to it.
 pub(crate) struct ServerProcess {
@@ -41,6 +38,7 @@ pub(crate) struct ServerProcess {
     stdin: Mutex<ChildStdin>,
     lines: Mutex<Receiver<Line>>,
     stderr: Arc<Mutex<Vec<u8>>>,
+    drain: std::thread::JoinHandle<()>,
     /// Serialises a whole request-and-reply exchange. The reader's channel has
     /// one consumer, and one exchange at a time is what makes the id match a
     /// simple equality rather than a table.
@@ -49,6 +47,9 @@ pub(crate) struct ServerProcess {
     /// transport failure, so a later call fails at once instead of waiting out
     /// another deadline.
     alive: AtomicBool,
+    /// Set for a server started to be tested: it leads its own process group,
+    /// and stopping it stops everything it started.
+    stop: Option<Arc<Stop>>,
 }
 
 impl ServerProcess {
@@ -60,13 +61,17 @@ impl ServerProcess {
     /// is the one exception and it is a deliberate one: most MCP servers are
     /// launched through a package runner (`npx`, `uvx`), and without a search
     /// path the command could not be found at all. `PATH` names where programs
-    /// live, not what this process holds.
+    /// live, not what this process holds. A program named by its full path has
+    /// its own folder put first ([`crate::mcp::program`]).
     pub(crate) fn spawn(
         command: &str,
         args: &[String],
         env: &[(String, String)],
+        stop: Option<&Arc<Stop>>,
     ) -> Result<Self, String> {
-        let mut builder = Command::new(command);
+        let folder = std::env::current_dir().unwrap_or_default();
+        let program = crate::mcp::program::resolve(command, &folder, &Search::of_process());
+        let mut builder = Command::new(&program.run);
         builder
             .args(args)
             .env_clear()
@@ -74,12 +79,20 @@ impl ServerProcess {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if let Some(path) = std::env::var_os("PATH") {
+        if let Some(path) = program.path {
             builder.env("PATH", path);
+        }
+        #[cfg(unix)]
+        if stop.is_some() {
+            std::os::unix::process::CommandExt::process_group(&mut builder, 0);
         }
         let mut child = builder
             .spawn()
             .map_err(|error| format!("could not start {command:?}: {error}"))?;
+        if let Some(stop) = stop {
+            saya_harness::proc::contain(&child);
+            stop.adopt(child.id());
+        }
         let stdin = child
             .stdin
             .take()
@@ -92,18 +105,29 @@ impl ServerProcess {
             .stderr
             .take()
             .ok_or_else(|| format!("{command:?} started without a stderr pipe"))?;
-        let (tx, rx) = std::sync::mpsc::channel();
+        // A tested server is held to a few frames in memory; a session's is
+        // drained as it writes, so a large request cannot wait on it.
+        let rx = if stop.is_some() {
+            let (tx, rx) = std::sync::mpsc::sync_channel(4);
+            std::thread::spawn(move || read_frames(stdout, |line| tx.send(line).is_ok()));
+            rx
+        } else {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || read_frames(stdout, |line| tx.send(line).is_ok()));
+            rx
+        };
         let retained = Arc::new(Mutex::new(Vec::new()));
-        std::thread::spawn(move || read_frames(stdout, tx));
         let sink = Arc::clone(&retained);
-        std::thread::spawn(move || drain_stderr(stderr, sink));
+        let drain = std::thread::spawn(move || drain_stderr(stderr, sink));
         Ok(Self {
             child: Mutex::new(child),
             stdin: Mutex::new(stdin),
             lines: Mutex::new(rx),
             stderr: retained,
+            drain,
             exchange: Mutex::new(()),
             alive: AtomicBool::new(true),
+            stop: stop.cloned(),
         })
     }
 
@@ -125,7 +149,7 @@ impl ServerProcess {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if !self.alive.load(Ordering::Acquire) {
-            return Err(self.dead_reason());
+            return Err("the server is no longer running".to_owned());
         }
         let deadline = Instant::now() + timeout;
         if let Err(error) = self.write(frame) {
@@ -162,9 +186,7 @@ impl ServerProcess {
                         }
                     }
                     Err(_) => {
-                        return Err(
-                            self.fail("the server sent a frame that is not JSON".to_owned())
-                        );
+                        return Err(self.fail(NOT_PROTOCOL.to_owned()));
                     }
                 },
                 Ok(Line::Oversized) => {
@@ -214,28 +236,31 @@ impl ServerProcess {
             .child
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Before the wait: the group's id is this child's, held until it is reaped.
+        let group = self.stop.as_ref().and_then(|stop| stop.end());
         let _ = child.kill();
         let _ = child.wait();
+        if let Some(group) = group {
+            sweep(group);
+        }
     }
 
     /// The bounded tail of what the server wrote to stderr, for a report.
     pub(crate) fn stderr_tail(&self) -> String {
+        // A server that just ended may still have its last words in the pipe.
+        // Bounded: something it started can hold the pipe open after it.
+        if !self.alive.load(Ordering::Acquire) {
+            let until = Instant::now() + LAST_WORDS_WAIT;
+            while !self.drain.is_finished() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
         let bytes = self
             .stderr
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone();
         String::from_utf8_lossy(&bytes).trim().to_owned()
-    }
-
-    /// Why a dead process is dead, as far as this handle can still say.
-    fn dead_reason(&self) -> String {
-        let tail = self.stderr_tail();
-        if tail.is_empty() {
-            "the server is no longer running".to_owned()
-        } else {
-            format!("the server is no longer running; its last output was: {tail}")
-        }
     }
 }
 
@@ -256,118 +281,5 @@ impl super::transport::Transport for ServerProcess {
 impl Drop for ServerProcess {
     fn drop(&mut self) {
         self.kill();
-    }
-}
-
-/// Reads complete frames until the pipe closes. A line longer than the ceiling
-/// has its bytes discarded as they arrive and is reported once, so memory
-/// stays at the cap whatever the server sends.
-fn read_frames(stdout: ChildStdout, tx: Sender<Line>) {
-    let mut reader = BufReader::new(stdout);
-    loop {
-        match read_bounded_line(&mut reader, MAX_FRAME_BYTES) {
-            Ok(Some(line)) => {
-                if tx.send(Line::Frame(line)).is_err() {
-                    return;
-                }
-            }
-            Ok(None) => {
-                let _ = tx.send(Line::Closed);
-                return;
-            }
-            Err(LineError::Oversized) => {
-                if tx.send(Line::Oversized).is_err() {
-                    return;
-                }
-            }
-            Err(LineError::Io) => {
-                let _ = tx.send(Line::Closed);
-                return;
-            }
-        }
-    }
-}
-
-enum LineError {
-    /// The line was longer than the cap; it has been discarded whole.
-    Oversized,
-    /// The pipe failed.
-    Io,
-}
-
-/// One `\n`-terminated line, capped at `cap` bytes. `Ok(None)` is end of file
-/// on a clean boundary. A line at the cap is still delivered: the cap bounds
-/// the frame, and a frame of exactly `cap` bytes is one the transport can
-/// carry.
-fn read_bounded_line<R: BufRead>(reader: &mut R, cap: usize) -> Result<Option<Vec<u8>>, LineError> {
-    let mut line = Vec::new();
-    let mut oversized = false;
-    loop {
-        let available = match reader.fill_buf() {
-            Ok(bytes) => bytes,
-            Err(_) => return Err(LineError::Io),
-        };
-        if available.is_empty() {
-            return if oversized {
-                Err(LineError::Oversized)
-            } else if line.is_empty() {
-                Ok(None)
-            } else {
-                Ok(Some(line))
-            };
-        }
-        match available.iter().position(|byte| *byte == b'\n') {
-            Some(index) => {
-                let (head, _) = available.split_at(index);
-                if !oversized {
-                    if line.len() + head.len() > cap {
-                        oversized = true;
-                    } else {
-                        line.extend_from_slice(head);
-                    }
-                }
-                // Consume the newline as well, so the next call starts on the
-                // next line either way.
-                reader.consume(index + 1);
-                return if oversized {
-                    Err(LineError::Oversized)
-                } else {
-                    Ok(Some(line))
-                };
-            }
-            None => {
-                let taken = available.len();
-                if !oversized {
-                    if line.len() + taken > cap {
-                        oversized = true;
-                    } else {
-                        line.extend_from_slice(available);
-                    }
-                }
-                reader.consume(taken);
-            }
-        }
-    }
-}
-
-/// Drains a server's stderr into a bounded tail. The whole stream is read —
-/// a full pipe would block the server — and only the last
-/// [`MAX_STDERR_BYTES`] are kept.
-fn drain_stderr<R: Read>(mut stderr: R, retained: Arc<Mutex<Vec<u8>>>) {
-    let mut chunk = [0u8; 4096];
-    loop {
-        match stderr.read(&mut chunk) {
-            Ok(0) | Err(_) => return,
-            Ok(read) => {
-                let mut tail = retained
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                tail.extend_from_slice(&chunk[..read]);
-                let excess = tail.len().saturating_sub(MAX_STDERR_BYTES);
-                if excess > 0 {
-                    tail.drain(..excess);
-                }
-            }
-        }
     }
 }

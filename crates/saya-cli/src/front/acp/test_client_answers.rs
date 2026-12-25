@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Ask, Client, Insert, Perm};
+use super::{Ask, Client, Insert, Perm, Remind};
 
 impl Client {
     /// Answers a request the server made of this client, per the policy.
@@ -32,6 +32,23 @@ impl Client {
                 Ask::Error => json!({"error": {"code": -32000, "message": "no one here"}}),
                 Ask::Malformed => json!({"result": {"ok": 1}}),
                 Ask::Hold => return,
+            };
+            let mut frame = json!({"jsonrpc": "2.0", "id": id});
+            frame
+                .as_object_mut()
+                .unwrap()
+                .extend(reply.as_object().unwrap().clone());
+            self.send(frame).await;
+            return;
+        }
+        if frame["method"] == "_saya/reminder" {
+            self.asked_reminders.push(frame.clone());
+            let reply = match self.reminders.pop_front().unwrap_or(Remind::Error) {
+                Remind::Result(result) => json!({"result": result}),
+                Remind::Error => {
+                    json!({"error": {"code": -32000, "message": "no reminders here"}})
+                }
+                Remind::Hold => return,
             };
             let mut frame = json!({"jsonrpc": "2.0", "id": id});
             frame

@@ -200,24 +200,6 @@ impl ReasoningEffort {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::ReasoningEffort;
-
-    /// `adaptive` is a real config spelling, distinct from `low`, so an
-    /// operator can state the default policy instead of relying on absence.
-    #[test]
-    fn adaptive_round_trips_as_a_config_value() {
-        let value: ReasoningEffort = serde_json::from_str("\"adaptive\"").expect("adaptive parses");
-        assert_eq!(value, ReasoningEffort::Adaptive);
-        assert_eq!(value.as_str(), "adaptive");
-        assert_eq!(
-            serde_json::to_string(&ReasoningEffort::Adaptive).expect("serializes"),
-            "\"adaptive\""
-        );
-    }
-}
-
 /// Memory operational mode.
 ///
 /// - `Off`: memory is completely disabled — no store queries, no proposals, no observation logging.
@@ -248,5 +230,23 @@ impl MemoryMode {
             "assisted" => Some(Self::Assisted),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ReasoningEffort;
+
+    /// `adaptive` is a real config spelling, distinct from `low`, so an
+    /// operator can state the default policy instead of relying on absence.
+    #[test]
+    fn adaptive_round_trips_as_a_config_value() {
+        let value: ReasoningEffort = serde_json::from_str("\"adaptive\"").expect("adaptive parses");
+        assert_eq!(value, ReasoningEffort::Adaptive);
+        assert_eq!(value.as_str(), "adaptive");
+        assert_eq!(
+            serde_json::to_string(&ReasoningEffort::Adaptive).expect("serializes"),
+            "\"adaptive\""
+        );
     }
 }

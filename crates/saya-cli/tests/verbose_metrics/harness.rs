@@ -117,7 +117,7 @@ pub(crate) fn build_demo(label: &str) -> DemoFixture {
     let demo_dir = root.join("demo");
     let config_home = root.join("user-config");
     let state_db = root.join("state.sqlite3");
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args(["demo", "--non-interactive", "--format", "json"])
         .env("SAYA_DEMO_DIR", &demo_dir)
         .env("SAYA_CONFIG_HOME", &config_home)
@@ -161,7 +161,7 @@ pub(crate) fn run_ask_bounded(
     verbose: bool,
     deadline: Duration,
 ) -> BoundedRun {
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
     let mut args = vec![
         "--non-interactive".to_string(),
         "--format".to_string(),
@@ -178,7 +178,7 @@ pub(crate) fn run_ask_bounded(
         args.push("--verbose".to_string());
     }
     args.extend(["ask".to_string(), prompt.to_string()]);
-    let child = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let child = crate::saya_command::saya()
         .args(&args)
         .env("SAYA_CONFIG_HOME", &fixture.config_home)
         .env("SAYA_PROVIDER", "openai_compatible")

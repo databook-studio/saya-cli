@@ -104,7 +104,8 @@ fn a_turn_maps_to_one_stop_reason() {
     );
     assert_eq!(
         stop_of(&ChatOutcome::Paused {
-            message: "paused: say continue\nmore".into()
+            message: "paused: say continue\nmore".into(),
+            guard: "no_progress"
         }),
         Stop::Reason("end_turn", Some("paused: say continue".into()))
     );

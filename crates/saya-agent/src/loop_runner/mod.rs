@@ -7,6 +7,7 @@ mod clarification;
 mod clarification_args;
 mod clarification_feed;
 mod coding_checkpoint;
+mod command_outcome;
 mod compaction;
 mod control;
 mod deferred_scope;

@@ -33,7 +33,7 @@ use tokio::sync::{mpsc, oneshot};
 /// The most child sessions one session makes.
 pub(super) const MAX_CHILDREN: usize = 64;
 /// The prefix of the parent link's `rotation_id` that marks a child.
-const MARK: &str = "child-";
+const MARK: &str = saya_store::CHILD_ROTATION_MARK;
 /// The longest title, in characters.
 const TITLE_CHARS: usize = 80;
 /// The longest summary a notification carries, in characters.

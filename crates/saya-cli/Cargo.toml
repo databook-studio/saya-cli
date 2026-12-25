@@ -1,6 +1,6 @@
 [package]
 name = "saya-cli"
-version = "0.5.11"
+version = "0.5.12"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -202,12 +202,12 @@ async-trait.workspace = true
 clap.workspace = true
 clap_complete = "4.6.12"
 futures-util.workspace = true
-saya-agent = { path = "../saya-agent", version = "0.5.11" }
-saya-config = { path = "../saya-config", version = "0.5.11" }
-saya-connectors = { path = "../saya-connectors", version = "0.5.11", optional = true }
-saya-harness = { path = "../saya-harness", version = "0.5.11" }
-saya-store = { path = "../saya-store", version = "0.5.11" }
-saya-types = { path = "../saya-types", version = "0.5.11" }
+saya-agent = { path = "../saya-agent", version = "0.5.12" }
+saya-config = { path = "../saya-config", version = "0.5.12" }
+saya-connectors = { path = "../saya-connectors", version = "0.5.12", optional = true }
+saya-harness = { path = "../saya-harness", version = "0.5.12" }
+saya-store = { path = "../saya-store", version = "0.5.12" }
+saya-types = { path = "../saya-types", version = "0.5.12" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true

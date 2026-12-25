@@ -139,6 +139,7 @@ impl JobDesk {
             id: self.next_id,
             caller: caller.to_owned(),
             facts,
+            why: None,
             grant: None,
             always: None,
             change: Vec::new(),

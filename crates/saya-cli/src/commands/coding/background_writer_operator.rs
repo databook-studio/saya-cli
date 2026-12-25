@@ -71,6 +71,19 @@ impl Operator for AsHelper {
             .await
     }
 
+    async fn ask_because(
+        &self,
+        subject: &str,
+        arguments: &Value,
+        _checkout: Option<&Checkout>,
+        why: &'static str,
+    ) -> bool {
+        let checkout = self.checkout();
+        self.inner
+            .ask_because(&self.subject(subject), arguments, checkout.as_ref(), why)
+            .await
+    }
+
     fn attended(&self) -> bool {
         self.inner.attended()
     }

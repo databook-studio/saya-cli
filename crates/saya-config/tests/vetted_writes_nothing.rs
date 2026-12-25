@@ -1,6 +1,8 @@
 //! "Vetted" means a command only reads. Short commands are generated from the
 //! pieces shells treat specially, and every one the set answers for is run in
-//! each shell present: no file may appear, vanish or change.
+//! each shell present: no file may appear, vanish or change. One test per shell:
+//! each starts thousands of processes, and together they outlast a test's time
+//! limit.
 #![cfg(unix)]
 
 use std::collections::BTreeMap;
@@ -103,9 +105,10 @@ fn commands() -> Vec<String> {
 struct Folder(PathBuf);
 
 impl Folder {
-    fn new() -> Self {
+    fn new(label: &str) -> Self {
         let temp = std::env::temp_dir().canonicalize().unwrap();
-        let folder = Self(temp.join(format!("saya-vetted-{}", std::process::id())));
+        let name = format!("saya-vetted-{label}-{}", std::process::id());
+        let folder = Self(temp.join(name));
         folder.reset();
         folder
     }
@@ -135,35 +138,49 @@ impl Drop for Folder {
     }
 }
 
-#[test]
-fn a_vetted_command_writes_nothing_in_any_shell() {
-    let folder = Folder::new();
+/// Every vetted command, each in its own `shell`. A shell this machine does
+/// not have is not run.
+fn writes_nothing_in(shell: &str) {
+    if !Path::new(shell).exists() {
+        return;
+    }
+    let folder = Folder::new(shell.rsplit('/').next().unwrap_or("shell"));
     let before = folder.contents();
-    let shells: Vec<&str> = ["/bin/sh", "/bin/bash", "/bin/dash", "/bin/zsh"]
-        .into_iter()
-        .filter(|shell| Path::new(shell).exists())
-        .collect();
     let vetted: Vec<String> = commands()
         .into_iter()
         .filter(|command| vetted(&folder.0, command))
         .collect();
     eprintln!("{} vetted commands", vetted.len());
     assert!(vetted.len() > 200, "only {} were vetted", vetted.len());
-    // One run of many commands, each in its own shell, finds a writer fast;
-    // the writer is then named one command at a time.
-    for shell in shells {
-        for batch in vetted.chunks(100) {
-            for command in batch {
-                run(shell, &folder.0, command);
-                if folder.contents() != before {
-                    panic!(
-                        "{shell} wrote for {command:?}: {:?}",
-                        folder.contents().keys()
-                    );
-                }
-            }
+    for command in &vetted {
+        run(shell, &folder.0, command);
+        if folder.contents() != before {
+            panic!(
+                "{shell} wrote for {command:?}: {:?}",
+                folder.contents().keys()
+            );
         }
     }
+}
+
+#[test]
+fn a_vetted_command_writes_nothing_in_sh() {
+    writes_nothing_in("/bin/sh");
+}
+
+#[test]
+fn a_vetted_command_writes_nothing_in_bash() {
+    writes_nothing_in("/bin/bash");
+}
+
+#[test]
+fn a_vetted_command_writes_nothing_in_dash() {
+    writes_nothing_in("/bin/dash");
+}
+
+#[test]
+fn a_vetted_command_writes_nothing_in_zsh() {
+    writes_nothing_in("/bin/zsh");
 }
 
 fn run(shell: &str, dir: &Path, command: &str) {

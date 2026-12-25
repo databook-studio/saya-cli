@@ -7,6 +7,9 @@
 //! pins the composition itself: the ask opened a job, which only the chat
 //! session's run does.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "ask_session/harness.rs"]
 mod harness;
 

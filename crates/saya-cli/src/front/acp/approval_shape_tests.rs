@@ -86,3 +86,22 @@ fn a_workers_bare_path_is_a_delete_when_the_write_family_asks() {
     let out = shown("", &asked);
     assert_eq!((out.kind, out.title.as_str()), ("delete", "Delete old.txt"));
 }
+
+#[test]
+fn a_reason_is_the_first_thing_an_editor_is_shown_and_its_absence_changes_nothing() {
+    let call = json!({"command": "git status"});
+    let mut asked = question("git status", call);
+    let plain = super::super::permission::request("s", "c", "shell", &asked);
+    asked.why = Some("this folder's Git settings can run programs");
+    let told = super::super::permission::request("s", "c", "shell", &asked);
+    let content = told["toolCall"]["content"].as_array().unwrap();
+    assert_eq!(
+        content[0]["content"]["text"],
+        "Asking because this folder's Git settings can run programs."
+    );
+    assert_eq!(
+        content[1..],
+        plain["toolCall"]["content"].as_array().unwrap()[..]
+    );
+    assert_eq!(told["options"], plain["options"]);
+}

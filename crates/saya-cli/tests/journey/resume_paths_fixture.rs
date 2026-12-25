@@ -122,7 +122,7 @@ pub(crate) fn edit_record(env: &Env, id: &str, edit: impl FnOnce(&mut Value)) ->
 /// A job the binary itself started and finished in place, under `id`: a run
 /// that is over, which a record can link.
 pub(crate) fn finished_job(env: &Env, scripted: &Scripted, id: &str) -> String {
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args([
             "start",
             id,

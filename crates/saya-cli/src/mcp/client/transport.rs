@@ -14,6 +14,10 @@ use std::time::Duration;
 
 use super::bounds::PROTOCOL_VERSION;
 
+/// What a server that writes something else where its messages go is told.
+pub(super) const NOT_PROTOCOL: &str = "the server wrote something that is not a protocol message \
+     where its messages go (a server's logs belong on stderr)";
+
 pub(crate) trait Transport: Send + Sync {
     /// Sends one request frame and returns the reply whose id is `id`, as the
     /// bytes of one JSON object. Every failure is a sentence for the report;

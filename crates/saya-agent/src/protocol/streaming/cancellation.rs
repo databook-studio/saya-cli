@@ -11,6 +11,15 @@ use tokio::sync::Notify;
 #[derive(Clone, Default)]
 pub struct CancellationToken(Arc<CancellationState>);
 
+impl std::fmt::Debug for CancellationToken {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("CancellationToken")
+            .field("cancelled", &self.is_cancelled())
+            .finish()
+    }
+}
+
 #[derive(Default)]
 struct CancellationState {
     reason: AtomicU8,
@@ -75,6 +84,14 @@ impl CancellationToken {
         let child = Self::default();
         child.follows(self);
         child
+    }
+
+    /// A token that stops when this one or `other` does, and never stops
+    /// either of them back.
+    pub fn either(&self, other: &Self) -> Self {
+        let token = self.child();
+        token.follows(other);
+        token
     }
 
     /// The link [`CancellationToken::child`] creates, for a token that already

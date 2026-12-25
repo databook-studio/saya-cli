@@ -51,7 +51,7 @@ pub(crate) fn spawn_child_with_config_extra(
 ) -> SpawnedChild {
     use std::{
         io::Read,
-        process::{Command, Stdio},
+        process::{Stdio},
         thread,
     };
 
@@ -65,7 +65,7 @@ pub(crate) fn spawn_child_with_config_extra(
     std::fs::create_dir_all(&working_dir).unwrap();
     std::fs::write(config_root.join("saya").join("config.toml"), config_toml).unwrap();
 
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command.args(extra_args);
     // The session composition reads PATH for the host-command route; the
     // harness clears the environment for hermeticity, so restore the real

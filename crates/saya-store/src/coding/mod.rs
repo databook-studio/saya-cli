@@ -17,6 +17,7 @@ mod child_invocations;
 pub use child_invocations::ChildInvocationError;
 mod child_removal;
 mod coordinator_approval_guard;
+mod erase;
 mod events;
 mod policies;
 mod projection;

@@ -12,7 +12,6 @@ use std::{
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 const MANIFEST: &str = r#"{"name":"registry-binding","version":"1.0.0"}"#;
@@ -39,7 +38,7 @@ fn operator_check_node_binds_the_state_database_parent_registry() {
     write_npm_project(&project);
     let state_db = state_root.join("state.sqlite3");
 
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--non-interactive",

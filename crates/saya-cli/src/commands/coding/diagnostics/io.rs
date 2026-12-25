@@ -217,6 +217,20 @@ pub(super) fn truncate(root: &Path, name: &str, len: usize) -> Result<(), Fault>
 #[path = "io_windows_tests.rs"]
 mod windows_tests;
 
+/// Refuses an opened diagnostic file that names a reparse point rather than
+/// the file the caller asked for.
+fn refuse_reparse(file: &File) -> Result<(), Fault> {
+    #[cfg(windows)]
+    if saya_harness::workspace::windows_identity::is_reparse_point(file)
+        .map_err(|_| Fault::Storage)?
+    {
+        return Err(Fault::UnsafePath);
+    }
+    #[cfg(not(windows))]
+    let _ = file;
+    Ok(())
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -237,18 +251,4 @@ mod tests {
         .unwrap();
         drop(clone);
     }
-}
-
-/// Refuses an opened diagnostic file that names a reparse point rather than
-/// the file the caller asked for.
-fn refuse_reparse(file: &File) -> Result<(), Fault> {
-    #[cfg(windows)]
-    if saya_harness::workspace::windows_identity::is_reparse_point(file)
-        .map_err(|_| Fault::Storage)?
-    {
-        return Err(Fault::UnsafePath);
-    }
-    #[cfg(not(windows))]
-    let _ = file;
-    Ok(())
 }

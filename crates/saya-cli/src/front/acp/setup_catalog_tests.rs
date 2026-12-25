@@ -69,6 +69,23 @@ async fn every_provider_has_a_group_a_kind_and_a_connection() {
 }
 
 #[tokio::test]
+async fn every_provider_with_a_fixed_address_states_it() {
+    let rig = Rig::new("catalog-addresses", vec![]);
+    let rows = rows(&rig, &[], &Arc::new(MemoryKeyStore::new())).await;
+    // Their address is the person's own, or follows from a region.
+    let without = ["openai_compatible", "azure", "bedrock", "vertex"];
+    for row in &rows {
+        let id = row["id"].as_str().unwrap();
+        let stated = row.get("defaultBaseUrl").and_then(Value::as_str);
+        assert_eq!(stated.is_none(), without.contains(&id), "{id}: {stated:?}");
+    }
+    let stated = |id: &str| row(&rows, id)["defaultBaseUrl"].clone();
+    assert_eq!(stated("openai"), "https://api.openai.com/v1");
+    assert_eq!(stated("anthropic"), "https://api.anthropic.com/v1");
+    assert_eq!(stated("ollama"), "http://localhost:11434");
+}
+
+#[tokio::test]
 async fn the_cloud_routes_are_listed_with_their_questions() {
     let rig = Rig::new("cat-cloud", vec![]);
     let rows = rows(&rig, &[], &Arc::new(MemoryKeyStore::new())).await;

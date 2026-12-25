@@ -56,6 +56,7 @@ mod words;
 pub use read_only::ReadOnlySet;
 pub use read_only::ShellPlace;
 pub use read_only::named_paths;
+pub use read_only::why_asks;
 
 pub(crate) use guards::{PROGRAM_ONLY, is_guarded, script_inside};
 pub(crate) use plumbing::is_output_filter;
@@ -298,6 +299,10 @@ mod read_only_redirect_tests;
 #[cfg(test)]
 #[path = "read_only_tests.rs"]
 mod read_only_tests;
+
+#[cfg(test)]
+#[path = "read_only_why_tests.rs"]
+mod read_only_why_tests;
 
 #[cfg(test)]
 #[path = "rules_deny_tests.rs"]

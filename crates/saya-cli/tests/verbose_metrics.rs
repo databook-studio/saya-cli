@@ -9,6 +9,9 @@
 //! lines with numeric samples, and no sentinel inside the section. The gate
 //! is app.rs dispatch enabling the collector for subcommands too.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "verbose_metrics/harness.rs"]
 mod harness;
 #[path = "support/launch_summary.rs"]

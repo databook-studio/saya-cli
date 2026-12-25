@@ -21,6 +21,7 @@ pub(crate) fn sql_question() -> Question {
         caller: Caller::Session.line("Run a read-only query", "run a read-only query"),
         facts: "on: demo\nSELECT COUNT(*) AS orders_since_december\n  FROM orders\n WHERE order_date >= '2025-12-01'"
             .to_owned(),
+        why: None,
         grant: Some("sql:demo".to_owned()),
         ..Default::default()
     }
@@ -33,6 +34,7 @@ pub(crate) fn shell_question() -> Question {
         id: 8,
         caller: Caller::Session.line("Run a command", "run a command"),
         facts: "in: ~/shop\n$ python3 -m unittest".to_owned(),
+        why: None,
         grant: Some("shell:python3".to_owned()),
         ..Default::default()
     }
@@ -56,6 +58,7 @@ pub(crate) fn helper_question() -> Question {
 /// A call with no session grant to offer: nothing pre-answers it.
 pub(crate) fn ungranted_question() -> Question {
     Question {
+        why: None,
         grant: None,
         ..shell_question()
     }
@@ -67,6 +70,7 @@ pub(crate) fn write_question() -> Question {
         id: 11,
         caller: Caller::Session.line("Change a workspace file", "change a workspace file"),
         facts: "path: src/pricing.py".to_owned(),
+        why: None,
         grant: Some("workspace-write".to_owned()),
         ..Default::default()
     }
@@ -119,6 +123,7 @@ pub(crate) fn web_question() -> Question {
         id: 12,
         caller: Caller::Session.line("Fetch a web page", "fetch a web page"),
         facts: "GET https://example.invalid/pricing".to_owned(),
+        why: None,
         grant: Some("fetch:example.invalid".to_owned()),
         ..Default::default()
     }
@@ -135,6 +140,7 @@ pub(crate) fn scope_question() -> Question {
                 write: a.txt, b.txt\nUse `/job approve pty-job` or `/job deny pty-job`.\n\
                 {\"job_id\":\"pty-job\",\"operation\":\"start\",\"plan_sha256\":\"00\"}"
             .to_owned(),
+        why: None,
         grant: None,
         ..Default::default()
     }
@@ -163,6 +169,7 @@ pub(crate) fn plan_question() -> Question {
         caller: plan_gate::line(&Caller::Session),
         facts: "1. Read the orders schema\n2. Count December orders\n3. Chart them by month"
             .to_owned(),
+        why: None,
         grant: None,
         ..Default::default()
     }

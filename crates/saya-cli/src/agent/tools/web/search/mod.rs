@@ -34,6 +34,7 @@
 mod bounds;
 mod definition;
 mod parse;
+mod probe;
 mod query;
 mod render;
 mod tool;
@@ -42,4 +43,5 @@ mod tool;
 mod tests;
 
 pub(crate) use definition::{definition, is_web_search};
+pub(crate) use probe::probe;
 pub(crate) use tool::{WebSearchTool, limits, prompt};

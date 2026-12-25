@@ -112,7 +112,7 @@ pub(crate) fn spawn_piped(
 ) -> (ChildGuard, std::process::ChildStdin, Streams) {
     let workspace = root.join("ws");
     std::fs::create_dir_all(&workspace).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .arg("--workspace")
         .arg(&workspace)

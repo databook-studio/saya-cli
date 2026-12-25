@@ -22,13 +22,22 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   `saya --resume <id>` can open it too. A loaded session continues in a new run seeded with the
   recorded conversation. Up to four sessions are open per process.
 - **Listing and closing.** `session/list` returns the sessions recorded for the folder the editor
-  names, or for every folder when it names none, newest first, at most 50, each with its id,
+  names, or for every folder when it names none, newest first, in pages of at most 50 (`nextCursor`,
+  sent back as `cursor`, gives the next), each with its id,
   folder, a title (its first question) and the time of its last activity. Without a folder, a
   session whose folder no longer exists is left out, because it could not be loaded. They are the
   records `saya --resume` lists; one pending deletion is not offered, and loading one claims it
   through the same lock every surface uses. `session/close` cancels any turn in flight, releases
   the session's lock and drops its state; the id then answers as not found, and a closed session
   can be loaded again.
+  A chat that changes between two pages moves to the top and is not listed again in that walk.
+- **Deleting.** `session/delete {sessionId}` removes the chat: its record, checkpoints and saved
+  state, its helpers' records, and the jobs of its run and writing workers. A chat open here is
+  closed first. Forks, other chats, what `remember` saved and the files in the folder stay, as do
+  the audit log's rows and a job another chat also links. Deleting a chat that is not there
+  answers `{}`. It is refused with `-32002`, a sentence and `data.reason`: `running` while a turn,
+  job or worker is at work in it, or `unappliedChanges` while a writing worker holds changes
+  nobody applied; `_meta.saya.force: true` deletes those with it.
 - **Model and mode as options.** A session offers two options, `mode` and `model`, which an editor
   can show as pickers and change with `session/set_config_option`. The mode has the three modes
   below and the same rules. The model is chosen from the catalogue for the session's provider (the
@@ -41,7 +50,9 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   resources) and images. A linked file is read like an `@path` mention: bounded, and a private
   path (an `.env`, a key) is refused. An embedded buffer is carried as text under the same bounds.
   Images are accepted when the model accepts images, at most four, 3 MiB each; one over the bound
-  refuses the whole prompt. Audio is refused. A slash line that names one of your
+  refuses the whole prompt. One request line may be up to 20 MiB, stated as
+  `agentCapabilities._meta.saya.maxRequestBytes`; a longer one is refused. The bound of one image is
+  `agentCapabilities._meta.saya.maxImageBytes`. Audio is refused. A slash line that names one of your
   [own commands](../reference/slash-commands.md) expands to that command's prompt; the commands are
   also listed to the editor.
 - **Streaming and tool calls.** The answer streams as it arrives. Each tool call is reported with a
@@ -264,13 +275,15 @@ they were.
   "skills": { "maxSkills": 50, "byFolder": true },
   "commands": { "byFolder": true },
   "askUser": { "maxQuestionChars": 1000, "maxOptions": 6 },
+  "reminders": { "version": 1 },
   "forkSession": { "messageIds": "msg-<n>" },
   "rewind": { "scopes": ["conversation", "files", "both"], "beforeFirst": "msg-0" },
   "childSessions": { "maxChildren": 64 },
   "team": { "version": 2, "maxBackground": 3, "maxMessages": 32, "maxMessageBytes": 2048 },
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
-  "mcp": { "maxServers": 32, "maxErrorChars": 200 },
+  "mcp": { "maxServers": 32, "maxErrorChars": 200,
+           "config": { "version": 1, "maxConfigured": 8, "testSeconds": 30 } },
   "setup": { "maxModels": 24, "maxProblems": 8, "maxPlans": 4, "probeSeconds": 20 },
   "hooks": { "maxHooks": 50, "maxCommandChars": 200 } }
 ```
@@ -462,6 +475,55 @@ words) or `{ "cancelled": true }`; the model reads the words, or that the user c
 answer or a malformed one is a failed call, a question left unanswered for 15 minutes times out, and
 cancelling the turn cancels the wait. Asking runs nothing and grants nothing.
 
+### Reminders (`reminders` version 1)
+
+`agentCapabilities._meta.saya.reminders` is `{ "version": 1 }`. An app that keeps reminders says so
+with `clientCapabilities._meta.saya.reminders: true` (a literal `true`). Sessions it opens then give
+the model one more tool, `reminder`, listed after every other tool. Without the flag the tool does
+not exist and requests are unchanged; an app whose user turned reminders off leaves the flag out.
+Helpers and team workers, the terminal interface and headless runs never have it.
+
+```json
+{ "method": "_saya/reminder",
+  "params": { "sessionId": "...", "action": "set", "text": "Stand up",
+    "at": "2026-12-25T09:30", "repeat": "weekdays" } }
+{ "result": { "now": "2026-12-25T09:00",
+    "reminder": { "id": "r1", "text": "Stand up", "kind": "reminder",
+      "nextAt": "2026-12-25T09:30:00", "repeat": "weekdays" } } }
+```
+
+| `action` | parameters | answer |
+| --- | --- | --- |
+| `set` | `text`, and exactly one of `inSeconds` or `at`; `repeat` with `at` | `{ "reminder": R, "now": ... }` |
+| `list` | none | `{ "reminders": [R], "now": ... }` |
+| `cancel` | `id` | `{ "cancelled": true }` or `false` |
+
+Any action can be answered `{ "refused": "<one plain sentence>" }`, which the model reads.
+
+- `text` is 1 to 200 characters and may be left out of a timer. `inSeconds` is a whole number from 5
+  to 86400. `at` is a local time, `YYYY-MM-DDTHH:MM`, with no offset. `repeat` is `daily`,
+  `weekdays`, `weekly` or `monthly`. A call outside these bounds fails before anything is sent.
+- `R` is `{ "id", "text", "kind": "timer"|"reminder", "nextAt", "repeat"? }`, with `id` at most 64
+  characters and `nextAt` as `YYYY-MM-DDTHH:MM:SS`. A list holds at most 50.
+- `now` is the app's local time and is how the model learns it, so it belongs in every `set` and
+  `list` answer. Saya keeps no reminders and states no time of its own.
+- The answer is checked on the way back: only the fields above reach the model, text is reduced to
+  one plain line, and it is labelled as stored data rather than instructions. An answer out of shape
+  or bound, an error, or no answer within 30 seconds is a failed call; cancelling the turn cancels
+  the wait.
+
+Setting a reminder changes no file and runs nothing, so it asks no approval in any mode, read-only
+and plan included. A `[tools] allow` list governs it: a list that does not name `reminder` leaves
+the tool out.
+
+A `shell` call whose command ends with a non-zero exit, times out or is stopped settles as
+`failed`, and its content ends with how (`exit code 2`, `timed out`). Exit 1 of a search or compare
+command (`grep`, `rg`, `diff`, `test`, `[`) is an answer, so that call settles `completed` and still
+says `exit code 1`. A command moved to the background is `completed` and says it is still running.
+
+A turn that a progress or budget guard pauses ends `end_turn` with one plain sentence and
+`_meta.saya.stopped.reason`: `noProgress`, `repeating`, `wallClock`, `cost` or `limit`.
+
 ### Plan mode and plan approval
 
 `plan` is a fourth mode, listed after `ask`, `accept-edits` and `read-only` (`session/set_mode`, the
@@ -470,7 +532,19 @@ in plan mode, its answer is the plan, and the host receives it as a `session/req
 whose tool call is titled "Approve plan" (kind `switch_mode`) with two options, `approve_plan`
 ("Approve plan") and `keep_planning` ("Keep planning"). Approving leaves plan mode for the mode the
 session came from (a `current_mode_update` and a `config_option_update` follow); keeping it, a cancel,
-an error or any other answer stays in plan mode. Saya's plan mode has no separate "plan finished"
+an error or any other answer stays in plan mode.
+
+An approved plan is carried out at once, inside the same `session/prompt`: after the mode updates
+the answer goes on with a turn of its own, in the restored mode, so its calls ask what that mode
+asks and `session/cancel` stops it. The chat records it as `[Plan approved]`, not as typed words; the
+prompt's `messageId` is that turn's and its usage counts both. A mode changed by hand runs nothing.
+`initialize` says so as `agentCapabilities._meta.saya.planApproval: {"version": 1, "continues":
+true}`: a client that sees it sends nothing of its own to start the work.
+
+On replay a `user_message_chunk` the person did not type carries `_meta.saya.kind`: `planApproved`,
+or `review` for the prompt `/review` sends. The answer to a `/review` prompt carries the same
+`_meta.saya.kind`. In `available_commands_update`, `_meta.saya.needs` says what a command cannot run
+without: `git` (a Git folder: `review`, `commit`, `pr`) or `folder` (a project folder: `init`). Saya's plan mode has no separate "plan finished"
 signal, so the handoff is the end of a turn.
 
 ### Model picker (`modelPicker` version 1)
@@ -742,6 +816,8 @@ configuration order (at most 32):
 `disabled`; `tools` is how many the server offers this session. A status never carries a server's
 command, arguments, URL or any value it was handed. `[]` means none is configured. A server is
 connected once, when the session opens, and is not retried.
+For a server that ran and ended or spoke out of turn, `error` ends with `the server said:` and the
+last line it wrote to stderr: the server's words, not Saya's, scrubbed and cut at 120 characters.
 
 `_saya/mcp/setEnabled {sessionId, name, enabled}` answers `{ "enabled": <state> }` and changes that
 one session only: a disabled server's tools are left out of the next request and are refused if the
@@ -753,6 +829,84 @@ A call to an MCP tool is put to the editor as `session/request_permission`, like
 that needs approval: the title is the tool and its arguments, and the options are allow once,
 allow for this session (per tool) and reject. A saved "allow for this session" answer is listed
 by `_saya/grants/list` as `mcp:<tool>`.
+
+#### Configuring MCP servers
+
+`mcp.config` in the capability block (`version` 1) says these are there. They work on the user's
+`[mcp_servers]` table; key values never cross the protocol, only the names of where they are kept.
+
+`_saya/mcp/list {"cwd"?}` starts and contacts nothing. It answers
+`{ "servers": [...], "truncated": false }`, one statement per server:
+
+```json
+{ "name": "github", "kind": "program", "command": "npx", "args": ["-y", "server-github"],
+  "folder": "/Users/me", "found": true, "foundAt": "/usr/local/bin/npx", "alsoPassed": ["PATH"],
+  "env": [{ "name": "GITHUB_TOKEN", "from": "keyring", "key": "mcp.github.github_token",
+            "ownKey": true, "resolves": true }],
+  "warnings": [], "digest": "…", "layer": "user", "editable": true, "used": true }
+{ "name": "team", "kind": "web", "url": "https://mcp.example.com/mcp", "reach": "internet",
+  "encrypted": true, "signIn": false,
+  "headers": [{ "name": "Authorization", "from": "env", "key": "TEAM_TOKEN",
+                "ownKey": false, "resolves": true }],
+  "warnings": [], "digest": "…", "layer": "user", "editable": true, "used": true }
+```
+
+- A program is started directly, with no shell, in `folder`, with the listed variables and `PATH`
+  and nothing else from the environment.
+- `found` says whether the program is there, and `foundAt` names the file that will run; on Windows
+  that includes the extension (`.com`, `.exe`, `.bat`, `.cmd`, in `PATHEXT` order). A batch file's
+  arguments that cannot be passed safely make the start fail.
+- `pathAdds`, when present, is the folder put first on the server's `PATH`: the folder of a program
+  named by its full path, so that the programs beside it are found (`npx` and `node`). Nothing is
+  added when the folder is already on `PATH`, when the command is relative, or, on Unix, when anyone
+  on the machine may write to the folder. Windows access lists are not checked.
+- `reach` is `this-computer`, `local-network` or `internet`, read from the address as written: a
+  name is not looked up, so it may still lead anywhere.
+- `ownKey` is true only for a stored key named `mcp.<server>.<anything>`. Anything else, an
+  environment variable included, is a key that may be used elsewhere, a provider key for one.
+- A character that cannot be shown is `\uFFFD` in the statement. `warnings` names the field, with
+  `hidden-characters`, `non-ascii-letters` (look-alike letters) or `hidden-secret` (a word or
+  query value that reads as a key is not repeated).
+- With `cwd`, the servers that folder's `.saya/config.toml` names follow, with
+  `"layer": "project"`, `"used": false` and `"sameNameAsUsed"`. They are not started and cannot be
+  changed here, and no key is looked up for them (their rows carry no `resolves`).
+  `projectProblem` says that file could not be read.
+
+`_saya/setup/plan` accepts `"mcp"`, a list of up to 8 entries, applied by `_saya/setup/apply` as
+everything else is:
+
+```json
+{ "mcp": [
+  { "name": "github", "command": "npx", "args": ["-y", "server-github"],
+    "env": { "GITHUB_TOKEN": { "keyring": "mcp.github.github_token" } } },
+  { "name": "team", "url": "https://mcp.example.com/mcp",
+    "headers": { "Authorization": { "env": "TEAM_TOKEN", "chosen": true } } },
+  { "name": "old", "remove": true } ] }
+```
+
+An entry states how the server is reached, whole: what is left out is removed. Timeouts and
+sign-in stay; a configured OAuth client secret is dropped when the address changes. A key that is
+not the server's own is refused unless the entry says `"chosen": true`. A line break or unshowable
+character, a word that reads as a key, a `file` reference, and an address with a user, a query or
+plain `http` off this computer are refused, as is a server a stronger layer than the user's file
+states. The answer adds `mcp` (the statement of each server the plan sets) and
+`keysNoLongerUsed` (stored `mcp.<server>.*` keys that nothing names after it; they are not
+deleted). Comments and everything else in the file stay; a file whose `mcp_servers` is written as
+one inline table is refused.
+
+`_saya/mcp/test {"planId", "name"}` tests a server that plan sets; `{"name", "digest"}` tests a saved
+one, and is refused when the server is no longer what that digest stated. It starts or contacts
+the server once, lists its tools and stops it with everything it started:
+`{ "ok": true, "tools": [{ "name", "description" }], "dropped": [] }` or
+`{ "ok": false, "error" }`. One test runs at a time (`-32001`), for at most `testSeconds`, and
+ends when the connection does. A request already on its way to a web server is left to its own
+timeout. A program that moves a child into a session of its own escapes the stop, as it would in a
+chat.
+
+A chat reads the configuration when it is opened. Adding, changing or removing a server changes
+nothing in an open chat: it keeps the servers it started, a removed one included, until it is
+closed. Chats opened or loaded afterwards use the new table. `_saya/mcp/setEnabled` turns a
+server off in an open chat.
 
 ### Host-provided connections
 
@@ -864,7 +1018,9 @@ is a problem to show, not an error:
 
 `configured` is true when a layer states the provider and every readiness check passes.
 `provider`, `model` and `endpointHost` are left out until a provider is stated; `endpointHost` is a
-host name only (no scheme, port, path or userinfo). `keySource` is `env`, `keyring`, `file` or
+host name only (no scheme, port, path or userinfo). `baseUrl` is there when an address is saved: it
+is shown as a profile's is, scheme, host, port and path, never userinfo, query or fragment, so a
+changed port can be noticed. `keySource` is `env`, `keyring`, `file` or
 `none`; `keyName` names the variable or entry (never for a `file`, whose path stays out).
 `problems` are redacted one-line facts (at most 8): a missing keyring entry, an unset variable.
 
@@ -876,7 +1032,9 @@ cloud routes included, at most 64. Each row has `id`, `name`, `needsBaseUrl`, `d
 - `group`: `popular` (openai, anthropic, gemini, openrouter, ollama), `hosted`, `local`, `custom`
   (the generic OpenAI-compatible endpoint) or `cloud`.
 - `kind`: `key`, `local`, `compatible` or `cloud`; `keyOptional` is true for Ollama and the generic
-  endpoint; `defaultBaseUrl` is the preset's address, for display.
+  endpoint; `defaultBaseUrl` is the provider's fixed address, for display. The generic endpoint,
+  Azure OpenAI, Amazon Bedrock and Google Vertex AI state none: theirs is the person's own or follows
+  from a region.
 - `connection`: `active` (the configured `[ai] provider`), `keyStored` (the key store has an entry
   under the provider's id) and `envKey` (the provider's variable is set and not empty). These say
   whether something exists; a key value is never read out.
@@ -1062,6 +1220,41 @@ chooses a profile for one phase for this session only (never written; `null` ret
 configured role) and answers the same shape. It is `-32001` while a turn runs, `-32002` for a profile
 that is not declared or cannot serve (with the reason), and `-32602` for another phase. Side
 requests (a compaction summary) use the side profile on its own endpoint.
+
+#### Web search
+
+`setup.webSearch` in the capability block (`{ "providers": ["searxng", "brave"], "test": true }`)
+says these are there. `_saya/setup/status` adds, when a search service is configured:
+
+```json
+"webSearch": { "provider": "brave", "endpoint": "https://api.search.brave.com/res/v1/web/search",
+  "host": "api.search.brave.com", "reach": "internet",
+  "key": { "kind": "keyring", "name": "web_search.brave", "ownKey": true, "resolves": true },
+  "layer": "user", "editable": true }
+```
+
+`endpoint` is shown without any user, query or fragment. `reach` is read from the address as for
+MCP servers. `key` is absent for SearXNG, and never carries a value; `ownKey` is true only for a
+stored key named `web_search.<anything>`.
+
+`_saya/setup/plan` accepts `"webSearch": { "provider", "endpoint"?, "keyName"?, "chosen"?,
+"endpointChosen"? }` or `{ "remove": true }`: `searxng` needs an `https` address and takes no key,
+`brave` needs a key name (the host stores the key first) and has its own address unless given one.
+An address with a user, query or fragment is refused. The key and address are judged as they would
+end up, saved values included:
+
+- a key that is not `web_search.*` is refused unless `"chosen": true`;
+- an address for `brave` other than its own is refused unless `"endpointChosen": true`.
+
+Set either only after the person chose it. A plan that changes only the key keeps the saved
+address. The answer carries `webSearch`, the same row as the status without `layer` and
+`editable`, or `{ "remove": true }`. A table a stronger layer decides is refused.
+`_saya/setup/apply` writes it; chats opened afterwards use it.
+
+`_saya/websearch/test {planId?}` sends one fixed query to the service the plan stated, or else the
+configured one, and
+answers `{ "ok": true, "results": 3 }` or `{ "ok": false, "error": "..." }`. Send it only when the
+person asks for a test.
 
 ### Review, fallback and escalation (phaseModels version 2)
 

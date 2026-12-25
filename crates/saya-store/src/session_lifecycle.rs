@@ -12,6 +12,7 @@
 //! path is gone.
 
 pub(crate) mod delete;
+pub(crate) mod relatives;
 pub(crate) mod successor;
 pub(crate) mod tombstone;
 
@@ -19,6 +20,7 @@ pub(crate) mod tombstone;
 mod successor_tests;
 
 pub use delete::DeleteStatus;
+pub use relatives::{CHILD_ROTATION_MARK, Relatives};
 pub use successor::SuccessorOutcome;
 
 use crate::bounded::BoundedWriter;

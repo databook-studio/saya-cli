@@ -39,6 +39,9 @@ pub(crate) struct Attached {
     pub(crate) lines: Vec<String>,
 }
 
+/// How a line about an image that was left out begins.
+pub(crate) const LEFT_OUT: &str = "image not attached";
+
 /// The images `message` names, read the way the `read` tool reads them.
 pub(crate) fn attach(message: &str, folder: Option<&Path>) -> Attached {
     let mut attached = Attached::default();

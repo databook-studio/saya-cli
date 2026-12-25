@@ -164,10 +164,13 @@ pub(super) fn providers(runtime: Option<&RuntimeConfig>, keys: &dyn KeyStore) ->
             if let Some(var) = entry.key_env {
                 row["keyEnvVar"] = json!(var);
             }
-            let base = match (entry.kind, preset) {
-                ("local", _) => Some("http://localhost:11434"),
-                (_, Some(row)) if !row.base_url.is_empty() => Some(row.base_url),
-                _ => None,
+            // The row by name, not `preset`: the plain protocols' names have
+            // one too, and their address is as fixed.
+            let base = match entry.kind {
+                "local" => Some("http://localhost:11434"),
+                _ => saya_config::preset(id)
+                    .map(|row| row.base_url)
+                    .filter(|url| !url.is_empty()),
             };
             if let Some(url) = base {
                 row["defaultBaseUrl"] = json!(url);

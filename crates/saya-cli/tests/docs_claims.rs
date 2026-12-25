@@ -12,6 +12,9 @@
 //! No model and no TTY: every run is a slash command or a preferences
 //! subcommand, and the provider env points at a dead address.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "docs_claims/command_table.rs"]
 mod command_table;
 #[path = "docs_claims/context_limits.rs"]

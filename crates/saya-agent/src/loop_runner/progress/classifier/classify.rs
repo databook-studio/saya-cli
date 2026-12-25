@@ -5,7 +5,9 @@
 use serde_json::Value;
 
 use super::super::ToolObservation;
-use super::super::classifier_keys::{has_matches, has_output, output_digest, read_key, shell_key};
+use super::super::classifier_keys::{
+    has_matches, has_output, output_digest, read_key, repeat_key, shell_key,
+};
 use super::super::inspection;
 use super::super::{SILENT_POLL_LIMIT, SILENT_WAIT_TOTAL};
 use super::{Classification, ProgressClassifier};
@@ -68,7 +70,21 @@ impl ProgressClassifier {
             }
             // A submitted plan.
             "submit_plan" => Classification::Progress,
-            _ => Classification::Idle,
+            // Any other tool (a reminder, a note, an editor insert, a query,
+            // a server's tool): a call that asks something new, or gets a new
+            // answer, moved. The same call with the same answer did not.
+            _ => {
+                let key = repeat_key(observation.name, observation.arguments);
+                let changed = self
+                    .read_results
+                    .insert(key, result_digest)
+                    .is_none_or(|previous| previous != result_digest);
+                if changed {
+                    Classification::Progress
+                } else {
+                    Classification::Idle
+                }
+            }
         }
     }
 

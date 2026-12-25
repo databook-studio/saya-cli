@@ -52,6 +52,7 @@ mod tests;
 
 pub(crate) use definition::{definition as fetch_definition, is_web_fetch};
 pub(crate) use egress::{WebEgress, egress};
+pub(crate) use search::probe;
 pub(crate) use tool::{WebFetchTool, advertised, compose, prompt};
 pub(crate) use tools::WebTools;
 
