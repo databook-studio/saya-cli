@@ -9,6 +9,7 @@
 pub(crate) mod ask_user;
 #[cfg(feature = "databases")]
 pub(crate) mod database;
+pub(crate) mod reminder;
 // Without databases the plugin is absent; what a run carries for it is one
 // empty budget, so the sessions and compositions that hold one keep one shape.
 #[cfg(not(feature = "databases"))]

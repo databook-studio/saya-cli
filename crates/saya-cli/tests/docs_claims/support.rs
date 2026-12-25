@@ -53,7 +53,7 @@ pub(crate) fn env(name: &str) -> Env {
 /// The real binary in the isolated roots; the provider env points at a dead
 /// address that slash-command turns never contact.
 pub(crate) fn saya(env: &Env) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .current_dir(&env.project)
         .env("SAYA_CONFIG_HOME", &env.root)

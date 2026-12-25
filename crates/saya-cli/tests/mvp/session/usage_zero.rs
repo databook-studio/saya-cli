@@ -5,7 +5,7 @@ fn terminal_usage_distinguishes_absent_from_reported_zero() {
         fs,
         io::{Read, Write},
         net::TcpListener,
-        process::{Command, Stdio},
+        process::{Stdio},
         sync::{Arc, Mutex, mpsc},
         thread,
         time::{Duration, Instant},
@@ -67,7 +67,7 @@ fn terminal_usage_distinguishes_absent_from_reported_zero() {
     // binary happens to run from.
     let working_dir = root.join("cwd");
     fs::create_dir_all(&working_dir).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

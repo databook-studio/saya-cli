@@ -162,7 +162,7 @@ impl AttemptRunner for LiveAttemptRunner<'_> {
                         .ok_or_else(|| AgentRuntimeError::Agent("request cancelled".to_owned()))
                 }
                 crate::chat::ChatOutcome::Failed { message }
-                | crate::chat::ChatOutcome::Paused { message } => {
+                | crate::chat::ChatOutcome::Paused { message, .. } => {
                     Err(AgentRuntimeError::Agent(message.clone()))
                 }
             }

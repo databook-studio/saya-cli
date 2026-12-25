@@ -210,6 +210,7 @@ impl NativeCodingJob {
         )
         .await
         .map_err(CodingError::owner)?;
+        let _ = super::job_records::owner::set_unapplied(&host.state_root, self.job_id(), false);
         Ok(json!({"applied":true,"source_sha256":review.source_sha256()}))
     }
 }

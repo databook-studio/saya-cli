@@ -8,7 +8,7 @@ fn run_ask(
     prompt: &str,
     budgets: &[(&str, &str)],
 ) -> std::process::Output {
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--non-interactive",

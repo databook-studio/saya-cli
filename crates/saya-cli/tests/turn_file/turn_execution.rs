@@ -202,7 +202,7 @@ fn the_flag_changes_nothing_when_absent() {
     let (address, _bodies) = mock("unused");
     let args = base_args(&env);
     let mut child = {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+        let mut command = crate::saya_command::saya();
         command.args(&args);
         isolate(&mut command, &env);
         command

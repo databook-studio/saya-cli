@@ -53,6 +53,7 @@ pub(super) fn card(id: u64) -> Msg {
         id,
         caller: "Saya".to_owned(),
         facts: "SELECT COUNT(*) FROM orders".to_owned(),
+        why: None,
         grant: Some("sql:demo".to_owned()),
         ..Default::default()
     }))

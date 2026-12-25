@@ -59,15 +59,25 @@ fn terminal(name: &str) -> Ran {
 
 /// The one `available_commands_update` entry for a built-in that runs here.
 pub(super) fn announced(name: &str) -> Value {
-    // The shared description lists six modes; three are offered here.
-    let description = if name == "mode" {
-        "Set the session's mode: ask, accept-edits, read-only or plan"
-    } else {
-        slash::catalog::all()
+    // The shared descriptions of these two name what only a terminal offers.
+    let description = match name {
+        "mode" => "Set the session's mode: ask, accept-edits, read-only or plan",
+        "compact" => "Summarise older turns to shrink working memory",
+        _ => slash::catalog::all()
             .find(|spec| spec.name == name)
-            .map_or("", |spec| spec.description)
+            .map_or("", |spec| spec.description),
     };
-    json!({"name": name, "description": description})
+    let mut entry = json!({"name": name, "description": description});
+    // What the command cannot run without, so a client can offer it only there.
+    let needs = match name {
+        "review" => Some("git"),
+        "init" => Some("folder"),
+        _ => None,
+    };
+    if let Some(needs) = needs {
+        entry["_meta"] = json!({"saya": {"needs": needs}});
+    }
+    entry
 }
 
 /// Runs the slash `line` on `session`.
@@ -94,8 +104,8 @@ pub(super) async fn run(session: &Session, line: &str) -> Ran {
             Ok(words) | Err(words) => said(words),
         },
         SlashCommand::Compact(request) if request.new_session => said(
-            "/compact --new-session would continue under another session id: \
-             compact here, or open a new session from the editor.",
+            "Compacting into a new chat needs a terminal: compact here, \
+             or open a new chat.",
         ),
         SlashCommand::Compact(_) => said(describe(session.compact().await, "Compacted.")),
         SlashCommand::Clear => said(describe(session.clear().await, "Conversation cleared.")),
@@ -194,6 +204,7 @@ impl Server {
                         images: Vec::new(),
                         context: String::new(),
                         slash: None,
+                        left_out: Vec::new(),
                         attachments_dropped: false,
                     }) {
                         Ok(composed) => server.turn(&id, session, composed, review),
@@ -247,9 +258,8 @@ impl Session {
     /// `/mode`: bare reads the posture back; a value goes through the one
     /// switch `session/set_mode` uses, and only the three offered modes.
     fn mode_words(&self, request: slash::ModeRequest) -> String {
-        let context = self.ops();
         let Some(next) = request.value else {
-            return context.mode_words();
+            return format!("Mode: {}.", self.mode_id());
         };
         if !modes::offered(next, self.allow_bypass) {
             return format!(
@@ -264,7 +274,8 @@ impl Session {
         }
         let stated = self.state_mode(next);
         match crate::interactive::session::permissions::mode::with_alias_note(stated, request) {
-            Ok(words) | Err(words) => words,
+            Ok(_) => format!("Mode: {}.", self.mode_id()),
+            Err(words) => words,
         }
     }
 }

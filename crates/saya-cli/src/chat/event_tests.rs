@@ -37,12 +37,14 @@ fn a_budget_stop_keeps_its_dimension() {
 #[test]
 fn a_pause_keeps_the_guards_message() {
     let stop = TurnStop::Paused {
+        reason: "no_progress",
         message: guard_sentence().to_owned(),
     };
     assert_eq!(
         ChatOutcome::from_stop(Some(stop), false),
         ChatOutcome::Paused {
             message: guard_sentence().to_owned(),
+            guard: "no_progress",
         },
         "a pause carries the guard's own sentence, unchanged"
     );
@@ -75,6 +77,7 @@ fn a_cancelled_turn_is_cancelled_even_over_a_stop() {
         None,
         Some(TurnStop::budget(BudgetDimension::ElapsedTime)),
         Some(TurnStop::Paused {
+            reason: "no_progress",
             message: guard_sentence().to_owned(),
         }),
         Some(TurnStop::Failed {

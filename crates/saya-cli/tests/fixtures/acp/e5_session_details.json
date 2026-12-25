@@ -41,6 +41,8 @@
               "instructions": {
                 "maxBytes": 16384
               },
+              "maxImageBytes": 3145728,
+              "maxRequestBytes": 20971520,
               "memory": {
                 "add": true,
                 "forget": true,
@@ -85,6 +87,7 @@
           },
           "sessionCapabilities": {
             "close": {},
+            "delete": {},
             "list": {}
           }
         },

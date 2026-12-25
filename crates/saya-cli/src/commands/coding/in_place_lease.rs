@@ -64,7 +64,18 @@ pub(super) fn take_lease(
         },
         job,
     };
-    InPlaceLease::admit(state_root, baseline.repository_id().as_str(), &claim).map(Some)
+    let cell = InPlaceLease::admit(state_root, baseline.repository_id().as_str(), &claim)?;
+    // Said for the job itself, holder of the folder or not: deleting a chat
+    // asks whether its own job runs, not whether the folder is in use.
+    let live = super::job_live::hold(state_root, job)?;
+    if let Some(lease) = cell
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_mut()
+    {
+        lease.live = Some(live);
+    }
+    Ok(Some(cell))
 }
 
 /// The before-image store an in-place job records its edits in, for edit-time
@@ -93,6 +104,8 @@ pub(crate) struct InPlaceLease {
     /// the holder keeps the folder until it ends.
     holds_lock: bool,
     _lock: Option<LockHandle>,
+    /// The job's own liveness, for as long as it has a lease.
+    pub(super) live: Option<std::fs::File>,
 }
 
 impl Drop for InPlaceLease {
@@ -124,6 +137,7 @@ impl InPlaceLease {
             root_id: root_id.to_owned(),
             holds_lock: true,
             _lock: Some(lock),
+            live: None,
         }
     }
 
@@ -134,6 +148,7 @@ impl InPlaceLease {
             root_id: root_id.to_owned(),
             holds_lock: false,
             _lock: None,
+            live: None,
         }
     }
 }

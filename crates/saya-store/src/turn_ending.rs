@@ -35,6 +35,9 @@ pub struct TurnEnding {
     /// The paths the turn changed, when they are known.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<String>,
+    /// The class of the guard that paused it, when one did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guard: Option<String>,
     /// How many further changed paths are not named.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub more_files: u32,
@@ -45,6 +48,7 @@ impl TurnEnding {
         let mut ending = Self {
             how,
             reason: reason.to_owned(),
+            guard: None,
             files: Vec::new(),
             more_files: 0,
         };

@@ -1,0 +1,559 @@
+[
+  {
+    "dir": "client",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "initialize",
+      "params": {
+        "clientCapabilities": {
+          "_meta": {
+            "saya": {
+              "reminders": true
+            }
+          }
+        },
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "agentCapabilities": {
+          "_meta": {
+            "saya": {
+              "askUser": {
+                "maxOptions": 6,
+                "maxQuestionChars": 1000
+              },
+              "bypass": {
+                "allowed": false
+              },
+              "commands": {
+                "byFolder": true
+              },
+              "contextAttach": {
+                "maxItemBytes": 16384,
+                "maxItems": 8,
+                "maxTotalBytes": 65536
+              },
+              "forkSession": {
+                "messageIds": "msg-<n>"
+              },
+              "insertText": {
+                "maxBytes": 65536,
+                "targets": [
+                  "cursor",
+                  "newCell"
+                ]
+              },
+              "instructions": {
+                "maxBytes": 16384
+              },
+              "maxImageBytes": 3145728,
+              "maxRequestBytes": 20971520,
+              "memory": {
+                "add": true,
+                "forget": true,
+                "scopes": [
+                  "everywhere",
+                  "project"
+                ]
+              },
+              "modelPicker": {
+                "version": 1
+              },
+              "phaseModels": {
+                "version": 2
+              },
+              "planApproval": {
+                "continues": true,
+                "version": 1
+              },
+              "reminders": {
+                "version": 1
+              },
+              "rewind": {
+                "beforeFirst": "msg-0",
+                "scopes": [
+                  "conversation",
+                  "files",
+                  "both"
+                ]
+              },
+              "sessionSearch": {
+                "maxHits": 50,
+                "maxQueryChars": 100,
+                "minQueryChars": 2
+              },
+              "skills": {
+                "byFolder": true,
+                "maxSkills": 50
+              }
+            }
+          },
+          "loadSession": true,
+          "mcpCapabilities": {
+            "http": false,
+            "sse": false
+          },
+          "promptCapabilities": {
+            "audio": false,
+            "embeddedContext": true,
+            "image": true
+          },
+          "sessionCapabilities": {
+            "close": {},
+            "delete": {},
+            "list": {}
+          }
+        },
+        "agentInfo": {
+          "name": "saya",
+          "title": "Saya",
+          "version": "<version>"
+        },
+        "authMethods": [],
+        "protocolVersion": 1
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "method": "session/new",
+      "params": {
+        "cwd": "<folder>",
+        "mcpServers": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "_meta": {
+          "saya": {
+            "workspace": {
+              "access": "writable"
+            }
+          }
+        },
+        "configOptions": [
+          {
+            "category": "mode",
+            "currentValue": "ask",
+            "id": "mode",
+            "name": "Mode",
+            "options": [
+              {
+                "name": "Ask",
+                "value": "ask"
+              },
+              {
+                "name": "Accept edits",
+                "value": "accept-edits"
+              },
+              {
+                "name": "Read only",
+                "value": "read-only"
+              },
+              {
+                "name": "Plan",
+                "value": "plan"
+              }
+            ],
+            "type": "select"
+          },
+          {
+            "category": "model",
+            "currentValue": "surface-model",
+            "id": "model",
+            "name": "Model",
+            "options": "<elided>",
+            "type": "select"
+          }
+        ],
+        "modes": {
+          "availableModes": [
+            {
+              "id": "ask",
+              "name": "Ask"
+            },
+            {
+              "id": "accept-edits",
+              "name": "Accept edits"
+            },
+            {
+              "id": "read-only",
+              "name": "Read only"
+            },
+            {
+              "id": "plan",
+              "name": "Plan"
+            }
+          ],
+          "currentModeId": "ask"
+        },
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "method": "session/prompt",
+      "params": {
+        "prompt": [
+          {
+            "text": "hello",
+            "type": "text"
+          }
+        ],
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "availableCommands": "<elided>",
+          "sessionUpdate": "available_commands_update"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "kind": "other",
+          "locations": [],
+          "rawInput": {
+            "action": "list"
+          },
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "reminder",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "method": "_saya/reminder",
+      "params": {
+        "action": "list",
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-1",
+      "jsonrpc": "2.0",
+      "result": {
+        "now": "2026-12-25T09:00",
+        "reminders": []
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "reminders answered",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-1"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "kind": "other",
+          "locations": [],
+          "rawInput": {
+            "action": "set",
+            "at": "2026-12-25T09:30",
+            "repeat": "weekdays",
+            "text": "Stand up"
+          },
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "reminder",
+          "toolCallId": "call-2"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-2",
+      "jsonrpc": "2.0",
+      "method": "_saya/reminder",
+      "params": {
+        "action": "set",
+        "at": "2026-12-25T09:30",
+        "repeat": "weekdays",
+        "sessionId": "<session>",
+        "text": "Stand up"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-2",
+      "jsonrpc": "2.0",
+      "result": {
+        "now": "2026-12-25T09:00",
+        "reminder": {
+          "id": "r1",
+          "kind": "reminder",
+          "nextAt": "2026-12-25T09:30:00",
+          "repeat": "weekdays",
+          "text": "Stand up"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "reminders answered",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-2"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "kind": "other",
+          "locations": [],
+          "rawInput": {
+            "action": "set",
+            "in_seconds": 600
+          },
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "reminder",
+          "toolCallId": "call-3"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-3",
+      "jsonrpc": "2.0",
+      "method": "_saya/reminder",
+      "params": {
+        "action": "set",
+        "inSeconds": 600,
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-3",
+      "jsonrpc": "2.0",
+      "result": {
+        "refused": "The list is full."
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "reminders answered",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-3"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "kind": "other",
+          "locations": [],
+          "rawInput": {
+            "action": "cancel",
+            "id": "r1"
+          },
+          "sessionUpdate": "tool_call",
+          "status": "pending",
+          "title": "reminder",
+          "toolCallId": "call-4"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": "srv-4",
+      "jsonrpc": "2.0",
+      "method": "_saya/reminder",
+      "params": {
+        "action": "cancel",
+        "id": "r1",
+        "sessionId": "<session>"
+      }
+    }
+  },
+  {
+    "dir": "client",
+    "frame": {
+      "id": "srv-4",
+      "jsonrpc": "2.0",
+      "result": {
+        "cancelled": true
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": [
+            {
+              "content": {
+                "text": "reminders answered",
+                "type": "text"
+              },
+              "type": "content"
+            }
+          ],
+          "sessionUpdate": "tool_call_update",
+          "status": "completed",
+          "toolCallId": "call-4"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "Done.",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "_meta": {
+          "saya": {
+            "messageId": "msg-1"
+          }
+        },
+        "stopReason": "end_turn"
+      }
+    }
+  }
+]

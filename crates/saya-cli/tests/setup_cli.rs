@@ -4,6 +4,9 @@
 //! real pty. Every run is isolated to a scratch config home; nothing touches
 //! the developer's files.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -22,7 +25,7 @@ fn isolated_root(label: &str) -> PathBuf {
 /// The binary pointed at the scratch root, launched from it too, so no
 /// project layer and no real user config can interfere.
 fn saya_command(root: &Path) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut cmd = crate::saya_command::saya();
     cmd.current_dir(root)
         .env("SAYA_CONFIG_HOME", root.join("config-home"))
         .env("SAYA_STATE_DB", root.join("state.sqlite3"))

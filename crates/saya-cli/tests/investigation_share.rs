@@ -5,10 +5,13 @@
 //! import validates the whole file, previews it, stores it with no local
 //! binding, and never executes anything or connects to a database.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Output,
 };
 
 struct Harness {
@@ -127,7 +130,7 @@ impl Harness {
     }
 
     fn run_args(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_saya"))
+        crate::saya_command::saya()
             .args(args)
             .env("SAYA_STATE_DB", &self.state)
             .env("SAYA_INVESTIGATIONS_DIR", &self.investigations)

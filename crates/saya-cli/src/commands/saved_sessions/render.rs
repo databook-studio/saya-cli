@@ -84,6 +84,13 @@ pub(crate) fn render_delete(outcome: &DeleteOutcome, id: &str) -> (i32, String) 
                 super::RUN_STILL_OPEN
             ),
         ),
+        DeleteOutcome::UnappliedChanges { job } => (
+            EXIT_SESSIONS_ERROR,
+            format!(
+                "a worker of session {id} holds changes that were not applied (job {job}); \
+                 apply them first, or delete them with it: saya sessions delete {id} --force"
+            ),
+        ),
         DeleteOutcome::InvalidId => (
             EXIT_SESSIONS_ERROR,
             format!("{id:?} is not a valid session id"),

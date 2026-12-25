@@ -130,12 +130,17 @@ where
         tasks: RefCell::default(),
         searches: Arc::default(),
     });
+    // Before the first request: a list answered now already has them gone.
+    let (sessions, jobs) = (server.settings.session_dir.clone(), server.jobs_root());
+    let _ =
+        tokio::task::spawn_blocking(move || super::delete::finish_pending(&sessions, &jobs)).await;
     let mut lines = LineReader::new(reader);
     let code = loop {
         match lines.next().await {
             Ok(Next::Line(line)) => server.handle(&line).await,
-            Ok(Next::Oversize) => {
-                let frame = wire::error(&Value::Null, INVALID_REQUEST, "request too large");
+            Ok(Next::Oversize(head)) => {
+                let id = super::oversize::request_id(&head).unwrap_or(Value::Null);
+                let frame = wire::error(&id, INVALID_REQUEST, "request too large");
                 server.out.send(frame).await;
             }
             Ok(Next::Eof) => {

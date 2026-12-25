@@ -1,10 +1,12 @@
 //! The managed runtime operator command is a real CLI boundary. The no-consent
 //! path must not resolve repository/provider configuration or create state.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    process::Command,
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -72,7 +74,7 @@ fn node_install_without_yes_is_an_early_no_effect_refusal() {
 
     let state_db = root.0.join("state.sqlite3");
     let before = tree_paths(&root.0);
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args(["--non-interactive", "runtime", "install-node"])
         .current_dir(&launch)
@@ -122,7 +124,7 @@ fn node_install_without_yes_is_an_early_no_effect_refusal() {
 fn node_install_refuses_session_only_launch_flags() {
     let root = temp_root();
     let launch = root.0.join("launch");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--allow",
@@ -188,7 +190,7 @@ fn node_install_rejects_unusable_state_paths_before_runtime_effects() {
     let before = tree_paths(&root.0);
 
     for (label, state_path) in state_paths {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+        let mut command = crate::saya_command::saya();
         command
             .args(["--non-interactive", "runtime", "install-node", "--yes"])
             .current_dir(&launch)

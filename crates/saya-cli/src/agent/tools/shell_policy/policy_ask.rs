@@ -15,10 +15,25 @@ impl ShellPolicy {
     /// Puts one call to the operator. No operator is a no: `lane` names an
     /// asking lane only where there is one.
     pub(super) async fn ask(&self, arguments: &Value) -> bool {
-        match &self.prompt {
-            Some(prompt) => prompt.ask(arguments).await,
-            None => false,
+        let Some(prompt) = &self.prompt else {
+            return false;
+        };
+        match self.why(arguments) {
+            Some(why) => prompt.ask_because(arguments, why).await,
+            None => prompt.ask(arguments).await,
         }
+    }
+
+    /// Why a call that usually runs unasked is being put to the operator. Read
+    /// once a question is due, to be shown with it; it decides nothing.
+    fn why(&self, arguments: &Value) -> Option<&'static str> {
+        let command = arguments.get("command").and_then(Value::as_str)?;
+        if self.git_write(arguments, self.decision(arguments)) {
+            return Some("it writes into this repository's Git folder");
+        }
+        self.in_place(arguments, |place| {
+            saya_config::why_asks(&self.rules, command, place)
+        })
     }
 
     /// Whether a sandboxed call, whose root is writable under `ask`, needs a

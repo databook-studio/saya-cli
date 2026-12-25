@@ -126,7 +126,10 @@ mod json_schema;
 // is their one reader outside this module.
 pub(crate) use host_root::resolve_in_place;
 pub(crate) mod in_place_lease;
+mod job_live;
 pub(crate) use in_place_lease::leased as folder_lease_held;
+#[cfg(test)]
+pub(crate) use job_live::hold as hold_job;
 mod integrate;
 mod lease_registry;
 mod live_runs;

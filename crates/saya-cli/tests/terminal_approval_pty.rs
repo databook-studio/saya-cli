@@ -7,6 +7,9 @@
 //! question deadline must then cancel that pending raw-mode read and let the
 //! child settle without a second provider request.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use std::{
     fs,

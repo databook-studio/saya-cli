@@ -11,10 +11,13 @@
 //! temp paths, so no machine-level profile or store leaks into the
 //! assertions.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     io::{BufRead, BufReader, Write},
     path::PathBuf,
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStdin, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError},
     time::{Duration, Instant},
 };

@@ -31,6 +31,10 @@ const MAX_FIELD_CHARS: usize = 2048;
 pub(super) struct SetupState {
     next: u64,
     plans: VecDeque<(String, UserAiPlan)>,
+    /// The waiting plans that state web search settings.
+    web_search: VecDeque<String>,
+    /// The one MCP server test under way.
+    mcp_test: Option<Arc<crate::mcp::client::Stop>>,
     probing: bool,
     /// Model lists kept for ten minutes, per provider and address.
     pub(super) models: super::setup_models::Cache,
@@ -42,8 +46,49 @@ impl SetupState {
         !std::mem::replace(&mut self.probing, true)
     }
 
+    /// What a waiting plan would write, without taking the plan.
+    pub(super) fn content(&self, plan: &str) -> Option<String> {
+        let found = self.plans.iter().find(|(name, _)| name == plan);
+        found.map(|(_, planned)| planned.content.clone())
+    }
+
+    /// Whether a waiting plan's answer stated web search settings.
+    pub(super) fn states_web_search(&self, plan: &str) -> bool {
+        self.web_search.iter().any(|name| name == plan)
+    }
+
+    /// Whether a waiting plan adds or changes MCP server `name`.
+    pub(super) fn sets_mcp(&self, plan: &str, name: &str) -> bool {
+        let path = format!("mcp_servers.{name}");
+        self.plans
+            .iter()
+            .filter(|(id, _)| id == plan)
+            .flat_map(|(_, planned)| &planned.profile_changes)
+            .any(|change| change.path == path && change.after.is_some())
+    }
+
     pub(super) fn end_probe(&mut self) {
         self.probing = false;
+    }
+
+    /// Takes the one MCP test slot; false when taken.
+    pub(super) fn begin_mcp_test(&mut self, stop: &Arc<crate::mcp::client::Stop>) -> bool {
+        if self.mcp_test.is_some() {
+            return false;
+        }
+        self.mcp_test = Some(Arc::clone(stop));
+        true
+    }
+
+    pub(super) fn end_mcp_test(&mut self) {
+        self.mcp_test = None;
+    }
+
+    /// Stops a test under way, and everything it started.
+    pub(super) fn stop_mcp_test(&self) {
+        if let Some(stop) = &self.mcp_test {
+            stop.fire();
+        }
     }
 }
 
@@ -170,24 +215,68 @@ impl Server {
 
     pub(super) fn setup_plan(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
         let home = &self.settings.config_home;
-        let plan = match super::setup_plan_v2::plan(&self.settings, params) {
-            Ok(plan) => plan,
+        let (plan, asked) = match super::setup_plan_v2::plan(&self.settings, params) {
+            Ok(planned) => planned,
             Err((code, words)) => return Some(wire::error(id, code, &words)),
         };
         let mut state = self.setup.borrow_mut();
         state.next += 1;
         let plan_id = format!("plan-{}", state.next);
-        let answer = json!({
+        let mut answer = json!({
             "planId": plan_id,
             "file": home.join(CONFIG_FILE),
             "created": plan.created,
             "changes": change_rows(&plan),
         });
+        let content = plan.content.clone();
+        if asked.search {
+            state.web_search.push_back(plan_id.clone());
+        }
         state.plans.push_back((plan_id, plan));
         while state.plans.len() > MAX_PLANS {
             state.plans.pop_front();
         }
-        Some(wire::response(id, answer))
+        while state.web_search.len() > MAX_PLANS {
+            state.web_search.pop_front();
+        }
+        let super::setup_plan_v2::Planned { mcp, search } = asked;
+        if mcp.is_none() && !search {
+            return Some(wire::response(id, answer));
+        }
+        if let Some(mcp) = &mcp {
+            answer["keysNoLongerUsed"] = json!(mcp.unused);
+        }
+        drop(state);
+        let (server, id) = (Rc::clone(self), id.clone());
+        self.answering(id.clone(), None, async move |reply| {
+            let loader = Arc::clone(&server.settings.runtime);
+            let home = server.settings.config_home.clone();
+            let keys = Arc::clone(&server.settings.keys);
+            // Whether a key resolves may ask the platform: off the session thread.
+            let read = move || {
+                let runtime = loader(&home)?;
+                let servers = mcp
+                    .map(|mcp| crate::mcp::manage::statements(&runtime, &keys, &content, &mcp.set));
+                let search = search.then(|| {
+                    let resolver = crate::mcp::manage::resolver(&runtime, &keys);
+                    super::setup_web_search::planned_statement(&content, &resolver)
+                });
+                Ok::<_, String>((servers, search))
+            };
+            if let Ok(Ok((servers, search))) = tokio::task::spawn_blocking(read).await {
+                if let Some(servers) = servers {
+                    answer["mcp"] = json!(servers);
+                }
+                if let Some(search) = search {
+                    answer["webSearch"] = search;
+                }
+                reply.send(wire::response(&id, answer)).await;
+            } else {
+                let words = "the planned settings could not be described";
+                reply.send(wire::error(&id, BUSY, words)).await;
+            }
+        });
+        None
     }
 
     pub(super) fn setup_apply(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {

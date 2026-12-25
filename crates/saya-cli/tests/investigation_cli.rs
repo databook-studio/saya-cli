@@ -4,11 +4,10 @@
 //! and never connects, so the profile's database is an empty file (mirrors
 //! the isolation of `tests/sqlite_cli.rs`).
 
-use std::{
-    fs,
-    path::PathBuf,
-    process::{Command, Output},
-};
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
+use std::{fs, path::PathBuf, process::Output};
 
 struct Harness {
     root: PathBuf,
@@ -67,7 +66,7 @@ fn label_database(label: &str) -> PathBuf {
 
 impl Harness {
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_saya"))
+        crate::saya_command::saya()
             .args([
                 "--non-interactive",
                 "--format",

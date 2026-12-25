@@ -53,6 +53,7 @@ pub(crate) fn sessions_delete_text(
         jobs_root,
         id,
         current_session_id,
+        false,
     );
     let (code, message) = crate::commands::saved_sessions::render_delete(&outcome, id);
     (code == 0, message)

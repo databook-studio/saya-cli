@@ -37,6 +37,25 @@ pub struct SessionHistoryCursor {
 pub struct SessionHistoryPage {
     pub entries: Vec<SessionSummary>,
     pub next_cursor: Option<SessionHistoryCursor>,
+    /// Each entry's full modification stamp, for a cursor after it.
+    stamps: Vec<u128>,
+}
+
+impl SessionHistoryCursor {
+    /// The cursor as text a client may hold and send back.
+    pub fn encode(&self) -> String {
+        format!("{}.{}", self.modified_unix_ns, self.id)
+    }
+
+    /// The cursor [`Self::encode`] wrote, or `None` for any other text.
+    pub fn parse(text: &str) -> Option<Self> {
+        let (stamp, id) = text.split_once('.')?;
+        let safe = !id.is_empty() && id.len() <= 256 && !id.contains(['/', '\\']);
+        Some(Self {
+            modified_unix_ns: stamp.parse().ok()?,
+            id: safe.then(|| id.to_owned())?,
+        })
+    }
 }
 
 struct HistoryEntry {
@@ -47,6 +66,14 @@ struct HistoryEntry {
 impl SessionHistoryPage {
     pub fn has_more(&self) -> bool {
         self.next_cursor.is_some()
+    }
+
+    /// The cursor that continues right after `entries[at]`.
+    pub fn cursor_after(&self, at: usize) -> Option<SessionHistoryCursor> {
+        Some(SessionHistoryCursor {
+            modified_unix_ns: *self.stamps.get(at)?,
+            id: self.entries.get(at)?.id.clone(),
+        })
     }
 }
 
@@ -60,6 +87,7 @@ pub(crate) fn list(
             return Ok(SessionHistoryPage {
                 entries: Vec::new(),
                 next_cursor: None,
+                stamps: Vec::new(),
             });
         }
         Err(_) => return Err(StoreError::unavailable()),
@@ -123,12 +151,10 @@ pub(crate) fn list(
             id: entry.summary.id.clone(),
         }
     });
+    history.truncate(limit);
     Ok(SessionHistoryPage {
-        entries: history
-            .into_iter()
-            .take(limit)
-            .map(|entry| entry.summary)
-            .collect(),
+        stamps: history.iter().map(|entry| entry.modified_unix_ns).collect(),
+        entries: history.into_iter().map(|entry| entry.summary).collect(),
         next_cursor,
     })
 }

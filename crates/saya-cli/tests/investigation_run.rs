@@ -5,10 +5,13 @@
 //! default profile, never an AI provider — and a stale review is refused
 //! until `--revalidate`.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Output,
 };
 
 use sqlx::SqlitePool;
@@ -85,7 +88,7 @@ impl Harness {
     /// Runs the binary with extra environment variables layered on top (used
     /// to configure a provider that points at an unroutable address).
     fn run_env(&self, args: &[&str], envs: &[(&str, &str)]) -> Output {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+        let mut command = crate::saya_command::saya();
         command
             .args([
                 "--non-interactive",

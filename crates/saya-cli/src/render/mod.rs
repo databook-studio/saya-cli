@@ -10,6 +10,8 @@ use serde::Serialize;
 mod coding;
 mod contract_view;
 mod io_view;
+mod one_line;
+pub(crate) use one_line::one_line;
 mod render_clarification;
 mod render_contract;
 mod render_delta;

@@ -31,6 +31,7 @@ use super::CodingMessage;
 use super::wait_policy::{WaitPolicy, await_answer};
 use crate::agent::tools::consent::{Answer, Operator};
 use crate::agent::tools::shell_policy::sanitise_prompt_text;
+use crate::chat::Checkout;
 use crate::commands::coding::JobSlot;
 use async_trait::async_trait;
 use saya_agent::{ApprovalChoice, CancellationToken, SessionGrants};
@@ -133,7 +134,30 @@ impl Operator for ChatOperator {
         // names no token, so it is admitted for this call only. `AllowOnce`
         // admits the call and remembers nothing. The write ask records its own
         // family token from the answer this reports.
-        match self.answer(subject, arguments).await {
+        let answer = self.answer(subject, arguments).await;
+        self.admit(arguments, answer)
+    }
+
+    async fn ask_because(
+        &self,
+        subject: &str,
+        arguments: &Value,
+        _checkout: Option<&Checkout>,
+        why: &'static str,
+    ) -> bool {
+        let answer = self.put(subject, arguments, Some(why)).await;
+        self.admit(arguments, answer)
+    }
+
+    async fn answer(&self, subject: &str, arguments: &Value) -> Answer {
+        self.put(subject, arguments, None).await
+    }
+}
+
+impl ChatOperator {
+    /// Admits an answered call, keeping a session-wide yes in the job's store.
+    fn admit(&self, arguments: &Value, answer: Answer) -> bool {
+        match answer {
             Answer::Deny => false,
             Answer::Once => true,
             Answer::Session | Answer::Always => {
@@ -145,13 +169,16 @@ impl Operator for ChatOperator {
         }
     }
 
-    async fn answer(&self, subject: &str, arguments: &Value) -> Answer {
+    async fn put(&self, subject: &str, arguments: &Value, why: Option<&'static str>) -> Answer {
         // Never ask about a target the operator cannot read in full, and never
         // ask with no target at all: a refusal is the safe answer, and the
         // model is free to send a shorter one.
-        let Some(target) = target(arguments) else {
+        let Some(mut target) = target(arguments) else {
             return Answer::Deny;
         };
+        if let Some(why) = why {
+            target = format!("{target}\n{}", crate::chat::because(why));
+        }
         let (respond, answer) = oneshot::channel();
         // The chat's prompt answers with the choice its modal records; a
         // question the prompt cannot take — a full queue, one already open —

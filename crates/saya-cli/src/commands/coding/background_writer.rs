@@ -76,6 +76,10 @@ impl NativeCodingJob {
             .await
             .map_err(CodingError::owner)??
         };
+        // Which chat this worker is: a delete of the chat takes its job too.
+        let state_root = job.application().state_root().to_path_buf();
+        // Should this fail, the job merely outlives the chat.
+        let _ = super::job_records::owner::record_owner(&state_root, &job_id, self.job_id());
         let id = task.agent_id.clone();
         let description = task.task.lines().next().unwrap_or_default().to_owned();
         self.observe_started(&task.subagent_type, &task.task, &id, &extras);

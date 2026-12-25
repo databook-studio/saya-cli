@@ -58,7 +58,14 @@
                 "maxJobs": 12,
                 "maxOutputBytes": 65536
               },
+              "maxImageBytes": 3145728,
+              "maxRequestBytes": 20971520,
               "mcp": {
+                "config": {
+                  "maxConfigured": 8,
+                  "testSeconds": 30,
+                  "version": 1
+                },
                 "maxErrorChars": 200,
                 "maxServers": 32
               },
@@ -75,6 +82,13 @@
               },
               "phaseModels": {
                 "version": 2
+              },
+              "planApproval": {
+                "continues": true,
+                "version": 1
+              },
+              "reminders": {
+                "version": 1
               },
               "rewind": {
                 "beforeFirst": "msg-0",
@@ -113,6 +127,7 @@
           },
           "sessionCapabilities": {
             "close": {},
+            "delete": {},
             "list": {}
           }
         },

@@ -3,6 +3,77 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Editors and apps
+
+- **Web search can be set up over the protocol.** Setup status names the search
+  service without its key, setup plan and apply add, change or remove it, and
+  `_saya/websearch/test` tries it.
+- **MCP servers can be set up over the protocol.** `_saya/mcp/list` states what
+  each server would run or contact and which keys it is handed; setup plan and
+  apply add, change or remove one and keep the file's comments; `_saya/mcp/test`
+  tries one and stops everything it started.
+- **A key goes only where you chose.** A key not stored for a server or for web
+  search, or another address for a service with a fixed one, takes an explicit
+  choice, and the plan states the host and whose key it is.
+- Setup states each provider's fixed address (`defaultBaseUrl`), and setup
+  status shows the saved one (`baseUrl`) without credentials or query.
+- An app that keeps reminders can offer the model one more tool, `reminder`.
+  The app owns the list and the clock; a `[tools] allow` list must name it.
+- A request line may be up to 20 MiB (it was 1 MiB, which refused most images).
+  `initialize` states this (`maxRequestBytes`) and the bound of one picture
+  (`maxImageBytes`), and a longer request is refused under its own id.
+- A search of saved chats stops as soon as a newer one replaces it or the
+  connection closes.
+- A client can tell a review turn and an approved plan from typed words
+  (`_meta.saya.kind`), and which listed commands need a Git or project folder
+  (`_meta.saya.needs`).
+
+### Turns and plans
+
+- Approving a plan over the protocol now carries it out, in the same prompt and
+  under the restored mode's approvals. Before, approving only changed the mode.
+  `initialize` states this (`planApproval`).
+- Stopping a turn now ends the command that is running. Before, the turn waited
+  for it to finish. A call that was cut off is reported as failed.
+- A command that ends with a non-zero exit, times out or is stopped is shown as
+  failed, with how it ended, instead of done. A search or comparison that found
+  nothing stays a result.
+- A picture sent together with context from the app now reaches the model. An
+  attachment that cannot be carried is named.
+- A turn whose steps are different successful calls is no longer stopped as
+  making no progress.
+- A paused or stopped turn is described in plain words over the protocol, with a
+  reason code, and names no terminal command.
+- In the terminal, a message added to a running turn that mentions a file says
+  that the file is not attached.
+
+### Saved chats
+
+- **Chats can be deleted over the protocol, and older ones reached.**
+  `session/delete` removes a chat, and `session/list` continues past 50 with a
+  cursor.
+- Deleting a chat removes what belongs only to it: helper records and its jobs,
+  with their command output, the file contents kept for undo, snapshots and
+  database rows. Changes a helper has not applied need `--force`.
+- Earlier versions left some of these behind. `saya sessions list` names them,
+  and `saya sessions delete <id>` removes them.
+- A delete that could not finish is reported as unfinished and completed at the
+  next delete or start.
+- A chat can be deleted while another chat has the same folder open.
+
+### MCP servers and permissions
+
+- `saya mcp add`, `remove` and `test` manage MCP servers from the terminal and
+  show what will be run or contacted before asking. `saya mcp list` shows where
+  each server is set and its program or address.
+- A server program named by its full path finds the programs beside it, and on
+  Windows a program named without its extension is found.
+- A server that does not start or stops answering is reported with the last line
+  it wrote to stderr, marked as its words.
+- When a command that usually runs unasked is asked about, one line says why.
+
 ## 0.5.11 — 2026-12-24
 
 ### Security

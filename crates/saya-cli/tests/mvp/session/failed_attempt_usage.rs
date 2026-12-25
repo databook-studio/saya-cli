@@ -5,7 +5,7 @@ fn same_question_sigint_keeps_consumed_failed_attempt_usage() {
         fs,
         io::{Read, Write},
         net::TcpListener,
-        process::{Command, Stdio},
+        process::{Stdio},
         sync::{Arc, Mutex, mpsc},
         thread,
         time::{Duration, Instant},
@@ -79,7 +79,7 @@ fn same_question_sigint_keeps_consumed_failed_attempt_usage() {
     // binary happens to run from.
     let working_dir = root.join("cwd");
     fs::create_dir_all(&working_dir).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--format",

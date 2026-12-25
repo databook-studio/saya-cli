@@ -6,7 +6,7 @@ struct TestServer {
 
 impl TestServer {
     fn spawn(fixture: &Fixture, extra: &[&str]) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_saya"))
+        let mut child = crate::saya_command::saya()
             .args([
                 "--config",
                 fixture.config.to_str().unwrap(),

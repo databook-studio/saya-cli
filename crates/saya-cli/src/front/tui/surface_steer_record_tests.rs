@@ -52,3 +52,20 @@ async fn a_steered_final_answer_is_saved_and_exported_as_two_answers_and_the_ste
         "{text}"
     );
 }
+
+#[test]
+fn a_steer_that_mentions_a_file_says_it_was_not_attached() {
+    let (msgs, mut queue) = tokio::sync::mpsc::unbounded_channel();
+    let front = super::run_front::Forward::new(msgs);
+    front.note_steer("also read @notes.txt");
+    let said = format!(
+        "{:?}",
+        queue.try_recv().map(|msg| match msg {
+            super::msg::Msg::Chat(crate::chat::ChatEvent::Notice { message }) => message,
+            _ => String::new(),
+        })
+    );
+    assert!(said.contains("not attached: @notes.txt"), "{said}");
+    front.note_steer("plain words");
+    assert!(queue.try_recv().is_err(), "nothing to say");
+}

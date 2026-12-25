@@ -7,6 +7,9 @@
 //! prompts or reads stdin. Every refusal exits 2, the documented usage
 //! class.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "session_lifecycle_cli/deletion.rs"]
 mod deletion;
 #[path = "session_lifecycle_cli/listing.rs"]

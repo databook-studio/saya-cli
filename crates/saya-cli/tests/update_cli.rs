@@ -3,6 +3,9 @@
 //! installed `saya` are never replaced). Nothing here reaches the network.
 #![allow(dead_code)]
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "update_support/mod.rs"]
 mod support;
 
@@ -168,7 +171,7 @@ fn headless_launches_make_no_release_request() {
     fs::write(home.join("connections.toml"), profile).unwrap();
     let server = FakeRelease::start(release_files("99.0.0", b"NEW-BINARY", false));
     let launch = |extra: &[&str], stdin: &str| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_saya"))
+        let mut child = crate::saya_command::saya()
             .args(["--config", home.join("config.toml").to_str().unwrap()])
             .args([
                 "--connections",

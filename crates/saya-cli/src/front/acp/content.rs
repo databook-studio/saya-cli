@@ -23,7 +23,7 @@ use crate::chat::mention_attach::{MAX_FILE_BYTES, MAX_TOTAL_BYTES, private_sente
 use crate::plugins::skills::Skills;
 use crate::slash::catalog;
 use crate::slash::parse_slash_command;
-use crate::slash::user_commands::{UserCommands, UserLine};
+use crate::slash::user_commands::{CommandSource, UserCommands, UserLine};
 
 use super::uri::{self, Platform};
 
@@ -43,6 +43,8 @@ pub(super) struct Prompt {
     /// built-in layer and never sent to the model. Attachments are dropped, and
     /// `attachments_dropped` says so.
     pub(super) slash: Option<String>,
+    /// A line for each attachment the text does not carry.
+    pub(super) left_out: Vec<String>,
     /// The line was a built-in and the prompt carried attachments (links,
     /// buffers, images or host context) the built-in cannot use.
     pub(super) attachments_dropped: bool,
@@ -64,6 +66,7 @@ pub(super) fn parse(
     let mut buffers = String::new();
     let mut images: Vec<ImageBlock> = Vec::new();
     let (mut bytes, mut buffered) = (0usize, 0usize);
+    let mut left_out: Vec<String> = Vec::new();
     for block in blocks {
         match block.get("type").and_then(Value::as_str) {
             Some("text") => {
@@ -75,7 +78,10 @@ pub(super) fn parse(
                 words.push(text);
             }
             Some("resource_link") => mentions.push(link_mention(block, cwd)?),
-            Some("resource") => embedded(block, cwd, &mut buffers, &mut buffered, &mut bytes)?,
+            Some("resource") => {
+                let skipped = embedded(block, cwd, &mut buffers, &mut buffered, &mut bytes)?;
+                left_out.extend(skipped);
+            }
             Some("image") => {
                 if images.len() == MAX_IMAGES {
                     return Err(format!("only {MAX_IMAGES} images ride one prompt"));
@@ -117,6 +123,7 @@ pub(super) fn parse(
                 images: Vec::new(),
                 context: String::new(),
                 slash,
+                left_out: Vec::new(),
                 attachments_dropped,
             });
         }
@@ -133,6 +140,7 @@ pub(super) fn parse(
         images,
         context,
         slash: None,
+        left_out,
         attachments_dropped: false,
     })
 }
@@ -165,6 +173,11 @@ fn link_mention(block: &Value, cwd: &Path) -> Result<String, String> {
     let uri = block.get("uri").and_then(Value::as_str).unwrap_or_default();
     let relative = inside(uri, cwd)?;
     let text = relative.to_string_lossy().into_owned();
+    // A picture that is not on disk would be dropped without a word.
+    if crate::chat::image_paths::is_image_name(&text) && !cwd.join(&relative).is_file() {
+        let shown: String = text.chars().take(120).collect();
+        return Err(format!("{shown} is not a file in the session's folder"));
+    }
     if text.chars().any(char::is_whitespace) {
         return Err("a resource path with whitespace cannot be mentioned".to_owned());
     }
@@ -177,7 +190,7 @@ fn embedded(
     out: &mut String,
     buffered: &mut usize,
     bytes: &mut usize,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     let resource = &block["resource"];
     let uri = resource
         .get("uri")
@@ -193,7 +206,8 @@ fn embedded(
             "\n--- {name} (refused: {}) ---\n",
             private_sentence(&name)
         ));
-        return Ok(());
+        let why = private_sentence(&name);
+        return Ok(Some(format!("not attached: {name} ({why})")));
     }
     let mut end = text.len().min(MAX_FILE_BYTES as usize);
     while !text.is_char_boundary(end) {
@@ -203,7 +217,9 @@ fn embedded(
         out.push_str(&format!(
             "\n--- {name} (not attached: the {MAX_TOTAL_BYTES}-byte total is spent) ---\n"
         ));
-        return Ok(());
+        return Ok(Some(format!(
+            "not attached: {name} (the {MAX_TOTAL_BYTES}-byte total is spent)"
+        )));
     }
     *buffered += end;
     *bytes = bytes.saturating_add(end);
@@ -213,7 +229,7 @@ fn embedded(
         text.len(),
         &text[..end]
     ));
-    Ok(())
+    Ok(None)
 }
 
 fn image(block: &Value) -> Result<ImageBlock, String> {
@@ -249,10 +265,15 @@ pub(super) fn available_commands(commands: &UserCommands, skills: &Skills) -> Va
     let mut list: Vec<Value> = commands
         .ready()
         .map(|command| {
-            serde_json::json!({
+            let mut entry = serde_json::json!({
                 "name": command.name,
                 "description": command.description.clone().unwrap_or_default(),
-            })
+            });
+            // Saya's own `commit` and `pr` act on a Git folder.
+            if matches!(command.source, CommandSource::Builtin) {
+                entry["_meta"] = serde_json::json!({"saya": {"needs": "git"}});
+            }
+            entry
         })
         .collect();
     for name in super::builtin::RUNNING {

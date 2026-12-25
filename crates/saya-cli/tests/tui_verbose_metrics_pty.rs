@@ -8,6 +8,9 @@
 //! sample line, must land after the alternate-screen leave.
 #![cfg(not(windows))]
 
+#[path = "support/provider_env.rs"]
+mod provider_env;
+
 /// Alternate-screen enter, byte-exact; never typed as an escape sequence.
 const ALT_ENTER: [u8; 8] = [0x1b, b'[', b'?', b'1', b'0', b'4', b'9', b'h'];
 /// Alternate-screen leave, byte-exact.

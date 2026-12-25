@@ -10,6 +10,9 @@
 //! of the test suite uses. clap sets `about` from the first doc-comment line
 //! and `help` from an arg's `///`, so a missing doc comment shows up as `None`.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use clap::{CommandFactory, Parser};
 use saya_cli::Cli;
 

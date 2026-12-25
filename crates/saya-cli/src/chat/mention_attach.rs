@@ -50,6 +50,15 @@ pub(crate) fn mentioned(message: &str) -> Vec<String> {
 /// exactly the words that were typed — and so is one whose run has no
 /// workspace: there is no file a run without one is allowed to read.
 pub(crate) fn attach(message: &str, workspace: Option<&Workspace>) -> String {
+    attach_noting(message, workspace, &mut Vec::new())
+}
+
+/// [`attach`], adding a line to `left_out` for each file that was not carried.
+pub(crate) fn attach_noting(
+    message: &str,
+    workspace: Option<&Workspace>,
+    left_out: &mut Vec<String>,
+) -> String {
     // An image is attached as an image (`image_attach`), never inlined as text.
     let mut paths = mentioned(message);
     paths.retain(|path| !super::image_paths::is_image_name(path));
@@ -59,7 +68,14 @@ pub(crate) fn attach(message: &str, workspace: Option<&Workspace>) -> String {
     let mut carried = format!("{message}\n\n{HEADER}\n");
     let mut spent = 0usize;
     for path in paths {
-        carried.push_str(&entry(&path, workspace, &mut spent));
+        let before = spent;
+        let block = entry(&path, workspace, &mut spent);
+        // A block with no body is a header that states why.
+        if spent == before && block.lines().count() == 1 {
+            let why = block.trim().trim_matches('-').trim();
+            left_out.push(format!("not attached: {why}"));
+        }
+        carried.push_str(&block);
     }
     carried
 }

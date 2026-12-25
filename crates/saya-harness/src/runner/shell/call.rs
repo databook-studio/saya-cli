@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use saya_agent::CancellationToken;
 use saya_types::WorkspacePath;
 
 use crate::runner::StreamCapture;
@@ -42,6 +43,10 @@ pub struct ShellCall {
     /// caller runs one command under a narrower confinement. It applies to the
     /// sandboxed path only, and must cover the same workspace with no network.
     pub confinement: Option<RunnerSpawn>,
+    /// A stop for this call alone, beside the shell's own: the turn's, which
+    /// ends a command that is being waited for. A command that moves to the
+    /// background is no longer the turn's and is not ended by it.
+    pub stop: Option<CancellationToken>,
 }
 
 impl ShellCall {
@@ -54,6 +59,7 @@ impl ShellCall {
             background: false,
             input: None,
             confinement: None,
+            stop: None,
         }
     }
 
@@ -70,6 +76,12 @@ impl ShellCall {
     /// Asks for the sandboxed path (`true`) or the host path (`false`).
     pub fn with_sandbox(mut self, sandbox: bool) -> Self {
         self.sandbox = sandbox;
+        self
+    }
+
+    /// Also ends the wait for this call, and the command, when `stop` does.
+    pub fn with_stop(mut self, stop: CancellationToken) -> Self {
+        self.stop = Some(stop);
         self
     }
 

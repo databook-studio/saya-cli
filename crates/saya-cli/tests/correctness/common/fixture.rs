@@ -97,7 +97,7 @@ pub(crate) fn build_demo(label: &str) -> DemoFixture {
     let demo_dir = root.join("demo");
     let config_home = root.join("user-config");
     let state_db = root.join("state.sqlite3");
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args(["demo", "--non-interactive", "--format", "json"])
         .env("SAYA_DEMO_DIR", &demo_dir)
@@ -127,7 +127,7 @@ pub(crate) fn run_ask(
     mock_address: &str,
     prompt: &str,
 ) -> std::process::Output {
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--non-interactive",
@@ -156,7 +156,7 @@ pub(crate) fn run_ask(
 
 /// Direct `saya query`: the independent truth for a scenario.
 pub(crate) fn run_query(fixture: &DemoFixture, sql: &str) -> Vec<Vec<serde_json::Value>> {
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args([
             "--non-interactive",

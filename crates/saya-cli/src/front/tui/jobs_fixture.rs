@@ -56,6 +56,7 @@ pub(super) fn asked(job: &str, id: u64) -> Msg {
                 id,
                 caller: format!("{job}: the shell tool"),
                 facts: format!("$ run {id}"),
+                why: None,
                 grant: None,
                 ..Default::default()
             }),
@@ -70,6 +71,7 @@ pub(super) fn card(id: u64) -> Msg {
         id,
         caller: String::from("Saya"),
         facts: String::from("SELECT COUNT(*) FROM orders"),
+        why: None,
         grant: Some(String::from("sql:demo")),
         ..Default::default()
     }))

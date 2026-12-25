@@ -45,7 +45,8 @@ pub struct SearchOutcome {
 
 impl FsSessionStore {
     /// The newest chats holding `query`, case ignored, at most `limit`. `keep`
-    /// judges a chat by its folder; `stop` is asked before each record.
+    /// judges a chat by its folder; `stop` is asked before each saved file is
+    /// listed and before each record is read.
     pub fn search(
         &self,
         query: &str,
@@ -57,13 +58,18 @@ impl FsSessionStore {
         let needle = lowered(query);
         let mut outcome = SearchOutcome::default();
         let mut read = 0_u64;
-        let mut records = self.newest_records()?.into_iter().enumerate();
+        let halted = || Instant::now() >= bounds.deadline || stop();
+        let Some(records) = self.newest_records(&halted)? else {
+            // A part of a listing is in no order, so none of it is read.
+            outcome.truncated = true;
+            return Ok(outcome);
+        };
+        let mut records = records.into_iter().enumerate();
         for (index, (modified_unix_ns, id)) in &mut records {
             if outcome.hits.len() == limit
                 || index == bounds.max_files
                 || read >= bounds.max_bytes
-                || Instant::now() >= bounds.deadline
-                || stop()
+                || halted()
             {
                 outcome.truncated = true;
                 break;
@@ -96,17 +102,26 @@ impl FsSessionStore {
         Ok(outcome)
     }
 
-    /// Every saved record's time and id, newest first.
-    fn newest_records(&self) -> Result<Vec<(u128, String)>, StoreError> {
+    /// Every saved record's time and id, newest first; `None` once `halted`
+    /// says to stop.
+    fn newest_records(
+        &self,
+        halted: &dyn Fn() -> bool,
+    ) -> Result<Option<Vec<(u128, String)>>, StoreError> {
         let entries = match fs::read_dir(self.sessions_root()) {
             Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Some(Vec::new()));
+            }
             Err(_) => return Err(StoreError::unavailable()),
         };
         let deleted = tombstone::deleted_ids(self.sessions_root())?;
-        let mut records: Vec<(u128, String)> = entries
-            .filter_map(Result::ok)
-            .filter_map(|entry| {
+        let mut records = Vec::new();
+        for entry in entries.filter_map(Result::ok) {
+            if halted() {
+                return Ok(None);
+            }
+            let record = || {
                 let path = entry.path();
                 if path.extension()? != "json" {
                     return None;
@@ -117,10 +132,11 @@ impl FsSessionStore {
                 }
                 let modified = entry.metadata().and_then(|meta| meta.modified()).ok()?;
                 Some((modified.duration_since(UNIX_EPOCH).ok()?.as_nanos(), id))
-            })
-            .collect();
+            };
+            records.extend(record());
+        }
         records.sort_unstable_by(|left, right| right.cmp(left));
-        Ok(records)
+        Ok(Some(records))
     }
 }
 

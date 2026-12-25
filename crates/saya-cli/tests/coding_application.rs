@@ -1,5 +1,8 @@
 //! Native application owner contracts; runtime execution awaits final gates.
 #![cfg(unix)]
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "coding_application/approval.rs"]
 mod approval;
 #[path = "coding_application/audit.rs"]

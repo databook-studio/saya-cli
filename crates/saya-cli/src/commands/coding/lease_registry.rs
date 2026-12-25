@@ -178,7 +178,11 @@ pub(super) fn give_up(root_id: &str, lock: Option<LockHandle>) {
             // A run whose slot no longer holds its own dependent lease has
             // given the folder up: the next one is asked.
             if slot.as_ref().is_some_and(InPlaceLease::is_dependent) {
+                let live = slot.as_mut().and_then(|own| own.live.take());
                 *slot = Some(InPlaceLease::holder(root_id, lock));
+                if let Some(held) = slot.as_mut() {
+                    held.live = live;
+                }
                 let name = match dependent.kind {
                     LeaseKind::Session => &dependent.name,
                     LeaseKind::Job => &dependent.job,

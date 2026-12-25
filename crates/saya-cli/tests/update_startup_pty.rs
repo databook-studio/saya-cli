@@ -5,6 +5,8 @@
 #![cfg(not(windows))]
 #![allow(dead_code)]
 
+#[path = "support/provider_env.rs"]
+mod provider_env;
 #[path = "update_support/mod.rs"]
 mod support;
 
@@ -57,6 +59,9 @@ fn launch(home: &Path, base: &str, env: &[(&str, &str)]) -> (Vec<u8>, String) {
     cmd.env("SAYA_SESSION_DIR", home.join("sessions"));
     cmd.env("SAYA_STATE_DB", home.join("state.sqlite3"));
     cmd.env("SAYA_RELEASE_BASE_URL", base);
+    for name in provider_env::PROVIDER_ENV {
+        cmd.env_remove(name);
+    }
     for name in [
         "XDG_CONFIG_HOME",
         "XDG_DATA_HOME",

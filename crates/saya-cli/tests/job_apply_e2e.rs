@@ -5,6 +5,9 @@
 //! This runs wherever Git is installed (Windows included): the job harness,
 //! snapshot, checkout, and apply-back paths are the ones a release ships.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "job_apply_e2e/diagnostics.rs"]
 mod diagnostics;
 #[path = "job_apply_e2e/provider.rs"]
@@ -12,10 +15,7 @@ mod provider;
 #[path = "job_apply_e2e/support.rs"]
 mod support;
 
-use std::{
-    path::Path,
-    process::{Command, Output},
-};
+use std::{path::Path, process::Output};
 
 use provider::{Round, digest_from, scripted};
 use support::{child_path, git, git_executable, inherit_windows_system_env, temp_root};
@@ -24,7 +24,7 @@ use support::{child_path, git, git_executable, inherit_windows_system_env, temp_
 /// outside the repository, as the job state contract requires.
 fn saya(root: &Path, repo: &Path, provider: &str, args: &[&str]) -> Output {
     let path = child_path(&git_executable());
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args(args)
         .current_dir(repo)

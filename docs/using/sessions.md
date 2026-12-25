@@ -12,19 +12,38 @@ could not remove every path — are listed separately as
 names the storage root. A pending deletion shown by `saya sessions list`
 is finished by running `saya sessions delete <id>` again.
 
-`saya sessions delete <id>` deletes exactly one saved session — its record,
-its state directory (the recovery checkpoints included), and its staged
-temps and quarantined copies — through
-the same lifecycle owner the interactive session holds its lock with. It
-never prompts, so scripted runs behave identically. A session another
-process holds live is refused with the holder's pid and nothing is deleted;
-deleting the id of the session you are running is refused the same way.
-When some paths could not be removed, the command says so (`N paths could
-not be removed; run the same command again to retry`) and a repeat run
-converges. What the command deliberately does not delete: **"Remembered
-choices and typed database knowledge are stored separately and were not
-deleted."** Deleting an id that has no saved session says so and creates
-nothing.
+`saya sessions delete <id>` deletes exactly one saved session with everything
+kept for it: its record, its state directory (the recovery checkpoints
+included), staged temps and quarantined copies, the records of its helpers, and
+the jobs of its runs and writing workers. A job holds the commands the chat ran
+and their output, what undo needs to put files back, its checkouts, its
+snapshots and its rows in the state database; all of it goes, whether or not
+the job ever finished. A forked chat stays, as does a job another saved chat
+uses, and a job you started yourself with `saya job`. While a writing worker
+holds changes that were not applied, the delete is refused; apply them first, or
+pass `--force` to delete them with the session. It goes through the same
+lifecycle owner the interactive session holds its lock with. It never prompts,
+so scripted runs behave identically. A session another process holds live is
+refused with the holder's pid and nothing is deleted; deleting the id of the
+session you are running is refused the same way.
+
+When some paths could not be removed, the command says so (`N paths could not be
+removed; run the same command again to retry`), the chat stays listed as
+pending, and a repeat run, or the next start of `saya acp`, finishes it.
+Deleting an id that has no saved session and nothing left behind says so and
+creates nothing.
+
+Versions up to 0.5.11 removed the record and state directory but left the chat's
+job (commands, their output and the file contents kept for undo).
+`saya sessions list` names such leftovers, and `saya sessions delete <id>` on
+that id removes them. Nothing removes them by itself: a chat saved in another
+sessions folder looks the same from here.
+
+What stays, because it is not one chat's: remembered choices and typed database
+knowledge ("Remembered choices and typed database knowledge are stored
+separately and were not deleted."), the database audit log (that a query ran,
+with no contents), and the shared files under the state folder (the folder
+locks, the empty Git settings and the list of Git processes).
 
 `saya sessions export <id> [--output <path>] [--overwrite]` writes one saved
 session as a Markdown transcript, to keep or hand over. The header names the

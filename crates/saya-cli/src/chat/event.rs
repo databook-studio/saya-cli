@@ -59,6 +59,10 @@ pub(crate) struct Question {
     pub(crate) caller: String,
     /// What the call does, as the facts body the user reads before answering.
     pub(crate) facts: String,
+    /// Why a call that usually runs unasked is asked about, when something
+    /// held it back. `facts` states it too; a front that draws the call itself
+    /// reads it here.
+    pub(crate) why: Option<&'static str>,
     /// The grammar token a session-wide yes records, when the call suggests
     /// one.
     pub(crate) grant: Option<String>,
@@ -140,6 +144,8 @@ pub(crate) enum ChatOutcome {
     Paused {
         /// The guard's own sentence, naming the key to raise.
         message: String,
+        /// The guard's class.
+        guard: &'static str,
     },
     /// Something else stopped the turn — a backstop included. A backstop is a
     /// runaway bound the operator raised, never an invitation to continue.
@@ -173,7 +179,10 @@ impl ChatOutcome {
         match stop {
             None => Self::Answered,
             Some(TurnStop::Budget { dimension, .. }) => Self::Stopped(Budget { dimension }),
-            Some(TurnStop::Paused { message }) => Self::Paused { message },
+            Some(TurnStop::Paused { message, reason }) => Self::Paused {
+                message,
+                guard: reason,
+            },
             Some(TurnStop::Failed { message }) => Self::Failed { message },
         }
     }

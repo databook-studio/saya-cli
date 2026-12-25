@@ -7,6 +7,7 @@
 //! and the next delete takes it before starting one of its own.
 
 use super::{MAX_ENTRIES, is_one_name, remove_tombstone};
+use crate::CodingError;
 use saya_types::JobId;
 use std::{
     fs,
@@ -14,6 +15,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+/// The most passes one removal makes over one folder.
+const MAX_PASSES: usize = 64;
 
 /// The prefix a deletion stamps on the name it moves a job's records to. One
 /// rename inside the job's own directory is atomic, and a dot-prefixed name is
@@ -59,9 +63,32 @@ pub(super) fn name(job: &str) -> String {
 pub(super) fn sweep(state_root: &Path) {
     for name in names(state_root) {
         if kind(&name) == Kind::Tombstone {
-            let _ = remove_tombstone(state_root, &name);
+            let _ = take(state_root, &name);
         }
     }
+}
+
+/// The jobs whose tombstone is still there: removals not finished.
+pub(super) fn left(state_root: &Path) -> Vec<String> {
+    names(state_root)
+        .iter()
+        .filter(|name| kind(name) == Kind::Tombstone)
+        .filter_map(|name| name.strip_prefix(PREFIX)?.rsplit_once('-'))
+        .map(|(job, _)| job.to_owned())
+        .collect()
+}
+
+/// Removes one tombstone. A folder wider than one pass may read takes several,
+/// each removing what it read.
+pub(super) fn take(state_root: &Path, name: &str) -> Result<(), CodingError> {
+    let mut taken = remove_tombstone(state_root, name);
+    for _ in 1..MAX_PASSES {
+        if taken.is_ok() {
+            break;
+        }
+        taken = remove_tombstone(state_root, name);
+    }
+    taken
 }
 
 /// The names directly under `state_root`, bounded: one sweep reads no further

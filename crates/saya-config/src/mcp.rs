@@ -46,7 +46,11 @@ mod remote;
 mod resolve;
 
 pub(crate) use merge::merge;
-pub use remote::{MAX_MCP_HEADERS, MAX_MCP_URL_BYTES, McpAuthFile, RemoteMcpServer, check_mcp_url};
+pub use remote::{
+    MAX_MCP_HEADERS, MAX_MCP_URL_BYTES, McpAuthFile, RemoteMcpServer, check_mcp_header_name,
+    check_mcp_url,
+};
+pub use resolve::check_mcp_env_name;
 pub(crate) use resolve::resolve;
 
 use std::collections::BTreeMap;

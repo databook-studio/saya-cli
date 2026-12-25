@@ -61,6 +61,7 @@ fn text(keys: &Arc<MemoryKeyStore>) -> String {
         &table(),
         Arc::clone(keys) as Arc<dyn KeyStore>,
         FormatArg::Text,
+        &|_| "user",
     )
 }
 
@@ -113,16 +114,14 @@ fn other_servers_are_listed_with_their_kind_and_no_sign_in_state() {
             .lines()
             .any(|l| l.starts_with("local") && l.contains("stdio"))
     );
-    assert!(
-        !output.contains("example.test"),
-        "URLs are not printed: {output}"
-    );
+    // The origin only: a path or a query may carry a credential.
+    assert!(!output.contains("test/mcp"), "no path is printed: {output}");
 }
 
 #[test]
 fn an_unavailable_key_store_is_said_not_guessed() {
     let keys: Arc<dyn KeyStore> = Arc::new(MemoryKeyStore::unavailable());
-    let output = render(&table(), keys, FormatArg::Text);
+    let output = render(&table(), keys, FormatArg::Text, &|_| "user");
     assert!(
         team_line(&output).contains("unknown: no key store"),
         "{output}"
@@ -137,6 +136,7 @@ fn json_and_ndjson_carry_the_same_facts() {
         &table(),
         Arc::clone(&keys) as Arc<dyn KeyStore>,
         FormatArg::Json,
+        &|_| "user",
     );
     let value: Value = serde_json::from_str(&json_out).expect("one JSON document");
     let team = value["servers"]
@@ -148,6 +148,7 @@ fn json_and_ndjson_carry_the_same_facts() {
         &table(),
         Arc::clone(&keys) as Arc<dyn KeyStore>,
         FormatArg::Ndjson,
+        &|_| "user",
     );
     assert_eq!(lines.lines().count(), 3);
     for secret in [ACCESS, REFRESH, "client-LEAK-id"] {

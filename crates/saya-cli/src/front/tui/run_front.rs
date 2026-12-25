@@ -98,6 +98,16 @@ impl Forward {
     /// states it where it arrived.
     pub(crate) fn note_steer(&self, text: &str) {
         self.stream.note_steer(text);
+        // A steered message is words only: nothing it mentions is read, and
+        // the operator is told so rather than left to assume.
+        let mentioned = crate::chat::mention_attach::mentioned(text);
+        if !mentioned.is_empty() {
+            let message = format!(
+                "a message sent into a running turn carries words only, not attached: @{}",
+                mentioned.join(", @")
+            );
+            ChatFront::emit(self, ChatEvent::Notice { message });
+        }
     }
 
     /// How the last settled turn ended, without taking it: the loop's own

@@ -115,6 +115,12 @@ impl BackgroundHelpers {
     /// nothing is not kept: there is nothing to list.
     pub(crate) fn set_changes(&self, id: &AgentId, changes: Changes) {
         if let Some(writer) = self.lock().writers.iter_mut().find(|w| &w.id == id) {
+            // What a delete of the chat reads: changes nobody applied.
+            let _ = crate::commands::coding::job_records::owner::set_unapplied(
+                writer.application.state_root(),
+                &writer.job,
+                changes.files > 0,
+            );
             writer.kept = changes.files > 0;
             writer.changes = Some(changes);
         }

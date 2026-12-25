@@ -243,7 +243,7 @@ pub(crate) fn wording(outcome: &ChatOutcome) -> Option<TerminalEvent> {
         ChatOutcome::Stopped(budget) => Some(TerminalEvent::Diagnostic {
             message: budget_partial_message(budget.dimension),
         }),
-        ChatOutcome::Paused { message } => Some(TerminalEvent::Diagnostic {
+        ChatOutcome::Paused { message, .. } => Some(TerminalEvent::Diagnostic {
             message: message.clone(),
         }),
         ChatOutcome::Failed { message } => Some(TerminalEvent::Error {

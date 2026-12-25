@@ -5,6 +5,9 @@
 //! the earlier answers stay printed — the mock provider sees exactly the two
 //! answering requests and nothing after the stop.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "candidate_vote_stop/harness.rs"]
 mod harness;
 

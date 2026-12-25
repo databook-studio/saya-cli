@@ -56,7 +56,7 @@ pub(super) async fn read_json(mut response: Response, id: u64) -> Result<Vec<u8>
         body.extend_from_slice(&chunk);
     }
     let value: Value = serde_json::from_slice(&body)
-        .map_err(|_| "the server sent a frame that is not JSON".to_owned())?;
+        .map_err(|_| "the server's reply was not a protocol message".to_owned())?;
     match value {
         Value::Array(items) => items
             .into_iter()
@@ -96,7 +96,7 @@ pub(super) async fn read_stream(mut response: Response, id: u64) -> Result<Vec<u
                         return Err("the server sent no reply, only other messages".to_owned());
                     }
                 }
-                Err(_) => return Err("the server sent a frame that is not JSON".to_owned()),
+                Err(_) => return Err("the server's reply was not a protocol message".to_owned()),
             }
         }
         if chunk.is_none() {

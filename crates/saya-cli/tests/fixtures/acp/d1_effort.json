@@ -48,6 +48,8 @@
               "instructions": {
                 "maxBytes": 16384
               },
+              "maxImageBytes": 3145728,
+              "maxRequestBytes": 20971520,
               "memory": {
                 "add": true,
                 "forget": true,
@@ -61,6 +63,13 @@
               },
               "phaseModels": {
                 "version": 2
+              },
+              "planApproval": {
+                "continues": true,
+                "version": 1
+              },
+              "reminders": {
+                "version": 1
               },
               "rewind": {
                 "beforeFirst": "msg-0",
@@ -93,6 +102,7 @@
           },
           "sessionCapabilities": {
             "close": {},
+            "delete": {},
             "list": {}
           }
         },

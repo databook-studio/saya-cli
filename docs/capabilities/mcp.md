@@ -38,6 +38,35 @@ the names and refuses every call.
 `[mcp_servers]` is protected: a project-layer config cannot add a server,
 replace one, or retarget one at a different program.
 
+The program is looked up on `PATH`. On Windows a name without an extension is also tried as `.com`,
+`.exe`, `.bat` and `.cmd`, in `PATHEXT` order. A program named by its full path has its folder put
+first on the server's `PATH`, so a launcher finds what sits beside it; a relative command gains
+nothing, nor does a folder anyone on the machine may write to (a Unix check; Windows access lists
+are not read). The statement shown before a server is saved or tested says which file will run and
+what `PATH` gains.
+
+### Adding, testing and removing from the terminal
+
+```bash
+saya mcp add files --env FILES_TOKEN=keyring:mcp.files.token -- mcp-files --root .
+saya mcp add team --url https://mcp.example.com/mcp --header Authorization=env:TEAM_TOKEN --allow-key Authorization
+saya mcp add files --replace --test -- mcp-files --root ./data
+saya mcp test files
+saya mcp remove files
+```
+
+These write your own `config.toml`, with the rules the desktop app's host uses.
+`add` shows the whole command or address, the keys it would be handed and any
+warning, then asks; `--yes` skips the question, and with no terminal and no
+`--yes` it changes nothing. A key is named (`keyring:<key>` or
+`env:<VARIABLE>`), never typed; store one with `saya config key set
+mcp.<server>.<name>`. A key that is not the server's own also needs
+`--allow-key <NAME>`. An existing name needs `--replace`, and what is left out
+is removed. `--test` starts the server first and saves only if it lists its
+tools. `test` says what it starts before starting it. `remove` names stored keys
+nothing uses any more and does not delete them. A server set in a stronger layer
+is changed there.
+
 ## Remote servers
 
 A server that runs elsewhere is reached over HTTP (MCP Streamable HTTP: one
@@ -104,9 +133,11 @@ saya mcp list            # each server and whether it is signed in
 
 `saya mcp list` shows `signed in`, `signed out`, `expired, refreshable` (the next
 session renews it on its own) or `expired, sign in again` for every server with
-`auth = "oauth"`, read from the key store. It prints no URL and no token, and
-takes `--format json` or `ndjson` (`sign_in` is `signed_in`, `signed_out`,
-`expired_refreshable`, `expired` or `unknown`).
+`auth = "oauth"`, read from the key store. Each line then names the layer that
+states the server and its program, or for a web server the scheme, host and port
+only. It prints no token, and takes `--format json` or `ndjson` (`sign_in` is
+`signed_in`, `signed_out`, `expired_refreshable`, `expired` or `unknown`;
+`layer` and `target` carry the rest).
 
 The sign-in finishes on a loopback listener (`127.0.0.1`, a random port) that
 checks the `state` and the `Host`, and ends the login on a mismatch. If no

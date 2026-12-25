@@ -16,9 +16,13 @@ mod render;
 mod render_cloud;
 mod restore;
 mod shown_base_url;
+mod toml_entry;
 pub(crate) mod user_ai;
+pub(crate) mod user_mcp;
 pub(crate) mod user_permissions;
 pub(crate) mod user_profiles;
+pub(crate) mod user_web_search;
+pub(crate) mod web_search_rules;
 pub(crate) use shown_base_url::shown_base_url;
 mod user_routes;
 

@@ -207,23 +207,29 @@ fn resolve_stdio(
         )));
     }
     for key in entry.env.keys() {
-        if key.is_empty()
-            || key.chars().count() > MAX_MCP_ENV_NAME_CHARS
-            || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-            || key.starts_with(|c: char| c.is_ascii_digit())
-        {
-            return Err(invalid(format!(
-                "mcp_servers.{name}.env names {key:?}, which is not an environment variable \
-                 name: use up to {MAX_MCP_ENV_NAME_CHARS} letters, digits and `_`, not \
-                 starting with a digit"
-            )));
-        }
+        check_mcp_env_name(key)
+            .map_err(|why| invalid(format!("mcp_servers.{name}.env names {why}")))?;
     }
     Ok(StdioMcpServer {
         command: command.to_owned(),
         args: entry.args.clone(),
         env: entry.env.clone(),
     })
+}
+
+/// The name of a variable a server is handed.
+pub fn check_mcp_env_name(name: &str) -> Result<(), String> {
+    let plain = !name.is_empty()
+        && name.chars().count() <= MAX_MCP_ENV_NAME_CHARS
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && !name.starts_with(|c: char| c.is_ascii_digit());
+    if plain {
+        return Ok(());
+    }
+    Err(format!(
+        "{name:?}, which is not an environment variable name: use up to \
+         {MAX_MCP_ENV_NAME_CHARS} letters, digits and `_`, not starting with a digit"
+    ))
 }
 
 /// One timeout setting: absent means the default, and a stated value over the

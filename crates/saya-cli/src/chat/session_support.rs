@@ -200,6 +200,7 @@ impl RunPort for FakePort {
             return Ok(ChatOutcome::Paused {
                 message: "stopped: the turn made no progress (raise the guard to continue)"
                     .to_owned(),
+                guard: "no_progress",
             });
         }
         Ok(ChatOutcome::Answered)

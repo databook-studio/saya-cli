@@ -63,6 +63,8 @@ pub(super) struct Session {
     pub(super) title_task: RefCell<Option<tokio::task::JoinHandle<()>>>,
     /// The title was sent to the host: it is sent once.
     pub(super) titled: Cell<bool>,
+    /// Why the last turn paused, for its answer's `_meta.saya.stopped`.
+    pub(super) stopped: RefCell<Option<serde_json::Value>>,
     /// The session is in `plan` mode (the run itself reads read-only), and the
     /// mode it leaves for when a plan is approved.
     pub(super) planning: Cell<Option<&'static str>>,
@@ -83,7 +85,23 @@ pub(super) struct Session {
 /// only what the user said is recorded.
 pub(super) struct Composed {
     pub(super) said: String,
-    pub(super) context: String,
+    pub(super) sent: String,
+    pub(super) left_out: Vec<String>,
+    /// The turn goes on with a prompt already being answered, so that
+    /// prompt's usage goes on counting.
+    pub(super) continues: bool,
+}
+
+impl Composed {
+    /// The turn that carries out an approved plan.
+    pub(super) fn plan_approved() -> Self {
+        Self {
+            said: crate::chat::plan_handoff::APPROVED.to_owned(),
+            sent: crate::chat::plan_handoff::CARRY_OUT.to_owned(),
+            left_out: Vec::new(),
+            continues: true,
+        }
+    }
 }
 
 impl Session {
@@ -97,7 +115,9 @@ impl Session {
     ) -> Result<&'static str, String> {
         let Composed {
             said: text,
-            context,
+            sent,
+            left_out,
+            continues,
         } = composed;
         // A mode stated while the last turn ran has its phase applied now.
         self.settle_phase().await;
@@ -110,12 +130,8 @@ impl Session {
             .review_posture(review)
             .map_err(str::to_owned)?;
         let chat = Arc::clone(&self.chat.borrow());
-        let sent = if context.is_empty() {
-            text.clone()
-        } else {
-            format!("{context}\n\n{text}")
-        };
-        self.front.reset_usage();
+        self.say_left_out(&left_out).await;
+        self.front.begin_turn(continues);
         if let Some(job) = self.line.borrow().run_job() {
             let turn = self.record.borrow().state.turns.len() + 1;
             let previous = self.record.borrow().run().map(|run| run.job.to_string());
@@ -131,6 +147,9 @@ impl Session {
         let cancelled = review_cancelled || matches!(outcome, Some(ChatOutcome::Cancelled));
         self.front.end_children(cancelled).await;
         let answer = self.front.take_answer();
+        if cancelled {
+            self.front.end_open_calls().await;
+        }
         let chunks = self.front.chunks();
         chunks.flush().await;
         match admission {
@@ -155,7 +174,18 @@ impl Session {
             true => ChatOutcome::Cancelled,
             false => outcome,
         };
-        match stop_of(&reported) {
+        let stop = self.line.borrow().run_job().and_then(|job| job.turn_stop());
+        let paused = super::client_words::paused(stop)
+            .filter(|_| matches!(reported, ChatOutcome::Paused { .. }));
+        let stopped = stop_of(&reported);
+        let stopped = match (paused, stopped) {
+            (Some((sentence, why)), Stop::Reason(reason, _)) => {
+                *self.stopped.borrow_mut() = Some(why);
+                Stop::Reason(reason, Some(sentence.to_owned()))
+            }
+            (_, stopped) => stopped,
+        };
+        match stopped {
             Stop::Reason(reason, said) => {
                 if let Some(said) = said {
                     chunks
@@ -167,7 +197,7 @@ impl Session {
                 }
                 Ok(reason)
             }
-            Stop::Failed(message) => Err(message),
+            Stop::Failed(message) => Err(super::client_words::without_commands(&message)),
         }
     }
 
@@ -249,6 +279,26 @@ impl Session {
         }
     }
 
+    /// Tells the client what it attached that the model was not given. Shown
+    /// before the answer, and no part of what is saved.
+    async fn say_left_out(&self, left_out: &[String]) {
+        if left_out.is_empty() {
+            return;
+        }
+        let text: String = left_out.iter().map(|line| format!("{line}\n")).collect();
+        self.say(&format!("{text}\n")).await;
+    }
+
+    /// One piece of text shown in the answer, and no part of what is saved.
+    pub(super) async fn say(&self, text: &str) {
+        let update = json!({
+            "sessionUpdate": "agent_message_chunk",
+            "content": { "type": "text", "text": text },
+        });
+        self.chunks().send(update).await;
+        self.chunks().flush().await;
+    }
+
     pub(super) fn chunks(&self) -> &Chunks {
         self.front.chunks()
     }
@@ -257,13 +307,17 @@ impl Session {
     /// A refusal (a model that takes no images, too many images) is the
     /// prompt's own and says so.
     pub(super) fn compose(&self, prompt: Prompt) -> Result<Composed, String> {
-        let said = self
-            .line
-            .borrow_mut()
-            .composed_with(prompt.text, prompt.images)?;
+        let outgoing =
+            self.line
+                .borrow_mut()
+                .composed_with(prompt.text, prompt.images, &prompt.context)?;
+        let mut left_out = prompt.left_out;
+        left_out.extend(outgoing.left_out);
         Ok(Composed {
-            said,
-            context: prompt.context,
+            said: outgoing.said,
+            sent: outgoing.sent,
+            left_out,
+            continues: false,
         })
     }
 

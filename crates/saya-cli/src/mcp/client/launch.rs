@@ -7,6 +7,8 @@
 //! without a credential it asked for would run it in a state its configuration
 //! never described.
 
+use std::sync::Arc;
+
 use saya_config::{
     McpTransport, RemoteMcpServer, ResolvedMcpServer, SecretResolver, StdioMcpServer,
 };
@@ -14,27 +16,40 @@ use saya_config::{
 use super::process::ServerProcess;
 use super::remote::RemoteTransport;
 use super::server::McpServer;
+use super::stop::{Stop, watched};
 
 /// Connects `server`, or says in one sentence why it could not be.
 pub(super) fn connect(
     server: &ResolvedMcpServer,
     resolver: &dyn SecretResolver,
 ) -> Result<McpServer, String> {
+    connect_watched(server, resolver, None)
+}
+
+/// [`connect`], for a server that may have to be stopped from outside.
+pub(super) fn connect_watched(
+    server: &ResolvedMcpServer,
+    resolver: &dyn SecretResolver,
+    stop: Option<&Arc<Stop>>,
+) -> Result<McpServer, String> {
     let named = |reason: String| format!("mcp server {:?}: {reason}", server.name());
     match server.transport() {
         McpTransport::Stdio(stdio) => {
             let env = resolve_env(stdio, resolver).map_err(named)?;
             let secrets = env.iter().map(|(_, value)| value.clone()).collect();
+            if stop.is_some_and(|stop| stop.stopped()) {
+                return Err(named("the test was stopped".to_owned()));
+            }
             let process =
-                ServerProcess::spawn(stdio.command(), stdio.args(), &env).map_err(named)?;
-            McpServer::connect(server, Box::new(process), secrets)
+                ServerProcess::spawn(stdio.command(), stdio.args(), &env, stop).map_err(named)?;
+            McpServer::connect(server, watched(Box::new(process), stop), secrets)
         }
         McpTransport::Remote(remote) => {
             let headers = resolve_headers(remote, resolver).map_err(named)?;
             let secrets = headers.iter().map(|(_, value)| value.clone()).collect();
             let transport =
                 RemoteTransport::connect(server, remote, headers, resolver).map_err(named)?;
-            McpServer::connect(server, Box::new(transport), secrets)
+            McpServer::connect(server, watched(Box::new(transport), stop), secrets)
         }
     }
 }
@@ -69,4 +84,17 @@ fn resolve_headers(
         headers.push((name.clone(), value.expose().to_owned()));
     }
     Ok(headers)
+}
+
+/// The values `server` is handed, for scrubbing what comes back from it.
+pub(super) fn values(server: &ResolvedMcpServer, resolver: &dyn SecretResolver) -> Vec<String> {
+    let resolved = match server.transport() {
+        McpTransport::Stdio(stdio) => resolve_env(stdio, resolver),
+        McpTransport::Remote(remote) => resolve_headers(remote, resolver),
+    };
+    resolved
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(_, value)| value)
+        .collect()
 }

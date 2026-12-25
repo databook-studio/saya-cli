@@ -8,7 +8,7 @@ impl TestServer {
     /// Spawn the real binary serving MCP over stdio; `extra` are the
     /// subcommand arguments (e.g. `["mcp", "serve", "--profile", "local"]`).
     fn spawn(fixture: &Fixture, extra: &[&str]) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_saya"))
+        let mut child = crate::saya_command::saya()
             .args([
                 "--config",
                 fixture.config.to_str().unwrap(),

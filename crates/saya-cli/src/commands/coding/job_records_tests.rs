@@ -165,3 +165,68 @@ fn the_facts_are_the_ones_the_records_state() {
     );
     let _ = fs::remove_dir_all(root);
 }
+
+/// An in-place job's records over the folder `root`, as its own run writes them.
+fn over(state: &Path, id: &str, root: &str) {
+    let directory = records(state, id);
+    let record = serde_json::json!({"version": 2, "root_id": root, "root_path": "/site",
+        "snapshot_id": "snapshot-one", "plan_sha256": "a".repeat(64)});
+    fs::write(directory.join("inplace-root.json"), record.to_string()).expect("a record");
+}
+
+/// The folder's lock as a process of its own holds it.
+fn folder_lock(state: &Path, root: &str) -> fs::File {
+    let leases = state.join("inplace-leases");
+    fs::create_dir_all(&leases).expect("the lease folder");
+    // The engine takes no lock in a folder others may write.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&leases, fs::Permissions::from_mode(0o700)).expect("private");
+    }
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(leases.join(format!("{root}.lock")))
+        .expect("the lock file");
+    file.try_lock().expect("the folder is free");
+    file
+}
+
+fn running(state: &Path, id: &str) -> bool {
+    facts(state, &job(id)).lease_held
+}
+
+/// An earlier version holds the folder and writes no mark for its job: whose
+/// run that is cannot be told, so each job over the folder counts as running.
+#[test]
+fn a_folder_held_with_no_mark_counts_as_running() {
+    let state = scratch("unmarked");
+    over(&state, "job-one", "root-one");
+    over(&state, "job-elsewhere", "root-two");
+    assert!(!running(&state, "job-one"), "nothing holds the folder");
+    let folder = folder_lock(&state, "root-one");
+    // A mark over another folder says nothing about this one.
+    let elsewhere = super::super::job_live::hold(&state, "job-elsewhere").expect("a mark");
+    assert!(running(&state, "job-one"));
+    drop(folder);
+    assert!(!running(&state, "job-one"), "the run ended or was killed");
+    drop(elsewhere);
+    let _ = fs::remove_dir_all(state);
+}
+
+/// Where the folder's holder marks its job, only the marked jobs are running.
+#[test]
+fn a_folder_held_by_another_marked_job_does_not_hold_this_one() {
+    let state = scratch("marked");
+    over(&state, "job-one", "root-one");
+    over(&state, "job-two", "root-one");
+    let folder = folder_lock(&state, "root-one");
+    let mark = super::super::job_live::hold(&state, "job-two").expect("a mark");
+    assert!(!running(&state, "job-one"));
+    assert!(running(&state, "job-two"));
+    drop((mark, folder));
+    let _ = fs::remove_dir_all(state);
+}

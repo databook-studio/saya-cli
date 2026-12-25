@@ -48,6 +48,8 @@
               "instructions": {
                 "maxBytes": 16384
               },
+              "maxImageBytes": 3145728,
+              "maxRequestBytes": 20971520,
               "memory": {
                 "add": true,
                 "forget": true,
@@ -61,6 +63,13 @@
               },
               "phaseModels": {
                 "version": 2
+              },
+              "planApproval": {
+                "continues": true,
+                "version": 1
+              },
+              "reminders": {
+                "version": 1
               },
               "rewind": {
                 "beforeFirst": "msg-0",
@@ -93,6 +102,7 @@
           },
           "sessionCapabilities": {
             "close": {},
+            "delete": {},
             "list": {}
           }
         },
@@ -389,12 +399,46 @@
   {
     "dir": "agent",
     "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "\n\n",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "<session>",
+        "update": {
+          "content": {
+            "text": "Done.",
+            "type": "text"
+          },
+          "sessionUpdate": "agent_message_chunk"
+        }
+      }
+    }
+  },
+  {
+    "dir": "agent",
+    "frame": {
       "id": 4,
       "jsonrpc": "2.0",
       "result": {
         "_meta": {
           "saya": {
-            "messageId": "msg-1"
+            "messageId": "msg-2"
           }
         },
         "stopReason": "end_turn"

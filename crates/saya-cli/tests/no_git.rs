@@ -3,6 +3,9 @@
 //! one that happens to hold a `.git`. A helper that only reads runs too.
 #![cfg(unix)]
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "no_git/editor.rs"]
 mod editor;
 #[path = "mvp/session_question_budget/harness.rs"]

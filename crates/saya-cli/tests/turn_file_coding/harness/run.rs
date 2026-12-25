@@ -30,7 +30,7 @@ fn run_with_extra(
         "ndjson",
     ];
     args.extend_from_slice(extra);
-    Command::new(env!("CARGO_BIN_EXE_saya"))
+    crate::saya_command::saya()
         .args(args)
         .current_dir(&env.root)
         .env("SAYA_CONFIG_HOME", &env.root)

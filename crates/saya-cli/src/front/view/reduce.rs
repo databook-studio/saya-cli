@@ -253,7 +253,7 @@ fn ended_entry(outcome: &ChatOutcome) -> Option<Entry> {
             // from.
             limit: None,
         })),
-        ChatOutcome::Paused { message } => Some(Entry::Stop(Stop::Paused {
+        ChatOutcome::Paused { message, .. } => Some(Entry::Stop(Stop::Paused {
             message: message.clone(),
         })),
         ChatOutcome::Failed { message } => Some(Entry::Error(Error {

@@ -47,7 +47,7 @@ pub(crate) fn fixture(label: &str) -> Fixture {
     let state_db = root.join("state.sqlite3");
     let workspace = root.join("workspace");
     fs::create_dir_all(&workspace).unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args(["demo", "--non-interactive", "--format", "json"])
         .env("SAYA_DEMO_DIR", &demo_dir)
         .env("SAYA_CONFIG_HOME", &config_home)
@@ -112,8 +112,8 @@ fn run_ask_after(
     interrupt: Option<Duration>,
     deadline: Duration,
 ) -> Ran {
-    use std::process::{Command, Stdio};
-    let mut child = Command::new(env!("CARGO_BIN_EXE_saya"))
+    use std::process::Stdio;
+    let mut child = crate::saya_command::saya()
         .args([
             "--non-interactive",
             "--format",

@@ -46,9 +46,6 @@ pub(crate) enum LinkedRun {
 pub(crate) const OPENED_BY_THE_CLI: &str =
     "the job it links was opened from the command line, not by a session";
 
-/// Why a linked job stays: the job recorded no terminal state.
-pub(crate) const NOT_FINISHED: &str = "the job it links has not finished";
-
 /// Why a linked job stays: there is no job directory left to remove.
 pub(crate) const ALREADY_GONE: &str = "the job it links keeps no records here";
 
@@ -59,10 +56,8 @@ pub(crate) const ALREADY_GONE: &str = "the job it links keeps no records here";
 /// about this session and it is left where it is — even while some other run
 /// holds it. Only then is liveness read: the session's own run holding the
 /// folder's lease means the run may be writing the folder right now, so
-/// nothing at all is deleted and the whole delete is refused. A run that has
-/// not finished is kept for the same reason a live one is refused, minus the
-/// refusal: it is not this delete's to remove. What is left is the session's
-/// own finished run, which goes with the record.
+/// nothing at all is deleted and the whole delete is refused. What is left is
+/// the session's own run, finished or not, which goes with the record.
 pub(crate) fn decide(link: Option<&RunLink>, facts: JobFacts) -> LinkedRun {
     let Some(link) = link else {
         return LinkedRun::None;
@@ -79,9 +74,6 @@ pub(crate) fn decide(link: Option<&RunLink>, facts: JobFacts) -> LinkedRun {
         return LinkedRun::Refused {
             job: link.job.clone(),
         };
-    }
-    if !facts.terminal {
-        return LinkedRun::Keep { why: NOT_FINISHED };
     }
     LinkedRun::Delete {
         job: link.job.clone(),
@@ -145,10 +137,11 @@ mod tests {
         );
     }
 
+    /// A chat's run never records an end of its own; deleting the chat takes it.
     #[test]
-    fn a_session_run_that_has_not_finished_is_kept() {
+    fn a_session_run_that_has_not_finished_goes_with_its_chat() {
         let decided = decide(Some(&link()), facts(JobOrigin::Session, false, false, true));
-        assert_eq!(decided, LinkedRun::Keep { why: NOT_FINISHED });
+        assert_eq!(decided, LinkedRun::Delete { job: link().job });
     }
 
     #[test]

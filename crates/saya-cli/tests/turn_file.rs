@@ -6,6 +6,9 @@
 //! exactly one turn runs, the process exits, and the exit code reflects the
 //! turn's outcome. The last test pins today's piped path unchanged.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     io::{Read, Write},
     net::TcpListener,
@@ -112,7 +115,7 @@ fn isolate(command: &mut Command, env: &TestEnv) {
 }
 
 fn saya(env: &TestEnv, address: &str, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command.args(args);
     isolate(&mut command, env);
     command

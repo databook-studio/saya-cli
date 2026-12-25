@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 
+use super::oversize::OVERSIZE_HEAD;
 use super::wire::{Inbound, LineReader, Next, Rejected, parse};
 
 fn text(value: Value) -> Vec<u8> {
@@ -79,7 +80,21 @@ async fn an_oversize_line_is_dropped_whole_and_the_next_line_still_reads() {
     input.extend_from_slice(b"\nafter\ntrailing fragment");
     let mut reader = LineReader::with_cap(&input[..], 100);
     assert_eq!(reader.next().await.unwrap(), Next::Line(b"short".to_vec()));
-    assert_eq!(reader.next().await.unwrap(), Next::Oversize);
+    assert!(matches!(reader.next().await.unwrap(), Next::Oversize(_)));
     assert_eq!(reader.next().await.unwrap(), Next::Line(b"after".to_vec()));
     assert_eq!(reader.next().await.unwrap(), Next::Eof);
+}
+
+#[tokio::test]
+async fn an_oversize_line_keeps_only_its_start_however_it_arrives() {
+    for before in [0usize, 50, 9_000] {
+        let mut input = b"{\"id\":7,\"method\":\"x\",\"p\":\"".to_vec();
+        input.extend(std::iter::repeat_n(b'y', before + 40_000));
+        input.extend_from_slice(b"\n");
+        let mut reader = LineReader::with_cap(&input[..], 100);
+        let Next::Oversize(head) = reader.next().await.unwrap() else {
+            panic!("not oversize");
+        };
+        assert_eq!(head, input[..OVERSIZE_HEAD].to_vec());
+    }
 }

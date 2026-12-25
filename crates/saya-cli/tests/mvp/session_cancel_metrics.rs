@@ -8,7 +8,7 @@ fn a_verbose_sigint_records_one_cancellation_to_local_settlement_sample() {
     use std::{
         io::{Read, Write},
         net::TcpListener,
-        process::{Child, Command, Stdio},
+        process::{Child, Stdio},
         sync::mpsc,
         thread,
         time::{Duration, Instant},
@@ -86,7 +86,7 @@ fn a_verbose_sigint_records_one_cancellation_to_local_settlement_sample() {
 
     // Piped stdin/stdout makes this the headless (non-TTY) execution path, which
     // is where scripts and CI run and which keeps the SIGINT cancellation.
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

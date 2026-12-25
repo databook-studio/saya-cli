@@ -29,6 +29,6 @@
 //! A built-in is refused with `-32001` while a prompt runs.
 //!
 //! Not implemented: `fs/*` and `terminal/*` delegation (edits go through
-//! Saya's guarded writes), `session/resume`, `session/delete`, additional
+//! Saya's guarded writes), `session/resume`, additional
 //! directories, a system prompt override, boolean config options, `cost`
 //! in usage updates, `plan_update` and markdown plans.

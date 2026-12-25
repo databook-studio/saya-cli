@@ -37,6 +37,7 @@ pub const GOVERNED_TOOLS: &[&str] = &[
     "notebook_edit",
     "read",
     "remember",
+    "reminder",
     "request_clarification",
     "rewind",
     "run_command",

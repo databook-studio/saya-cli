@@ -1,6 +1,8 @@
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqliteConnectOptions;
-use std::process::Command;
 
 #[test]
 fn sqlite_commands_have_stable_process_envelopes_and_safety() {
@@ -57,7 +59,7 @@ fn sqlite_commands_have_stable_process_envelopes_and_safety() {
     ];
 
     // a) connection test local => exit 0, stdout contains "event":"result"
-    let test = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let test = crate::saya_command::saya()
         .args(base)
         .args(["connection", "test", "local"])
         .env("SAYA_STATE_DB", &state)
@@ -67,7 +69,7 @@ fn sqlite_commands_have_stable_process_envelopes_and_safety() {
     assert!(String::from_utf8_lossy(&test.stdout).contains("\"event\":\"result\""));
 
     // b) connection schema local => exit 0, stdout contains "event":"schema" AND "events"
-    let schema = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let schema = crate::saya_command::saya()
         .args(base)
         .args(["connection", "schema", "local"])
         .env("SAYA_STATE_DB", &state)
@@ -80,7 +82,7 @@ fn sqlite_commands_have_stable_process_envelopes_and_safety() {
 
     // c) query --sql "SELECT id, label FROM events ORDER BY id" with --profile local
     //    => exit 0, stdout contains "event":"query_result" AND "truncated":true, stderr empty
-    let query = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let query = crate::saya_command::saya()
         .args([
             "--non-interactive",
             "--format",
@@ -108,7 +110,7 @@ fn sqlite_commands_have_stable_process_envelopes_and_safety() {
 
     // d) query --sql "DELETE FROM events" with --profile local
     //    => exit code 4 (safety denied), stderr contains "event":"error"
-    let denied = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let denied = crate::saya_command::saya()
         .args([
             "--non-interactive",
             "--format",

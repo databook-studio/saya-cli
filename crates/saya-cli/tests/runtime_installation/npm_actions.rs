@@ -1,5 +1,5 @@
 use super::{temp_root, tree_paths};
-use std::{env, fs, process::Command};
+use std::{env, fs};
 
 #[test]
 fn npm_dependency_and_check_actions_require_yes_before_config_or_state() {
@@ -32,7 +32,7 @@ fn npm_dependency_and_check_actions_require_yes_before_config_or_state() {
     ];
 
     for args in actions {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+        let mut command = crate::saya_command::saya();
         command
             .args(args)
             .current_dir(&launch)

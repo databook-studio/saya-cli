@@ -26,7 +26,7 @@ pub(super) fn test_env(label: &str) -> TestEnv {
 }
 
 pub(super) fn saya(env: &TestEnv, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args(args)
         .env("SAYA_SESSION_DIR", &env.sessions)

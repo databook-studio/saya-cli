@@ -4,10 +4,13 @@
 //! anywhere on disk, and an engine without native binding refuses honestly
 //! before connecting.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Output,
 };
 
 use sqlx::SqlitePool;
@@ -79,7 +82,7 @@ fn label_database(label: &str) -> PathBuf {
 
 impl Harness {
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_saya"))
+        crate::saya_command::saya()
             .args([
                 "--non-interactive",
                 "--format",

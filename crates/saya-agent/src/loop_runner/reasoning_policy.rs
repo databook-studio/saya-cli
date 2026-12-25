@@ -116,8 +116,12 @@ fn result_is_diagnostic_failure(message: &ChatMessage, calls: &HashMap<&str, &To
     if is_test_command(command) {
         return test_failure_is_diagnostic(command, exit_code, &value);
     }
-    // Exit 1 of grep/rg/diff/test/[ means "the answer is no", not "an error".
-    !(exit_code == 1 && is_ordinary_nonzero_command(command))
+    !exit_is_an_answer(command, exit_code)
+}
+
+/// Exit 1 of grep/rg/diff/test/[ means "the answer is no", not "an error".
+pub(super) fn exit_is_an_answer(command: &str, exit_code: i64) -> bool {
+    exit_code == 1 && is_ordinary_nonzero_command(command)
 }
 
 /// A test command that never reached its tests is diagnostic. A failing suite

@@ -65,7 +65,7 @@ fn a_finished_session_run_is_deleted_with_its_record() {
     linked_record(&sessions, "sess-one", "job-one");
     let job = job_records(&jobs, "job-one", JobOrigin::Session, Some("completed"));
     let store = FsSessionStore::new(&sessions);
-    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-one", None);
+    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-one", None, false);
     assert_eq!(outcome, DeleteOutcome::Deleted, "{outcome:?}");
     assert!(
         !sessions.join("sess-one.json").exists(),
@@ -94,9 +94,10 @@ fn a_live_run_refuses_the_delete_and_keeps_both() {
         ),
     )
     .expect("the root record is writable");
+    let _run = crate::commands::coding::hold_job(&jobs, "job-live").expect("the run holds its job");
     let _lease = hold_lease(&jobs, "loc-root-live");
     let store = FsSessionStore::new(&sessions);
-    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-live", None);
+    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-live", None, false);
     assert_eq!(
         outcome,
         DeleteOutcome::LiveRun {
@@ -120,6 +121,62 @@ fn a_live_run_refuses_the_delete_and_keeps_both() {
     let _ = fs::remove_dir_all(base);
 }
 
+/// The records of a job working in place over the folder `root`.
+fn works_over(job: &Path, root: &str) {
+    let record = format!(
+        "{{\"version\":2,\"root_id\":\"{root}\",\"root_path\":\"/tmp/site\",\
+         \"snapshot_id\":\"snap\",\"plan_sha256\":\"{}\",\"git\":false}}",
+        "a".repeat(64)
+    );
+    fs::write(job.join("inplace-root.json"), record).expect("the root record is writable");
+}
+
+/// Another chat open on the same folder holds its lease and marks its own job;
+/// this chat's run is over, so it goes.
+#[test]
+fn a_folder_in_use_by_someone_else_does_not_keep_a_finished_chat() {
+    let sessions = scratch("link-folder");
+    let base = sessions.parent().unwrap().to_path_buf();
+    let jobs = jobs(&sessions);
+    linked_record(&sessions, "sess-done", "job-done");
+    let job = job_records(&jobs, "job-done", JobOrigin::Session, Some("completed"));
+    works_over(&job, "loc-root-busy");
+    let other = job_records(&jobs, "job-other", JobOrigin::Session, None);
+    works_over(&other, "loc-root-busy");
+    // The mark first: taking it makes the lease folder private, as a run does.
+    let _run = crate::commands::coding::hold_job(&jobs, "job-other").expect("its own job");
+    let _lease = hold_lease(&jobs, "loc-root-busy");
+    let store = FsSessionStore::new(&sessions);
+    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-done", None, false);
+    assert_eq!(outcome, DeleteOutcome::Deleted, "{outcome:?}");
+    assert!(!job.exists() && other.exists());
+    let _ = fs::remove_dir_all(base);
+}
+
+/// An earlier version holding the folder marks no job, so this chat's may be
+/// the one it runs: nothing is removed until it lets go.
+#[test]
+fn a_folder_held_by_an_earlier_version_keeps_the_chat() {
+    let sessions = scratch("link-earlier");
+    let base = sessions.parent().unwrap().to_path_buf();
+    let jobs = jobs(&sessions);
+    linked_record(&sessions, "sess-old", "job-old");
+    let job = job_records(&jobs, "job-old", JobOrigin::Session, Some("completed"));
+    works_over(&job, "loc-root-old");
+    let lease = hold_lease(&jobs, "loc-root-old");
+    let store = FsSessionStore::new(&sessions);
+    let delete = || delete_saved_session(&store, &sessions, &jobs, "sess-old", None, false);
+    let refused = delete();
+    assert!(
+        matches!(refused, DeleteOutcome::LiveRun { .. }),
+        "{refused:?}"
+    );
+    assert!(job.exists() && sessions.join("sess-old.json").exists());
+    drop(lease);
+    assert_eq!(delete(), DeleteOutcome::Deleted);
+    let _ = fs::remove_dir_all(base);
+}
+
 #[test]
 fn a_job_the_command_line_opened_is_kept_when_the_session_goes() {
     let sessions = scratch("link-cli");
@@ -128,7 +185,7 @@ fn a_job_the_command_line_opened_is_kept_when_the_session_goes() {
     linked_record(&sessions, "sess-cli", "job-cli");
     let job = job_records(&jobs, "job-cli", JobOrigin::Cli, Some("completed"));
     let store = FsSessionStore::new(&sessions);
-    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-cli", None);
+    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-cli", None, false);
     assert_eq!(outcome, DeleteOutcome::Deleted, "{outcome:?}");
     assert!(
         !sessions.join("sess-cli.json").exists(),
@@ -139,20 +196,20 @@ fn a_job_the_command_line_opened_is_kept_when_the_session_goes() {
 }
 
 #[test]
-fn a_job_that_has_not_finished_is_kept() {
+fn a_chats_job_that_never_recorded_an_end_goes_with_the_chat() {
     let sessions = scratch("link-unfinished");
     let base = sessions.parent().unwrap().to_path_buf();
     let jobs = jobs(&sessions);
     linked_record(&sessions, "sess-paused", "job-paused");
     let job = job_records(&jobs, "job-paused", JobOrigin::Session, None);
     let store = FsSessionStore::new(&sessions);
-    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-paused", None);
+    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-paused", None, false);
     assert_eq!(outcome, DeleteOutcome::Deleted, "{outcome:?}");
     assert!(
         !sessions.join("sess-paused.json").exists(),
         "the record goes"
     );
-    assert!(job.exists(), "a run that has not finished is kept");
+    assert!(!job.exists(), "a chat's job goes with the chat");
     let _ = fs::remove_dir_all(base);
 }
 
@@ -164,7 +221,7 @@ fn a_record_without_a_link_deletes_as_it_always_did() {
     fs::write(sessions.join("plain.json"), "{\"id\":\"plain\"}").unwrap();
     let unrelated = job_records(&jobs, "job-other", JobOrigin::Session, Some("completed"));
     let store = FsSessionStore::new(&sessions);
-    let outcome = delete_saved_session(&store, &sessions, &jobs, "plain", None);
+    let outcome = delete_saved_session(&store, &sessions, &jobs, "plain", None, false);
     assert_eq!(outcome, DeleteOutcome::Deleted, "{outcome:?}");
     assert!(!sessions.join("plain.json").exists(), "the record is gone");
     assert!(
@@ -190,4 +247,31 @@ fn hold_lease(jobs: &Path, root_id: &str) -> fs::File {
         .unwrap();
     file.try_lock().expect("the test takes the lease");
     file
+}
+
+/// What a delete by an earlier version left: the job that names the chat is
+/// still there with no record. Naming the chat removes it.
+#[test]
+fn records_left_by_an_earlier_delete_go_when_the_chat_is_named() {
+    let sessions = scratch("link-leftover");
+    let base = sessions.parent().unwrap().to_path_buf();
+    let jobs = jobs(&sessions);
+    let job = job_records(&jobs, "sess-gone", JobOrigin::Session, None);
+    fs::write(
+        job.join("request.json"),
+        r#"{"job_id":"sess-gone","task":"session sess-gone","write_paths":[],"origin":"session"}"#,
+    )
+    .unwrap();
+    let other = job_records(&jobs, "job-cli", JobOrigin::Cli, Some("completed"));
+    fs::create_dir_all(jobs.join("snapshots").join("sess-gone")).unwrap();
+    let store = FsSessionStore::new(&sessions);
+    assert_eq!(
+        crate::commands::saved_sessions::owned::leftovers(&store, &sessions, &jobs),
+        ["sess-gone"]
+    );
+    let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-gone", None, false);
+    assert_eq!(outcome, DeleteOutcome::Deleted, "{outcome:?}");
+    assert!(!job.exists() && !jobs.join("snapshots").join("sess-gone").exists());
+    assert!(other.exists(), "a job that names no chat is left alone");
+    let _ = fs::remove_dir_all(base);
 }

@@ -64,6 +64,12 @@ pub(crate) trait ChatFront: Send + Sync {
         None
     }
 
+    /// The host's reminders, when it said it keeps them. Closed by default: a
+    /// front with none offers the run no tool for them.
+    fn reminders(&self) -> Option<Arc<dyn super::ReminderHost>> {
+        None
+    }
+
     /// The host's hook for structured SQL events, when it asked for them. Closed
     /// by default: a front that did not ask installs nothing, so no event is
     /// built and no byte of one is sent.

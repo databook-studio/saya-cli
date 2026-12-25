@@ -78,7 +78,8 @@ pub use session_journal::{
     BypassSource, GrantSource, JournalEvent, MAX_JOURNAL_BYTES, SessionJournal,
 };
 pub use session_lifecycle::{
-    DeleteStatus, SESSION_WARN_BYTES, SessionCapacity, SessionCapacityStatus, SuccessorOutcome,
+    CHILD_ROTATION_MARK, DeleteStatus, Relatives, SESSION_WARN_BYTES, SessionCapacity,
+    SessionCapacityStatus, SuccessorOutcome,
 };
 pub use session_search::{SNIPPET_CHARS, SearchBounds, SearchHit, SearchOutcome};
 pub use session_store::{SessionHistoryQuery, SessionStore, SessionSummary};

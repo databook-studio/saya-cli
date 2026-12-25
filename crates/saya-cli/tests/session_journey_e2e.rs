@@ -7,6 +7,9 @@
 //! Windows that macOS and Linux run here; the platform differences (the
 //! command's spelling, path separators, CRLF bytes) are stated inline.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "job_apply_e2e/diagnostics.rs"]
 #[allow(dead_code)]
 mod diagnostics;
@@ -16,10 +19,7 @@ mod provider;
 #[allow(dead_code)]
 mod support;
 
-use std::{
-    path::Path,
-    process::{Command, Output},
-};
+use std::{path::Path, process::Output};
 
 use provider::{Round, digest_from, scripted};
 use support::{child_path, git, git_executable, inherit_windows_system_env, temp_root};
@@ -29,7 +29,7 @@ const AFTER: &[u8] = b"pub fn add(a: i32, b: i32) -> i32 {\r\n    a + b\r\n}\r\n
 
 fn saya(root: &Path, repo: &Path, provider: &str, args: &[&str]) -> Output {
     let path = child_path(&git_executable());
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args(args)
         .current_dir(repo)

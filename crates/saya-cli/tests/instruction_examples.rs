@@ -7,6 +7,9 @@
 //! preferences/doctor subcommand, so the provider env points at a dead
 //! address and is never contacted.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
@@ -94,7 +97,7 @@ fn env(name: &str) -> Env {
 /// The real binary in the isolated roots. cwd is the worktree, so `--workspace .`
 /// and the preferences/doctor subcommands land on the same worktree and state.
 fn saya(env: &Env) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .current_dir(&env.project)
         .env("SAYA_CONFIG_HOME", &env.root)

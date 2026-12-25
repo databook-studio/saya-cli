@@ -198,6 +198,7 @@ pub(super) async fn open(
         busy: Cell::new(false),
         holds: settings.holds.clone(),
         titled: Cell::new(false),
+        stopped: Default::default(),
         titles: offers.titles,
         title_task: RefCell::default(),
         told: RefCell::default(),

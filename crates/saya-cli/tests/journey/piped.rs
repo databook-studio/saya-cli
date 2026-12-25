@@ -5,7 +5,7 @@
 
 use crate::harness::{Env, Scripted};
 use std::io::{Read, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -18,7 +18,7 @@ pub(crate) struct Piped {
 
 impl Piped {
     pub(crate) fn spawn(env: &Env, scripted: &Scripted, extra: &[&str]) -> Piped {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+        let mut command = crate::saya_command::saya();
         command
             .args([
                 "--workspace",

@@ -2,6 +2,9 @@
 //! binary with a scripted, COMPROMISED model: hostile retrieved text, an
 //! attempted database write, forged authority and a secret sentinel.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "turn_file_coding/harness.rs"]
 #[allow(dead_code)] // shared harness; the cancel machinery is unused here
 mod harness;
@@ -63,7 +66,7 @@ fn run_with_db(
 ) -> std::process::Output {
     let turn_file = env.root.join("turn.txt");
     std::fs::write(&turn_file, turn).unwrap();
-    std::process::Command::new(env!("CARGO_BIN_EXE_saya"))
+    crate::saya_command::saya()
         .args([
             "--workspace",
             env.project.to_str().unwrap(),

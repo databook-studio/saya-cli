@@ -4,7 +4,7 @@ fn active_sigint_cancels_request_and_records_the_turn_as_unfinished() {
     use std::{
         io::{Read, Write},
         net::TcpListener,
-        process::{Child, Command, Stdio},
+        process::{Child, Stdio},
         sync::mpsc,
         thread,
         time::{Duration, Instant},
@@ -78,7 +78,7 @@ fn active_sigint_cancels_request_and_records_the_turn_as_unfinished() {
 
     // Piped stdin/stdout makes this the headless (non-TTY) execution path, which
     // is where scripts and CI run and which keeps the SIGINT cancellation.
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

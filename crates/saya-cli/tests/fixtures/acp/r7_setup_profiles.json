@@ -44,6 +44,8 @@
               "instructions": {
                 "maxBytes": 16384
               },
+              "maxImageBytes": 3145728,
+              "maxRequestBytes": 20971520,
               "memory": {
                 "add": true,
                 "forget": true,
@@ -68,7 +70,14 @@
                 "maxPlans": 4,
                 "maxProblems": 8,
                 "probeSeconds": 20,
-                "version": 3
+                "version": 3,
+                "webSearch": {
+                  "providers": [
+                    "searxng",
+                    "brave"
+                  ],
+                  "test": true
+                }
               },
               "skills": {
                 "byFolder": true,
@@ -88,6 +97,7 @@
           },
           "sessionCapabilities": {
             "close": {},
+            "delete": {},
             "list": {}
           }
         },

@@ -42,7 +42,7 @@ pub mod saved;
 pub(crate) use merge::merge;
 pub use rules::{
     CommandDecision, CommandRule, CommandRules, MAX_COMMAND_RULE_BYTES, MAX_COMMAND_RULES,
-    ReadOnlySet, ShellPlace, decide, decide_at, named_paths,
+    ReadOnlySet, ShellPlace, decide, decide_at, named_paths, why_asks,
 };
 
 use serde::Deserialize;

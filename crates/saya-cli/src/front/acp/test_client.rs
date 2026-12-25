@@ -50,6 +50,15 @@ pub(super) enum Ask {
     Hold,
 }
 
+/// How the scripted client answers the next `_saya/reminder` the server puts;
+/// an empty queue answers an error.
+#[derive(Clone, Debug)]
+pub(super) enum Remind {
+    Result(Value),
+    Error,
+    Hold,
+}
+
 /// The longest a script waits for one frame: a frame the server never sends
 /// fails the test instead of hanging it.
 const FRAME_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
@@ -74,6 +83,10 @@ pub(super) struct Client {
     pub(super) questions: Vec<Value>,
     /// What the next questions are answered with; an empty queue is cancelled.
     pub(super) answers: std::collections::VecDeque<Ask>,
+    /// Every `_saya/reminder` the server put, in order.
+    pub(super) asked_reminders: Vec<Value>,
+    /// What the next reminder requests are answered with.
+    pub(super) reminders: std::collections::VecDeque<Remind>,
     next_id: u64,
     /// Requests begun with [`Client::begin`] and not yet finished: a response
     /// to one of them that arrives while another call waits is kept, in order.
@@ -104,7 +117,7 @@ impl Client {
                 self.log.push(json!({"dir": "agent", "frame": value}));
                 Some(value)
             }
-            Next::Oversize => panic!("the server wrote an oversize line"),
+            Next::Oversize(_) => panic!("the server wrote an oversize line"),
             Next::Eof => None,
         }
     }
@@ -257,6 +270,8 @@ pub(super) async fn run<T>(
         inserts: Default::default(),
         questions: Vec::new(),
         answers: Default::default(),
+        asked_reminders: Vec::new(),
+        reminders: Default::default(),
         next_id: 0,
         pending: Vec::new(),
         parked: Vec::new(),

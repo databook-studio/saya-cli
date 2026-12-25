@@ -97,7 +97,7 @@ const INHERITED_HOST_ENV: &[&str] = &[
 
 /// The `saya` binary under test with an allowlisted environment: nothing is
 /// inherited from the test runner except [`INHERITED_HOST_ENV`]. Build every
-/// spawned `saya` here rather than with `Command::new(env!("CARGO_BIN_EXE_saya"))`,
+/// spawned `saya` here rather than with `crate::saya_command::saya()`,
 /// which would hand the child the developer's whole environment.
 pub(crate) fn saya_binary() -> ProcessCommand {
     let mut command = ProcessCommand::new(env!("CARGO_BIN_EXE_saya"));

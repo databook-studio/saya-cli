@@ -251,9 +251,14 @@ pub(super) async fn run_serial_call(
             events,
             sink,
             AgentEvent::ToolCompleted {
-                name: call.name,
-                summary: output::completion_summary(&completed.summary, completed.truncated),
+                summary: super::super::command_outcome::summary(
+                    &call.name,
+                    &observation_arguments,
+                    &completed.result,
+                    output::completion_summary(&completed.summary, completed.truncated),
+                ),
                 output: super::super::ui_output::ui_output(&completed.result),
+                name: call.name,
                 caller: None,
             },
         )

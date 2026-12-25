@@ -4,7 +4,7 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
     use std::{
         io::{Read, Write},
         net::TcpListener,
-        process::{Command, Stdio},
+        process::{Stdio},
         sync::mpsc,
         thread,
         time::{Duration, Instant},
@@ -85,7 +85,7 @@ fn ctrl_c_mid_turn_leaves_the_next_line_answered_on_the_same_run() {
     std::fs::create_dir_all(&home_root).unwrap();
     std::fs::create_dir_all(&working_dir).unwrap();
 
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

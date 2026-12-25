@@ -5,6 +5,7 @@ pub(crate) mod doctor_task;
 pub(crate) mod explain;
 pub(crate) mod init;
 pub(crate) mod key;
+pub(crate) mod layer_name;
 pub(crate) mod limits_report;
 pub(crate) mod personal_instructions;
 mod profile_scope;

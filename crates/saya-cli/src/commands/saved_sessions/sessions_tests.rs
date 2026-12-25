@@ -87,3 +87,5 @@ include!("sessions_tests/run_link_entry.rs");
 include!("sessions_tests/cleanup_retry.rs");
 
 include!("sessions_tests/root_isolation.rs");
+include!("sessions_tests/related.rs");
+include!("sessions_tests/interrupted.rs");

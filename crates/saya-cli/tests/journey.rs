@@ -5,6 +5,9 @@
 //! file, the saved session record, the request bodies, the REPL's events,
 //! and the exit codes.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 #[path = "turn_file_coding/harness.rs"]
 #[allow(dead_code)] // shared test harness: this file uses only part of it
 mod harness;

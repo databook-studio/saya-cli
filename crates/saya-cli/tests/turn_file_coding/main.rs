@@ -6,6 +6,9 @@
 //! one-turn session reads a file, edits it with the digest-guarded tool, and
 //! reports — with NO database profile and no `--connections`.
 
+#[path = "../support/saya_command.rs"]
+mod saya_command;
+
 mod grant_surface;
 mod harness;
 

@@ -18,12 +18,13 @@
 //! decided by that tool, and every other call keeps the wrapped policy's
 //! answer unchanged.
 
+mod serialised;
+pub(crate) use serialised::SerialisedOperator;
+
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use saya_agent::{
-    ApprovalDecider, CancellationToken, ImmutableAuthorityRefusal, SessionGrants, ToolDefinition,
-};
+use saya_agent::{ApprovalDecider, ImmutableAuthorityRefusal, SessionGrants, ToolDefinition};
 use saya_types::{AgentId, JobId};
 use serde_json::Value;
 
@@ -87,6 +88,19 @@ pub(crate) trait Operator: Send + Sync {
         _checkout: Option<&Checkout>,
     ) -> Answer {
         self.answer(subject, arguments).await
+    }
+
+    /// [`ask_at`](Self::ask_at), with one line saying why a call that usually
+    /// runs unasked is asked about. An operator that draws the question shows
+    /// it; one that wraps another passes it on.
+    async fn ask_because(
+        &self,
+        subject: &str,
+        arguments: &Value,
+        checkout: Option<&Checkout>,
+        _why: &'static str,
+    ) -> bool {
+        self.ask_at(subject, arguments, checkout).await
     }
 
     /// A stuck run's offer to move to the stronger endpoint: `true` only on a
@@ -207,6 +221,12 @@ impl Prompt {
         self.operator.ask(&self.line, arguments).await
     }
 
+    pub(crate) async fn ask_because(&self, arguments: &Value, why: &'static str) -> bool {
+        self.operator
+            .ask_because(&self.line, arguments, None, why)
+            .await
+    }
+
     /// Puts one call to the operator under this prompt's line and reports
     /// which yes came back, for the policy that records a session answer.
     pub(crate) async fn answer(&self, arguments: &Value) -> Answer {
@@ -218,89 +238,6 @@ impl Prompt {
     /// which the operator must see stated plainly.
     pub(crate) async fn answer_as(&self, line: &str, arguments: &Value) -> Answer {
         self.operator.answer(line, arguments).await
-    }
-}
-
-/// Serialises asks so one is pending at a time, whatever the caller:
-/// several helpers of one job may ask at once, and the operator answers them
-/// one at a time, in the order the gate admits them. A waiting ask still
-/// honours cancellation — a cancelled job never holds the gate and never
-/// reaches the operator.
-pub(crate) struct SerialisedOperator {
-    inner: Arc<dyn Operator>,
-    gate: tokio::sync::Mutex<()>,
-    cancellation: CancellationToken,
-}
-
-impl SerialisedOperator {
-    pub(crate) fn new(inner: Arc<dyn Operator>, cancellation: CancellationToken) -> Self {
-        Self {
-            inner,
-            gate: tokio::sync::Mutex::new(()),
-            cancellation,
-        }
-    }
-}
-
-#[async_trait]
-impl Operator for SerialisedOperator {
-    async fn ask(&self, subject: &str, arguments: &Value) -> bool {
-        let guard = tokio::select! {
-            _ = self.cancellation.cancelled() => return false,
-            guard = self.gate.lock() => guard,
-        };
-        let answer = self.inner.ask(subject, arguments).await;
-        drop(guard);
-        answer
-    }
-
-    /// Serialised like every other ask: two writes of one job never hold two
-    /// pending prompts, and the answer's kind survives the gate. A cancelled
-    /// job never holds it, and its write is refused.
-    async fn answer(&self, subject: &str, arguments: &Value) -> Answer {
-        let guard = tokio::select! {
-            _ = self.cancellation.cancelled() => return Answer::Deny,
-            guard = self.gate.lock() => guard,
-        };
-        let answer = self.inner.answer(subject, arguments).await;
-        drop(guard);
-        answer
-    }
-
-    /// The same gate, with the checkout the call happens in passed through.
-    async fn ask_at(&self, subject: &str, arguments: &Value, checkout: Option<&Checkout>) -> bool {
-        let guard = tokio::select! {
-            _ = self.cancellation.cancelled() => return false,
-            guard = self.gate.lock() => guard,
-        };
-        let answer = self.inner.ask_at(subject, arguments, checkout).await;
-        drop(guard);
-        answer
-    }
-
-    async fn answer_at(
-        &self,
-        subject: &str,
-        arguments: &Value,
-        checkout: Option<&Checkout>,
-    ) -> Answer {
-        let guard = tokio::select! {
-            _ = self.cancellation.cancelled() => return Answer::Deny,
-            guard = self.gate.lock() => guard,
-        };
-        let answer = self.inner.answer_at(subject, arguments, checkout).await;
-        drop(guard);
-        answer
-    }
-
-    fn attended(&self) -> bool {
-        self.inner.attended()
-    }
-
-    /// The wrapped operator's store: one job serialises its asks, not its
-    /// memory, so the grants a caller records are the ones every caller reads.
-    fn grants(&self) -> Option<SessionGrants> {
-        self.inner.grants()
     }
 }
 

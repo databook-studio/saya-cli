@@ -3,14 +3,14 @@
 //! and Windows CI run this test.
 #![cfg(not(all(target_arch = "aarch64", any(target_os = "macos", target_os = "linux"))))]
 
-use std::{env, process::Command};
+use std::env;
 
 #[test]
 fn install_node_refuses_by_naming_the_platform_and_creates_no_state() {
     let root = super::temp_root();
     let before = super::tree_paths(&root.0);
     let state_db = root.0.join("state.sqlite3");
-    let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args(["--non-interactive", "runtime", "install-node", "--yes"])
         .current_dir(root.0.join("launch"))
         .env_clear()
@@ -50,7 +50,7 @@ fn check_node_refuses_by_naming_the_platform_and_creates_no_registry() {
     )
     .unwrap();
     let before = super::tree_paths(&root.0);
-    let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args([
             "--non-interactive",
             "runtime",

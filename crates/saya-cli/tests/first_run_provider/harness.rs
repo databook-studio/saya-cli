@@ -14,7 +14,7 @@ use std::{
     fs,
     io::Read,
     path::PathBuf,
-    process::{Command, Stdio},
+    process::Stdio,
     thread,
     time::{Duration, Instant},
 };
@@ -50,7 +50,7 @@ pub(crate) fn fixture(label: &str) -> Fixture {
     let state_db = root.join("state.sqlite3");
     let workspace = root.join("workspace");
     fs::create_dir_all(&workspace).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+    let output = crate::saya_command::saya()
         .args(["demo", "--non-interactive", "--format", "json"])
         .env("SAYA_DEMO_DIR", &demo_dir)
         .env("SAYA_CONFIG_HOME", &config_home)
@@ -93,7 +93,7 @@ pub(crate) struct Ran {
 /// Runs the real binary with a cleared environment plus exactly the variables
 /// the row states, and a hard deadline.
 fn run(fixture: &Fixture, args: &[&str], env: &[(&str, &str)], deadline: Duration) -> Ran {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args(args)
         .current_dir(&fixture.workspace)

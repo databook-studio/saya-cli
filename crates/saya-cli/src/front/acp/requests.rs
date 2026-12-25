@@ -65,6 +65,7 @@ impl Server {
             "session/set_mode" => return self.set_mode(id, &params),
             "session/list" => return self.list_sessions(id, &params),
             "session/close" => return self.close_session(id, &params),
+            "session/delete" => return self.delete_session(id, &params),
             "_saya/sessions/search" => return self.search_sessions(id, &params),
             "_saya/forkSession" => return self.fork_session(id, &params),
             "_saya/rewind" => return self.rewind(id, &params),
@@ -93,12 +94,15 @@ impl Server {
             "_saya/setup/models" => return self.setup_models(id, &params),
             "_saya/setup/local" => return self.setup_local(id, &params),
             "_saya/setup/check" => return self.setup_check(id, &params),
+            "_saya/websearch/test" => return self.web_search_test(id, &params),
             "_saya/setup/profiles" => return self.setup_profiles(id),
             "_saya/session/phaseModels" => return self.phase_models(id, &params),
             "_saya/session/setPhaseModel" => return self.set_phase_model(id, &params),
             "_saya/session/review" => return self.review_session(id, &params),
             "_saya/session/escalate" => return self.escalate_session(id, &params),
             "_saya/mcp/setEnabled" => return self.set_mcp_enabled(id, &params),
+            "_saya/mcp/list" => return self.mcp_list(id, &params),
+            "_saya/mcp/test" => return self.mcp_test(id, &params),
             "_saya/grants/list" => return self.list_grants(id, &params),
             "_saya/grants/remove" => return self.remove_grant(id, &params),
             "session/set_config_option" => return self.set_config_option(id, &params),
@@ -211,18 +215,29 @@ impl Server {
         let holding = Some(Rc::clone(&session));
         self.answering(id.clone(), holding, async move |reply| {
             let before = session.record.borrow().state.turns.len();
-            let result = session.prompt(composed, review).await;
-            let after = session.record.borrow().state.turns.len();
+            let mut result = session.prompt(composed, review).await;
             match &result {
-                Ok("end_turn") => session.offer_plan().await,
+                Ok("end_turn") if session.offer_plan().await => {
+                    // The answer goes on in the same place; a gap keeps the
+                    // plan and what was done apart.
+                    session.say("\n\n").await;
+                    result = session.prompt(Composed::plan_approved(), false).await;
+                }
                 _ => drop(session.plan.borrow_mut().take()),
             }
+            let after = session.record.borrow().state.turns.len();
             session.busy.set(false);
             let frame = match result {
                 Ok(reason) => {
                     let mut result = json!({ "stopReason": reason });
                     if let Some(meta) = session.front.usage_meta() {
                         result["_meta"] = meta;
+                    }
+                    if let Some(why) = session.stopped.borrow_mut().take() {
+                        result["_meta"]["saya"]["stopped"] = why;
+                    }
+                    if review {
+                        result["_meta"]["saya"]["kind"] = json!("review");
                     }
                     if after > before {
                         let named = super::messages::meta(after);
@@ -261,12 +276,17 @@ impl Server {
 
     /// End of input: stop what runs, let it answer, close every run.
     pub(super) async fn shutdown(&self) {
+        // A search still scanning is nobody's now.
+        self.searches
+            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
         let sessions: Vec<Rc<Session>> = self.sessions.borrow().values().cloned().collect();
         for session in &sessions {
             if session.busy.get() {
                 session.cancel().await;
             }
         }
+        // A server started to be tested ends with the connection.
+        self.setup.borrow().stop_mcp_test();
         let mut tasks = std::mem::take(&mut *self.tasks.borrow_mut());
         while tasks.join_next().await.is_some() {}
         for session in sessions {

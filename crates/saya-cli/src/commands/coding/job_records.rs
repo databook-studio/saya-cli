@@ -21,6 +21,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "job_records_owner.rs"]
+pub(crate) mod owner;
 #[path = "job_records_tombstone.rs"]
 mod tombstone;
 
@@ -49,8 +51,9 @@ pub(crate) struct JobFacts {
     /// cancelled. A job that never finalized (running, queued, paused,
     /// uncertain) is not terminal.
     pub(crate) terminal: bool,
-    /// Whether the job's folder lease is held by a live process, this one
-    /// included.
+    /// Whether a live run of this job is left, this process's own included.
+    /// Another job over the same folder does not count, unless the folder's
+    /// holder is an earlier version that cannot say which job it runs.
     pub(crate) lease_held: bool,
     /// Whether the job's records directory exists at all.
     pub(crate) records_present: bool,
@@ -69,7 +72,9 @@ pub(crate) fn facts(state_root: &Path, job: &JobId) -> JobFacts {
     JobFacts {
         origin: origin(&records),
         terminal: present && terminal(&records),
-        lease_held: present && lease_held(state_root, &records),
+        lease_held: present
+            && (super::job_live::held(state_root, job.as_str())
+                || super::job_live::held_unmarked(state_root, job.as_str())),
         records_present: present,
     }
 }
@@ -89,19 +94,6 @@ fn terminal(records: &Path) -> bool {
         .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
         .and_then(|outcome| outcome.get("state")?.as_str().map(str::to_owned))
         .is_some_and(|state| TERMINAL.contains(&state.as_str()))
-}
-
-/// Whether the folder the job's in-place root names is leased right now. A job
-/// that works in a managed checkout records no in-place root and leases no
-/// folder: its liveness is its own process, which a delete cannot see, so a
-/// managed job is never read as held.
-fn lease_held(state_root: &Path, records: &Path) -> bool {
-    let Ok(record) =
-        super::root_checkout::InPlaceRootRecord::read(&records.join("inplace-root.json"))
-    else {
-        return false;
-    };
-    super::in_place_lease::leased(state_root, record.root_id().as_str()).unwrap_or(true)
 }
 
 /// Whether the job works in place: it recorded the folder root it writes. A
@@ -156,7 +148,18 @@ pub(crate) fn delete_records(state_root: &Path, job: &JobId) -> Result<(), Codin
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(CodingError::owner(error)),
     }
+    super::job_live::forget(state_root, job.as_str());
     remove_tombstone(state_root, &tombstone)
+}
+
+/// Finishes the removals that stopped part-way.
+pub(crate) fn sweep(state_root: &Path) {
+    tombstone::sweep(state_root);
+}
+
+/// The jobs whose removal is still not finished.
+pub(crate) fn unfinished(state_root: &Path) -> Vec<String> {
+    tombstone::left(state_root)
 }
 
 /// Takes the tombstoned tree on unix: through directory descriptors, so a link

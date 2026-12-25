@@ -61,6 +61,25 @@ fn each_bound_and_a_cancel_stop_the_scan_and_say_so() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// A stop that arrives while the folder is still being listed ends the search
+/// there: not one chat is read for it.
+#[test]
+fn a_stop_is_heard_while_the_saved_chats_are_listed() {
+    let (root, store) = seeded("search-listing");
+    let asked = std::cell::Cell::new(0);
+    // Yes once, then no: only a listing that asks can hear it in time.
+    let stop = || {
+        asked.set(asked.get() + 1);
+        asked.get() == 2
+    };
+    let outcome = store
+        .search("needle", 50, bounds(), &|_| true, &stop)
+        .unwrap();
+    assert_eq!((outcome.hits.len(), outcome.truncated), (0, true));
+    assert_eq!(asked.get(), 2, "nothing is asked after the stop");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// A search reads only: a file that is not a record stays where it is.
 #[test]
 fn a_broken_record_is_skipped_and_left_alone() {

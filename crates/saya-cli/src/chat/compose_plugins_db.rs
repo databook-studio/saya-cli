@@ -52,6 +52,7 @@ pub(in crate::chat) async fn run_plugins(
         skills,
         editor,
         asker,
+        reminders,
         remembering,
         sql_events,
     } = setup;
@@ -149,11 +150,12 @@ pub(in crate::chat) async fn run_plugins(
     plugins.extend(crate::plugins::editor::plugin(editor));
     // The ask plugin follows it, for the same reason.
     plugins.extend(crate::plugins::ask_user::plugin(asker));
-    // `remember` is the newest name, so it is the last.
     plugins.extend(crate::plugins::memory::plugin(
         remembering,
         job.approval_mode(),
     ));
+    // `reminder` is the newest name, so it is the last.
+    plugins.extend(crate::plugins::reminder::plugin(reminders));
     // The chat's plugins declare their own names only, and the core root's names
     // are composed after this point by the run itself; the database plugin
     // filters the core's workspace names out of its own definitions, so no core

@@ -97,7 +97,7 @@ impl Fixture {
     /// environment the server gets, for the seeding steps the MCP surface
     /// itself never offers.
     fn cli(&self, args: &[&str]) -> (i32, String, String) {
-        let output = Command::new(env!("CARGO_BIN_EXE_saya"))
+        let output = crate::saya_command::saya()
             .args([
                 "--non-interactive",
                 "--config",

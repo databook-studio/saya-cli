@@ -153,18 +153,25 @@ fn checklist_change_and_plan_submission_are_progress() {
 }
 
 #[test]
-fn unknown_tools_are_not_progress() {
+fn another_tools_call_is_progress_when_it_asks_or_answers_something_new() {
     let mut classifier = ProgressClassifier::new(limits());
-    let arguments = json!({});
-    assert!(
-        !observe(
-            &mut classifier,
-            "web_search",
-            &arguments,
-            &json!({"hits": 1})
-        )
-        .progress
-    );
+    let tea = json!({"text": "Tea", "inSeconds": 600});
+    let mail = json!({"text": "Mail", "inSeconds": 600});
+    let set = json!({"status": "set"});
+    for name in ["reminder", "memory", "insert_into_editor", "web_search"] {
+        assert!(
+            observe(&mut classifier, name, &tea, &set).progress,
+            "{name}"
+        );
+        assert!(
+            observe(&mut classifier, name, &mail, &set).progress,
+            "{name}"
+        );
+        assert!(
+            !observe(&mut classifier, name, &mail, &set).progress,
+            "{name}"
+        );
+    }
 }
 
 #[test]

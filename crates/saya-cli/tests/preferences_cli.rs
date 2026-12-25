@@ -9,6 +9,9 @@
 //! any git worktree is refused with the worktree remedy. Every refusal
 //! exits 2, the documented usage class. No path reads stdin.
 
+#[path = "support/saya_command.rs"]
+mod saya_command;
+
 use std::{
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
@@ -38,7 +41,7 @@ fn fake_worktree(root: &Path, name: &str) -> PathBuf {
 }
 
 fn saya(root: &Path, cwd: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_saya"));
+    let mut command = crate::saya_command::saya();
     command
         .args(args)
         .current_dir(cwd)

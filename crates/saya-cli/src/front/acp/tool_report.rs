@@ -131,6 +131,23 @@ impl Calls {
         self.settle(tool, "failed", reason)
     }
 
+    /// The turn was stopped: what it never settled says so. The kept step
+    /// stays unfinished. The checklist is shown as the plan, not as a step.
+    pub(super) fn abandoned(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.open)
+            .into_iter()
+            .filter(|call| call.tool != "checklist")
+            .map(|call| {
+                json!({
+                    "sessionUpdate": "tool_call_update",
+                    "toolCallId": call.id,
+                    "status": "failed",
+                    "content": [text_content("stopped before it finished")],
+                })
+            })
+            .collect()
+    }
+
     fn settle(&mut self, tool: &str, status: &str, text: &str) -> Option<Value> {
         let at = self.open.iter().position(|call| call.tool == tool)?;
         let call = self.open.remove(at);

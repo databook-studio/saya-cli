@@ -34,14 +34,19 @@
 pub(crate) mod bounds;
 mod launch;
 mod name;
+mod probe;
 mod process;
+mod process_io;
 mod protocol;
 pub(crate) mod remote;
 pub(crate) mod search;
 mod server;
+mod stop;
 mod tools;
 mod transport;
 
+pub(crate) use probe::{Offered, TEST_SECONDS, test};
+pub(crate) use stop::Stop;
 pub(crate) use tools::MAX_ERROR_CHARS;
 pub(crate) use tools::{McpTools, ServerState, ServerStatus};
 

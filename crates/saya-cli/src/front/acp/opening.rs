@@ -139,18 +139,32 @@ impl Server {
                     if text.is_empty() && turn.ended.is_some() {
                         continue;
                     }
+                    let mut meta = super::messages::meta(message);
+                    if let Some(kind) = kind_of_turn(text).filter(|_| tag == "user_message_chunk") {
+                        meta["saya"]["kind"] = json!(kind);
+                    }
                     let update = json!({
                         "sessionUpdate": tag,
                         "content": {"type": "text", "text": text},
-                        "_meta": super::messages::meta(message),
+                        "_meta": meta,
                     });
                     chunks.send(update).await;
                 }
                 if let Some(ended) = &turn.ended {
                     let mut meta = super::messages::meta(message);
+                    // A pause reads as it did when it happened.
+                    let paused = (ended.how == saya_store::TurnEndKind::Paused).then(|| {
+                        super::client_words::pause_words(ended.guard.as_deref().unwrap_or_default())
+                    });
+                    if let Some((code, _)) = paused {
+                        meta["saya"]["stopped"] = json!({ "reason": code });
+                    }
                     meta["saya"]["ended"] = json!({
                         "how": ended.how,
-                        "reason": ended.reason,
+                        "reason": paused.map_or_else(
+                            || super::client_words::without_commands(&ended.reason),
+                            |(_, sentence)| sentence.to_owned(),
+                        ),
                         "files": ended.files,
                         "moreFiles": ended.more_files,
                     });
@@ -184,4 +198,13 @@ impl Server {
         self.out.send(wire::response(id, result)).await;
         chunks.send(commands).await;
     }
+}
+
+/// What a recorded prompt is when the person did not type it, for a client to
+/// word it itself.
+fn kind_of_turn(prompt: &str) -> Option<&'static str> {
+    if prompt.starts_with(crate::slash::review::PROMPT) {
+        return Some("review");
+    }
+    (prompt == crate::chat::plan_handoff::APPROVED).then_some("planApproved")
 }

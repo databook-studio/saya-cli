@@ -3,19 +3,18 @@
 //! than to a surface's coarse effect gate is the shared seam
 //! ([`crate::agent::tools::consent::OwnedToolApproval`]).
 
-use std::time::Duration;
-
 use async_trait::async_trait;
-use saya_agent::{ApprovalDecider, ToolDefinition, ToolError, ToolExecutionContext, ToolExecutor};
-use saya_harness::runner::{ShellCall, StreamCapture, WorkspaceShell};
-use saya_types::WorkspacePath;
+use saya_agent::{
+    ApprovalDecider, CancellationToken, ToolDefinition, ToolError, ToolExecutionContext,
+    ToolExecutor,
+};
+use saya_harness::runner::{StreamCapture, WorkspaceShell};
 use serde_json::{Value, json};
 
 use super::ModeCell;
-use super::arguments::validate;
 use super::confinement::Confinements;
 use super::model_output::{self, OutputSpool};
-use super::policy::{Lane, ShellPolicy};
+use super::policy::ShellPolicy;
 use super::schema::{Operation, operation};
 use crate::agent::tools::consent::OwnApproval;
 
@@ -96,7 +95,7 @@ impl ShellTool {
     /// The test seam for the silent-read backoff: a table of short waits so a
     /// battery does not spend a real 30 s on every read.
     #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
-    pub(crate) fn with_silent_waits(mut self, waits: [Duration; 3]) -> Self {
+    pub(crate) fn with_silent_waits(mut self, waits: [std::time::Duration; 3]) -> Self {
         self.reads = super::poll::ReadBook::new(waits);
         self
     }
@@ -168,8 +167,22 @@ impl ShellTool {
     /// A name that is not the shell's is unsupported here — the surfaces that
     /// route the family route exactly [`operation`]'s names.
     pub(crate) async fn call(&self, name: &str, arguments: &Value) -> Result<Value, ToolError> {
+        self.call_until(name, arguments, None).await
+    }
+
+    /// [`Self::call`] for a turn that can be stopped: `stop` ends a command
+    /// that is being waited for.
+    pub(crate) async fn call_until(
+        &self,
+        name: &str,
+        arguments: &Value,
+        stop: Option<CancellationToken>,
+    ) -> Result<Value, ToolError> {
         match operation(name) {
-            Some(Operation::Run) => self.run_call(arguments).await,
+            Some(Operation::Run) => {
+                self.run_in(arguments, self.policy.lane(arguments), stop)
+                    .await
+            }
             Some(Operation::Output) => self.output_call(arguments).await,
             Some(Operation::Kill) => self.kill_call(arguments).await,
             None => Err(ToolError::UnsupportedTool),
@@ -181,8 +194,10 @@ impl ShellTool {
     /// `NoEffect`: the child did run. Named apart from the
     /// [`ToolExecutor::execute`] this type also implements, which carries the
     /// tool name this dispatches on.
+    #[cfg(all(test, unix))]
     pub(crate) async fn run_call(&self, arguments: &Value) -> Result<Value, ToolError> {
-        self.run_in(arguments, self.policy.lane(arguments)).await
+        self.run_in(arguments, self.policy.lane(arguments), None)
+            .await
     }
 
     /// Runs one command the user typed, in the lane the policy names for a
@@ -190,129 +205,8 @@ impl ShellTool {
     /// same run as a model call, never the operator's question.
     pub(crate) async fn user_call(&self, command: &str) -> Result<Value, ToolError> {
         let arguments = json!({ "command": command });
-        self.run_in(&arguments, self.policy.user_lane(&arguments))
+        self.run_in(&arguments, self.policy.user_lane(&arguments), None)
             .await
-    }
-
-    /// The one run, in the lane a caller decided.
-    async fn run_in(&self, arguments: &Value, lane: Lane) -> Result<Value, ToolError> {
-        validate(arguments, self.background)?;
-        let command = arguments
-            .get("command")
-            .and_then(Value::as_str)
-            .ok_or(ToolError::UnsupportedProperty)?;
-        let (sandboxed, lane_notice) = match lane {
-            Lane::Sandbox(notice) => (true, notice),
-            // Reached only once `approve` got the operator's yes.
-            Lane::AskSandbox => (true, None),
-            Lane::Host(_) => (false, None),
-            // `approve` refuses this call before `execute` is reached; one
-            // that arrives here anyway is refused with the same reason.
-            Lane::Refused(reason) => return Err(ToolError::Runner(reason.to_owned())),
-        };
-        let mut call = ShellCall::new(command).with_sandbox(sandboxed);
-        if sandboxed && let Some(spawn) = self.confinement().await? {
-            call = call.with_confinement(spawn);
-        }
-        if let Some(workdir) = arguments
-            .get("workdir")
-            .and_then(Value::as_str)
-            .filter(|path| !path.is_empty())
-        {
-            let path = WorkspacePath::try_from(workdir.to_owned())
-                .map_err(|_| ToolError::PathNotString)?;
-            call = call.with_workdir(path);
-        }
-        if let Some(millis) = arguments.get("timeout").and_then(Value::as_u64) {
-            call = call.with_timeout(Duration::from_millis(millis));
-        }
-        if arguments.get("run_in_background") == Some(&Value::Bool(true)) {
-            let id = self
-                .shell
-                .start_background(call.with_background(true))
-                .await
-                .map_err(|error| ToolError::Runner(error.to_string()))?;
-            let mut started = json!({
-                "id": id,
-                "status": "running",
-                "stdout": "",
-                "stderr": "",
-                "sandboxed": sandboxed,
-            });
-            // The lane a start took is the lane a foreground call would take,
-            // notice and all: a detached command rerouted to the sandbox says
-            // so where the model already reads where its command ran.
-            if let Some(notice) = lane_notice {
-                started["lane_notice"] = Value::String(notice.to_owned());
-            }
-            return Ok(started);
-        }
-        let outcome = self
-            .shell
-            .run(call)
-            .await
-            .map_err(|error| ToolError::Runner(error.to_string()))?;
-        if outcome.cancelled {
-            return Err(ToolError::Runner(
-                "the root workspace shell was cancelled".into(),
-            ));
-        }
-        // A foreground call that outlived its timeout is still running: the
-        // model reads its id here and reaches it with `shell_output`, exactly
-        // as a run it started detached.
-        if let Some(id) = outcome.moved_to_background {
-            let after = outcome.moved_after.unwrap_or_default().as_secs().max(1);
-            let bounded = self.bound(&outcome.stdout, &outcome.stderr);
-            let mut result = json!({
-                "id": id,
-                "status": "running",
-                "timed_out": true,
-                "notice": format!(
-                    "moved to background after {after} s; read it with `shell_output`"
-                ),
-                "stdout": bounded.stdout,
-                "stderr": bounded.stderr,
-                "truncated": bounded.truncated,
-                "sandboxed": outcome.sandboxed,
-            });
-            crate::agent::tools::omit_default_flag(&mut result, "truncated", false);
-            if let Some(notice) = lane_notice {
-                result["lane_notice"] = Value::String(notice.to_owned());
-            }
-            return Ok(result);
-        }
-        // A successful single-file view is a read witness: the file's digest
-        // right now guards a later edit that carries no digest. Anything
-        // compound, redirected, piped or option-shaped records nothing.
-        if outcome.exit_code == Some(0)
-            && let Some(target) = &self.read_witness
-        {
-            super::view::record(target, command);
-        }
-        // The shape is the model's, so the flags it reads at their default are
-        // left out: a cancelled run returned above, so `cancelled` is always
-        // false here and is not carried at all, and `truncated`/`timed_out`
-        // are served only when they are true. `sandboxed` stays either way:
-        // it says which lane the command took, not a default.
-        let bounded = self.bound(&outcome.stdout, &outcome.stderr);
-        let mut result = json!({
-            "exit_code": outcome.exit_code,
-            "stdout": bounded.stdout,
-            "stderr": bounded.stderr,
-            "truncated": outcome.truncated || bounded.truncated,
-            "timed_out": outcome.timed_out,
-            "sandboxed": outcome.sandboxed,
-        });
-        for flag in ["truncated", "timed_out"] {
-            crate::agent::tools::omit_default_flag(&mut result, flag, false);
-        }
-        // Where the lane was rerouted to the sandbox because no operator could
-        // answer, the reason rides with the result: the model reads where its
-        // command ran, and why, from the one place it is already reading.
-        if let Some(notice) = lane_notice {
-            result["lane_notice"] = Value::String(notice.to_owned());
-        }
-        Ok(result)
     }
 }
 
@@ -366,9 +260,10 @@ impl ToolExecutor for ShellTool {
         &self,
         name: &str,
         arguments: Value,
-        _context: ToolExecutionContext,
+        context: ToolExecutionContext,
     ) -> Result<Value, ToolError> {
-        self.call(name, &arguments).await
+        self.call_until(name, &arguments, Some(context.cancellation))
+            .await
     }
 
     async fn execute(&self, name: &str, arguments: Value) -> Result<Value, ToolError> {
