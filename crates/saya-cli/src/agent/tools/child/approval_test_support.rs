@@ -15,7 +15,7 @@ impl ApprovalDecider for FixtureHost {
     }
 }
 pub fn approved_root(input: RootDelegationInput) -> Result<RootDelegationScope, AuthorityError> {
-    let mut approval = Box::pin(RootDelegationScope::approve(input, &FixtureHost));
+    let mut approval = std::pin::pin!(RootDelegationScope::approve(input, &FixtureHost));
     // The fixture decider has no waits. Poll once rather than entering a nested
     // runtime inside synchronous grammar helpers used by async owner tests.
     match approval

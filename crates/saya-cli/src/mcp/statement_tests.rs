@@ -63,7 +63,12 @@ fn a_program_named_by_path_says_whether_it_is_there_and_what_the_path_gains() {
     let temp = std::env::temp_dir().canonicalize().unwrap();
     let folder = temp.join(format!("saya-statement-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
-    let there = folder.join("server");
+    // A file without an extension is no program on Windows.
+    let there = folder.join(if cfg!(windows) {
+        "server.exe"
+    } else {
+        "server"
+    });
     std::fs::write(&there, "#!/bin/sh\n").unwrap();
     #[cfg(unix)]
     {

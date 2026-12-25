@@ -80,8 +80,9 @@ async fn first_body(label: &str, capabilities: Value, mode: Option<&str>) -> Str
     })
     .await;
     // Two rigs differ by their folder and by the digests the run takes of it.
-    let folder = rig.folder.to_string_lossy();
-    without_digests(&bodies[0].replace(folder.as_ref(), "FOLDER"))
+    // The folder as the request writes it: Windows separators are escaped there.
+    let folder = json!(rig.folder.to_string_lossy()).to_string();
+    without_digests(&bodies[0].replace(folder.trim_matches('"'), "FOLDER"))
 }
 
 #[tokio::test]

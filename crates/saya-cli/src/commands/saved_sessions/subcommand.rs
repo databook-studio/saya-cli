@@ -35,11 +35,16 @@ async fn list(format: RenderFormat) -> Result<i32, Box<dyn std::error::Error>> {
         Ok(listing) => {
             let mut text =
                 render_listing(&listing, super::operations::unix_ms_now(), &sessions_root);
-            for id in super::owned::leftovers(&store, &sessions_root, &job_records::root()) {
+            let (left, complete) =
+                super::owned::leftovers(&store, &sessions_root, &job_records::root());
+            for id in left {
                 text.push_str(&format!(
                     "\nrecords with no saved session: {id} \
                      (`saya sessions delete {id}` removes them)"
                 ));
+            }
+            if !complete {
+                text.push_str("\nnot every job folder was looked at for records of deleted chats");
             }
             result(text, format)
         }

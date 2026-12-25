@@ -266,7 +266,7 @@ fn records_left_by_an_earlier_delete_go_when_the_chat_is_named() {
     fs::create_dir_all(jobs.join("snapshots").join("sess-gone")).unwrap();
     let store = FsSessionStore::new(&sessions);
     assert_eq!(
-        crate::commands::saved_sessions::owned::leftovers(&store, &sessions, &jobs),
+        crate::commands::saved_sessions::owned::leftovers(&store, &sessions, &jobs).0,
         ["sess-gone"]
     );
     let outcome = delete_saved_session(&store, &sessions, &jobs, "sess-gone", None, false);

@@ -62,6 +62,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - A delete that could not finish is reported as unfinished and completed at the
   next delete or start.
 - A chat can be deleted while another chat has the same folder open.
+  While an earlier version is working in that folder, which run is its own
+  cannot be told, so the delete waits until it lets go.
 
 ### MCP servers and permissions
 

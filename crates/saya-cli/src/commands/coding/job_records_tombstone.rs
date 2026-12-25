@@ -62,9 +62,7 @@ pub(super) fn name(job: &str) -> String {
 /// the state a stop leaves, and the next delete tries it again.
 pub(super) fn sweep(state_root: &Path) {
     for name in names(state_root) {
-        if kind(&name) == Kind::Tombstone {
-            let _ = take(state_root, &name);
-        }
+        let _ = take(state_root, &name);
     }
 }
 
@@ -72,7 +70,6 @@ pub(super) fn sweep(state_root: &Path) {
 pub(super) fn left(state_root: &Path) -> Vec<String> {
     names(state_root)
         .iter()
-        .filter(|name| kind(name) == Kind::Tombstone)
         .filter_map(|name| name.strip_prefix(PREFIX)?.rsplit_once('-'))
         .map(|(job, _)| job.to_owned())
         .collect()
@@ -91,8 +88,8 @@ pub(super) fn take(state_root: &Path, name: &str) -> Result<(), CodingError> {
     taken
 }
 
-/// The names directly under `state_root`, bounded: one sweep reads no further
-/// than the walk itself may.
+/// The tombstones directly under `state_root`. Every name is looked at, since
+/// job folders grow without bound; the tombstones kept are bounded.
 fn names(state_root: &Path) -> Vec<String> {
     let Ok(entries) = fs::read_dir(state_root) else {
         return Vec::new();
@@ -106,7 +103,9 @@ fn names(state_root: &Path) -> Vec<String> {
             Ok(entry) => entry,
             Err(_) => continue,
         };
-        if let Some(name) = entry.file_name().to_str() {
+        if let Some(name) = entry.file_name().to_str()
+            && kind(name) == Kind::Tombstone
+        {
             names.push(name.to_owned());
         }
     }

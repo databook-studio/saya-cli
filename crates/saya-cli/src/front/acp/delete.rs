@@ -15,7 +15,9 @@ use super::session::Session;
 use super::updates::one_line;
 use super::wire::{self, INTERNAL_ERROR, INVALID_PARAMS};
 use crate::commands::coding::job_records;
-use crate::commands::saved_sessions::{DeleteOutcome, delete_saved_session, unapplied_worker};
+use crate::commands::saved_sessions::{
+    DeleteOutcome, delete_saved_session, unapplied_worker, unforced,
+};
 
 /// The codes of a refusal a person can do something about.
 const REFUSED: i64 = -32002;
@@ -151,7 +153,9 @@ pub(super) fn finish_pending(sessions_root: &Path, jobs_root: &Path) {
     job_records::sweep(jobs_root);
     let pending = FsSessionStore::new(sessions_root).pending_deletions();
     for id in pending.unwrap_or_default() {
-        let _ = remove(sessions_root, jobs_root, &id, true);
+        // Forced, as it was first allowed, unless that first look was cut short.
+        let force = !unforced(jobs_root, &id);
+        let _ = remove(sessions_root, jobs_root, &id, force);
     }
 }
 

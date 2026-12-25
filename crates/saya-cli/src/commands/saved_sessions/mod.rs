@@ -16,6 +16,7 @@ mod run_link;
 pub(crate) mod subcommand;
 
 pub(crate) use operations::{delete_saved_session, list_sessions, newest_sessions, unix_ms_now};
+pub(crate) use owned::unforced;
 pub(crate) use related::unapplied_worker;
 pub(crate) use render::{render_delete, render_listing};
 pub(crate) use run_link::RUN_STILL_OPEN;

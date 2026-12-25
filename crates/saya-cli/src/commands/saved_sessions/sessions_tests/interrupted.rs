@@ -79,6 +79,6 @@ fn a_job_another_record_links_is_not_reported_as_left_over() {
     .unwrap();
     let store = FsSessionStore::new(&sessions);
     let left = crate::commands::saved_sessions::owned::leftovers(&store, &sessions, &jobs);
-    assert!(left.is_empty(), "{left:?}");
+    assert!(left.0.is_empty() && left.1, "{left:?}");
     let _ = fs::remove_dir_all(sessions.parent().unwrap());
 }

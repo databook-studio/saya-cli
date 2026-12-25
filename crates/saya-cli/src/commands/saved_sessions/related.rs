@@ -13,18 +13,15 @@ pub(crate) fn unapplied_worker(jobs_root: &Path, job: &JobId) -> bool {
         .any(|writer| owner::unapplied(jobs_root, writer))
 }
 
-/// The workers' jobs that go with the chat's `jobs`, or the refusal: a worker
+/// The workers' jobs `writers` that go with a chat, or the refusal: a worker
 /// still running, or one holding changes nobody applied.
 pub(super) fn workers(
     jobs_root: &Path,
-    jobs: &[JobId],
+    writers: Vec<JobId>,
     force: bool,
 ) -> Result<Vec<JobId>, DeleteOutcome> {
     let mut removable = Vec::new();
-    for writer in jobs
-        .iter()
-        .flat_map(|job| owner::writers_of(jobs_root, job))
-    {
+    for writer in writers {
         if job_records::facts(jobs_root, &writer).lease_held {
             return Err(DeleteOutcome::LiveRun {
                 job: writer.as_str().to_owned(),

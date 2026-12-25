@@ -8,7 +8,7 @@
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
-use super::oversize::OVERSIZE_HEAD;
+use super::oversize::IdScan;
 
 /// The largest inbound line, newline excluded: room for a prompt's images in
 /// base64. A longer line is discarded as it streams in (never buffered past
@@ -33,9 +33,9 @@ const READ_CHUNK: usize = 8192;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Next {
     Line(Vec<u8>),
-    /// A line over the cap, discarded unread to its newline. Only its first
-    /// [`OVERSIZE_HEAD`] bytes are kept, to find the id to refuse it under.
-    Oversize(Vec<u8>),
+    /// A line over the cap, discarded to its newline, with the id to refuse it
+    /// under when it plainly stated one.
+    Oversize(Option<Value>),
     Eof,
 }
 
@@ -47,8 +47,8 @@ pub(crate) struct LineReader<R> {
     start: usize,
     end: usize,
     line: Vec<u8>,
-    discarding: bool,
-    head: Vec<u8>,
+    /// Set while an over-long line is being discarded.
+    discarding: Option<IdScan>,
     cap: usize,
 }
 
@@ -64,8 +64,7 @@ impl<R: AsyncRead + Unpin> LineReader<R> {
             start: 0,
             end: 0,
             line: Vec::new(),
-            discarding: false,
-            head: Vec::new(),
+            discarding: None,
             cap,
         }
     }
@@ -89,31 +88,26 @@ impl<R: AsyncRead + Unpin> LineReader<R> {
             let stop = newline.map_or(end, |offset| start + offset);
             self.start = newline.map_or(end, |_| stop + 1);
             let piece = &self.chunk[start..stop];
-            if !self.discarding {
-                if self.line.len() + piece.len() > self.cap {
-                    self.discarding = true;
-                    self.head = head_of(&self.line, piece);
-                    // Given back, not only emptied: the buffer was a whole line.
-                    self.line = Vec::new();
-                } else {
-                    self.line.extend_from_slice(piece);
-                }
+            if let Some(scan) = &mut self.discarding {
+                scan.feed(piece);
+            } else if self.line.len() + piece.len() > self.cap {
+                let mut scan = IdScan::default();
+                scan.feed(&self.line);
+                scan.feed(piece);
+                self.discarding = Some(scan);
+                // Given back, not only emptied: the buffer was a whole line.
+                self.line = Vec::new();
+            } else {
+                self.line.extend_from_slice(piece);
             }
             if newline.is_some() {
-                if std::mem::take(&mut self.discarding) {
-                    return Ok(Next::Oversize(std::mem::take(&mut self.head)));
+                if let Some(scan) = self.discarding.take() {
+                    return Ok(Next::Oversize(scan.finish()));
                 }
                 return Ok(Next::Line(std::mem::take(&mut self.line)));
             }
         }
     }
-}
-
-/// The first [`OVERSIZE_HEAD`] bytes of a line held as `held` and then `next`.
-fn head_of(held: &[u8], next: &[u8]) -> Vec<u8> {
-    let held = &held[..held.len().min(OVERSIZE_HEAD)];
-    let next = &next[..next.len().min(OVERSIZE_HEAD - held.len())];
-    [held, next].concat()
 }
 
 /// An error object, as it travels in either direction.

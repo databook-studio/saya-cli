@@ -1,30 +1,34 @@
-//! The id of a request too long to read, from its first bytes.
+//! The id of a request too long to read, found as the line streams past.
 
 use serde_json::{Value, json};
 
-use super::oversize::request_id;
+use super::oversize::IdScan;
+
+fn request_id(line: &[u8]) -> Option<Value> {
+    let mut scan = IdScan::default();
+    scan.feed(line);
+    scan.finish()
+}
 
 #[test]
-fn a_request_cut_short_still_names_itself() {
-    for (head, id) in [
+fn a_request_names_itself_wherever_its_id_stands() {
+    for (line, id) in [
         (
-            r#"{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{"a":"#,
+            r#"{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{"a":1}}"#,
             json!(7),
         ),
+        (r#"{"params":{"a":[{"id":1}],"b":"}"},"id":5}"#, json!(5)),
         (
-            r#"{"jsonrpc":"2.0","id":"a-\"b","method":"x","p"#,
-            json!("a-\"b"),
-        ),
-        (
-            r#"  { "method" : "x" , "id" : -3 , "params" : [1"#,
+            r#"  { "method" : "x" , "params" : [1,{}] , "id" : -3 }  "#,
             json!(-3),
         ),
         (
-            r#"{"jsonrpc":"2.0","id":9,"params":{"data":"AAAA"#,
-            json!(9),
+            r#"{"params":"a \" , \"id\":9 }","id":"a-\"b","method":"x"}"#,
+            json!("a-\"b"),
         ),
+        (r#"{"params":{},"\u0069d":4}"#, json!(4)),
     ] {
-        assert_eq!(request_id(head.as_bytes()), Some(id), "{head}");
+        assert_eq!(request_id(line.as_bytes()), Some(id), "{line}");
     }
 }
 
@@ -32,22 +36,34 @@ fn a_request_cut_short_still_names_itself() {
 /// would fail a request that was fine.
 #[test]
 fn what_does_not_plainly_name_a_request_names_none() {
-    for head in [
+    for line in [
         "",
         "xxxxxxxx",
-        "[",
-        r#"{"jsonrpc":"2.0","method":"x","params":{"id":5,"a":"#,
-        r#"{"jsonrpc":"2.0","params":{"a":1},"id":5,"#,
-        r#"{"jsonrpc":"2.0","id":5,"result":{"a":"#,
-        r#"{"jsonrpc":"2.0","id":5,"error":{"a":"#,
-        r#"{"jsonrpc":"2.0","id":null,"method":"x","#,
-        r#"{"jsonrpc":"2.0","id":{"n":1},"method":"x","#,
-        r#"{"jsonrpc":"2.0","id":12"#,
-        r#"{"jsonrpc":"2.0","id":"unfinished"#,
-        r#"{"jsonrpc":"2.0","note":"id\":5,"#,
+        "[1]",
+        r#"{"method":"x","params":{"id":5}}"#,
+        r#"{"params":{"a":1},"id":5"#,
+        r#"{"method":"x","params":{"t":"a","id":5}"#,
+        r#"{"params":"unfinished,"id":5}"#,
+        r#"{"id":5,"result":{}}"#,
+        r#"{"error":{},"id":5}"#,
+        r#"{"id":null,"method":"x"}"#,
+        r#"{"id":{"n":1},"method":"x"}"#,
+        r#"{"id":5}{"id":6}"#,
+        r#"{"id":5,} trailing"#,
+        r#"{"id":12abc}"#,
     ] {
-        assert_eq!(request_id(head.as_bytes()), None, "{head}");
+        assert_eq!(request_id(line.as_bytes()), None, "{line}");
     }
+}
+
+/// The line arrives in pieces, cut anywhere.
+#[test]
+fn a_line_fed_a_byte_at_a_time_reads_the_same() {
+    let mut scan = IdScan::default();
+    for byte in br#"{"params":{"a":"\\"},"id":"q\"w"}"# {
+        scan.feed(std::slice::from_ref(byte));
+    }
+    assert_eq!(scan.finish(), Some(json!("q\"w")));
 }
 
 /// Any bytes at all, cut anywhere: an answer or none, never a panic.
@@ -66,6 +82,6 @@ fn every_prefix_and_every_byte_is_read_without_panicking() {
 
 #[test]
 fn an_id_longer_than_a_frame_should_need_is_not_echoed() {
-    let head = format!(r#"{{"id":"{}","method":"x","#, "a".repeat(500));
+    let head = format!(r#"{{"id":"{}","method":"x"}}"#, "a".repeat(500));
     assert_eq!(request_id(head.as_bytes()), None);
 }

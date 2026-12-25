@@ -127,6 +127,7 @@ mod json_schema;
 pub(crate) use host_root::resolve_in_place;
 pub(crate) mod in_place_lease;
 mod job_live;
+pub(crate) mod job_scan;
 pub(crate) use in_place_lease::leased as folder_lease_held;
 #[cfg(test)]
 pub(crate) use job_live::hold as hold_job;

@@ -44,9 +44,16 @@ fn said(update: &Value) -> &str {
         .unwrap_or("")
 }
 
+/// Says a word and ends with 2, as each system's shell separates commands.
+const EXIT_TWO: &str = if cfg!(windows) {
+    "echo nope& exit 2"
+} else {
+    "echo nope; exit 2"
+};
+
 #[tokio::test]
 async fn a_non_zero_exit_is_failed_and_says_the_code() {
-    let (update, next) = settled("exit-2", json!({"command": "echo nope; exit 2"})).await;
+    let (update, next) = settled("exit-2", json!({"command": EXIT_TWO})).await;
     assert_eq!(update["status"], "failed", "{update}");
     assert!(said(&update).contains("nope"), "{update}");
     assert!(said(&update).contains("exit code 2"), "{update}");

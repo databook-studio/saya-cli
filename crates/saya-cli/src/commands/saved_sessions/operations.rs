@@ -99,6 +99,9 @@ pub(crate) async fn newest_sessions(
     }
 }
 
+const LOOK_CUT_SHORT: &str =
+    "could not look through every job folder in time; nothing was deleted, try again";
+
 /// Deletes one saved session, and what belongs only to it, through the harness lifecycle owner:
 /// its record, state directory, staged temps, and quarantined copies, and —
 /// when the record links the session's own finished run — the job that run is
@@ -150,11 +153,14 @@ pub(crate) fn delete_saved_session(
     }
     // A delete by an earlier version left the chat's jobs behind: naming the
     // chat again takes them.
-    if !exists
-        && owned::named_for(jobs_root, id).is_empty()
-        && owned::interrupted(jobs_root, &[id]) == 0
-    {
-        return DeleteOutcome::NoSuchSession;
+    if !exists && owned::interrupted(jobs_root, &[id]) == 0 {
+        let look = owned::look(jobs_root, |chat| chat == id);
+        if look.named.is_empty() {
+            return match look.complete {
+                true => DeleteOutcome::NoSuchSession,
+                false => DeleteOutcome::Failed(LOOK_CUT_SHORT.to_owned()),
+            };
+        }
     }
     // What goes is settled before anything is removed: a run that is still
     // open refuses the whole delete.
@@ -163,10 +169,13 @@ pub(crate) fn delete_saved_session(
         Err(error) => return DeleteOutcome::Failed(error.to_string()),
     };
     let link = stored_link(sessions_root, id);
-    let jobs = match owned::jobs(store, jobs_root, id, link, &related, force) {
-        Ok(jobs) => jobs,
+    let chosen = match owned::jobs(store, jobs_root, id, link, &related, force) {
+        Ok(chosen) => chosen,
         Err(refused) => return refused,
     };
+    if let Err(error) = owned::set_unforced(jobs_root, id, !chosen.complete && !force) {
+        return DeleteOutcome::Failed(error.to_string());
+    }
     let deleted = saya_harness::session_lifecycle::delete_session_with(
         store,
         sessions_root,
@@ -175,7 +184,12 @@ pub(crate) fn delete_saved_session(
         || {
             let mut chats = vec![id];
             chats.extend(related.children.iter().map(String::as_str));
-            owned::erase(jobs_root, &jobs).max(owned::interrupted(jobs_root, &chats))
+            // A look cut short has not seen what else is the chat's, or
+            // what would refuse this: nothing goes until one is complete.
+            if !chosen.complete {
+                return 1;
+            }
+            owned::erase(jobs_root, &chosen.jobs).max(owned::interrupted(jobs_root, &chats))
         },
     );
     match deleted {

@@ -3,17 +3,21 @@
 //! states origin `session` and names the chat, which is how one no record
 //! links is still found.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use saya_store::{FsSessionStore, Relatives, RunLink, SqliteStateStore};
 use saya_types::JobId;
 
 use super::{DeleteOutcome, related, run_link};
-use crate::commands::coding::job_records;
+use crate::commands::coding::job_records::{self, owner};
+use crate::commands::coding::job_scan;
 
-/// The most job folders one look reads.
-const MAX_JOBS: usize = 4096;
+/// The most jobs one look keeps; past this it says it is not complete.
+const MAX_KEPT: usize = 65_536;
+/// Marks a pending delete whose first look was not complete and which was not
+/// forced: finishing it may not drop changes nobody has seen.
+const UNFORCED: &str = ".unforced-";
 /// A job's request is bounded where it is written.
 const MAX_REQUEST_BYTES: u64 = 64 * 1024;
 
@@ -32,53 +36,86 @@ fn chat_of(jobs_root: &Path, job: &str) -> Option<String> {
     Some(chat.to_owned())
 }
 
-/// Every job folder that names `chat`.
-pub(super) fn named_for(jobs_root: &Path, chat: &str) -> Vec<JobId> {
-    let Ok(entries) = std::fs::read_dir(jobs_root) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .take(MAX_JOBS)
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| !name.starts_with('.'))
-        .filter(|name| chat_of(jobs_root, name).as_deref() == Some(chat))
-        .filter_map(|name| JobId::parse(&name).ok())
-        .collect()
+/// What one look through every job folder found.
+#[derive(Default)]
+pub(super) struct Look {
+    /// The jobs of each chat asked about.
+    pub(super) named: BTreeMap<String, Vec<JobId>>,
+    /// Each writing worker's job, with the job it works for.
+    writers: Vec<(JobId, String)>,
+    /// Whether every folder was looked at.
+    pub(super) complete: bool,
+}
+
+pub(super) fn look(jobs_root: &Path, wanted: impl Fn(&str) -> bool) -> Look {
+    let mut look = Look::default();
+    let mut kept = 0;
+    look.complete = job_scan::each(jobs_root, |name| {
+        let Ok(job) = JobId::parse(name) else {
+            return true;
+        };
+        if let Some(owner) = owner::owner_of(jobs_root, &job) {
+            look.writers.push((job.clone(), owner));
+            kept += 1;
+        }
+        if let Some(chat) = chat_of(jobs_root, name).filter(|chat| wanted(chat)) {
+            look.named.entry(chat).or_default().push(job);
+            kept += 1;
+        }
+        kept <= MAX_KEPT
+    });
+    look
 }
 
 /// Chats that jobs name but that are not saved in `store`: what a delete by
 /// an earlier version left. Only reported; a chat kept in another sessions
-/// folder would look the same, so naming one is the person's decision.
+/// folder would look the same, so naming one is the person's decision. The
+/// flag says whether every job folder was looked at.
 pub(super) fn leftovers(
     store: &FsSessionStore,
     sessions_root: &Path,
     jobs_root: &Path,
-) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(jobs_root) else {
-        return Vec::new();
-    };
+) -> (Vec<String>, bool) {
     let pending = store.pending_deletions().unwrap_or_default();
-    let chats: BTreeSet<String> = entries
-        .filter_map(Result::ok)
-        .take(MAX_JOBS)
-        .filter_map(|entry| chat_of(jobs_root, &entry.file_name().into_string().ok()?))
-        .collect();
-    chats
+    let look = look(jobs_root, |_| true);
+    // Every saved record's job links, read once: no record bears this id.
+    let linked = store.relatives("").unwrap_or_default().linked_elsewhere;
+    let left = look
+        .named
         .into_iter()
-        .filter(|chat| {
+        .filter(|(chat, jobs)| {
             // A record that links the job still uses it.
-            let kept = store.relatives(chat).is_ok_and(|related| {
-                named_for(jobs_root, chat)
-                    .iter()
-                    .all(|job| related.linked_elsewhere.contains(job.as_str()))
-            });
-            !kept
+            !jobs.iter().all(|job| linked.contains(job.as_str()))
                 && !pending.contains(chat)
                 && !sessions_root.join(chat).exists()
                 && matches!(store.stored_capacity(chat), Ok(None))
         })
-        .collect()
+        .map(|(chat, _)| chat)
+        .collect();
+    (left, look.complete)
+}
+
+/// What deleting a chat takes: nothing is to be removed unless the look that
+/// found it was complete.
+pub(super) struct Chosen {
+    pub(super) jobs: Vec<JobId>,
+    pub(super) complete: bool,
+}
+
+/// Records, or clears, that finishing the delete of `id` may not force it.
+pub(super) fn set_unforced(jobs_root: &Path, id: &str, unforced: bool) -> std::io::Result<()> {
+    let path = jobs_root.join(format!("{UNFORCED}{id}"));
+    if unforced {
+        return std::fs::write(path, "");
+    }
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+pub(crate) fn unforced(jobs_root: &Path, id: &str) -> bool {
+    jobs_root.join(format!("{UNFORCED}{id}")).exists()
 }
 
 /// The jobs deleting chat `id` takes, or why nothing may be deleted.
@@ -89,13 +126,15 @@ pub(super) fn jobs(
     link: Option<RunLink>,
     related: &Relatives,
     force: bool,
-) -> Result<Vec<JobId>, DeleteOutcome> {
+) -> Result<Chosen, DeleteOutcome> {
     let chats: BTreeSet<&str> = std::iter::once(id)
         .chain(related.children.iter().map(String::as_str))
         .collect();
-    let mut taken: BTreeSet<String> = chats
-        .iter()
-        .flat_map(|chat| named_for(jobs_root, chat))
+    let look = look(jobs_root, |chat| chats.contains(chat));
+    let mut taken: BTreeSet<String> = look
+        .named
+        .values()
+        .flatten()
         .map(|job| job.as_str().to_owned())
         .collect();
     let facts = link
@@ -128,10 +167,20 @@ pub(super) fn jobs(
     {
         return Err(live(job.as_str()));
     }
-    let workers = related::workers(jobs_root, &jobs, force)?;
+    let mut writers: Vec<JobId> = look
+        .writers
+        .into_iter()
+        .filter(|(_, owner)| jobs.iter().any(|job| job.as_str() == owner))
+        .map(|(writer, _)| writer)
+        .collect();
+    writers.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+    let workers = related::workers(jobs_root, writers, force)?;
     // Workers first: the chat's job is what names them.
     jobs.splice(0..0, workers);
-    Ok(jobs)
+    Ok(Chosen {
+        jobs,
+        complete: look.complete,
+    })
 }
 
 fn live(job: &str) -> DeleteOutcome {
