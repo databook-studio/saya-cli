@@ -33,6 +33,20 @@ fn names_the_limit(stopped: &Value) {
     assert!(stopped["spending"]["spent"].as_f64().unwrap() >= 1.0);
 }
 
+/// What `session/list` and `session/load` say of a helper's session.
+async fn kept(client: &mut Client, t: &Team, child: &Value) -> [Value; 2] {
+    let folder = json!({"cwd": t.lead.folder});
+    let list = client.call("session/list", folder).await;
+    let rows = list["result"]["sessions"].as_array().unwrap().clone();
+    let row = rows.iter().find(|row| row["sessionId"] == *child).unwrap();
+    let load = json!({"sessionId": child, "cwd": t.lead.folder, "mcpServers": []});
+    let loaded = client.call("session/load", load).await;
+    [
+        row["_meta"]["saya"].clone(),
+        loaded["result"]["_meta"]["saya"].clone(),
+    ]
+}
+
 async fn listed(client: &mut Client, id: &str) -> Value {
     let list = client.call("_saya/team/list", json!({"sessionId": id}));
     list.await["result"]["workers"][0].clone()
@@ -115,12 +129,24 @@ async fn a_helper_in_the_foreground_says_the_same() {
         vec![read(), Reply::Text("unasked")],
     );
     limited(&t);
-    let (_, (paused, end)) = run(t.lead.settings("coding"), async |client| {
+    let (_, (paused, end, calls, kept)) = run(t.lead.settings("coding"), async |client| {
         let id = open(client, &t.lead).await;
         let paused = client.call("session/prompt", say(&id)).await;
-        (paused, announced(client).last().unwrap().clone())
+        let calls: Vec<Value> = (client.notes.iter())
+            .map(|note| note["params"]["update"].clone())
+            .filter(|update| update["sessionUpdate"] == "tool_call_update")
+            .collect();
+        let end = announced(client).last().unwrap().clone();
+        let kept = kept(client, &t, &end["childSessionId"]).await;
+        (paused, end, calls, kept)
     })
     .await;
+    // The call that ran it did not complete, and what is saved says the same.
+    assert_eq!(calls.last().unwrap()["status"], "failed", "{calls:?}");
+    for saya in kept {
+        assert_eq!(saya["status"], "failed", "{saya}");
+        names_the_limit(&saya["stopped"]);
+    }
     assert_eq!(end["status"], "failed", "{end}");
     names_the_limit(&end["stopped"]);
     names_the_limit(&paused["result"]["_meta"]["saya"]["stopped"]);

@@ -6,6 +6,7 @@ fn sessions_list_text_renders_the_shared_listing() {
     let root = scratch("list");
     let store = FsSessionStore::new(&root);
     block_on(store.save(RedactedSession {
+helper: None,
         id: "other".into(),
         messages: vec![RedactedMessage {
             role: "user".into(),

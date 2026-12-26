@@ -66,9 +66,11 @@ impl Server {
                 self.out.send(frame(name, update)).await;
             }
         }
+        let mut saya = children::meta(&record, &parent, self.runs_helper(name));
+        saya["readOnly"] = json!(true);
         let result = json!({
             "modes": modes::state(modes::READ_ONLY, false),
-            "_meta": {"saya": {"readOnly": true, "parentSessionId": parent}},
+            "_meta": {"saya": saya},
         });
         self.out.send(wire::response(id, result)).await;
     }

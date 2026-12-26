@@ -43,6 +43,7 @@ fn job_records(jobs: &Path, id: &str, origin: JobOrigin, state: Option<&str>) ->
 /// run is prepared.
 fn linked_record(sessions: &Path, id: &str, job: &str) {
     let record = RedactedSession {
+helper: None,
         id: id.to_owned(),
         run: Some(RunLink {
             job: job_id(job),

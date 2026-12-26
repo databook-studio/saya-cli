@@ -35,6 +35,7 @@ fn pair(prompt: &str, answer: &str) -> SettledTurn {
 /// A record linked to `job-051` at epoch 3, with two settled turns behind it.
 fn linked() -> RedactedSession {
     RedactedSession {
+        helper: None,
         id: "chat-051".to_owned(),
         model: "current-model".to_owned(),
         approval_mode: "ask".to_owned(),

@@ -156,6 +156,24 @@ fn echoed(arguments: &Value, key: &str) -> Option<String> {
     Some(shown)
 }
 
+/// Why one of the helpers of a call did not finish, or `None` when all did.
+fn unfinished_helper(result: Option<&Value>) -> Option<&'static str> {
+    let items = result?.as_array()?;
+    let ended = |item: &&Value| {
+        let outcome = item.get("outcome").and_then(Value::as_str);
+        outcome.is_some_and(|outcome| outcome != "completed")
+    };
+    let item = items.iter().find(ended)?;
+    let is = |key: &str, word: &str| item.get(key).and_then(Value::as_str) == Some(word);
+    Some(if is("failure_class", "cost") {
+        ": a spending limit stopped it"
+    } else if is("outcome", "cancelled") {
+        ": it was stopped"
+    } else {
+        ""
+    })
+}
+
 /// The `helpers` step: a background call says it started (naming the agent when
 /// the result does); a foreground call says it finished, counting the helpers
 /// when the result lists several.
@@ -166,6 +184,9 @@ fn helpers_detail(arguments: &Value, result: Option<&Value>) -> String {
             Some(agent) => format!("{agent} started in background"),
             None => "helper started in background".to_owned(),
         };
+    }
+    if let Some(why) = unfinished_helper(result) {
+        return format!("helper failed to finish{why}");
     }
     match result {
         Some(Value::Array(items)) if items.len() > 1 => {

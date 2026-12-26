@@ -112,6 +112,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - A spending record that is deleted while Saya runs is made again with what this Saya spent, and Saya
   says so.
 - A negative cost from a provider is no longer read as zero.
+- A helper that a limit stopped does not look finished: the call that ran it is shown as failed, and a
+  chat that is loaded again still says how each helper ended.
 
 ## 0.5.12 — 2026-12-25
 

@@ -59,6 +59,7 @@ fn an_over_cap_continuation_is_refused_and_the_old_bytes_survive() {
     let root = temp_root("continuation-over-cap");
     let store = FsSessionStore::new(&root);
     block_on(store.save(RedactedSession {
+        helper: None,
         id: "capped".into(),
         messages: vec![RedactedMessage {
             role: "user".into(),

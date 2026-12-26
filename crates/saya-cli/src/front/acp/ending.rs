@@ -36,7 +36,7 @@ pub(super) fn stamp(modified_unix_ms: u128) -> Option<String> {
 }
 
 /// One listed session, in the fields the schema defines.
-fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
+fn row(server: &Server, (modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
     let mut info = json!({
         "sessionId": record.id,
         "cwd": host_path(record.workspace_root.as_deref().unwrap_or_default(), Platform::HOST),
@@ -45,7 +45,8 @@ fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
         info["title"] = json!(title);
     }
     if let Some(parent) = super::children::parent_of(record) {
-        info["_meta"] = json!({"saya": {"parentSessionId": parent}});
+        let live = server.runs_helper(&record.id);
+        info["_meta"] = json!({"saya": super::children::meta(record, parent, live)});
     }
     if let Some(updated) = stamp(*modified_unix_ms) {
         info["updatedAt"] = json!(updated);
@@ -54,6 +55,14 @@ fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
 }
 
 impl Server {
+    /// Whether a session open here is running the helper of child session `id`.
+    pub(super) fn runs_helper(&self, id: &str) -> bool {
+        let sessions = self.sessions.borrow();
+        sessions
+            .values()
+            .any(|session| session.children.is_running(id))
+    }
+
     /// `session/list`: the recorded sessions, newest first, a page of at most
     /// [`LISTED`] with `nextCursor` when more follow: of the folder `cwd` states, or of every folder without one.
     pub(super) fn list_sessions(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
@@ -94,7 +103,7 @@ impl Server {
             let unfinished: Vec<Value> = (unfinished.iter())
                 .filter(|(_, record)| listable(record))
                 .map(|chat| {
-                    let mut info = row(chat);
+                    let mut info = row(&server, chat);
                     info["_meta"]["saya"]["pendingDelete"] = json!(true);
                     info
                 })
@@ -105,7 +114,7 @@ impl Server {
                 Ok((sessions, next)) => {
                     let rows: Vec<Value> = unfinished
                         .into_iter()
-                        .chain(sessions.iter().map(row))
+                        .chain(sessions.iter().map(|chat| row(&server, chat)))
                         .collect();
                     let mut listed = json!({ "sessions": rows });
                     if let Some(next) = next {

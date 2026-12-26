@@ -735,7 +735,12 @@ calls are not part of it. `session/load` of a child id replays that turn and ans
 `_meta.saya: { "readOnly": true, "parentSessionId": "<parent>" }`; the session has no run, so
 `session/prompt`, `session/set_mode` and the other requests that act on a session are `-32602` and
 say so, naming the parent, and `session/close` forgets it. `session/list` marks a child row with
-`_meta.saya.parentSessionId`; every other row has no `_meta`. The record is kept like any session's
+`_meta.saya.parentSessionId`; every other row has no `_meta`. The row, and the answer of `session/load`,
+also carry what the record keeps of the helper: `description`, `status` (`done`, `failed`, `cancelled`,
+or `running` while this engine runs it; one whose engine ended first reads `failed`) and `stopped` as
+above. A record written by an older version has none of the three.
+The parent's own `helpers` call is `failed`, not `completed`, when a helper it waited for did not
+finish. The record is kept like any session's
 (`saya --resume` lists it, read-only).
 
 ### Teams

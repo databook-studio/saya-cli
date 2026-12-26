@@ -4,6 +4,7 @@ fn listing_labels_ok_and_near_limit_at_the_warning_band() {
     let base = sessions.parent().unwrap().to_path_buf();
     let store = FsSessionStore::new(&sessions);
     let small = RedactedSession {
+helper: None,
         id: "small".into(),
         messages: vec![RedactedMessage {
             role: "user".into(),
@@ -12,6 +13,7 @@ fn listing_labels_ok_and_near_limit_at_the_warning_band() {
         ..Default::default()
     };
     let big = RedactedSession {
+helper: None,
         id: "big".into(),
         messages: vec![RedactedMessage {
             role: "user".into(),

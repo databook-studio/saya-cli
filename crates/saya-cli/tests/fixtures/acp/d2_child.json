@@ -481,8 +481,10 @@
       "result": {
         "_meta": {
           "saya": {
+            "description": "look around",
             "parentSessionId": "<session>",
-            "readOnly": true
+            "readOnly": true,
+            "status": "done"
           }
         },
         "modes": {

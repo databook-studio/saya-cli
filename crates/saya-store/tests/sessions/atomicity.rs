@@ -5,6 +5,7 @@ fn oversized_session_is_rejected_without_replacing_existing_record() {
     let root = temp_root("session_bound");
     let store = FsSessionStore::new(&root);
     block_on(store.save(RedactedSession {
+        helper: None,
         id: "bounded".into(),
         profile_names: vec![],
         messages: vec![RedactedMessage {
@@ -16,6 +17,7 @@ fn oversized_session_is_rejected_without_replacing_existing_record() {
     .unwrap();
 
     let error = block_on(store.save(RedactedSession {
+        helper: None,
         id: "bounded".into(),
         profile_names: vec![],
         messages: vec![RedactedMessage {
@@ -39,6 +41,7 @@ fn concurrent_saves_use_independent_atomic_temps() {
     let root = temp_root("concurrent");
     let store = FsSessionStore::new(&root);
     let first = RedactedSession {
+        helper: None,
         id: "same".into(),
         profile_names: vec![],
         messages: vec![RedactedMessage {
@@ -48,6 +51,7 @@ fn concurrent_saves_use_independent_atomic_temps() {
         ..Default::default()
     };
     let second = RedactedSession {
+        helper: None,
         id: "same".into(),
         profile_names: vec![],
         messages: vec![RedactedMessage {
