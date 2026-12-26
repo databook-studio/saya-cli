@@ -92,7 +92,7 @@ impl std::fmt::Display for AuthError {
                 "the sign-in has expired: run `saya mcp login {server}`"
             ),
             Self::NoClient => formatter.write_str(
-                "the authorization server offers no client registration, so Saya has no client id \
+                "the authorization server offers no client registration, so SAYA has no client id \
                  to sign in with: set `oauth_client_id` for this server",
             ),
             Self::Stopped => formatter.write_str("the sign-in was cancelled"),

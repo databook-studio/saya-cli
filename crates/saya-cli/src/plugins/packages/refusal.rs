@@ -33,7 +33,7 @@ pub(crate) enum Refusal {
     MissingManifest,
     #[error("package.toml is refused: {0}")]
     Manifest(String),
-    #[error("the package needs Saya {0} or newer")]
+    #[error("the package needs SAYA {0} or newer")]
     NeedsNewerSaya(String),
     #[error("the package has more than {MAX_COMMANDS} commands")]
     TooManyCommands,

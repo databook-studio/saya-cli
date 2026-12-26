@@ -144,3 +144,6 @@ pub fn run_from_env() -> i32 {
 
 #[cfg(all(test, unix))]
 mod coding_test_support;
+
+#[cfg(test)]
+mod product_name_tests;

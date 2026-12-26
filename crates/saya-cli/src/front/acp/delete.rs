@@ -57,7 +57,7 @@ fn answer(id: &Value, outcome: DeleteOutcome) -> String {
         DeleteOutcome::Pending { remaining } => {
             let words = format!(
                 "the chat is not fully deleted: {remaining} of its files could not be removed. \
-                 Saya tries again when it next starts; delete it again to try now"
+                 SAYA tries again when it next starts; delete it again to try now"
             );
             wire::error_because(id, REFUSED, &words, PENDING)
         }

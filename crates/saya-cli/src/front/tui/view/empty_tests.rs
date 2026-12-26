@@ -88,7 +88,7 @@ fn a_database_without_questions_does_not_say_for_example() {
     assert_eq!(
         rows,
         vec![
-            "  Saya · ~/shop · demo (sqlite, 12 tables)",
+            "  SAYA · ~/shop · demo (sqlite, 12 tables)",
             "",
             "  Ask about demo or describe a change.",
         ]
@@ -149,7 +149,7 @@ fn the_ascii_glyphs_are_the_fallback_ones() {
         welcome[0]
     );
     assert!(
-        welcome[1].trim_start().starts_with("|  Welcome to Saya"),
+        welcome[1].trim_start().starts_with("|  Welcome to SAYA"),
         "the box's edge is drawn in ASCII: {:?}",
         welcome[1]
     );
@@ -177,15 +177,15 @@ fn the_database_word_never_states_what_it_does_not_know() {
         };
         rendered(&empty_rows(&facts, 100, 30))[0].clone()
     };
-    assert_eq!(header(None, "sqlite"), "  Saya · ~/shop · demo (sqlite)");
+    assert_eq!(header(None, "sqlite"), "  SAYA · ~/shop · demo (sqlite)");
     assert_eq!(
         header(Some(1), "sqlite"),
-        "  Saya · ~/shop · demo (sqlite, 1 table)"
+        "  SAYA · ~/shop · demo (sqlite, 1 table)"
     );
     assert_eq!(
         header(Some(0), "sqlite"),
-        "  Saya · ~/shop · demo (sqlite, 0 tables)"
+        "  SAYA · ~/shop · demo (sqlite, 0 tables)"
     );
-    assert_eq!(header(None, ""), "  Saya · ~/shop · demo");
-    assert_eq!(header(Some(3), ""), "  Saya · ~/shop · demo (3 tables)");
+    assert_eq!(header(None, ""), "  SAYA · ~/shop · demo");
+    assert_eq!(header(Some(3), ""), "  SAYA · ~/shop · demo (3 tables)");
 }

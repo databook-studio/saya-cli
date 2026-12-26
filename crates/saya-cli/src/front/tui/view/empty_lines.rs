@@ -102,7 +102,7 @@ pub(super) fn no_workspace_rows(facts: &EmptyFacts, width: usize) -> Vec<Line<'s
         header(
             facts,
             &[
-                ("Saya".to_owned(), Token::Accent),
+                ("SAYA".to_owned(), Token::Accent),
                 (
                     "no workspace (outside a git repository)".to_owned(),
                     Token::Warn,
@@ -144,7 +144,7 @@ fn label(database: &Database) -> String {
 /// The header's three parts: the product, the project and the database.
 fn session(facts: &EmptyFacts, database: &str, token: Token) -> Vec<(String, Token)> {
     vec![
-        ("Saya".to_owned(), Token::Accent),
+        ("SAYA".to_owned(), Token::Accent),
         (
             facts
                 .workspace

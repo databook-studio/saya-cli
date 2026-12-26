@@ -13,7 +13,7 @@ pub(crate) fn tool_note(model: &LocalModel) -> Option<String> {
     match model.tools {
         ToolSupport::Yes => None,
         ToolSupport::No => Some(format!(
-            "warning: {} reports that it cannot call tools; Saya's agent needs them",
+            "warning: {} reports that it cannot call tools; SAYA's agent needs them",
             model.id
         )),
         ToolSupport::Unknown => Some(format!("{}: tool calls not confirmed", model.id)),

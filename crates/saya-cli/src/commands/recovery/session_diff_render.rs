@@ -11,7 +11,7 @@ impl FileChange {
     /// The header line of this file: its path, then what became of it.
     pub(crate) fn header(&self) -> String {
         let note = if self.on_disk {
-            " · changed on disk since Saya's last edit"
+            " · changed on disk since SAYA's last edit"
         } else {
             ""
         };

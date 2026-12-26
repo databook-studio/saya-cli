@@ -45,7 +45,7 @@ fn full_screen_ui_draws_and_answers_slash_commands() {
 
     // 1. The welcome screen paints: the session header names the product and
     //    says no workspace is bound, and the one line explains what is off.
-    tui.wait_for("Saya", INTERACTIVE)
+    tui.wait_for("SAYA", INTERACTIVE)
         .expect("the welcome header paints the product name");
     tui.wait_for("no workspace (outside a git repository)", INTERACTIVE)
         .expect("the welcome header names the unbound workspace");

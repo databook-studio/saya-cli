@@ -35,7 +35,7 @@ pub(super) fn spawn(front: Arc<Forward>, pending: Pending) {
 fn say(entry: &Entry, outcome: Result<(), ops::OpError>) -> DirectOutcome {
     match outcome {
         Ok(()) => DirectOutcome::Notice(format!(
-            "Trusted the package {}. Its commands and skills load the next time Saya \
+            "Trusted the package {}. Its commands and skills load the next time SAYA \
              starts in this folder.",
             entry.name
         )),

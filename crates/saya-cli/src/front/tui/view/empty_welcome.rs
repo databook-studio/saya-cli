@@ -47,7 +47,7 @@ pub(super) fn welcome_rows(facts: &EmptyFacts, width: usize) -> Vec<Line<'static
             style(Token::Dim, facts.scheme),
         ),
         Span::styled(
-            pad("Welcome to Saya", content(box_width)),
+            pad("Welcome to SAYA", content(box_width)),
             style(Token::Accent, facts.scheme),
         ),
         Span::styled(
@@ -57,7 +57,7 @@ pub(super) fn welcome_rows(facts: &EmptyFacts, width: usize) -> Vec<Line<'static
     ]));
     rows.push(body(
         vec![(
-            "Saya needs an AI provider before it can answer.".to_owned(),
+            "SAYA needs an AI provider before it can answer.".to_owned(),
             Token::Fg,
         )],
         facts,

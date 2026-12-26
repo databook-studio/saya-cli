@@ -75,17 +75,17 @@ fn cases() -> Vec<Case> {
         before(
             "metadata without an end",
             |auth| auth.instead = Some((METADATA, flood)),
-            "larger than Saya reads",
+            "larger than SAYA reads",
         ),
         before(
             "resource metadata without an end",
             |auth| auth.instead = Some((RESOURCE, flood)),
-            "larger than Saya reads",
+            "larger than SAYA reads",
         ),
         before(
             "huge metadata",
             |auth| auth.instead = Some((METADATA, huge)),
-            "larger than Saya reads",
+            "larger than SAYA reads",
         ),
         before(
             "no registration",

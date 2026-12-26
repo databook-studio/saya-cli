@@ -7,7 +7,7 @@ use saya_store::{MemoryItem, MemoryScope};
 use std::path::Path;
 
 /// Stated on `list` and `add` outputs.
-pub(crate) const RETENTION_NOTE: &str = "These are choices you asked Saya to remember. They never grant permissions and are stored separately from database knowledge (`saya contracts`).";
+pub(crate) const RETENTION_NOTE: &str = "These are choices you asked SAYA to remember. They never grant permissions and are stored separately from database knowledge (`saya contracts`).";
 
 /// Every refusal or failure of `saya preferences` is the documented usage
 /// class; success is 0.

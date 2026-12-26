@@ -39,7 +39,7 @@ pub(crate) fn initialize_result(max_background: usize, allow_bypass: bool) -> Va
         "authMethods": [],
         "agentInfo": {
             "name": "saya",
-            "title": "Saya",
+            "title": "SAYA",
             "version": env!("CARGO_PKG_VERSION"),
         },
     })

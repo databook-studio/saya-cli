@@ -69,7 +69,7 @@ pub(super) fn asked(job: &str, id: u64) -> Msg {
 pub(super) fn card(id: u64) -> Msg {
     Msg::Chat(ChatEvent::Question(Question {
         id,
-        caller: String::from("Saya"),
+        caller: String::from("SAYA"),
         facts: String::from("SELECT COUNT(*) FROM orders"),
         why: None,
         grant: Some(String::from("sql:demo")),

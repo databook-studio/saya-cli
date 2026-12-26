@@ -16,7 +16,7 @@ fn header_of(model: &Model, facts: &Facts) -> String {
     format!("{}", terminal.backend())
         .lines()
         .map(|row| row.trim_matches('"').to_owned())
-        .find(|row| row.contains("Saya ·"))
+        .find(|row| row.contains("SAYA ·"))
         .expect("the empty state's header row")
 }
 

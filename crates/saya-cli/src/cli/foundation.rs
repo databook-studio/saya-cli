@@ -96,7 +96,7 @@ pub enum SessionsCommand {
     },
 }
 
-/// The choices you asked Saya to remember, kept in `MEMORY.md` in its data
+/// The choices you asked SAYA to remember, kept in `MEMORY.md` in its data
 /// folder: yours to edit, never permissions.
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum PreferencesCommand {

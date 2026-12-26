@@ -85,7 +85,7 @@ pub(super) async fn send(request: RequestBuilder, cap: usize) -> Result<Reply, A
 }
 
 fn too_large() -> String {
-    "an authorization response was larger than Saya reads".to_owned()
+    "an authorization response was larger than SAYA reads".to_owned()
 }
 
 /// A transport failure as a fixed phrase: the error's own text would name the

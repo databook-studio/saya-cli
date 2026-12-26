@@ -244,7 +244,7 @@ const SESSION_ROWS: &[CommandSpec] = &[
     aliased("sessions", Session, BOTH, "Browse saved sessions: list, delete or export one; bare opens the picker, and choosing a row resumes it",
         Some(("/sessions [list|delete <id>|export [path]]", 32)),
         &[Alias { name: "history", description: "Deprecated alias for /sessions: the same listing (removed next release)" }]),
-    aliased("preferences", Memory, BOTH, "What Saya remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember",
+    aliased("preferences", Memory, BOTH, "What SAYA remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember",
         Some(("/preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all]", 48)),
         &[Alias { name: "memory", description: "The everyday name for /preferences: the same verbs" }]),
     cmd("resume", Session, BOTH, "Resume a saved session by id, in a running session too; bare opens the picker (the recent ids on the line REPL)",

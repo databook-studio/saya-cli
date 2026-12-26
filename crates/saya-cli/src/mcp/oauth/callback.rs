@@ -119,7 +119,7 @@ impl Listener {
                     "the sign-in answered for a different request (state mismatch)".to_owned(),
                 ),
                 "400 Bad Request",
-                "Saya refused this sign-in: the request did not match. Run the login again.",
+                "SAYA refused this sign-in: the request did not match. Run the login again.",
             );
         }
         if let Some(error) = param("error") {
@@ -140,12 +140,12 @@ impl Listener {
             Some(code) => (
                 Outcome::Code(code),
                 "200 OK",
-                "Saya is signed in. You can close this tab.",
+                "SAYA is signed in. You can close this tab.",
             ),
             None => (
                 Outcome::Fail("the sign-in answered with no authorization code".to_owned()),
                 "400 Bad Request",
-                "Saya got no authorization code.",
+                "SAYA got no authorization code.",
             ),
         }
     }

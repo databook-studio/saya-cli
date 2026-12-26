@@ -15,8 +15,8 @@ fn the_first_run_reads_as_02_9_1() {
         rendered(&empty_rows(&first_run(), 100, 30)),
         vec![
             "                      ╭──────────────────────────────────────────────────────╮",
-            "                      │  Welcome to Saya                                     │",
-            "                      │  Saya needs an AI provider before it can answer.     │",
+            "                      │  Welcome to SAYA                                     │",
+            "                      │  SAYA needs an AI provider before it can answer.     │",
             "                      │  Next: run `saya setup` to choose a provider,        │",
             "                      │  or export OPENAI_API_KEY and run saya again.        │",
             "                      │                                                      │",
@@ -30,8 +30,8 @@ fn the_first_run_reads_as_02_9_1() {
         rendered(&empty_rows(&first_run(), 80, 24)),
         vec![
             "            ╭──────────────────────────────────────────────────────╮",
-            "            │  Welcome to Saya                                     │",
-            "            │  Saya needs an AI provider before it can answer.     │",
+            "            │  Welcome to SAYA                                     │",
+            "            │  SAYA needs an AI provider before it can answer.     │",
             "            │  Next: run `saya setup` to choose a provider,        │",
             "            │  or export OPENAI_API_KEY and run saya again.        │",
             "            │                                                      │",
@@ -57,7 +57,7 @@ fn the_first_run_names_the_next_step() {
 #[test]
 fn a_ready_run_without_a_database_reads_as_02_9_2() {
     let rows = vec![
-        "  Saya · ~/shop · no database",
+        "  SAYA · ~/shop · no database",
         "",
         "  Describe a change or ask about this code. For example:",
         "    › explain how this project is organised",
@@ -75,7 +75,7 @@ fn a_ready_run_without_a_database_reads_as_02_9_2() {
 #[test]
 fn a_ready_run_with_a_database_reads_as_02_9_3() {
     let rows = vec![
-        "  Saya · ~/shop · demo (sqlite, 12 tables)",
+        "  SAYA · ~/shop · demo (sqlite, 12 tables)",
         "",
         "  Ask about demo or describe a change. For example:",
         "    › What are the most common channel values in customer_contacts?",
@@ -91,7 +91,7 @@ fn a_ready_run_with_a_database_reads_as_02_9_3() {
 #[test]
 fn a_run_without_a_workspace_reads_as_02_9_4() {
     let rows = vec![
-        "  Saya · no workspace (outside a git repository) · demo",
+        "  SAYA · no workspace (outside a git repository) · demo",
         "",
         "  File tools are off here. Next: run `saya` inside a project.",
     ];

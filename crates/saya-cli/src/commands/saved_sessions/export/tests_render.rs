@@ -62,7 +62,7 @@ pub(super) fn context() -> ExportContext {
 fn header_names_the_session_without_endpoints_or_users() {
     let text = render_markdown(&fixture(), &context()).text;
     assert!(
-        text.starts_with("# Saya session 20260826-143210-9f3a\n"),
+        text.starts_with("# SAYA session 20260826-143210-9f3a\n"),
         "{text}"
     );
     for expected in [

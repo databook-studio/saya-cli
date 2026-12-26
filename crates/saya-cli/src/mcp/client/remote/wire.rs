@@ -183,7 +183,7 @@ impl Wire {
         let status = response.status();
         if status.is_redirection() {
             return Err(
-                "the server redirected the request away from its own origin, which Saya does \
+                "the server redirected the request away from its own origin, which SAYA does \
                  not follow"
                     .to_owned(),
             );
@@ -215,7 +215,7 @@ impl Wire {
         match kind.as_str() {
             "application/json" => read_json(response, id).await.map(Some),
             "text/event-stream" => read_stream(response, id).await.map(Some),
-            _ => Err("the server answered with a content type Saya does not read".to_owned()),
+            _ => Err("the server answered with a content type SAYA does not read".to_owned()),
         }
     }
 

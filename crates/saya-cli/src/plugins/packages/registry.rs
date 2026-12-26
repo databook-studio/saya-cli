@@ -103,7 +103,7 @@ pub(crate) fn resolve(roots: &Roots, workspace: Option<&Path>, operator: bool) -
                 } else {
                     out.notices.push(format!(
                         "package {}: skipped, the project package is not trusted \
-                         (open this folder in Saya to review it)",
+                         (open this folder in SAYA to review it)",
                         entry.name
                     ));
                 }

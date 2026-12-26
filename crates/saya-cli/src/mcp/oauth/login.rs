@@ -65,7 +65,7 @@ pub(crate) async fn run_login(
     if context.opener.open(&url).is_err() {
         let _ = writeln!(
             out,
-            "(Saya could not open a browser; open the address above.)"
+            "(SAYA could not open a browser; open the address above.)"
         );
     }
     let _ = out.flush();
@@ -118,7 +118,7 @@ fn choose_token_auth(methods: Option<&[String]>, has_secret: bool) -> Result<Tok
     } else {
         Err(AuthError::Protocol(
             "the authorization server accepts neither client_secret_basic nor \
-             client_secret_post, the only ways Saya can send a client secret"
+             client_secret_post, the only ways SAYA can send a client secret"
                 .to_owned(),
         ))
     }

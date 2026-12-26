@@ -19,7 +19,7 @@ pub(super) fn check_stop(
         "model_context_window_exceeded" => {
             refused("the request is larger than the model's context window")
         }
-        _ => refused("the model stopped for a reason Saya does not recognise"),
+        _ => refused("the model stopped for a reason SAYA does not recognise"),
     }
 }
 

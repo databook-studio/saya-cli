@@ -5,6 +5,11 @@ All notable changes to SAYA CLI are recorded here. This project follows
 
 ## 0.5.13
 
+### The name
+
+- **SAYA is written one way** in what the terminal, the commands' help, the sign-in page and the protocol
+  say. Commands, files and settings are `saya` as before.
+
 ### Building from source
 
 - **Rust 1.92 or newer is needed** to build SAYA CLI, `cargo install saya-cli`

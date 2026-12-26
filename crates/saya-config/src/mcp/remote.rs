@@ -179,7 +179,7 @@ pub(crate) fn check_header_name(name: &str, oauth: bool) -> Result<(), String> {
     let lower = name.to_ascii_lowercase();
     if RESERVED_HEADERS.contains(&lower.as_str()) {
         return Err(format!(
-            "{name} is set by Saya itself and cannot be configured"
+            "{name} is set by SAYA itself and cannot be configured"
         ));
     }
     if oauth && lower == "authorization" {

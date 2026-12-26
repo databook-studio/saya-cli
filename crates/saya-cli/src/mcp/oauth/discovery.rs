@@ -107,7 +107,7 @@ async fn protected_resource(client: &Client, resource: &Url) -> Result<Option<St
             .map(|issuer| Some(issuer.to_owned()))
             .ok_or_else(|| {
                 AuthError::Protocol(
-                    "the server names no authorization server Saya may use".to_owned(),
+                    "the server names no authorization server SAYA may use".to_owned(),
                 )
             });
     }
@@ -161,7 +161,7 @@ async fn server_metadata(client: &Client, issuer: &str) -> Result<AuthServer, Au
         return validate(&document, issuer);
     }
     Err(AuthError::Protocol(
-        "the authorization server publishes no metadata Saya can read".to_owned(),
+        "the authorization server publishes no metadata SAYA can read".to_owned(),
     ))
 }
 

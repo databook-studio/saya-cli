@@ -18,7 +18,7 @@ use crate::interactive::tui::{TerminalGuard, TerminalModes, restore_terminal};
 /// What a notification writes: the terminal's bell, then the desktop notification
 /// sequence terminals that support it read (and others ignore). One write, so a
 /// terminal never rings twice for one event.
-pub(crate) const ATTENTION: &[u8] = b"\x07\x1b]9;Saya needs attention\x07";
+pub(crate) const ATTENTION: &[u8] = b"\x07\x1b]9;SAYA needs attention\x07";
 
 /// Writes [`ATTENTION`] to `out`, outside any frame paint.
 pub(crate) fn write_attention(out: &mut impl Write) -> io::Result<()> {

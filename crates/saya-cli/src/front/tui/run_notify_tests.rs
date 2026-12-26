@@ -224,7 +224,7 @@ fn the_notification_write_is_one_bell_then_one_desktop_sequence() {
     super::run_screen::write_attention(&mut out).expect("a vector writes");
 
     assert_eq!(
-        out, b"\x07\x1b]9;Saya needs attention\x07",
+        out, b"\x07\x1b]9;SAYA needs attention\x07",
         "one bell and one OSC 9 sequence, in that order"
     );
     assert_eq!(
