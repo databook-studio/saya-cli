@@ -42,7 +42,7 @@ is not in this table.
 | `/compact` | `[--new-session]` | Summarise older turns to shrink working memory; --new-session continues in a smaller successor | `/rotate` |
 | `/notes` | `[set <text>\|clear]` | Your notes on this session's saved summary: show, set, clear; separate from /preferences and /remember | — |
 | `/sessions` | `[list\|delete <id>\|export [path]]` | Browse saved sessions: list, delete or export one; bare opens the picker, and choosing a row resumes it | `/history` |
-| `/preferences` | `[list\|add <text>\|edit <id> <text>\|forget <id>\|forget-all]` | What Saya remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember | `/memory` |
+| `/preferences` | `[list\|add <text>\|edit <id> <text>\|forget <id>\|forget-all]` | What SAYA remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember | `/memory` |
 | `/resume` | `[<id>]` | Resume a saved session by id, in a running session too; bare opens the picker (the recent ids on the line REPL) | — |
 | `/setup` | — | Run the guided setup (full-screen terminal only) | — |
 | `/reload` | — | Re-read the configuration between turns: applies what is safe now, says what needs a new session. Data sharing and host commands never change in a running session. | — |
