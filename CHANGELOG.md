@@ -103,13 +103,13 @@ All notable changes to SAYA CLI are recorded here. This project follows
   `/usage --month <usd>`, or `[limits] day_cost_usd` and `month_cost_usd` in the new `spending.toml`
   beside `config.toml`, a file older versions leave alone. All are unset until you state one. Every model call counts, from every chat, helper, worker and job, `saya ask`, `saya -p` and
   `saya acp`, and several running at once count together.
-- Saya says when 80 % of a limit is used. At 100 % no further request starts, a request already sent
+- SAYA says when 80 % of a limit is used. At 100 % no further request starts, a request already sent
   finishes, and the turn or job pauses with what it made. Raise the limit and it goes on, in sessions
   that are already running too.
 - **Changed for `session_cost_usd`:** it now also counts estimates, from your own price or the list
   price, where the provider reports no cost, so a chat that never stopped before may now pause. It
   counts helpers, titles and memory too, and what the chat cost before it was reopened.
-- A model with no known price is never taken as free: Saya names it and says that a limit cannot
+- A model with no known price is never taken as free: SAYA names it and says that a limit cannot
   count it. State a price with `[ai.prices."<model>"]` in `spending.toml`.
 - An answer that is stopped or cut off counts, as an estimate from the request and the text that had
   arrived where the provider had not yet said what it used.
@@ -121,7 +121,7 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - Over the protocol: `_saya/spending/get`, `spending` in setup plans, a notice for clients that ask
   for it, and the limit in a paused prompt's result.
 - Deleting a chat takes its id out of the spending record; the amounts stay in their day and month.
-- A spending record that is deleted while Saya runs is made again with what this Saya spent, and Saya
+- A spending record that is deleted while SAYA runs is made again with what this SAYA spent, and SAYA
   says so.
 - A negative cost from a provider is no longer read as zero.
 - A helper that a limit stopped does not look finished: the call that ran it is shown as failed, and a
