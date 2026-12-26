@@ -285,7 +285,8 @@ they were.
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
   "mcp": { "maxServers": 32, "maxErrorChars": 200,
-           "config": { "version": 1, "maxConfigured": 8, "testSeconds": 60 },
+           "config": { "version": 1, "maxConfigured": 8, "testSeconds": 60,
+                       "cancelTest": true },
            "signIn": { "version": 1, "seconds": 300 } },
   "setup": { "maxModels": 24, "maxProblems": 8, "maxPlans": 4, "probeSeconds": 20 },
   "hooks": { "maxHooks": 50, "maxCommandChars": 200 } }
@@ -969,8 +970,10 @@ should say that this can take a while. `"timedOut": true` says that the time ran
 in: it is set to and there is no sign-in, or it answered HTTP 401 and says itself, in its OAuth
 metadata, that people sign in to it. It is `key` for any other 401, a refused key included. Only that
 server is asked, and nothing is registered or opened. One test runs at a time (`-32001`), for at most `testSeconds`, and
-ends when the connection does. A request already on its way to a web server is left to its own
-timeout. A program that moves a child into a session of its own escapes the stop, as it would in a
+ends when the connection does. `_saya/mcp/cancelTest {"name"}`, there when `config.cancelTest` is true, stops the test of that server
+and answers `{ "cancelled": true }`, or `false` when none was running. The next test can start at once,
+and the stopped one answers `{ "ok": false, "error", "cancelled": true }`. A request already on its way
+to a web server is left to its own timeout. A program that moves a child into a session of its own escapes the stop, as it would in a
 chat.
 
 ##### Signing in to a server

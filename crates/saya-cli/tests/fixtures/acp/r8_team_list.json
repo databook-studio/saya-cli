@@ -80,6 +80,7 @@
               "maxRequestBytes": 20971520,
               "mcp": {
                 "config": {
+                  "cancelTest": true,
                   "maxConfigured": 8,
                   "testSeconds": 60,
                   "version": 1

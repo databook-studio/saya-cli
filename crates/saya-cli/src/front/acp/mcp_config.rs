@@ -31,6 +31,7 @@ pub(super) fn capability() -> Value {
         "version": 1,
         "maxConfigured": saya_config::MAX_MCP_SERVERS,
         "testSeconds": TEST_SECONDS,
+        "cancelTest": true,
     })
 }
 
@@ -77,6 +78,9 @@ fn listed(listing: Listing) -> Value {
 
 fn failed(why: &Failed) -> Value {
     let mut answer = json!({"ok": false, "error": why.words});
+    if why.stopped {
+        answer["cancelled"] = json!(true);
+    }
     if why.timed_out {
         answer["timedOut"] = json!(true);
     }
@@ -135,6 +139,16 @@ impl Server {
         None
     }
 
+    /// `_saya/mcp/cancelTest {name}`: answers `{cancelled}`, false when no test
+    /// of that server is running. The next test can start at once.
+    pub(super) fn mcp_cancel_test(&self, id: &Value, params: &Value) -> Option<String> {
+        let Some(name) = params.get("name").and_then(Value::as_str) else {
+            return Some(wire::error(id, INVALID_PARAMS, "name is required"));
+        };
+        let cancelled = self.setup.borrow_mut().cancel_mcp_test(name);
+        Some(wire::response(id, json!({ "cancelled": cancelled })))
+    }
+
     /// `_saya/mcp/test {planId, name}` or `{name, digest}`: the person's own
     /// press. Starts or contacts that one server, lists its tools, stops it.
     pub(super) fn mcp_test(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
@@ -171,15 +185,16 @@ impl Server {
             }
         };
         let stop = Arc::new(Stop::default());
-        if !self.setup.borrow_mut().begin_mcp_test(&stop) {
+        if !self.setup.borrow_mut().begin_mcp_test(name, &stop) {
             return fail(BUSY, "a test is already running");
         }
         let resolver = manage::resolver(&runtime, &keys);
         let (server, id) = (Rc::clone(self), id.clone());
         self.answering(id.clone(), None, async move |reply| {
             let limit = manage::TEST_LIMIT;
+            let held = Arc::clone(&stop);
             let ran = crate::mcp::client::test(tested, Box::new(resolver), stop, limit).await;
-            server.setup.borrow_mut().end_mcp_test();
+            server.setup.borrow_mut().end_mcp_test(&held);
             let answer = match ran {
                 Ok(offered) => {
                     let tools: Vec<Value> = offered

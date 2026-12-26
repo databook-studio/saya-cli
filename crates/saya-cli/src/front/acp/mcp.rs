@@ -77,6 +77,7 @@ impl Server {
             "_saya/mcp/setEnabled" => self.set_mcp_enabled(id, params),
             "_saya/mcp/list" => self.mcp_list(id, params),
             "_saya/mcp/test" => self.mcp_test(id, params),
+            "_saya/mcp/cancelTest" => self.mcp_cancel_test(id, params),
             _ => return self.mcp_signing(id, method, params),
         })
     }

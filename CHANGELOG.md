@@ -76,6 +76,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - **An open session follows the sign-in.** It takes up one made since it started, and no longer
   brings back one that was signed out of. A sign-in the server has ended is listed as expired.
 - The statement's `usualSettings` says which variables in `alsoPassed` are usual system settings.
+- **A test can be cancelled** over the protocol, with `_saya/mcp/cancelTest`, and the next one can start
+  at once.
 
 ### Approvals
 

@@ -43,6 +43,8 @@ pub(crate) struct Failed {
     pub(crate) signs_in: bool,
     /// Whether it ran out of time.
     pub(crate) timed_out: bool,
+    /// Whether it was ended from outside.
+    pub(crate) stopped: bool,
 }
 
 impl Failed {
@@ -52,6 +54,7 @@ impl Failed {
             needs: None,
             signs_in: false,
             timed_out: false,
+            stopped: false,
         }
     }
 }
@@ -110,6 +113,7 @@ fn run(
                 },
                 signs_in: flag.needed(),
                 timed_out: error.timed_out,
+                stopped: false,
                 words,
             })
         }
@@ -163,9 +167,14 @@ pub(crate) async fn test(
             Err(_) => Err(Failed::because("the test did not finish")),
         }
     };
+    let stopped = || Failed {
+        stopped: true,
+        ..Failed::because("the test was stopped")
+    };
     tokio::select! {
-        ran = work => ran,
-        () = stop.fired() => Err(Failed::because("the test was stopped")),
+        // A server that was stopped fails too, in whatever words.
+        ran = work => ran.map_err(|why| if stop.stopped() { stopped() } else { why }),
+        () = stop.fired() => Err(stopped()),
         () = tokio::time::sleep(limit) => {
             stop.fire();
             let mut words = out_of_time(limit);

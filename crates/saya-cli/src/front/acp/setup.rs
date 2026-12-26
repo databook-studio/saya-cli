@@ -34,7 +34,7 @@ pub(super) struct SetupState {
     /// The waiting plans that state web search settings.
     web_search: VecDeque<String>,
     /// The one MCP server test under way.
-    mcp_test: Option<Arc<crate::mcp::client::Stop>>,
+    mcp_test: Option<(String, Arc<crate::mcp::client::Stop>)>,
     probing: bool,
     /// Model lists kept for ten minutes, per provider and address.
     pub(super) models: super::setup_models::Cache,
@@ -72,21 +72,33 @@ impl SetupState {
     }
 
     /// Takes the one MCP test slot; false when taken.
-    pub(super) fn begin_mcp_test(&mut self, stop: &Arc<crate::mcp::client::Stop>) -> bool {
+    pub(super) fn begin_mcp_test(
+        &mut self,
+        name: &str,
+        stop: &Arc<crate::mcp::client::Stop>,
+    ) -> bool {
         if self.mcp_test.is_some() {
             return false;
         }
-        self.mcp_test = Some(Arc::clone(stop));
+        self.mcp_test = Some((name.to_owned(), Arc::clone(stop)));
         true
     }
 
-    pub(super) fn end_mcp_test(&mut self) {
-        self.mcp_test = None;
+    /// Frees the slot, unless a later test has it by now.
+    pub(super) fn end_mcp_test(&mut self, stop: &Arc<crate::mcp::client::Stop>) {
+        self.mcp_test.take_if(|(_, held)| Arc::ptr_eq(held, stop));
+    }
+
+    /// Stops the test of `name` and frees its slot at once. False when no test
+    /// of that server is running.
+    pub(super) fn cancel_mcp_test(&mut self, name: &str) -> bool {
+        let held = self.mcp_test.take_if(|(tested, _)| tested == name);
+        held.inspect(|(_, stop)| stop.fire()).is_some()
     }
 
     /// Stops a test under way, and everything it started.
     pub(super) fn stop_mcp_test(&self) {
-        if let Some(stop) = &self.mcp_test {
+        if let Some((_, stop)) = &self.mcp_test {
             stop.fire();
         }
     }

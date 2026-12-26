@@ -72,6 +72,47 @@ async fn a_test_keeps_to_the_time_the_person_set_and_says_what_ran_out() {
 }
 
 #[tokio::test]
+async fn a_cancelled_test_ends_the_server_and_frees_the_place_for_the_next() {
+    const CANCEL: &str = "_saya/mcp/cancelTest";
+    let rig = Rig::new("mcp-slow-cancel", vec![]);
+    saved(&rig, &script(&rig, "hang.sh", "sleep 300\n"), "");
+    run(real(&rig, &[], &keys()), async |client: &mut Client| {
+        let hello = client.initialize().await;
+        let mcp = &hello["result"]["agentCapabilities"]["_meta"]["saya"]["mcp"];
+        assert_eq!(mcp["config"]["cancelTest"], true, "{mcp}");
+        let listed = client.call(LIST, json!({})).await;
+        let test = json!({"name": "a", "digest": listed["result"]["servers"][0]["digest"]});
+        let running = client.begin(TEST, test.clone()).await;
+        while pids(&rig).len() < 2 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let other = client.call(CANCEL, json!({"name": "b"})).await;
+        assert_eq!(other["result"], json!({"cancelled": false}));
+        let cancelled = client.call(CANCEL, json!({"name": "a"})).await;
+        assert_eq!(cancelled["result"], json!({"cancelled": true}));
+        assert_all_gone(&rig);
+        std::fs::remove_file(rig.root.join("pids")).unwrap();
+        // Not `-32001`: the place is free as soon as the cancel is answered.
+        let next = client.begin(TEST, test).await;
+        let ended = client.finish(running).await;
+        assert_eq!(
+            ended["result"],
+            json!({"ok": false, "error": "the test was stopped", "cancelled": true})
+        );
+        while pids(&rig).len() < 2 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        client.call(CANCEL, json!({"name": "a"})).await;
+        assert_eq!(client.finish(next).await["result"]["cancelled"], true);
+        let again = client.call(CANCEL, json!({"name": "a"})).await;
+        assert_eq!(again["result"], json!({"cancelled": false}));
+        assert_eq!(code(&client.call(CANCEL, json!({})).await), -32602);
+    })
+    .await;
+    assert_all_gone(&rig);
+}
+
+#[tokio::test]
 async fn a_server_ready_after_the_turn_began_joins_the_next_one() {
     use crate::commands::coding::parent_turn_provider::Reply;
     let rig = Rig::new(
