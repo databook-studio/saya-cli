@@ -213,6 +213,12 @@ impl McpTools {
         self.roster.give_up_starting();
     }
 
+    /// Stops every server, for a run that has ended while a surface may still
+    /// hold this client.
+    pub(crate) fn stop(&self) {
+        self.roster.close();
+    }
+
     /// How many tools a surface that can search advertises in full before it
     /// offers `mcp_search` instead (`[tools] mcp_search_threshold`). A surface
     /// whose tool list is fixed at composition ignores it and advertises every

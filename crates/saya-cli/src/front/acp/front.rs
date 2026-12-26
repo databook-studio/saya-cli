@@ -293,6 +293,10 @@ impl ChatFront for AcpFront {
         true
     }
 
+    fn gone(&self) -> saya_agent::CancellationToken {
+        self.peer.gone()
+    }
+
     fn editor(&self) -> Option<Arc<dyn EditorHost>> {
         self.editor.clone()
     }

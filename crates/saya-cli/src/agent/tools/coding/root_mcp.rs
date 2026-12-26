@@ -65,7 +65,7 @@ async fn connect(job: &NativeCodingJob, caller: Caller) -> Option<Arc<McpTools>>
         job.approval_policy(),
         job.operator(),
         caller,
-        job.cancellation(),
+        job.cancellation().either(&job.handles().gone()),
     )
     .await?;
     McpTools::following_mode(client, job.approval_mode())

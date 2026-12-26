@@ -50,6 +50,12 @@ pub(crate) trait ChatFront: Send + Sync {
         false
     }
 
+    /// Fires when whoever this front talks to has gone, so that nothing waits
+    /// for an MCP server on their behalf. By default it never does.
+    fn gone(&self) -> saya_agent::CancellationToken {
+        saya_agent::CancellationToken::new()
+    }
+
     /// The editor this surface can ask to insert text, when its host said it
     /// has one. Closed by default: a front with no editor offers the run no
     /// tool for it, so its requests carry no byte of the feature.

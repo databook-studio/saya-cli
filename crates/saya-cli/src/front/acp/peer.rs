@@ -8,8 +8,9 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use saya_agent::CancellationToken;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
@@ -22,7 +23,7 @@ pub(super) struct Peer {
     out: Out,
     waiting: Mutex<Waiting>,
     next: AtomicU64,
-    closed: AtomicBool,
+    gone: CancellationToken,
 }
 
 /// Removes the waiting entry when its call stops waiting, however it stops.
@@ -43,7 +44,7 @@ impl Peer {
             out,
             waiting: Mutex::default(),
             next: AtomicU64::new(0),
-            closed: AtomicBool::new(false),
+            gone: CancellationToken::new(),
         }
     }
 
@@ -66,7 +67,7 @@ impl Peer {
             let mut table = self.table();
             // Checked under the table's lock: `close` takes it too, so a call
             // is either refused here or released by the close.
-            if self.closed.load(Ordering::Acquire) {
+            if self.gone.is_cancelled() {
                 return Err(gone());
             }
             table.insert(id.clone(), reply);
@@ -89,10 +90,15 @@ impl Peer {
         }
     }
 
+    /// Fires when the input ended.
+    pub(super) fn gone(&self) -> CancellationToken {
+        self.gone.clone()
+    }
+
     /// Input ended: no answer will come, so every waiting call is released.
     pub(super) fn close(&self) {
         let mut table = self.table();
-        self.closed.store(true, Ordering::Release);
+        self.gone.cancel();
         table.clear();
     }
 }

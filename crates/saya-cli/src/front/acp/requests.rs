@@ -274,26 +274,4 @@ impl Server {
             }
         });
     }
-
-    /// End of input: stop what runs, let it answer, close every run.
-    pub(super) async fn shutdown(&self) {
-        // A search still scanning is nobody's now.
-        self.searches
-            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-        let sessions: Vec<Rc<Session>> = self.sessions.borrow().values().cloned().collect();
-        for session in &sessions {
-            if session.busy.get() {
-                session.cancel().await;
-            }
-        }
-        // A server started to be tested ends with the connection.
-        self.setup.borrow().stop_mcp_test();
-        self.sign_ins.borrow().stop();
-        let mut tasks = std::mem::take(&mut *self.tasks.borrow_mut());
-        while tasks.join_next().await.is_some() {}
-        for session in sessions {
-            // At the end of input the process is leaving: a refusal changes nothing.
-            let _ = session.close().await;
-        }
-    }
 }

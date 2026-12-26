@@ -326,6 +326,10 @@ mod background_writer_batch_tests;
 #[path = "parent_turn_background_tests.rs"]
 mod parent_turn_background_tests;
 
+#[cfg(test)]
+#[path = "parent_end_servers_tests.rs"]
+mod parent_end_servers_tests;
+
 #[cfg(all(test, unix))]
 #[path = "parent_turn_check_tests.rs"]
 mod parent_turn_check_tests;

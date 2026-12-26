@@ -84,6 +84,9 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - **An open session follows the sign-in.** It takes up one made since it started, and no longer
   brings back one that was signed out of. A sign-in the server has ended is listed as expired.
 - The statement's `usualSettings` says which variables in `alsoPassed` are usual system settings.
+- **Closing a chat ends its servers first**, one that is still starting too, and only then says that
+  the chat is closed. When the connection to an editor or app ends, every chat's servers are stopped
+  at once, also those of a chat that was still opening.
 - **A test can be cancelled** over the protocol, with `_saya/mcp/cancelTest`, and the next one can start
   at once.
 - **The question about a call names the server**, the host it is at and the server's own title for the

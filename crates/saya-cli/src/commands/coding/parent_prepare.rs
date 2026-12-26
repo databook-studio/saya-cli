@@ -93,6 +93,8 @@ impl NativeCodingJob {
     /// the job object goes, which its own composition keeps from happening.
     pub(crate) async fn run_quit(&self) {
         self.run_close().await;
+        // Before the folder is given back: a server may be working in it.
+        self.handles().end_mcp();
         self.forget_readiness_precompute();
         self.release_folder_lease();
     }
@@ -148,6 +150,7 @@ impl NativeCodingJob {
         }
         self.lifecycle().enter("settle");
         self.settle_implicit_join().await;
+        self.handles().end_mcp();
         self.lifecycle().enter("candidate_prepare");
         let output = AgentOutput {
             answer: answer.unwrap_or_default(),

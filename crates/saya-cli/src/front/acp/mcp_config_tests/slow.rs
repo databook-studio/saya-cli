@@ -58,14 +58,15 @@ async fn a_test_waits_for_a_server_whose_first_start_is_slow() {
 #[tokio::test]
 async fn a_test_keeps_to_the_time_the_person_set_and_says_what_ran_out() {
     let rig = Rig::new("mcp-slow-own", vec![]);
+    // A busy computer can take seconds to start a script it has not seen.
     let command = script(&rig, "hang.sh", "sleep 300\n");
-    saved(&rig, &command, "startup_timeout_ms = 3000\n");
+    saved(&rig, &command, "startup_timeout_ms = 10000\n");
     let result = test_saved(&rig).await;
     assert_eq!(result["ok"], false, "{result}");
     assert_eq!(result["timedOut"], true, "{result}");
     let error = result["error"].as_str().unwrap();
     assert!(
-        error.contains("did not answer within 3 s; its first start may take longer"),
+        error.contains("did not answer within 10 s; its first start may take longer"),
         "{error}"
     );
     assert_all_gone(&rig);

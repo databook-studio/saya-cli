@@ -175,6 +175,7 @@ impl RunComposition {
         let sql_events = front.sql_events();
         let reminders = front.reminders();
         let delivers_background = front.delivers_background();
+        let gone = front.gone();
         let notices = Arc::clone(&front);
         let operator = Arc::new(SessionOperator::new(front));
         let application = Launch::Attached(mode).compose(application);
@@ -204,6 +205,7 @@ impl RunComposition {
                 created => break created?,
             }
         };
+        job.handles().note_gone(gone);
         hold.tell_front(&notices);
         super::compose_spending::open_chat(&job, &notices);
         job.adopt_data_hold(hold);

@@ -48,16 +48,25 @@ pub(super) fn pids(rig: &Rig) -> Vec<i32> {
         .collect()
 }
 
-/// Waits for every process the script started to be gone.
+/// Whether `pid` still runs. A dead one nobody has reaped yet does not.
+fn runs(pid: i32) -> bool {
+    // SAFETY: signal 0 only asks whether the process exists.
+    if unsafe { libc::kill(pid, 0) } != 0 {
+        return false;
+    }
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+    let state = stat.rsplit(')').next().unwrap_or_default().trim_start();
+    !state.starts_with('Z')
+}
+
+/// Waits for every process the script started to be gone. It blocks on purpose:
+/// what ends them must not need the engine, which shares this thread, to go on
+/// after its answer.
 pub(super) fn assert_all_gone(rig: &Rig) {
     let started = pids(rig);
     assert_eq!(started.len(), 2, "the script did not start");
     let until = Instant::now() + Duration::from_secs(10);
-    // SAFETY: signal 0 only asks whether the process exists.
-    while started
-        .iter()
-        .any(|pid| unsafe { libc::kill(*pid, 0) } == 0)
-    {
+    while started.iter().any(|pid| runs(*pid)) {
         assert!(Instant::now() < until, "left running: {started:?}");
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -141,7 +150,7 @@ async fn a_server_that_is_silent_floods_or_quotes_its_key_fails_and_is_stopped()
         saved(
             &rig,
             &script(&rig, name, body),
-            "startup_timeout_ms = 3000\n",
+            "startup_timeout_ms = 10000\n",
         );
         let result = test_saved(&rig).await;
         assert_eq!(result["ok"], false, "{name}: {result}");
@@ -208,13 +217,13 @@ async fn the_time_limit_holds_whatever_the_entry_allows() {
         server,
         Box::new(resolver),
         Arc::default(),
-        Duration::from_secs(2),
+        Duration::from_secs(10),
     )
     .await;
     let why = ran.err().expect("the server never answers");
     assert!(
         why.words
-            .contains("did not answer within 2 s; its first start may"),
+            .contains("did not answer within 10 s; its first start may"),
         "{why:?}"
     );
     assert_all_gone(&rig);

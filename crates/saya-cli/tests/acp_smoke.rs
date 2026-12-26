@@ -9,6 +9,8 @@
 #[path = "mvp/session_question_budget/harness.rs"]
 #[allow(dead_code)] // shared harness: this row uses part of it
 mod harness;
+#[path = "acp_smoke/servers.rs"]
+mod servers;
 
 use std::net::TcpListener;
 use std::sync::{Arc, atomic::AtomicBool};
