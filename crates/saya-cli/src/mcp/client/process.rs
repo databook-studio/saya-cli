@@ -25,13 +25,15 @@ use std::time::{Duration, Instant};
 
 use super::bounds::{MAX_FRAME_BYTES, MAX_SKIPPED_FRAMES};
 use super::process_io::{Line, drain_stderr, read_frames};
-use super::stop::{Stop, sweep};
+use super::stop::{STOPPED, Stop, sweep};
 use super::transport::{NOT_PROTOCOL, out_of_time};
 use crate::mcp::environment;
 use crate::mcp::program::Search;
 
 /// The longest a report waits for an ended server's stderr to drain.
 const LAST_WORDS_WAIT: Duration = Duration::from_millis(300);
+/// How often a wait for an answer looks whether the server was stopped.
+const LOOK: Duration = Duration::from_millis(50);
 
 /// A started server process and the pipes to it.
 pub(crate) struct ServerProcess {
@@ -158,11 +160,16 @@ impl ServerProcess {
             if remaining.is_zero() {
                 return Err(self.fail(out_of_time(timeout)));
             }
+            // Its output may stay open after a stop: something it started can
+            // hold it. The end is this side's to make, not to wait for.
+            if self.stop.as_ref().is_some_and(|stop| stop.stopped()) {
+                return Err(self.fail(STOPPED.to_owned()));
+            }
             let received = self
                 .lines
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .recv_timeout(remaining);
+                .recv_timeout(remaining.min(LOOK));
             match received {
                 Ok(Line::Frame(bytes)) => match serde_json::from_slice::<serde_json::Value>(&bytes)
                 {

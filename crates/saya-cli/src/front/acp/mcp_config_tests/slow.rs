@@ -112,6 +112,32 @@ async fn a_cancelled_test_ends_the_server_and_frees_the_place_for_the_next() {
     assert_all_gone(&rig);
 }
 
+/// What the stop missed must not hold it up: here a program that left the
+/// server's group and keeps its output open, so that it never seems to end.
+#[tokio::test]
+async fn a_cancelled_test_ends_though_something_keeps_the_servers_output_open() {
+    let rig = Rig::new("mcp-slow-held", vec![]);
+    let body = "perl -MPOSIX -e 'POSIX::setsid(); sleep 20' &\nsleep 300\n";
+    saved(&rig, &script(&rig, "held.sh", body), "");
+    run(real(&rig, &[], &keys()), async |client: &mut Client| {
+        client.initialize().await;
+        let listed = client.call(LIST, json!({})).await;
+        let test = json!({"name": "a", "digest": listed["result"]["servers"][0]["digest"]});
+        let running = client.begin(TEST, test).await;
+        while pids(&rig).len() < 2 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        // Long enough for the program to have left the group.
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        client
+            .call("_saya/mcp/cancelTest", json!({"name": "a"}))
+            .await;
+        assert_eq!(client.finish(running).await["result"]["cancelled"], true);
+    })
+    .await;
+    assert_all_gone(&rig);
+}
+
 #[tokio::test]
 async fn a_server_ready_after_the_turn_began_joins_the_next_one() {
     use crate::commands::coding::parent_turn_provider::Reply;

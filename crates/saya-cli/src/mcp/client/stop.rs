@@ -7,6 +7,8 @@ use std::time::Duration;
 use super::transport::Transport;
 
 const SWEEPS: usize = 40;
+/// The kills after the first one of a [`Stop::fire`].
+const AGAIN: usize = 3;
 
 /// What a stopped server's start answers.
 pub(super) const STOPPED: &str = "it was stopped while it started";
@@ -67,12 +69,18 @@ impl Stop {
         group
     }
 
-    /// Ends what was started and refuses anything further.
+    /// Ends what was started and refuses anything further. More than once: a
+    /// member being forked as the first kill lands is missed by it, and this
+    /// program may end before whoever waits for the server sweeps up.
     pub(crate) fn fire(&self) {
         {
             let mut state = self.state();
             state.stopped = true;
             kill(state.group);
+            for _ in 0..if state.group.is_some() { AGAIN } else { 0 } {
+                std::thread::sleep(Duration::from_millis(1));
+                kill(state.group);
+            }
         }
         self.told.notify_one();
     }
