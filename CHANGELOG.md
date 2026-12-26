@@ -48,6 +48,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - Over the protocol: `documents` in `initialize`, an embedded resource with a
   `blob`, and `_meta.saya.documents` in the prompt's result, whose `unit` says
   what a page is.
+- **A chat that is loaded again shows its steps in the same words**, so also which pages of a document
+  were read. What was asked of a database, a search or the web is still not kept.
 
 ### MCP servers
 

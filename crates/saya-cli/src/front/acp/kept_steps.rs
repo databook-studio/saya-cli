@@ -28,7 +28,7 @@ impl Kept {
         self.steps.push(RedactedStep {
             id: id.to_owned(),
             kind: kind_of(tool).to_owned(),
-            title: stored_title(tool, arguments, path),
+            title: stored_title(tool, arguments),
             status: StepStatus::Unfinished,
             paths: path.map(saya_types::redact).into_iter().collect(),
             lines_added: change.as_ref().map(|diff| count(diff.added)),
@@ -74,28 +74,23 @@ fn cut_command(command: &str) -> String {
     }
 }
 
-/// The title a step keeps. The live title of a query, a search or a fetch
-/// states the statement, pattern or address it was given; the kept one does not.
-fn stored_title(tool: &str, arguments: &Value, path: Option<&str>) -> String {
+/// The title a step keeps: the live one, but for a query, a search or a fetch,
+/// whose live title states the statement, words or address it was given.
+fn stored_title(tool: &str, arguments: &Value) -> String {
     let named = |verb: &str, words: Option<&str>| match words {
         Some(words) => format!("{verb} {}", saya_types::redact(words)),
         None => verb.to_owned(),
     };
     let text = |key: &str| arguments.get(key).and_then(Value::as_str);
     let title = match tool {
-        "shell" => title_of(tool, arguments),
-        "read" => named("Read", path),
-        "write" | "edit" | "notebook_edit" => named("Edit", path),
-        "create_document" => named("Create", path),
-        "delete" => named("Delete", path),
-        "list" | "glob" | "grep" | "mcp_search" => "Search".to_owned(),
+        "glob" | "grep" => "Search".to_owned(),
         "bounded_sql_query" => named("Query", text("connection")),
         "bounded_sql_query_all" => "Query all databases".to_owned(),
         "result_shape" | "column_health" | "join_check" => "Check data".to_owned(),
-        "schema_discovery" => "Read schema".to_owned(),
+        "contract_search" | "contract_read" => "Recall".to_owned(),
         "web_fetch" => named("Fetch", text("url").map(host)),
         "web_search" => "Search web".to_owned(),
-        other => other.to_owned(),
+        _ => title_of(tool, arguments),
     };
     title.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -116,6 +111,10 @@ pub(super) fn last_call_number(turns: &[RedactedTurn]) -> u64 {
         .max()
         .unwrap_or(0)
 }
+
+#[cfg(test)]
+#[path = "kept_steps_tests.rs"]
+mod tests;
 
 /// The `tool_call` updates that show a recorded turn's steps again.
 pub(super) fn replayed(turn: &RedactedTurn, message: usize) -> Vec<Value> {

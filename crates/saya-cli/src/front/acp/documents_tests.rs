@@ -312,7 +312,7 @@ async fn no_word_of_a_document_is_written_and_a_loaded_chat_names_it() {
         typed["_meta"]["saya"]["documents"],
         json!([{"name": "report.pdf", "unit": "page", "pages": 1}])
     );
-    assert!(!json!(replayed).to_string().contains("attached document"));
+    assert!(!json!(replayed).to_string().contains("(attached document"));
     assert!(!tools(&body).contains(&"read_attachment".to_owned()));
     assert!(body.contains("report.pdf (attached document, 1 page)"));
     assert_eq!(left, Vec::<std::path::PathBuf>::new());
