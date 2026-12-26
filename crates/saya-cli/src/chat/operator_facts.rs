@@ -53,11 +53,26 @@ pub(super) fn facts(arguments: &Value) -> Option<String> {
         if shown.chars().count() > MAX_FACTS_CHARS {
             return None;
         }
-        return Some(format!(
+        let words = |key: &str| {
+            let words = call.get(key).and_then(Value::as_str)?;
+            Some(sanitise_prompt_text(words).replace('\n', " "))
+        };
+        let mut said = format!(
             "{} with {}",
-            sanitise_prompt_text(call.get("tool").and_then(Value::as_str)?),
+            words("tool")?,
             sanitise_prompt_text(&saya_types::redact(&shown))
-        ));
+        );
+        if let Some(server) = words("server") {
+            let place = words("host").map_or_else(
+                || "a program on this computer".to_owned(),
+                |host| format!("at {host}"),
+            );
+            said.push_str(&format!("\nMCP server: {server}, {place}"));
+        }
+        if let Some(title) = words("title") {
+            said.push_str(&format!("\nthe server calls this tool: {title}"));
+        }
+        return Some(said);
     }
     if let Some(command) = arguments.get("command").and_then(Value::as_str) {
         let workdir = arguments

@@ -266,6 +266,15 @@
       "jsonrpc": "2.0",
       "method": "session/request_permission",
       "params": {
+        "_meta": {
+          "saya": {
+            "mcp": {
+              "server": "alpha",
+              "title": "Echo� it",
+              "tool": "echo"
+            }
+          }
+        },
         "options": [
           {
             "kind": "allow_once",
@@ -288,7 +297,7 @@
           "content": [
             {
               "content": {
-                "text": "mcp__alpha__echo with {\"text\":\"hello\"}",
+                "text": "mcp__alpha__echo with {\"text\":\"hello\"}\nMCP server: alpha, a program on this computer\nthe server calls this tool: Echo� it",
                 "type": "text"
               },
               "type": "content"

@@ -256,9 +256,8 @@ impl ChatFront for AcpFront {
             .zip(worker.as_ref())
             .map(|(children, worker)| children.wait_on(worker));
         if let Some(worker) = &worker {
-            params["_meta"] = serde_json::json!({
-                "saya": {"worker": {"id": worker.child, "label": worker.title}}
-            });
+            params["_meta"]["saya"]["worker"] =
+                serde_json::json!({"id": worker.child, "label": worker.title});
         }
         let mut cancelled = self.cancel.subscribe();
         let reply = tokio::select! {

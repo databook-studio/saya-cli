@@ -89,6 +89,10 @@ impl ApprovalDecider for McpTools {
                         crate::chat::MCP_CALL: {
                             "tool": tool.name,
                             "arguments": arguments,
+                            "server": server.name(),
+                            "host": server.host(),
+                            "own_name": entry.tool,
+                            "title": entry.title,
                         }
                     });
                     prompt.ask(&call).await

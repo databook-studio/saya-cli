@@ -894,6 +894,10 @@ A call to an MCP tool is put to the editor as `session/request_permission`, like
 that needs approval: the title is the tool and its arguments, and the options are allow once,
 allow for this session (per tool) and reject. A saved "allow for this session" answer is listed
 by `_saya/grants/list` as `mcp:<tool>`.
+The request's `_meta.saya.mcp` says where the call goes: `{ "server", "host"?, "tool", "title"? }`. `server`
+is the configured name, `host` the host of a remote server's address and nothing else of it (absent for
+a program on this computer), `tool` the server's name for the tool and `title` the server's own title for
+it: its words, cleaned and cut at 80 characters. The request's content says the same as text.
 
 #### Configuring MCP servers
 

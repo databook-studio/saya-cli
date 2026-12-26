@@ -38,6 +38,9 @@ pub(crate) struct McpTool {
     pub(crate) tool: String,
     /// The name the model sees and calls: `mcp__<server>__<tool>`.
     pub(crate) exposed: String,
+    /// The server's own title for it, for the person who is asked: cleaned and
+    /// bounded, and never sent to the model.
+    pub(crate) title: Option<String>,
     /// The server's description, bounded, with a true prefix naming the
     /// server it came from.
     pub(crate) description: String,
@@ -65,12 +68,20 @@ impl Refused {
 /// Added to a program's timeout: many download what they run at first.
 pub(super) const FIRST_START: &str = "its first start may take longer";
 
+/// The most of a tool's own title a question shows.
+const TITLE_CHARS: usize = 80;
+
+/// The most of a host name a question shows.
+const HOST_CHARS: usize = 100;
+
 /// The most of a server's own last line a report quotes.
 const LAST_WORDS_CHARS: usize = 120;
 
 /// One live server.
 pub(crate) struct McpServer {
     name: String,
+    /// The host a remote server is reached at.
+    host: Option<String>,
     transport: Box<dyn Transport>,
     tools: Vec<McpTool>,
     call_timeout: Duration,
@@ -100,6 +111,7 @@ impl McpServer {
     ) -> Result<Self, Refused> {
         let mut connected = Self {
             name: server.name().to_owned(),
+            host: host_of(server),
             transport,
             tools: Vec::new(),
             call_timeout: server.call_timeout(),
@@ -151,6 +163,11 @@ impl McpServer {
     /// The server's configured name.
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The host a remote server is reached at; `None` for a program.
+    pub(crate) fn host(&self) -> Option<&str> {
+        self.host.as_deref()
     }
 
     /// The tools this server contributes, in the order it advertised them.
@@ -259,6 +276,9 @@ impl McpServer {
         Some(McpTool {
             tool: tool.name.clone(),
             exposed,
+            title: (tool.title.as_deref())
+                .map(|title| super::probe::clean(title, &self.secrets, TITLE_CHARS))
+                .filter(|title| !title.trim().is_empty()),
             description: bounded_description(&self.name, &tool.description),
             parameters: tool.input_schema.clone(),
         })
@@ -331,6 +351,22 @@ impl McpServer {
     fn next_id(&self) -> u64 {
         self.next_id.fetch_add(1, Ordering::AcqRel)
     }
+}
+
+/// The host of a remote server's address, and nothing else of it. One too long
+/// to show is given by its end, which says whose it is.
+pub(super) fn host_of(server: &ResolvedMcpServer) -> Option<String> {
+    let McpTransport::Remote(remote) = server.transport() else {
+        return None;
+    };
+    let url = url::Url::parse(remote.url()).ok()?;
+    let host = url.host_str()?;
+    let over = host.chars().count().saturating_sub(HOST_CHARS);
+    let cut = if over > 0 { "…" } else { "" };
+    Some(format!(
+        "{cut}{}",
+        host.chars().skip(over).collect::<String>()
+    ))
 }
 
 /// A tool's description as the model reads it: a true prefix naming the server

@@ -80,6 +80,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - The statement's `usualSettings` says which variables in `alsoPassed` are usual system settings.
 - **A test can be cancelled** over the protocol, with `_saya/mcp/cancelTest`, and the next one can start
   at once.
+- **The question about a call names the server**, the host it is at and the server's own title for the
+  tool, in the terminal and over the protocol (`_meta.saya.mcp`).
 
 ### Approvals
 

@@ -159,3 +159,24 @@ async fn a_foreign_name_is_not_owned() {
     assert!(!lane.approve(&shell, &json!({})).await);
     assert!(lane.refusal_detail(&shell, &json!({})).is_some());
 }
+
+/// The person reads which server a call goes to: its name, and for a remote one
+/// the host alone, never the rest of its address.
+#[test]
+fn a_remote_server_is_named_by_its_host_only() {
+    use crate::mcp::client::remote::tests::harness;
+    let long = format!("{}.example.com", "a.".repeat(60).trim_end_matches('.'));
+    for (url, host) in [
+        (
+            "https://mcp.example.com:8443/path?key=secret",
+            "mcp.example.com",
+        ),
+        (&format!("https://{long}/mcp"), "…"),
+    ] {
+        let servers = harness::servers(&format!("url = \"{url}\""));
+        let shown = crate::mcp::client::server::host_of(&servers.servers[0]).unwrap();
+        assert!(shown.starts_with(host), "{shown}");
+        assert!(shown.ends_with("example.com"), "{shown}");
+        assert!(shown.chars().count() <= 101, "{shown}");
+    }
+}

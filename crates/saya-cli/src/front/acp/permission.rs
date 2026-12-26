@@ -53,11 +53,15 @@ pub(super) fn request(session: &str, call_id: &str, tool: &str, question: &Quest
     if let Some(raw) = shown.raw_input {
         call["rawInput"] = raw;
     }
-    json!({
+    let mut params = json!({
         "sessionId": session,
         "toolCall": call,
         "options": options(question.grant.is_some()),
-    })
+    });
+    if let Some(mcp) = approval::mcp(question) {
+        params["_meta"]["saya"]["mcp"] = mcp;
+    }
+    params
 }
 
 /// The answer to a request, `None` when it failed. A failed or cancelled one

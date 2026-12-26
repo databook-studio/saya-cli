@@ -63,6 +63,33 @@ async fn an_approved_mcp_call_transcript_is_stable() {
 }
 
 #[tokio::test]
+async fn the_question_names_the_server_and_the_tools_own_title() {
+    let rig = Rig::new("f1-named", vec![echo(), Reply::Text("done")]);
+    configure(&rig);
+    let (_, asked) = run(rig.settings("coding"), async |client| {
+        let id = session(client, &rig).await;
+        client.call("session/prompt", say(&id)).await;
+        client.asked[0]["params"].clone()
+    })
+    .await;
+    assert_eq!(
+        asked["_meta"]["saya"]["mcp"],
+        json!({"server": "alpha", "tool": "echo", "title": "Echo\u{fffd} it"})
+    );
+    let call = &asked["toolCall"];
+    assert_eq!(call["title"], "mcp__alpha__echo with {\"text\":\"hello\"}");
+    let told = call["content"].to_string();
+    assert!(
+        told.contains("MCP server: alpha, a program on this computer"),
+        "{told}"
+    );
+    assert!(
+        told.contains("the server calls this tool: Echo\u{fffd} it"),
+        "{told}"
+    );
+}
+
+#[tokio::test]
 async fn a_rejected_mcp_call_transcript_is_stable() {
     let rig = Rig::new("f1-reject", vec![echo(), Reply::Text("done")]);
     configure(&rig);
