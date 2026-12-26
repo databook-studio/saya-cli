@@ -10,6 +10,7 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - **Rust 1.92 or newer is needed** to build SAYA CLI, `cargo install saya-cli`
   included (it was 1.89). The prebuilt binaries, Homebrew and
   `cargo binstall saya-cli` need no Rust compiler.
+- **The program is smaller.** Release builds are made for size.
 
 ### Documents
 

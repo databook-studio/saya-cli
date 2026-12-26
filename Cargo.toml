@@ -81,6 +81,10 @@ proptest = "1.12.0"
 [profile.dev.package.saya-types]
 opt-level = 2
 
+# Built for size: people download it, and an app carries it. Its time goes to
+# waiting for a model and for the disk, not to its own code.
 [profile.release]
+opt-level = "s"
+codegen-units = 1
 strip = "symbols"
 lto = "thin"
