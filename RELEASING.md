@@ -27,7 +27,7 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/release-candidate.yml`, whose job
 run in order:
 
 1. **build** — a matrix over Linux x86_64 / Linux arm64 / Linux musl x86_64 / Linux musl arm64 / macOS-arm64 / macOS-x86_64 / Windows builds
-   `saya` in release mode (Linux arm64 builds natively on `ubuntu-24.04-arm`;
+   `saya` in release mode (Linux arm64 builds natively on `ubuntu-22.04-arm`;
    macOS x86_64 is cross-compiled on the Apple Silicon
    runner — GitHub's Intel runners are scarce; the musl builds use the
    `musl-tools` C toolchain on the matching Linux runner and are run inside an
