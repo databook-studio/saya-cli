@@ -87,7 +87,11 @@ impl Session {
 
     async fn ask_title(&self, ai: &ResolvedAi, message: &str, answer: &str) {
         let resolver = self.runtime.secret_resolver();
-        let provider = match crate::agent::provider::build(ai, &resolver) {
+        let payer = self.runtime.spending.payer(
+            crate::spending::PaidBy::Chat(self.id.clone()),
+            crate::spending::SpendCall::Title,
+        );
+        let provider = match crate::agent::provider::build(ai, &resolver, payer) {
             Ok(provider) => provider,
             Err(error) => return log(&error.to_string()),
         };

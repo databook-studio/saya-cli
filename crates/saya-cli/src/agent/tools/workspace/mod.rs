@@ -1,6 +1,7 @@
 mod definitions;
 mod delete;
 mod dispatch;
+mod document;
 mod edit;
 mod excerpt;
 mod names;
@@ -25,6 +26,8 @@ pub(in crate::agent::tools) use delete::{
     definition as delete_definition, execute as delete_owned,
 };
 pub(in crate::agent::tools) use dispatch::execute_with_context;
+pub(in crate::agent::tools) use document::definition as document_definition;
+pub(crate) use document::{NAME as CREATE_DOCUMENT, last as document_last};
 pub(in crate::agent::tools) use names::{
     canonical_name, canonicalize_tool_names, is_write_tool, prepare_coding_workspace_tools,
 };

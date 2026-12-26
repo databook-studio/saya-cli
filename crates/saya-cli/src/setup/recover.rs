@@ -10,7 +10,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{CONFIG_FILE, CONNECTIONS_FILE, SetupError, atomic};
+use super::{CONFIG_FILE, CONNECTIONS_FILE, SPENDING_FILE, SetupError, atomic};
 
 pub(crate) const MARKER_FILE: &str = ".setup-commit.json";
 pub(crate) const BACKUP_DIR: &str = ".setup-backup";
@@ -96,7 +96,7 @@ fn validate_entry(entry: &MarkerEntry) -> Result<(), SetupError> {
 }
 
 fn known_file(name: &str) -> Result<(), SetupError> {
-    if name != CONFIG_FILE && name != CONNECTIONS_FILE {
+    if ![CONFIG_FILE, CONNECTIONS_FILE, SPENDING_FILE].contains(&name) {
         return Err(SetupError::Marker(format!(
             "marker names unknown file {name:?}"
         )));

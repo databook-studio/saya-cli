@@ -34,6 +34,7 @@ fn stale_runtime(label: &str) -> RuntimeConfig {
         cache_scope: home.join("cache"),
         investigations_root: home.join("investigations"),
         secret_values: std::collections::BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 
@@ -45,6 +46,7 @@ async fn a_profile_that_cannot_open_leaves_the_session_without_a_database() {
         &crate::agent::turn_config::PromptOverrides::default(),
         false,
         None,
+        crate::spending::test_support::nobody(),
     )
     .await
     .expect("a session opens without the profile it cannot reach");

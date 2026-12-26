@@ -51,7 +51,7 @@ pub(crate) fn explain(runtime: &RuntimeConfig) -> ConfigExplanation {
                 Some(origin) => (origin.source.clone(), origin.reference.clone()),
                 None => (SettingSource::Default, None),
             };
-            let file = file_for(&layer, runtime);
+            let file = file_for(key, &layer, runtime);
             Some(SettingExplanation {
                 key: key.to_string(),
                 value: value.clone(),
@@ -99,11 +99,14 @@ fn source_text(layer: &SettingSource) -> String {
 /// supplied the value. The project path follows the loader's selection:
 /// `--config` when passed, else the discovered `.saya/config.toml` —
 /// `config_path` is already that file whenever a project-layer value won.
-fn file_for(layer: &SettingSource, runtime: &RuntimeConfig) -> Option<String> {
+fn file_for(key: &str, layer: &SettingSource, runtime: &RuntimeConfig) -> Option<String> {
     match layer {
         SettingSource::UserFile => Some(
             super::sources::user_config_dir()
-                .join("config.toml")
+                .join(match key {
+                    "limits.day_cost_usd" | "limits.month_cost_usd" => saya_config::SPENDING_FILE,
+                    _ => "config.toml",
+                })
                 .display()
                 .to_string(),
         ),

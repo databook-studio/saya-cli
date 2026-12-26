@@ -68,6 +68,9 @@ pub(super) struct PluginSetup {
     /// What lets the run `remember` a choice: an interactive session with
     /// `[memory] choices` on.
     pub(super) remembering: Option<crate::plugins::memory::Remembering>,
+    /// The documents attached to the chat: its tool is offered while there is
+    /// one.
+    pub(super) documents: Arc<crate::documents::shelf::Shelf>,
     /// The host's hook for structured SQL events, when its front asked for
     /// them: a session with none builds no event.
     pub(super) sql_events: Option<super::db::SqlEvents>,
@@ -92,8 +95,9 @@ pub(super) async fn run_plugins(
             setup.remembering,
             _job.approval_mode(),
         ))
-        // `reminder` is the newest name, so it is the last.
         .chain(crate::plugins::reminder::plugin(setup.reminders))
+        // `read_attachment` is the newest name, so it is the last.
+        .chain([crate::plugins::attachment::plugin(setup.documents)])
         .collect::<Vec<_>>();
     let registry = saya_agent::PluginRegistry::new(plugins, &[]).map_err(CodingError::owner)?;
     Ok(RunPlugins {

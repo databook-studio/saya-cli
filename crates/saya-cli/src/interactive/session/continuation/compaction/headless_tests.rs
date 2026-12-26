@@ -20,6 +20,7 @@ use saya_config::{
 fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeConfig {
     crate::config::runtime::RuntimeConfig {
         resolved: ResolvedConfig {
+            prices: Default::default(),
             hooks: Default::default(),
             web_search: Default::default(),
             mcp_servers: Default::default(),
@@ -90,6 +91,7 @@ fn runtime_with_window(window: Option<u64>) -> crate::config::runtime::RuntimeCo
         cache_scope: PathBuf::from("/tmp/saya-c43a-decision"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: Default::default(),
+        spending: Default::default(),
     }
 }
 

@@ -10,6 +10,8 @@ Saya is your everyday AI agent in the terminal, with your databases built in. Th
 ## Using Saya
 
 - [Sessions](using/sessions.md): resume, notes, rotating a long session, undoing file edits.
+- [Attaching a document](using/attachments.md): what is read, the limits, what is refused and what can be missed.
+- [Making a document](using/documents.md): a new Word, Excel or PowerPoint file from what you ask for.
 - [Approvals and modes](using/approvals-and-modes.md): how Saya asks before it acts, the permission modes, saved rules.
 - [Coding work](using/coding.md): reading, editing and running commands in a project; jobs overview.
 - [Analysis work](using/analysis.md): databases, data files, charts and exports.

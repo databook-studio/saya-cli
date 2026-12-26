@@ -20,12 +20,15 @@ pub(super) const MAX_SERVERS: usize = 32;
 /// The longest failure reason, in characters.
 pub(super) const MAX_ERROR_CHARS: usize = crate::mcp::client::MAX_ERROR_CHARS;
 
-fn row(status: &ServerStatus) -> Value {
+pub(super) fn row(status: &ServerStatus) -> Value {
     let mut row = json!({
         "name": status.name,
         "status": status.state.as_str(),
         "tools": status.tools,
     });
+    if status.needs_sign_in {
+        row["needsSignIn"] = json!(true);
+    }
     if let Some(error) = &status.error {
         row["error"] = json!(error);
     }
@@ -52,12 +55,28 @@ pub(super) fn servers(session: &Session) -> Vec<Value> {
                 state: ServerState::Disabled,
                 tools: 0,
                 error: Some("not available in this session's mode".to_owned()),
+                needs_sign_in: false,
             })
         })
         .collect()
 }
 
 impl Server {
+    /// The `_saya/mcp/*` requests; `None` for any other method.
+    pub(super) fn mcp_request(
+        self: &Rc<Self>,
+        id: &Value,
+        method: &str,
+        params: &Value,
+    ) -> Option<Option<String>> {
+        Some(match method {
+            "_saya/mcp/setEnabled" => self.set_mcp_enabled(id, params),
+            "_saya/mcp/list" => self.mcp_list(id, params),
+            "_saya/mcp/test" => self.mcp_test(id, params),
+            _ => return self.mcp_signing(id, method, params),
+        })
+    }
+
     /// `_saya/mcp/setEnabled {sessionId, name, enabled}`: answers `{enabled}`,
     /// the state now in force. An unknown server, or a missing field, is
     /// `-32602`.

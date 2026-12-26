@@ -24,7 +24,7 @@ use super::body::{describe, read_json, read_stream};
 use super::client::build_client;
 use super::resume;
 use crate::mcp::client::bounds::{MAX_SESSION_ID_BYTES, SESSION_END_TIMEOUT};
-use crate::mcp::oauth::{self, TokenProvider};
+use crate::mcp::oauth::{self, SignInFlag, TokenProvider};
 
 const SESSION_HEADER: &str = "mcp-session-id";
 const VERSION_HEADER: &str = "mcp-protocol-version";
@@ -38,6 +38,7 @@ pub(super) struct Wire {
     name: String,
     headers: HeaderMap,
     provider: Option<Arc<TokenProvider>>,
+    flag: SignInFlag,
     pub(super) session: Option<HeaderValue>,
     version: Option<HeaderValue>,
     /// Whether an `initialize` has been sent: a lost session can be started
@@ -53,6 +54,7 @@ impl Wire {
         url: Url,
         headers: HeaderMap,
         provider: Option<Arc<TokenProvider>>,
+        flag: SignInFlag,
     ) -> Result<Self, String> {
         let loopback = oauth::is_loopback(&url);
         Ok(Self {
@@ -62,6 +64,7 @@ impl Wire {
             name: name.to_owned(),
             headers,
             provider,
+            flag,
             session: None,
             version: None,
             initialized: false,
@@ -134,9 +137,11 @@ impl Wire {
                 return self.accept(response, id).await;
             }
             let Some(provider) = &self.provider else {
+                self.flag.refuse();
                 return Err("the server rejected the configured credentials (HTTP 401)".to_owned());
             };
             if renewed {
+                provider.rejected();
                 return Err(format!(
                     "the server rejected the sign-in: run `saya mcp login {}`",
                     self.name

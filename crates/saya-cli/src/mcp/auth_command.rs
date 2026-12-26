@@ -6,13 +6,29 @@
 //! protected, so a repository cannot name the server being signed in to) and
 //! reports to the terminal.
 
-use std::io::Write as _;
+use std::io::Write;
 use std::path::Path;
+use std::sync::Arc;
+
+use saya_config::KeyStore;
 
 use crate::cli::{GlobalOptions, McpCommand};
-use crate::config;
+use crate::config::{self, runtime::RuntimeConfig};
 
-use super::oauth::{self, SystemOpener};
+use super::oauth::{self, Opener, SystemOpener};
+
+/// `saya mcp login`: the sign-in itself, saying what to do on `out`.
+pub(crate) async fn sign_in(
+    runtime: &RuntimeConfig,
+    keys: &Arc<dyn KeyStore>,
+    opener: &dyn Opener,
+    server: &str,
+    out: &mut dyn Write,
+) -> Result<(), String> {
+    let resolver = super::manage::resolver(runtime, keys);
+    let servers = &runtime.resolved.mcp_servers;
+    oauth::login(servers, server, &resolver, opener, oauth::LOGIN_WAIT, out).await
+}
 
 pub(crate) fn run(
     options: &GlobalOptions,
@@ -32,15 +48,10 @@ pub(crate) fn run(
         McpCommand::Login { server } => tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?
-            .block_on(oauth::login(
-                servers,
-                server,
-                &saya_config::MapSecretResolver::new(runtime.secret_values.clone()),
-                &SystemOpener,
-                oauth::LOGIN_WAIT,
-                &mut out,
-            )),
-        McpCommand::Logout { server } => oauth::sign_out(servers, server, keys, &mut out),
+            .block_on(sign_in(&runtime, &keys, &SystemOpener, server, &mut out)),
+        McpCommand::Logout { server } => {
+            oauth::sign_out(servers, server, keys, &mut out).map(|_| ())
+        }
         McpCommand::List => {
             let layer = |name: &str| super::manage::layer_of(&runtime, name);
             let listing = super::list::render(servers, keys, options.format, &layer);

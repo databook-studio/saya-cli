@@ -5,12 +5,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use saya_config::{
-    ConfigFile, ConnectionsFile, KeyStore, MapSecretResolver, ResolutionInput, ResolvedMcpServer,
+    ConfigFile, ConnectionsFile, KeyStore, MapSecretResolver, McpTransport, ResolutionInput,
+    ResolvedMcpServer,
 };
 use serde_json::Value;
 
 use crate::config::layer_name::layer;
 use crate::config::runtime::RuntimeConfig;
+use crate::mcp::oauth;
 use crate::mcp::statement::{Parts, digest, statement};
 
 /// The most rows one listing carries.
@@ -24,6 +26,9 @@ pub(crate) struct Listed {
     pub(crate) used: bool,
     /// For a project's entry that is not in use: whether one in use has its name.
     pub(crate) same_name_as_used: Option<bool>,
+    /// For a server in use: `signed-in`, `needed`, `unknown` (no key store) or
+    /// `not-used`.
+    pub(crate) sign_in: Option<&'static str>,
 }
 
 pub(crate) struct Listing {
@@ -66,6 +71,15 @@ fn described(server: &ResolvedMcpServer, resolver: &MapSecretResolver) -> Value 
     )
 }
 
+fn sign_in_state(server: &ResolvedMcpServer, keys: &Arc<dyn KeyStore>) -> &'static str {
+    match server.transport() {
+        McpTransport::Remote(remote) if remote.oauth() => {
+            oauth::sign_in_status(server.name(), remote.url(), Arc::clone(keys)).state()
+        }
+        _ => "not-used",
+    }
+}
+
 /// The servers in use, then those the file of the project at `project` names
 /// that are not.
 pub(crate) fn list(
@@ -87,6 +101,7 @@ pub(crate) fn list(
                 editable,
                 used: true,
                 same_name_as_used: None,
+                sign_in: Some(sign_in_state(server, keys)),
             }
         })
         .collect();
@@ -116,6 +131,7 @@ pub(crate) fn list(
                         editable: false,
                         used: false,
                         same_name_as_used: Some(in_use),
+                        sign_in: None,
                     });
                 }
             }
@@ -133,7 +149,7 @@ pub(crate) fn list(
 }
 
 /// The servers a planned file would configure.
-fn planned(content: &str) -> Result<Vec<ResolvedMcpServer>, String> {
+pub(super) fn planned(content: &str) -> Result<Vec<ResolvedMcpServer>, String> {
     let file = ConfigFile::from_toml(content).map_err(|error| error.to_string())?;
     saya_config::resolve(ResolutionInput::new(ConnectionsFile::default()).with_user(file))
         .map(|resolved| resolved.mcp_servers.servers)

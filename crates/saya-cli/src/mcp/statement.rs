@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::agent::tools::shell_policy::sanitise_prompt_text;
+use crate::mcp::environment;
 use crate::mcp::program::{Search, resolve};
 
 #[cfg(test)]
@@ -259,12 +260,21 @@ pub(crate) fn statement(
         if let Some(found) = program.found_at {
             row["foundAt"] = json!(shown.text("foundAt", &found.to_string_lossy()));
         }
-        if let Some(added) = program.adds {
+        row["env"] = json!(rows(parts.env, &mut shown));
+        // The only other things the program is handed, by name: their values
+        // are the system's and are no part of the digest.
+        let own: Vec<String> = parts.env.keys().cloned().collect();
+        let also = environment::of_process(program.path, &own);
+        let also = environment::names(&also);
+        row["usualSettings"] = json!(environment::usual(cfg!(windows), &also));
+        // An entry with its own PATH gains nothing on it.
+        if let Some(added) = program
+            .adds
+            .filter(|_| also.iter().any(|one| one == "PATH"))
+        {
             row["pathAdds"] = json!(shown.text("pathAdds", &added.to_string_lossy()));
         }
-        row["env"] = json!(rows(parts.env, &mut shown));
-        // The only other thing the program is handed.
-        row["alsoPassed"] = json!(["PATH"]);
+        row["alsoPassed"] = json!(also);
     }
     row["warnings"] = json!(warnings);
     row["digest"] = json!(digest(name, parts, folder));

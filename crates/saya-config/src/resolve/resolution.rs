@@ -1,3 +1,4 @@
+use super::prices::PricedModel;
 use super::*;
 
 pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
@@ -13,6 +14,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     let user_allows_bypass_in_editors = file.permissions.allow_bypass_in_editors;
     // Likewise the remembered choices: no project file turns them on or off.
     let user_memory_choices = file.memory.choices;
+    let user_model = file.ai.model.clone();
     let provenance_before_project = recorder.snapshot();
     if let Some(project) = input.project.as_ref() {
         require_unique_endpoints(&project.ai.endpoints)?;
@@ -54,6 +56,13 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         ignored
     };
     file.memory.choices = user_memory_choices;
+    // `[ai] price_*` is the price of the model stated beside it. A project may
+    // choose another model, which that price says nothing about.
+    let priced_model = match (user_model, file.ai.model.clone()) {
+        (_, stated) if input.cli.trust_project_config => PricedModel::Stated(stated),
+        (None, Some(_)) => PricedModel::Unknown,
+        (stated, _) => PricedModel::Stated(stated),
+    };
     let env_file_source = |var: &str| SettingSource::EnvFile {
         var: var.to_owned(),
     };
@@ -68,6 +77,18 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         &process_env_source,
     )?;
     apply_cli(&mut file, &input.cli, &mut recorder);
+    // `spending.toml` is the user's, and the only place that states these.
+    for (key, stated) in [
+        ("limits.day_cost_usd", input.spending.day_cost_micros),
+        ("limits.month_cost_usd", input.spending.month_cost_micros),
+    ] {
+        if stated.is_some() {
+            recorder.record(key, SettingSource::UserFile);
+        }
+    }
+    if !input.spending.prices.is_empty() {
+        recorder.record("ai.prices", SettingSource::UserFile);
+    }
     // The first-run choice: with no provider stated by any layer, one known
     // provider key in the environment names it. Two or more are refused here,
     // before any resolved setting is built, so no surface can guess.
@@ -130,7 +151,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     let instructions = crate::instructions::resolve(&file.instructions)?;
     let coding = crate::coding::resolve(&file.job)?;
     let agents = crate::agents::resolve(&file.agents)?;
-    let limits = crate::limits::resolve(&file.limits)?;
+    let limits = crate::limits::resolve(&file.limits, &input.spending)?;
     // The model is needed before the budget: an unset budget derives from the
     // model's window, whether the user declared it or the built-in table knows
     // the model. A layer-stated budget always wins.
@@ -184,6 +205,8 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
     require_context_byte_budget(context_byte_budget)?;
     require_context_window_tokens(file.ai.context_window_tokens)?;
     let prices = super::prices::resolve_prices(&file.ai)?;
+    let named = &input.spending.prices;
+    let price_book = super::prices::book(prices, priced_model.or_running(&model), named);
     require_compaction_trigger_percent(file.ai.compaction_trigger_percent)?;
     let compaction_trigger_percent = file
         .ai
@@ -255,6 +278,7 @@ pub fn resolve(input: ResolutionInput) -> Result<ResolvedConfig, ConfigError> {
         profile_name: selected,
         profile,
         ai,
+        prices: price_book,
         coding,
         agents,
         tools,

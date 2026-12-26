@@ -125,7 +125,12 @@ fn every_user_facing_key_is_recorded_by_the_merge() {
     let user_toml = FULL_USER_TOML.replace("/saya-test/programs", program_dir);
     let resolved = resolve(
         ResolutionInput::new(connections)
-            .with_user(crate::ConfigFile::from_toml(&user_toml).unwrap()),
+            .with_user(crate::ConfigFile::from_toml(&user_toml).unwrap())
+            .with_spending(crate::SpendingSettings {
+                day_cost_micros: Some(20_000_000),
+                month_cost_micros: Some(200_000_000),
+                ..crate::SpendingSettings::default()
+            }),
     )
     .unwrap();
     for key in USER_FACING {
@@ -213,6 +218,8 @@ fn provenance_serializes_as_a_value_free_map() {
 fn every_limits_key_is_explained_and_defaulted() {
     const LIMITS_KEYS: &[&str] = &[
         "limits.session_cost_usd",
+        "limits.day_cost_usd",
+        "limits.month_cost_usd",
         "limits.session.requests",
         "limits.session.tool_calls",
         "limits.session.elapsed_seconds",

@@ -142,6 +142,7 @@ impl DirectCodingTools {
         );
         let mut workspace = workspace;
         workspace.apply_evidence(evidence.clone());
+        workspace.follow_the_root();
         let mut defs: Vec<ToolDefinition> = super::definitions(coordinator.databases.as_ref());
         // Same `checklist` the interactive session already owns. Job-local
         // only: a coding job has no session record to sync. Advertised.

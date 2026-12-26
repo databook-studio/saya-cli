@@ -32,6 +32,8 @@
 //!   code only. The authorization URL is printed — it has to be, for a host with
 //!   no browser — and carries only the public challenge and `state`.
 
+mod attempt;
+mod attend;
 mod callback;
 mod command;
 mod discovery;
@@ -47,13 +49,16 @@ mod store;
 mod token;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
-pub(crate) use command::{LOGIN_WAIT, login, sign_out};
+pub(crate) use attempt::Attempt;
+pub(crate) use attend::{Ended, Means, attend};
+pub(crate) use command::{LOGIN_WAIT, login, sign_out, signs_in};
+pub(crate) use discovery::offers_sign_in;
 pub(crate) use http::{client, is_loopback};
-pub(crate) use login::resolve_client_secret;
-pub(crate) use open::SystemOpener;
-pub(crate) use provider::TokenProvider;
+pub(crate) use login::{logout, resolve_client_secret};
+pub(crate) use open::{Opener, SystemOpener};
+pub(crate) use provider::{SignInFlag, TokenProvider};
 pub(crate) use status::{SignIn, status as sign_in_status};
 
 /// Why a sign-in could not be used or completed. Every variant reads as one
@@ -63,9 +68,13 @@ pub(crate) enum AuthError {
     NotSignedIn(String),
     WrongResource(String),
     Expired(String),
+    /// Whoever started the sign-in ended it.
+    Stopped,
     Store(String),
     Network(String),
     Protocol(String),
+    /// The authorization server registers no clients and none is configured.
+    NoClient,
 }
 
 impl std::fmt::Display for AuthError {
@@ -82,6 +91,11 @@ impl std::fmt::Display for AuthError {
                 formatter,
                 "the sign-in has expired: run `saya mcp login {server}`"
             ),
+            Self::NoClient => formatter.write_str(
+                "the authorization server offers no client registration, so Saya has no client id \
+                 to sign in with: set `oauth_client_id` for this server",
+            ),
+            Self::Stopped => formatter.write_str("the sign-in was cancelled"),
             Self::Store(reason) | Self::Network(reason) | Self::Protocol(reason) => {
                 formatter.write_str(reason)
             }

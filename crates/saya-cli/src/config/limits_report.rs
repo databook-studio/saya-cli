@@ -12,7 +12,7 @@ use saya_types::CodingBudgetMode;
 /// not an absent line: "no ceiling" and "not reported" are different facts.
 pub(crate) fn lines(runtime: &RuntimeConfig) -> Vec<String> {
     let limits = &runtime.resolved.limits;
-    let mut lines = Vec::new();
+    let mut lines = runtime.spending.described();
     push_answering(&mut lines, "limits.session", limits.session);
     push_answering(&mut lines, "limits.ask", limits.ask);
     lines.extend(job_guards(runtime));

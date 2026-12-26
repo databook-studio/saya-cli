@@ -9,6 +9,7 @@
 //! it was asked and nothing else, and two identical questions send identical
 //! bytes.
 
+use crate::documents::shelf::Shelf;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -58,12 +59,17 @@ pub(crate) fn offered(application: &CodingApplication, config_home: &Path) -> Of
 }
 
 impl TurnInputs {
-    /// The inputs of a job's root run: the conversation it begins with, and the
-    /// skills plugin when `skills` holds any.
-    pub(crate) fn for_job(seed: Vec<crate::chat::SettledTurn>, skills: &Arc<Skills>) -> Self {
+    /// The inputs of a job's root run: the conversation it begins with, the
+    /// skills plugin when `skills` holds any, and the attachment plugin when the
+    /// task brought `documents`.
+    pub(crate) fn for_job(
+        seed: Vec<crate::chat::SettledTurn>,
+        skills: &Arc<Skills>,
+        documents: &Arc<Shelf>,
+    ) -> Self {
         Self {
             seed,
-            plugins: crate::plugins::skills::job_plugins(skills),
+            plugins: crate::plugins::skills::job_plugins(skills, documents),
             ..Self::default()
         }
     }

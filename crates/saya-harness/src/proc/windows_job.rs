@@ -22,7 +22,8 @@ use std::{
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HANDLE},
     System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
         SetInformationJobObject, TerminateJobObject,
     },
@@ -47,6 +48,12 @@ impl Job {
     /// A new anonymous job that kills its members when closed and allows no
     /// breakaway.
     fn create() -> io::Result<Self> {
+        Self::with_memory(None)
+    }
+
+    /// The same, where the one member may commit no more than `memory` bytes
+    /// and start no other.
+    fn with_memory(memory: Option<usize>) -> io::Result<Self> {
         // SAFETY: null attributes and name are documented as valid and create
         // an unnamed job with default security.
         let handle = unsafe { CreateJobObjectW(ptr::null(), ptr::null()) };
@@ -59,6 +66,12 @@ impl Job {
         // initial state; only the limit flags are set.
         let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
         info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if let Some(bytes) = memory {
+            info.BasicLimitInformation.LimitFlags |=
+                JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+            info.BasicLimitInformation.ActiveProcessLimit = 1;
+            info.ProcessMemoryLimit = bytes;
+        }
         // SAFETY: `job.0` is a live job handle and the pointer and size
         // describe `info`, which outlives the call.
         let set = unsafe {
@@ -115,6 +128,21 @@ fn jobs() -> MutexGuard<'static, BTreeMap<u32, Job>> {
 /// leaves the child unadopted, which is the pre-job behaviour.
 pub(crate) fn adopt(child: &Child) -> bool {
     adopt_with(child, |job, child| job.assign(child))
+}
+
+/// `adopt` for a child held to `memory` bytes and to starting no process.
+pub(crate) fn adopt_alone(child: &Child, memory: usize) -> bool {
+    if jobs().len() >= MAX_JOBS {
+        return false;
+    }
+    let Ok(job) = Job::with_memory(Some(memory)) else {
+        return false;
+    };
+    if job.assign(child).is_err() {
+        return false;
+    }
+    jobs().insert(child.id(), job);
+    true
 }
 
 /// `adopt` with the assignment step injectable, so the failure path is testable.

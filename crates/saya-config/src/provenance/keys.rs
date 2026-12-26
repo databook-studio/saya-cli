@@ -40,6 +40,8 @@ const USER_FACING_DIAGNOSTICS: &[(&str, &str)] = &[
     ("max_rows", "run.max_rows"),
     ("candidates", "run.candidates"),
     ("limits_session_cost_usd", "limits.session_cost_usd"),
+    ("limits_day_cost_usd", "limits.day_cost_usd"),
+    ("limits_month_cost_usd", "limits.month_cost_usd"),
     ("limits_session_requests", "limits.session.requests"),
     ("limits_session_tool_calls", "limits.session.tool_calls"),
     (

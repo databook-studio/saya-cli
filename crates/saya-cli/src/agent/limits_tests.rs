@@ -21,6 +21,7 @@ fn runtime(user_toml: &str) -> RuntimeConfig {
         cache_scope: std::path::PathBuf::from("/tmp/saya-limits-tests"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: std::collections::BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 

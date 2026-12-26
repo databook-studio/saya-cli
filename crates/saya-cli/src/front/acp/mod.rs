@@ -24,6 +24,7 @@ mod delete_shared_folder_tests;
 #[cfg(test)]
 mod delete_tests;
 mod details;
+mod documents;
 mod editor;
 mod ending;
 mod escalation;
@@ -38,6 +39,7 @@ mod kept_steps;
 mod launch;
 mod mcp;
 mod mcp_config;
+mod mcp_sign_in;
 mod memory;
 #[cfg(test)]
 mod memory_e2e_tests;
@@ -77,6 +79,7 @@ mod setup_status;
 mod setup_web_search;
 mod sink;
 mod skills;
+mod spending;
 mod title_request;
 mod titles;
 mod tool_kind;
@@ -109,6 +112,8 @@ mod context_tests;
 #[cfg(test)]
 mod core_transcript_tests;
 #[cfg(test)]
+mod create_document_tests;
+#[cfg(test)]
 mod d1_transcript_tests;
 #[cfg(test)]
 mod d2_transcript_tests;
@@ -116,6 +121,8 @@ mod d2_transcript_tests;
 mod decline_tests;
 #[cfg(test)]
 mod details_tests;
+#[cfg(all(test, unix))]
+mod documents_tests;
 #[cfg(test)]
 mod effort_tests;
 #[cfg(test)]
@@ -143,6 +150,10 @@ mod marks_tests;
 #[cfg(test)]
 mod mcp_both_tests;
 #[cfg(test)]
+mod mcp_sign_in_both_tests;
+#[cfg(test)]
+mod mcp_sign_in_tests;
+#[cfg(test)]
 mod mcp_tests;
 #[cfg(all(test, unix))]
 mod mcp_words_tests;
@@ -150,6 +161,8 @@ mod mcp_words_tests;
 mod memory_tests;
 #[cfg(test)]
 mod merge_fixes_tests;
+#[cfg(all(test, unix))]
+mod office_documents_tests;
 #[cfg(test)]
 mod oversize_tests;
 #[cfg(test)]
@@ -220,6 +233,8 @@ mod shared_folder_tests;
 mod skill_invocation_tests;
 #[cfg(test)]
 mod skills_list_tests;
+#[cfg(test)]
+mod spending_tests;
 #[cfg(test)]
 mod stop_words_tests;
 #[cfg(test)]

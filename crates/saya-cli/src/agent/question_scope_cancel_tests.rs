@@ -22,6 +22,7 @@ fn scope_with(
         cache_scope: PathBuf::from("/tmp/saya-question-scope-cancel-tests"),
         investigations_root: PathBuf::from("/tmp/saya-question-scope-cancel-tests/investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     };
     let kept = collector.as_ref().map(Arc::clone);
     let scope = QuestionScope::with_metrics(&runtime, cancellation, collector);

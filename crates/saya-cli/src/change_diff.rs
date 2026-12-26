@@ -32,6 +32,9 @@ use crate::commands::recovery::line_diff::{
 /// approval panel shows its first rows and counts the rest.
 pub(crate) const MAX_ROWS: usize = 40;
 
+/// The first line of a new workbook whose cells may be formulas.
+const FORMULAS: &str = "(cells that start with = are formulas)\n";
+
 /// One call's change: the rows a pane paints, and how many lines it adds and
 /// takes away over the whole change — never only over the rows that fit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,7 +77,10 @@ pub(crate) fn rows_of(arguments: &Value) -> Vec<String> {
 pub(crate) fn sides(arguments: &Value) -> Option<(String, String)> {
     text(arguments, "path")?;
     if let Some(content) = text(arguments, "content") {
-        return Some((String::new(), content));
+        // A workbook that works something out says so before its rows.
+        let working = arguments.get("formulas").and_then(Value::as_bool) == Some(true);
+        let first = if working { FORMULAS } else { "" };
+        return Some((String::new(), format!("{first}{content}")));
     }
     if let Some(edits) = arguments.get("edits").and_then(Value::as_array) {
         if edits.is_empty() {

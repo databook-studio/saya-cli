@@ -14,6 +14,7 @@ use saya_agent::{
 use super::parent_turn::RootSession;
 use super::{CodingError, NativeCodingJob};
 use crate::chat::ChatOutcome;
+use crate::commands::coding::TurnStop;
 use crate::commands::coding::rewind::RewindCheckpoint;
 use crate::turn_ending::{self, Unfinished};
 
@@ -59,7 +60,10 @@ impl NativeCodingJob {
                 }
             }
             Some(ending) => {
-                let ending = ending.with_files(self.changed_since(before));
+                let mut ending = ending.with_files(self.changed_since(before));
+                if let Some(TurnStop::Paused { limit, .. }) = self.turn_stop() {
+                    ending.limit = limit.and_then(|limit| limit.kept());
+                }
                 let answer = match &result {
                     Ok(output) if words.is_empty() => output.answer.clone(),
                     _ => words,

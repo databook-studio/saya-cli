@@ -4,7 +4,9 @@
 mod route_support;
 
 use route_support::{Recording, Step, member, route_changes, run};
-use saya_agent::{AgentError, ProviderError, RouteReason, SwitchingProvider};
+use saya_agent::{
+    AgentError, AgentEvent, ProviderError, RouteReason, SpendingStop, SwitchingProvider,
+};
 
 fn rate_limited() -> Step {
     Step::Fail(ProviderError::Unavailable("provider returned 429".into()))
@@ -45,6 +47,31 @@ async fn an_auth_failure_never_falls_back_and_the_error_shows() {
     );
     assert!(backup_seen.lock().unwrap().is_empty());
     assert!(route_changes(&sink).is_empty());
+}
+
+/// Every endpoint counts into the same limit, so there is nowhere to go.
+#[tokio::test]
+async fn a_spending_limit_is_asked_once_and_moves_to_no_other_endpoint() {
+    let stop = SpendingStop {
+        limit: "limits.day_cost_usd".into(),
+        limit_micros: 5_000_000,
+        spent_micros: 5_100_000,
+        message: "the day's limit is reached".into(),
+    };
+    let limit = Step::Fail(ProviderError::SpendingLimit(Box::new(stop.clone())));
+    let (primary, seen) = member("main", "primary-model", vec![limit]);
+    let (backup, backup_seen) = member("backup", "backup-model", vec![Step::Answer("nope")]);
+    let chain = SwitchingProvider::new(primary, vec![backup]);
+    let sink = Recording::default();
+    let error = run(&chain, &sink).await.expect_err("nothing is sent");
+    assert!(
+        matches!(&error, AgentError::Provider(ProviderError::SpendingLimit(held)) if **held == stop),
+        "{error:?}"
+    );
+    let recovery = |event: &AgentEvent| matches!(event, AgentEvent::ProviderRecovery { .. });
+    assert!(!sink.0.lock().unwrap().iter().any(recovery));
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    assert!(backup_seen.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

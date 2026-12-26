@@ -47,7 +47,7 @@ use super::bounds::{
     MAX_FRAME_BYTES, MAX_REMOTE_REQUEST_BYTES, MAX_REMOTE_RESPONSE_BYTES, REMOTE_PROTOCOL_VERSION,
 };
 use super::transport::Transport;
-use crate::mcp::oauth::TokenProvider;
+use crate::mcp::oauth::{SignInFlag, TokenProvider};
 use wire::Wire;
 
 /// The caller's wait beyond the call's own timeout: the worker enforces the
@@ -79,6 +79,7 @@ impl RemoteTransport {
         remote: &RemoteMcpServer,
         headers: Vec<(String, String)>,
         resolver: &dyn SecretResolver,
+        sign_in: &SignInFlag,
     ) -> Result<Self, String> {
         let url = Url::parse(remote.url()).map_err(|_| "the url is not valid".to_owned())?;
         let mut map = HeaderMap::new();
@@ -90,8 +91,14 @@ impl RemoteTransport {
             let secret = crate::mcp::oauth::resolve_client_secret(server.name(), remote, resolver)
                 .map_err(|error| error.to_string())?;
             Some(std::sync::Arc::new(
-                TokenProvider::open(server.name(), remote.url(), resolver.key_store(), secret)
-                    .map_err(|error| error.to_string())?,
+                TokenProvider::open(
+                    server.name(),
+                    remote.url(),
+                    resolver.key_store(),
+                    secret,
+                    sign_in,
+                )
+                .map_err(|error| error.to_string())?,
             ))
         } else {
             None
@@ -100,9 +107,10 @@ impl RemoteTransport {
         let (ready_tx, ready_rx) = sync_channel(1);
         let name = server.name().to_owned();
         let worker_provider = provider.clone();
+        let flag = sign_in.clone();
         std::thread::Builder::new()
             .name(format!("saya-mcp-http-{name}"))
-            .spawn(move || run_worker(&name, url, map, worker_provider, queue, &ready_tx))
+            .spawn(move || run_worker(&name, url, map, (worker_provider, flag), queue, &ready_tx))
             .map_err(|_| "the transport's worker thread could not start".to_owned())?;
         match ready_rx.recv_timeout(GRACE) {
             Ok(Ok(())) => Ok(Self {
@@ -185,7 +193,7 @@ fn run_worker(
     name: &str,
     url: Url,
     headers: HeaderMap,
-    provider: Option<std::sync::Arc<TokenProvider>>,
+    (provider, flag): (Option<std::sync::Arc<TokenProvider>>, SignInFlag),
     mut queue: tokio::sync::mpsc::UnboundedReceiver<Job>,
     ready: &SyncSender<Result<(), String>>,
 ) {
@@ -200,7 +208,7 @@ fn run_worker(
         }
     };
     runtime.block_on(async move {
-        let mut wire = match Wire::new(name, url, headers, provider) {
+        let mut wire = match Wire::new(name, url, headers, provider, flag) {
             Ok(wire) => wire,
             Err(reason) => {
                 let _ = ready.send(Err(reason));

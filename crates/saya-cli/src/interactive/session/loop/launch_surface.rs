@@ -85,7 +85,7 @@ pub(super) fn run_surface(launch: SurfaceLaunch) -> Result<(), Box<dyn std::erro
     let window = crate::front::tui::live::context_window(&live.current(), &live.current().resolved.ai.model);
     front.watch(Arc::clone(&state), window);
     front.set_cost_policy(
-        live.current().resolved.ai.prices,
+        live.current().resolved.prices.clone(),
         live.current().resolved.ui_status_cost,
     );
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -210,6 +210,7 @@ pub(crate) fn surface_parts(
             seed: state.replayed_pairs(),
             skills: std::sync::Arc::clone(&state.skills),
             typed: Some(std::sync::Arc::clone(&state.typed)),
+            documents: Default::default(),
     };
     // A session that opened on a phase's endpoint composes its run over that
     // endpoint's settings, so a compaction reads the route the turns run on.

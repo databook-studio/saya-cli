@@ -113,7 +113,7 @@ impl ConfigFile {
     }
 }
 
-fn safe_parse_message(source: &str, error: &toml::de::Error) -> String {
+pub(crate) fn safe_parse_message(source: &str, error: &toml::de::Error) -> String {
     let message = error.message();
     let safe = if message.starts_with("unknown field ")
         || message.starts_with("missing field ")

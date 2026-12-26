@@ -40,6 +40,8 @@ pub(crate) const USER_FACING: &[&str] = &[
     "run.candidates",
     "run.query_timeout_seconds",
     "limits.session_cost_usd",
+    "limits.day_cost_usd",
+    "limits.month_cost_usd",
     "limits.session.requests",
     "limits.session.tool_calls",
     "limits.session.elapsed_seconds",

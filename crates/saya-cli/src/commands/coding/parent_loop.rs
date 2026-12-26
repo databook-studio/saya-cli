@@ -83,6 +83,9 @@ impl NativeCodingJob {
         // The prompt as it was sent: the prompt half of the pair a later turn
         // of this run replays.
         let asked = prompt.clone();
+        // What the person said of it: a document's text asks for nothing, so
+        // no tool, recall or lesson follows from it.
+        let own = crate::documents::show::without_documents(&asked).into_owned();
         // This turn's context comes first: the root shell's composition proves
         // the sandbox by creating and removing canary directories inside W, and
         // a readiness walk that met one of them mid-removal would send the model
@@ -104,7 +107,7 @@ impl NativeCodingJob {
                 &self.application.runtime,
                 Some(self.application.root_path()),
                 Some(&self.application.store),
-                &asked,
+                &own,
                 session.prompt_for_turn().as_deref(),
                 context_blocks,
             )
@@ -136,8 +139,7 @@ impl NativeCodingJob {
         // so its policy arms here, before request 1.
         if let Some(plugins) = session.plugins.as_ref() {
             let blocks =
-                super::parent_plugins::context(plugins, &asked, config.ai.context_byte_budget)
-                    .await;
+                super::parent_plugins::context(plugins, &own, config.ai.context_byte_budget).await;
             arming.arm_on_context(&blocks).await;
             context_blocks.extend(blocks);
             // What the plugin's recall supplied is stated here — after the
@@ -152,7 +154,10 @@ impl NativeCodingJob {
         // The optional tools are advertised from what the run has been asked: a
         // job root's first turn is its task, a chat session's is the message
         // the operator sent, and a later message can only add a tool.
-        session.tools.note_request_text(&asked);
+        session.tools.note_request_text(&own);
+        if crate::documents::show::brings_office_file(&asked) {
+            session.tools.note_office_file();
+        }
         let request = AgentRequest {
             prompt,
             profile_names: vec![],
@@ -225,7 +230,7 @@ impl NativeCodingJob {
             let finished = saya_agent::TurnOutcome {
                 answered: outcome.is_ok(),
                 cancelled: matches!(&outcome, Err(AgentError::Cancelled)),
-                prompt: &asked,
+                prompt: &own,
                 output: outcome.as_ref().ok(),
             };
             let learning_usage =

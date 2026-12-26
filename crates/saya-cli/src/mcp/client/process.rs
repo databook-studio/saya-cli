@@ -27,6 +27,7 @@ use super::bounds::{MAX_FRAME_BYTES, MAX_SKIPPED_FRAMES};
 use super::process_io::{Line, drain_stderr, read_frames};
 use super::stop::{Stop, sweep};
 use super::transport::NOT_PROTOCOL;
+use crate::mcp::environment;
 use crate::mcp::program::Search;
 
 /// The longest a report waits for an ended server's stderr to drain.
@@ -53,16 +54,13 @@ pub(crate) struct ServerProcess {
 }
 
 impl ServerProcess {
-    /// Starts `command` with `args` and the entry's own `env`, plus the search
-    /// path and nothing else.
+    /// Starts `command` with `args`, the entry's own `env`, the search path
+    /// and the few system settings of [`crate::mcp::environment`].
     ///
     /// The environment is cleared first, so a credential the operator's shell
-    /// happens to hold does not reach a third-party program by accident. `PATH`
-    /// is the one exception and it is a deliberate one: most MCP servers are
-    /// launched through a package runner (`npx`, `uvx`), and without a search
-    /// path the command could not be found at all. `PATH` names where programs
-    /// live, not what this process holds. A program named by its full path has
-    /// its own folder put first ([`crate::mcp::program`]).
+    /// happens to hold does not reach a third-party program by accident. A
+    /// program named by its full path has its own folder put first on the
+    /// search path ([`crate::mcp::program`]).
     pub(crate) fn spawn(
         command: &str,
         args: &[String],
@@ -71,17 +69,16 @@ impl ServerProcess {
     ) -> Result<Self, String> {
         let folder = std::env::current_dir().unwrap_or_default();
         let program = crate::mcp::program::resolve(command, &folder, &Search::of_process());
+        let own: Vec<String> = env.iter().map(|(key, _)| key.clone()).collect();
         let mut builder = Command::new(&program.run);
         builder
             .args(args)
             .env_clear()
+            .envs(environment::of_process(program.path, &own))
             .envs(env.iter().map(|(key, value)| (key, value)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if let Some(path) = program.path {
-            builder.env("PATH", path);
-        }
         #[cfg(unix)]
         if stop.is_some() {
             std::os::unix::process::CommandExt::process_group(&mut builder, 0);
@@ -283,3 +280,7 @@ impl Drop for ServerProcess {
         self.kill();
     }
 }
+
+#[cfg(test)]
+#[path = "process_env_tests.rs"]
+mod env_tests;

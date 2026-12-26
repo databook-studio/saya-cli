@@ -81,6 +81,23 @@ pub enum ProviderError {
     Configuration(String),
     #[error("provider stream was cancelled")]
     Cancelled,
+    /// A spending limit of the person is reached, so this request was not
+    /// sent. Never retried and never a reason to try another endpoint: they
+    /// all count into the same limit.
+    #[error("{}", .0.message)]
+    SpendingLimit(Box<SpendingStop>),
+}
+
+/// The spending limit that kept a request from being sent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SpendingStop {
+    /// The dotted config key of the limit, e.g. `limits.day_cost_usd`.
+    pub limit: String,
+    pub limit_micros: u64,
+    /// What was already spent against it, estimates included.
+    pub spent_micros: u64,
+    /// The one sentence that names the limit.
+    pub message: String,
 }
 
 impl ProviderError {

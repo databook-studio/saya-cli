@@ -38,6 +38,7 @@ pub use job::ResolvedJobLimits;
 pub use resolve::{ResolvedAnsweringLimits, ResolvedLimits};
 pub use run::ResolvedRunLimits;
 
+pub(crate) use job::cost_micros;
 pub(crate) use merge::{merge, merge_job};
 pub(crate) use resolve::resolve;
 
@@ -51,10 +52,9 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LimitsFile {
-    /// The interactive session's cost ceiling in US dollars, across every
-    /// reported request. Absent means no ceiling. Protected like the
-    /// answering tables: a project layer must not raise a spend ceiling the
-    /// operator set.
+    /// What one chat may cost in US dollars, reported or estimated. Absent
+    /// means no limit. Protected like the answering tables: a project layer
+    /// must not raise a spending limit the user set.
     #[serde(default)]
     pub session_cost_usd: Option<toml::Value>,
     /// The interactive session's ceilings, and the fallback for every

@@ -21,6 +21,7 @@ mod data_hold;
 mod data_replay;
 #[cfg(feature = "databases")]
 mod demo;
+mod documents;
 #[allow(dead_code)] // theme + view model land before the screens that read them
 mod front;
 mod grant_token;
@@ -54,6 +55,7 @@ mod runtime_profile;
 mod secret_input;
 mod setup;
 mod slash;
+mod spending;
 mod stream_render;
 mod terminal_input;
 #[cfg(test)]
@@ -125,7 +127,19 @@ pub fn run_from_env() -> i32 {
     // Before argument parsing: the lifecycle timeline's pre-model span starts
     // at process start, not at the first coding command.
     commands::coding::lifecycle::mark_process_start();
-    run(Cli::parse_from(std::env::args_os()))
+    // The document reader is this program in another role. It is told apart before
+    // anything is loaded: it has no configuration and no state.
+    let mut arguments = std::env::args_os().skip(1);
+    if arguments
+        .next()
+        .is_some_and(|a| a == documents::child::SUBCOMMAND)
+    {
+        return documents::child::run(arguments.next().is_some_and(|a| a == "--limits"));
+    }
+    let code = run(Cli::parse_from(std::env::args_os()));
+    // A call that was cut as the program ended is still written down.
+    spending::settle();
+    code
 }
 
 #[cfg(all(test, unix))]

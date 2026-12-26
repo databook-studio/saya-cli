@@ -38,6 +38,7 @@ fn a_budget_stop_keeps_its_dimension() {
 fn a_pause_keeps_the_guards_message() {
     let stop = TurnStop::Paused {
         reason: "no_progress",
+        limit: None,
         message: guard_sentence().to_owned(),
     };
     assert_eq!(
@@ -78,6 +79,7 @@ fn a_cancelled_turn_is_cancelled_even_over_a_stop() {
         Some(TurnStop::budget(BudgetDimension::ElapsedTime)),
         Some(TurnStop::Paused {
             reason: "no_progress",
+            limit: None,
             message: guard_sentence().to_owned(),
         }),
         Some(TurnStop::Failed {

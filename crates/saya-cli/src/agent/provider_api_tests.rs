@@ -11,10 +11,14 @@ fn built_name(config: &str) -> String {
     let ai = saya_config::resolve(input).expect("fixture resolves").ai;
     let keys = ["OPENAI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY"]
         .map(|name| (name.to_owned(), "test-key".to_owned()));
-    build(&ai, &MapSecretResolver::new(keys))
-        .expect("provider builds")
-        .name()
-        .to_owned()
+    build(
+        &ai,
+        &MapSecretResolver::new(keys),
+        crate::spending::test_support::nobody(),
+    )
+    .expect("provider builds")
+    .name()
+    .to_owned()
 }
 
 #[test]

@@ -95,7 +95,15 @@ pub(super) async fn settle(
             }
         };
     let skills = repair_job.load_skills();
-    let run = super::oneshot_cli::drive(&repair_job, sink(), seed, request.task, skills).await;
+    let run = super::oneshot_cli::drive(
+        &repair_job,
+        sink(),
+        seed,
+        request.task,
+        skills,
+        Arc::default(),
+    )
+    .await;
     let second = run.as_ref().ok().cloned();
     let value = oneshot_finish(application, &repair_job, run, started.elapsed())
         .await

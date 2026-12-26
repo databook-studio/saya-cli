@@ -79,7 +79,19 @@ async fn a_server_is_added_edited_and_removed_keeping_what_it_did_not_send() {
     let statement = &added[0]["result"]["mcp"][0];
     assert_eq!(statement["command"], "npx", "{}", added[0]);
     assert_eq!(statement["args"], json!(["-y", "pkg"]));
-    assert_eq!(statement["alsoPassed"], json!(["PATH"]));
+    let also = if cfg!(windows) {
+        &statement["alsoPassed"][0]
+    } else {
+        &statement["alsoPassed"]
+    };
+    let expected = if cfg!(windows) {
+        json!("PATH")
+    } else {
+        json!(["PATH", "HOME"])
+    };
+    assert_eq!(*also, expected, "{statement}");
+    // All of them are the system's own settings, and the statement says so.
+    assert_eq!(statement["usualSettings"], statement["alsoPassed"]);
     assert_eq!(
         statement["env"],
         json!([{"name": "TOKEN", "from": "keyring", "key": "mcp.a.token",

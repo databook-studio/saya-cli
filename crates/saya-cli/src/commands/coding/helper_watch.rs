@@ -5,7 +5,8 @@
 use saya_types::AgentId;
 
 use super::background::Finished;
-use super::{HelperEnd, HelperExtras, NativeCodingJob};
+use super::{CostStop, HelperEnd, HelperExtras, NativeCodingJob, PausedAt};
+use crate::spending::SpendCall;
 
 impl NativeCodingJob {
     /// Helper `agent` of `kind` was admitted in the background with
@@ -25,9 +26,33 @@ impl NativeCodingJob {
         observer.started(agent.as_str(), description, prompt, &facts);
     }
 
+    /// The cost helper `agent` stopped on, when its failure class says one did.
+    pub(super) fn cost_stop(&self, agent: &str, class: Option<&str>) -> Option<CostStop> {
+        let stop = self
+            .payer(SpendCall::Helper)
+            .for_worker(self.job_id().as_str(), agent);
+        let limit = stop.take_stop().map(|stop| PausedAt {
+            key: stop.limit,
+            value: Some(stop.limit_micros),
+            measured: Some(stop.spent_micros),
+        });
+        (class == Some("cost")).then_some(CostStop(limit))
+    }
+
     /// Background helper `agent` ended: stopped, finished or failed, with what
     /// it reported. Nothing is stated for a helper the registry no longer holds.
-    pub(super) fn observe_ended(&self, agent: &AgentId, finished: Option<&Finished>, report: &str) {
+    pub(super) fn observe_ended(
+        &self,
+        agent: &AgentId,
+        finished: Option<&Finished>,
+        report: &str,
+        cost: Option<CostStop>,
+    ) {
+        // One the person stopped was not stopped by a limit.
+        let cost = cost.filter(|_| finished.is_some_and(|finished| !finished.stopped));
+        self.handles
+            .team()
+            .set_cost_stop(agent.as_str(), cost.clone());
         self.team_ended(agent, finished, report);
         let (Some(observer), Some(finished)) = (self.handles.observer(), finished) else {
             return;
@@ -39,6 +64,6 @@ impl NativeCodingJob {
         } else {
             HelperEnd::Failed
         };
-        observer.finished(agent.as_str(), end, report);
+        observer.finished(agent.as_str(), end, report, cost.as_ref());
     }
 }

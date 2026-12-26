@@ -30,8 +30,10 @@ fn step_line_words(step: &Step, root: Option<&Path>) -> String {
         "contract_search" | "contract_read" => "Recall".to_owned(),
         "designate_answer" => "Mark answer".to_owned(),
         "read" => named("Read", text(arguments, "path")),
+        "read_attachment" => pages(arguments),
         "list" | "glob" | "grep" => "Search".to_owned(),
         "write" | "edit" => named("Edit", text(arguments, "path")),
+        "create_document" => named("Create", text(arguments, "path")),
         "shell" => named("Run", own_words(text(arguments, "command"), root)),
         "web_fetch" => named("Fetch", text(arguments, "url").map(host)),
         "web_search" => "Search web".to_owned(),
@@ -84,9 +86,11 @@ fn step_fact_words(step: &Step, root: Option<&Path>) -> String {
         "contract_read" => named("Recall", text(arguments, "table")),
         "designate_answer" => "Mark answer".to_owned(),
         "read" => named("Read", text(arguments, "path")),
+        "read_attachment" => pages(arguments),
         "list" => named("Search", text(arguments, "path")),
         "glob" | "grep" => named("Search", text(arguments, "pattern")),
         "write" | "edit" => named("Edit", text(arguments, "path")),
+        "create_document" => named("Create", text(arguments, "path")),
         "shell" => named("Run", own_words(text(arguments, "command"), root)),
         "web_fetch" => named("Fetch", text(arguments, "url")),
         "web_search" => named("Search web", text(arguments, "query")),
@@ -120,6 +124,18 @@ fn settled_rows(step: &Step) -> Option<&str> {
     query
         .then_some(summary.as_str())
         .filter(|rows| !rows.is_empty())
+}
+
+/// Further pages of an attached document, by its number in the chat.
+fn pages(arguments: &Value) -> String {
+    let number = |key: &str| arguments.get(key).and_then(Value::as_u64);
+    match (number("first_page"), number("last_page")) {
+        (Some(first), Some(last)) if last > first => {
+            format!("Read attached document, pages {first}-{last}")
+        }
+        (Some(first), _) => format!("Read attached document, page {first}"),
+        _ => "Read attached document".to_owned(),
+    }
 }
 
 /// The string a call carries under `key`, absent and empty reading the same.
@@ -185,6 +201,7 @@ fn kind_words(tool: &str) -> (String, String, bool) {
         "read" => ("read", "reads"),
         "list" | "glob" | "grep" => ("search", "searches"),
         "write" | "edit" => ("edit", "edits"),
+        "create_document" => ("new document", "new documents"),
         "shell" => ("command", "commands"),
         "web_fetch" => ("fetch", "fetches"),
         "web_search" => ("web search", "web searches"),

@@ -212,7 +212,7 @@ async fn the_time_limit_holds_whatever_the_entry_allows() {
     )
     .await;
     let why = ran.err().expect("the server never answers");
-    assert!(why.contains("within 2 seconds"), "{why}");
+    assert!(why.words.contains("within 2 seconds"), "{why:?}");
     assert_all_gone(&rig);
 }
 

@@ -106,6 +106,8 @@ pub struct ResolvedConfig {
     pub profile_name: Option<String>,
     pub profile: Option<DatabaseProfile>,
     pub ai: ResolvedAi,
+    /// The user's own prices, each for the model it was stated for.
+    pub prices: crate::PriceBook,
     /// Trusted opt-in coding admission settings. They remain separate from
     /// authority: enabled configuration never grants a capability by itself.
     pub coding: crate::ResolvedCoding,
@@ -308,6 +310,7 @@ mod resolution;
 #[path = "resolve/validation.rs"]
 mod validation;
 
+pub(crate) use prices::price_overrides;
 pub use resolution::resolve;
 use validation::{
     DEFAULT_STALL_TIMEOUT_SECONDS, require_candidates, require_compaction_trigger_percent,

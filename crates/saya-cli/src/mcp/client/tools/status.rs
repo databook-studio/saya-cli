@@ -7,7 +7,9 @@
 //! how it stands and how many tools it offers — never its command, its
 //! arguments or any value it was handed.
 
+use super::McpServer;
 use super::McpTools;
+use crate::mcp::oauth::SignInFlag;
 
 /// The longest failure reason a status carries, in characters.
 pub(crate) const MAX_ERROR_CHARS: usize = 200;
@@ -17,14 +19,24 @@ pub(super) struct Outcome {
     name: String,
     tools: usize,
     error: Option<String>,
+    sign_in: SignInFlag,
 }
 
 impl Outcome {
-    pub(super) fn connected(name: &str, tools: usize) -> Self {
+    pub(super) fn connected(server: &McpServer, sign_in: SignInFlag) -> Self {
         Self {
-            name: name.to_owned(),
-            tools,
+            name: server.name().to_owned(),
+            tools: server.tools().len(),
             error: None,
+            sign_in,
+        }
+    }
+
+    /// A server that was tried and did not connect.
+    pub(super) fn refused(name: &str, reason: &str, sign_in: SignInFlag) -> Self {
+        Self {
+            sign_in,
+            ..Self::failed(name, reason)
         }
     }
 
@@ -50,6 +62,7 @@ impl Outcome {
             } else {
                 line
             }),
+            sign_in: SignInFlag::default(),
         }
     }
 }
@@ -81,6 +94,9 @@ pub(crate) struct ServerStatus {
     /// connected or is switched off.
     pub(crate) tools: usize,
     pub(crate) error: Option<String>,
+    /// Whether it waits for the person to sign in, also when that came up
+    /// after it had connected.
+    pub(crate) needs_sign_in: bool,
 }
 
 impl McpTools {
@@ -96,6 +112,7 @@ impl McpTools {
                         state: ServerState::Disabled,
                         tools: 0,
                         error: None,
+                        needs_sign_in: false,
                     };
                 }
                 ServerStatus {
@@ -107,6 +124,7 @@ impl McpTools {
                     },
                     tools: outcome.tools,
                     error: outcome.error.clone(),
+                    needs_sign_in: outcome.sign_in.needed(),
                 }
             })
             .collect()

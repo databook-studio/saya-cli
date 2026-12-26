@@ -47,6 +47,7 @@ fn policy() -> ServePolicy {
             cache_scope: PathBuf::new(),
             investigations_root: crate::config::runtime::temp_investigations_root(),
             secret_values: BTreeMap::new(),
+            spending: Default::default(),
         },
         &[],
         None,

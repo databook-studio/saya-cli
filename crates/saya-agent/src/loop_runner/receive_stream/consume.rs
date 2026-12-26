@@ -268,6 +268,10 @@ pub(super) fn provider_failure(error: ProviderError) -> attempt::AttemptError {
             terminal(error, ProviderRecoveryReason::StreamCut)
         }
         ProviderError::Cancelled => attempt::AttemptError::Cancelled,
+        // Nothing was sent, and the next attempt would meet the same limit.
+        error @ ProviderError::SpendingLimit(_) => {
+            terminal(error, ProviderRecoveryReason::ProviderFailure)
+        }
         // Retried like any provider failure, under its own recovery reason.
         ProviderError::StreamEnded => retryable(
             ProviderError::StreamEnded,

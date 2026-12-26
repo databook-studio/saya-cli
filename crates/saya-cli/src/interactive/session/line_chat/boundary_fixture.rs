@@ -48,6 +48,7 @@ pub(super) fn next_run(name: &str) -> SessionRun {
         skipped_primary: None,
         skills: Default::default(),
         typed: None,
+        documents: Default::default(),
     }
 }
 

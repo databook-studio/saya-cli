@@ -12,11 +12,13 @@ use saya_types::SecretRef;
 use super::cloud_route::CloudDraft;
 use super::draft::ProviderDraft;
 use super::probe::{PROBE_TIMEOUT, ProbeResult};
+use crate::spending::{PaidBy, SpendCall, Spending};
 
 /// Sends one "ping" request to the drafted provider. A provider build or a
 /// failed request is reported; the reply itself is dropped.
 pub(crate) async fn provider(draft: &ProviderDraft, resolver: &dyn SecretResolver) -> ProbeResult {
-    provider_within(draft, resolver, PROBE_TIMEOUT).await
+    let spending = crate::config::spending::of_user();
+    provider_within(draft, resolver, PROBE_TIMEOUT, &spending).await
 }
 
 /// [`provider`] within a window the caller chooses (a host's check has its own).
@@ -24,10 +26,12 @@ pub(crate) async fn provider_within(
     draft: &ProviderDraft,
     resolver: &dyn SecretResolver,
     timeout: Duration,
+    spending: &Spending,
 ) -> ProbeResult {
+    let payer = spending.payer(PaidBy::Nobody, SpendCall::Probe);
     let config = resolved_ai(draft);
     let send = || async {
-        let built = crate::agent::provider::build(&config, resolver)
+        let built = crate::agent::provider::build(&config, resolver, payer)
             .map_err(|error| format!("provider unavailable: {error}"))?;
         built
             .complete(ping_request(&config.model))
@@ -45,11 +49,13 @@ pub(crate) async fn configured(
     ai: &ResolvedAi,
     resolver: &dyn SecretResolver,
     timeout: Duration,
+    spending: &Spending,
 ) -> ProbeResult {
+    let payer = spending.payer(PaidBy::Nobody, SpendCall::Probe);
     let mut config = ai.clone();
     config.retry_delays_ms.clear();
     let send = || async {
-        let built = crate::agent::provider::build(&config, resolver)
+        let built = crate::agent::provider::build(&config, resolver, payer)
             .map_err(|error| format!("provider unavailable: {error}"))?;
         built
             .complete(ping_request(&config.model))

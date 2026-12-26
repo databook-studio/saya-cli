@@ -45,6 +45,7 @@ fn runtime_from_layers(
         cache_scope: PathBuf::from("/tmp/saya-reload-test"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 

@@ -20,7 +20,7 @@ pub(crate) fn offered_version(params: &Value) -> Result<u64, &'static str> {
 /// the client offered: the client disconnects if it cannot speak it.
 ///
 /// Prompt content: text and resource links (the baseline), embedded text
-/// resources and images. Audio is not taken. The server delegates nothing to the client (no `fs/*`, no `terminal/*`) and takes no
+/// resources, documents (an embedded resource with a blob) and images. Audio is not taken. The server delegates nothing to the client (no `fs/*`, no `terminal/*`) and takes no
 /// client MCP servers, so it advertises exactly that.
 pub(crate) fn initialize_result(max_background: usize, allow_bypass: bool) -> Value {
     json!({
@@ -53,6 +53,7 @@ fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
     let mut saya = json!({
         "maxRequestBytes": super::wire::MAX_LINE,
         "maxImageBytes": crate::agent::tools::workspace::MAX_IMAGE_BYTES,
+        "documents": super::documents::capability(),
         "contextAttach": {
             "maxItems": super::context::MAX_ITEMS,
             "maxItemBytes": super::context::MAX_ITEM_BYTES,
@@ -97,6 +98,7 @@ fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
             "maxServers": super::mcp::MAX_SERVERS,
             "maxErrorChars": super::mcp::MAX_ERROR_CHARS,
             "config": super::mcp_config::capability(),
+            "signIn": super::mcp_sign_in::capability(),
         },
         "setup": {
             "version": 3,
@@ -106,6 +108,7 @@ fn saya_capabilities(max_background: usize, allow_bypass: bool) -> Value {
             "maxPlans": super::setup::MAX_PLANS,
             "probeSeconds": super::setup::PROBE_SECONDS,
         },
+        "spending": super::spending::capability(),
         "hooks": {
             "maxHooks": super::hooks::MAX_HOOKS,
             "maxCommandChars": super::hooks::MAX_COMMAND_CHARS,
@@ -146,6 +149,8 @@ pub(super) struct Offers {
     /// The client takes structured SQL events (`sqlEvents`); never set in a
     /// build without database support.
     pub(super) sql_events: bool,
+    /// The client shows spending notices (`spending`).
+    pub(super) spending: bool,
 }
 
 impl Offers {
@@ -160,6 +165,8 @@ impl Offers {
             titles: params.pointer("/clientCapabilities/_meta/saya/generateTitles")
                 == Some(&Value::Bool(true)),
             sql_events: super::db::client_sql_events(params),
+            spending: params.pointer("/clientCapabilities/_meta/saya/spending")
+                == Some(&Value::Bool(true)),
         }
     }
 }

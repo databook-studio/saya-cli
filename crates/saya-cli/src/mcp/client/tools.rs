@@ -42,6 +42,7 @@ use super::name;
 use super::server::McpServer;
 use crate::agent::tools::consent::{Caller, Operator};
 use crate::agent::tools::shell_policy::ModeCell;
+use crate::mcp::oauth::SignInFlag;
 
 use approval::definition;
 
@@ -162,7 +163,8 @@ impl McpTools {
                 outcomes.push(status::Outcome::failed(server.name(), &reason));
                 continue;
             }
-            match super::launch::connect(server, resolver) {
+            let sign_in = SignInFlag::default();
+            match super::launch::connect(server, resolver, &sign_in) {
                 Ok(started) => {
                     reports.extend(
                         started
@@ -170,14 +172,11 @@ impl McpTools {
                             .iter()
                             .map(|reason| format!("mcp server {:?}: {reason}", started.name())),
                     );
-                    outcomes.push(status::Outcome::connected(
-                        started.name(),
-                        started.tools().len(),
-                    ));
+                    outcomes.push(status::Outcome::connected(&started, sign_in));
                     connected.push(Arc::new(started));
                 }
                 Err(reason) => {
-                    outcomes.push(status::Outcome::failed(server.name(), &reason));
+                    outcomes.push(status::Outcome::refused(server.name(), &reason, sign_in));
                     reports.push(reason);
                 }
             }

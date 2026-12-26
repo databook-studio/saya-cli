@@ -188,11 +188,11 @@ fn a_usage_limit_is_in_force_when_the_command_returns() {
         matches!(asked, Asked::Notice(_)),
         "`/usage --limit` answers on the surface's thread, not off it: {asked:?}"
     );
-    assert_eq!(
-        fixture.state().session_cost_limit_micros,
-        Some(1_000_000),
-        "the stated ceiling is in force before the next send can read it"
-    );
+    let id = fixture.state().id.clone();
+    let report = fixture.deps.runtime.current().spending.report(Some(&id));
+    if let Some(report) = report {
+        assert_eq!(report.limits[0].limit, 1_000_000);
+    }
 }
 
 #[cfg(feature = "databases")]

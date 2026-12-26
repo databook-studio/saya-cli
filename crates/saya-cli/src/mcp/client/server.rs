@@ -107,14 +107,14 @@ impl McpServer {
         )
     }
 
-    /// `reason`, and the last line the server wrote to stderr: its words, not
-    /// Saya's, so marked as such, scrubbed and bounded.
+    /// `reason`, and the line of the server's stderr that says most: its
+    /// words, not Saya's, so marked as such, scrubbed and bounded.
     fn with_last_words(&self, reason: String) -> String {
         let tail = self.transport.diagnostics();
-        let Some(line) = tail.lines().rev().find(|line| !line.trim().is_empty()) else {
+        let Some(line) = super::last_words::telling(&tail) else {
             return reason;
         };
-        let line = super::probe::clean(line.trim(), &self.secrets, LAST_WORDS_CHARS);
+        let line = super::probe::clean(line, &self.secrets, LAST_WORDS_CHARS);
         format!("{reason}; the server said: {line}")
     }
 

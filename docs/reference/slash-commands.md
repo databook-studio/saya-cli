@@ -54,7 +54,7 @@ is not in this table.
 | `/permissions` | — | One read-only view: the mode, the grant store, the deny list, the host lane and data sharing; `saved` lists and `forget <prefix>` removes always-allow rules | `/grants` |
 | `/doctor` | — | Diagnose config: secrets, provider endpoint | — |
 | `/status` | — | One panel: the session, the model, the workspace, the instruction sources and the limits in force. It only reads; /doctor is the command that checks | `/workspace`, `/context` |
-| `/usage` | `[--limit <usd>]` | This session's requests, prompt, cached and completion tokens, reported cost and context share; --limit <usd> sets a cost ceiling | — |
+| `/usage` | `[--limit <usd>\|--day <usd\|off>\|--month <usd\|off>]` | This session's requests, tokens, cost and context share, and what the chat, the day and the month cost; --limit, --day or --month <usd> sets that spending limit | — |
 | `/thinking` | `[on\|off]` | Toggle display of the model's chain-of-thought | — |
 | `/tasks` | `[clear]` | Show the session's task list, or clear it with /tasks clear | — |
 | `/skills` | — | List the skills this session loaded: your own and the workspace's, and any it skipped | — |

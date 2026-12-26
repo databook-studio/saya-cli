@@ -21,6 +21,9 @@ pub(crate) type Grant = (String, Option<String>, u64);
 /// The form fields of each token-endpoint request, in order.
 pub(crate) type Forms = Vec<Vec<(String, String)>>;
 
+/// The start of a path, and what answers it.
+pub(crate) type Instead = (&'static str, fn() -> Reply);
+
 #[derive(Clone)]
 pub(crate) struct FakeAuth {
     pub(crate) mcp: FakeMcp,
@@ -41,6 +44,8 @@ pub(crate) struct FakeAuth {
     pub(crate) token_forms: Arc<Mutex<Forms>>,
     /// The `Authorization` header of each token-endpoint request, in order.
     pub(crate) token_auth: Arc<Mutex<Vec<Option<String>>>>,
+    /// A path (by its start) answered with this instead: a hang, a flood.
+    pub(crate) instead: Option<Instead>,
 }
 
 impl FakeAuth {
@@ -61,6 +66,7 @@ impl FakeAuth {
             challenge: Arc::new(Mutex::new(None)),
             token_forms: Arc::new(Mutex::new(Vec::new())),
             token_auth: Arc::new(Mutex::new(Vec::new())),
+            instead: None,
         }
     }
 
@@ -79,6 +85,11 @@ impl FakeAuth {
     }
 
     pub(crate) fn reply(&self, request: &Recorded) -> Reply {
+        if let Some((path, reply)) = self.instead
+            && request.path.starts_with(path)
+        {
+            return reply();
+        }
         let origin = format!("http://{}", request.header("host").unwrap_or("127.0.0.1"));
         match (request.method.as_str(), request.path.as_str()) {
             ("GET", path) if path.starts_with("/.well-known/oauth-protected-resource") => {

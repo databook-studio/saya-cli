@@ -14,5 +14,6 @@ mod profile_scope_tests;
 pub(crate) mod runtime;
 pub(crate) mod scope;
 pub(crate) mod sources;
+pub(crate) mod spending;
 
 pub(crate) mod reload;

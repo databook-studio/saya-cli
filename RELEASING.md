@@ -119,7 +119,7 @@ PAT.
 ## Cutting a release
 
 1. Ensure `main` is green. The branch ruleset requires it: `fmt`, Clippy
-   `-D warnings`, and tests on Linux/macOS/Windows, plus the Rust 1.89 MSRV check.
+   `-D warnings`, and tests on Linux/macOS/Windows, plus the `Rust MSRV` check.
 2. Date the `CHANGELOG.md` section heading: change `## X.Y.Z — unreleased` to
    `## X.Y.Z — YYYY-MM-DD`. The unreleased section is keyed by its version;
    there is no separate `## Unreleased` heading.

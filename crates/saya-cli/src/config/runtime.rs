@@ -52,6 +52,8 @@ pub struct RuntimeConfig {
     /// point a composed runtime at a private temp root.
     pub investigations_root: PathBuf,
     pub(crate) secret_values: BTreeMap<String, String>,
+    /// The spending record and limits every provider built here is metered by.
+    pub(crate) spending: crate::spending::Spending,
 }
 
 pub fn load(options: &GlobalOptions, cwd: &Path) -> Result<RuntimeConfig, RuntimeError> {
@@ -119,7 +121,7 @@ pub fn load_with_sources(
 /// The loader's body, with the provider prompt's answer when there is one.
 /// `None` is the ordinary path: the environment's keys may be consulted when
 /// no layer stated a provider.
-fn load_with_provider(
+pub(super) fn load_with_provider(
     options: &GlobalOptions,
     cwd: &Path,
     user_dir: &Path,
@@ -143,6 +145,8 @@ fn load_with_provider(
     // lexical absolute path too, without introducing an existence requirement.
     let source_cwd = absolute_cwd.canonicalize().unwrap_or(absolute_cwd);
     let paths = Paths::discover(&source_cwd, user_dir);
+    let inputs = (options, source_cwd.as_path(), user_dir);
+    let spending = super::spending::Source::before_reading(inputs, &paths, &process, prompted);
     let mut user = super::sources::read_config(&paths.user_config)?;
     let selected_config = options
         .config
@@ -189,6 +193,7 @@ fn load_with_provider(
         [&mut process, &mut env_file],
     );
     let input = ResolutionInput::new(connections.clone())
+        .with_spending(crate::spending::settings::in_home(user_dir))
         .with_user(user.unwrap_or_default())
         .with_project(project.unwrap_or_default())
         .with_named_project_file(users_own_file(options.config.as_ref(), &source_cwd))
@@ -239,6 +244,7 @@ fn load_with_provider(
     );
     let cache_scope = super::scope::resolve(selected_connections, &source_cwd);
     Ok(RuntimeConfig {
+        spending: spending.with(&resolved),
         resolved,
         connections,
         config_path: selected_config.cloned(),

@@ -243,6 +243,8 @@ mod team_surface_tests;
 
 #[path = "team_review_tests.rs"]
 mod team_review_tests;
+#[path = "team_spending_tests.rs"]
+mod team_spending_tests;
 
 #[path = "team_bypass_tests.rs"]
 mod team_bypass_tests;

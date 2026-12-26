@@ -47,9 +47,9 @@ is an error the editor shows, and `saya config doctor` says what is configured.
   each answering request the editor receives the tokens it reported against the model's context
   window, when that window is known.
 - **Prompts.** Text, links to files in the folder, the editor's own unsaved buffers (embedded text
-  resources) and images. A linked file is read like an `@path` mention: bounded, and a private
+  resources), documents and images. A linked file is read like an `@path` mention: bounded, and a private
   path (an `.env`, a key) is refused. An embedded buffer is carried as text under the same bounds.
-  Images are accepted when the model accepts images, at most four, 3 MiB each; one over the bound
+  A [document](#documents) is read to text. Images are accepted when the model accepts images, at most four, 3 MiB each; one over the bound
   refuses the whole prompt. One request line may be up to 20 MiB, stated as
   `agentCapabilities._meta.saya.maxRequestBytes`; a longer one is refused. The bound of one image is
   `agentCapabilities._meta.saya.maxImageBytes`. Audio is refused. A slash line that names one of your
@@ -263,7 +263,9 @@ they were.
 `initialize` answers the agent's side in `agentCapabilities._meta.saya`:
 
 ```json
-{ "contextAttach": { "maxItems": 8, "maxItemBytes": 16384, "maxTotalBytes": 65536 },
+{ "documents": { "types": ["application/pdf", "..."], "maxBytes": 10485760, "maxPages": 300,
+    "maxDocuments": 4 },
+  "contextAttach": { "maxItems": 8, "maxItemBytes": 16384, "maxTotalBytes": 65536 },
   "insertText": { "targets": ["cursor", "newCell"], "maxBytes": 65536 },
   "hostConnections": { "maxConnections": 16,
     "kinds": ["postgresql", "mysql", "sqlite", "snowflake", "clickhouse", "bigquery"] },
@@ -283,7 +285,8 @@ they were.
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
   "mcp": { "maxServers": 32, "maxErrorChars": 200,
-           "config": { "version": 1, "maxConfigured": 8, "testSeconds": 30 } },
+           "config": { "version": 1, "maxConfigured": 8, "testSeconds": 30 },
+           "signIn": { "version": 1, "seconds": 300 } },
   "setup": { "maxModels": 24, "maxProblems": 8, "maxPlans": 4, "probeSeconds": 20 },
   "hooks": { "maxHooks": 50, "maxCommandChars": 200 } }
 ```
@@ -419,6 +422,50 @@ changed since the chat read it is refused, and an `edit` is refused when the tex
 (otherwise it applies to the current file, keeping the other change, and says so). A rewind skips a
 file it did not leave that way.
 
+### Documents
+
+A client sends a document as a standard embedded `resource` block with a `blob` (base64), of one of
+the types `initialize` states in `agentCapabilities._meta.saya.documents`:
+
+```json
+{ "type": "resource", "resource": { "uri": "attachment:report.pdf",
+  "mimeType": "application/pdf", "blob": "JVBERi0x..." } }
+```
+
+The name is what follows `attachment:`, or the last part of any other address; nothing is opened by
+it. `maxBytes` and `maxPages` bound one document and `maxDocuments` one prompt; all of a prompt fits
+one request line (`maxRequestBytes`). A type that is not listed is refused; for the
+older Office types the refusal says what to do. What a document is is told by its bytes.
+
+Saya reads the text in a process of its own before the turn starts. `session/cancel` stops the read,
+and the prompt answers `cancelled`. A document that cannot be read refuses the whole prompt, names
+the file and leaves the session free:
+
+```json
+{ "code": -32602, "message": "report.pdf: this document is password protected" }
+```
+
+The prompt's result says what was read, and which pages went to the model at once:
+
+```json
+{ "stopReason": "end_turn",
+  "_meta": { "saya": { "documents": [ { "name": "report.pdf", "unit": "page", "pages": 40, "firstPage": 1,
+    "lastPage": 9, "notes": ["page 4: 12 letters could not be read"] } ] } } }
+```
+
+`name` is the name as it was sent. `unit` says what `pages`, `firstPage` and `lastPage` count: `page`
+in a PDF, `slide` in a presentation, `part` in a text or a workbook, which have no pages of their own.
+A client that shows the numbers should use that word. `notes` holds at most 20 sentences to show a person, and is empty
+when nothing is known to be missing. A document in the folder that a `resource_link` names is read the same way and listed
+too, except that one that cannot be read is said in the answer and does not refuse the prompt.
+
+While the session holds a document, the model has one more tool, `read_attachment`, last in the
+list. Requests of a session without one are unchanged. The text is held in memory until the session
+closes and is written nowhere; the recorded message keeps a line with the name and the number of
+pages, so a loaded session has to be given the document again. A replayed `user_message_chunk` leaves
+that line out and names the documents in its `_meta.saya.documents` (`name`, `unit`, `pages`). What is read, refused and told is
+described in [Attaching a document](../using/attachments.md).
+
 ### Attach context to a prompt
 
 Put an array in `_meta.saya.context` of `session/prompt`. Each item is
@@ -522,7 +569,8 @@ command (`grep`, `rg`, `diff`, `test`, `[`) is an answer, so that call settles `
 says `exit code 1`. A command moved to the background is `completed` and says it is still running.
 
 A turn that a progress or budget guard pauses ends `end_turn` with one plain sentence and
-`_meta.saya.stopped.reason`: `noProgress`, `repeating`, `wallClock`, `cost` or `limit`.
+`_meta.saya.stopped.reason`: `noProgress`, `repeating`, `wallClock`, `cost` or `limit`. A pause on a
+spending limit also has `stopped.spending`; see [Spending limits](#spending-limits-spending-version-1).
 
 ### Plan mode and plan approval
 
@@ -670,7 +718,9 @@ that started it, for a host to nest beneath it. The parent announces each one wi
 `status` is `running`, then `done`, `failed` or `cancelled`, the last three with a `summary` (what the
 helper reported, one line cut at 1000 characters). `title` is the helper's description, at most 80
 characters. A turn that ends while a helper is still open ends it: `cancelled` when the host
-cancelled the turn, `failed` otherwise; cancelling the parent's turn stops the helper itself. At most
+cancelled the turn, `failed` otherwise; cancelling the parent's turn stops the helper itself. A helper
+that a spending limit stopped is `failed` with `stopped`, the object a paused prompt answers
+([Spending limits](#spending-limits-spending-version-1)). At most
 64 children are made per session; past that helpers still run and are not announced.
 
 Every announcement also carries, for each new child: `background` (it outlives the call that started
@@ -730,7 +780,8 @@ characters; `files` are the files it wrote, edited or deleted (at most 20; a fin
 checkout holds). `tokens` is `{ "input", "output" }`, the usage the worker's provider reported summed over its requests, and
 `null` while it has reported none. `seq` is a per-session counter that rises on every change to a worker: it is
 on every `{ "worker" }` update and in `_saya/team/list`, and a client ignores a worker update whose `seq` is
-lower than the last one it applied for that worker. A launch past the background cap is refused, never queued
+lower than the last one it applied for that worker. A `failed` worker that a spending limit stopped also has
+`stopped`, as in its `_saya/childSession`. A launch past the background cap is refused, never queued
 (a client may still tolerate a `queued` status string). A message is
 `{ "id", "from", "to", "text", "at" }` (`text` at most 2048 bytes, `at` RFC 3339).
 
@@ -840,7 +891,8 @@ by `_saya/grants/list` as `mcp:<tool>`.
 
 ```json
 { "name": "github", "kind": "program", "command": "npx", "args": ["-y", "server-github"],
-  "folder": "/Users/me", "found": true, "foundAt": "/usr/local/bin/npx", "alsoPassed": ["PATH"],
+  "folder": "/Users/me", "found": true, "foundAt": "/usr/local/bin/npx", "alsoPassed": ["PATH", "HOME"],
+  "usualSettings": ["PATH", "HOME"],
   "env": [{ "name": "GITHUB_TOKEN", "from": "keyring", "key": "mcp.github.github_token",
             "ownKey": true, "resolves": true }],
   "warnings": [], "digest": "…", "layer": "user", "editable": true, "used": true }
@@ -851,8 +903,11 @@ by `_saya/grants/list` as `mcp:<tool>`.
   "warnings": [], "digest": "…", "layer": "user", "editable": true, "used": true }
 ```
 
-- A program is started directly, with no shell, in `folder`, with the listed variables and `PATH`
-  and nothing else from the environment.
+- A program is started directly, with no shell, in `folder`, with the listed variables, the ones
+  `alsoPassed` names (see [what a server is given](mcp.md#what-a-server-is-given)) and nothing else
+  from the environment. A changed value of one of those does not change the digest.
+  `usualSettings` says which of them are the usual system settings; a host can sum those up, and
+  names any other.
 - `found` says whether the program is there, and `foundAt` names the file that will run; on Windows
   that includes the extension (`.com`, `.exe`, `.bat`, `.cmd`, in `PATHEXT` order). A batch file's
   arguments that cannot be passed safely make the start fail.
@@ -871,6 +926,9 @@ by `_saya/grants/list` as `mcp:<tool>`.
   `"layer": "project"`, `"used": false` and `"sameNameAsUsed"`. They are not started and cannot be
   changed here, and no key is looked up for them (their rows carry no `resolves`).
   `projectProblem` says that file could not be read.
+- `signInState`, on a server in use, is `signed-in`, `needed`, `not-used` (it states no
+  `auth = "oauth"`) or `unknown` (the key store could not be read). It is what is stored, not
+  whether the server would still take it.
 
 `_saya/setup/plan` accepts `"mcp"`, a list of up to 8 entries, applied by `_saya/setup/apply` as
 everything else is:
@@ -884,24 +942,56 @@ everything else is:
   { "name": "old", "remove": true } ] }
 ```
 
-An entry states how the server is reached, whole: what is left out is removed. Timeouts and
-sign-in stay; a configured OAuth client secret is dropped when the address changes. A key that is
+An entry states how the server is reached, whole: what is left out is removed. Timeouts stay. On a
+web server `"signIn": true` or `false` says whether the person signs in to it; left out, that stays
+too. A server that signs in cannot also be sent an `Authorization` header. A configured OAuth client secret is dropped when the address changes. A key that is
 not the server's own is refused unless the entry says `"chosen": true`. A line break or unshowable
 character, a word that reads as a key, a `file` reference, and an address with a user, a query or
 plain `http` off this computer are refused, as is a server a stronger layer than the user's file
 states. The answer adds `mcp` (the statement of each server the plan sets) and
 `keysNoLongerUsed` (stored `mcp.<server>.*` keys that nothing names after it; they are not
-deleted). Comments and everything else in the file stay; a file whose `mcp_servers` is written as
+deleted). Applying a plan that removes a server, moves it to another address or stops signing in to
+it also forgets its sign-in: `signInsForgotten` names those servers, and `signInsLeft` any whose
+sign-in the key store would not remove. Comments and everything else in the file stay; a file whose `mcp_servers` is written as
 one inline table is refused.
 
 `_saya/mcp/test {"planId", "name"}` tests a server that plan sets; `{"name", "digest"}` tests a saved
 one, and is refused when the server is no longer what that digest stated. It starts or contacts
 the server once, lists its tools and stops it with everything it started:
 `{ "ok": true, "tools": [{ "name", "description" }], "dropped": [] }` or
-`{ "ok": false, "error" }`. One test runs at a time (`-32001`), for at most `testSeconds`, and
+`{ "ok": false, "error", "needs"? }`. `needs` is `sign-in` when the server wants the person to sign
+in: it is set to and there is no sign-in, or it answered HTTP 401 and says itself, in its OAuth
+metadata, that people sign in to it. It is `key` for any other 401, a refused key included. Only that
+server is asked, and nothing is registered or opened. One test runs at a time (`-32001`), for at most `testSeconds`, and
 ends when the connection does. A request already on its way to a web server is left to its own
 timeout. A program that moves a child into a session of its own escapes the stop, as it would in a
 chat.
+
+##### Signing in to a server
+
+`mcp.signIn` in the capability block (`version` 1) says these are there. They run the sign-in of
+`saya mcp login` (see [Signing in](mcp.md#signing-in)) on a server saved in the user's own
+configuration, never one a folder's `.saya/config.toml` states.
+
+- `_saya/mcp/signIn {"name", "digest"}` opens the browser and answers when the sign-in has ended:
+  `{ "ok": true }`, or `{ "ok": false, "reason", "error" }` with `reason` `cancelled`, `timed-out` or
+  `failed`. `"needs": "client-id"` is added when the authorization server registers no apps by
+  itself, so that `oauth_client_id` has to be [configured](mcp.md#signing-in) first. `digest` is the one `_saya/mcp/list` stated; a server that has changed since is refused.
+  Other requests are answered meanwhile. A server has one sign-in at a time (`-32001`), for at most
+  `seconds`, and it ends when the connection does. One that did not end in `ok` stored nothing, even
+  if the browser answers later.
+- `_saya/mcp/cancelSignIn {"name"}` answers `{ "cancelled": true }`, or `false` when none was under
+  way or it had already finished.
+- `_saya/mcp/signInAddress {"name"}` answers `{ "url" }`, to be opened by hand where no browser came
+  up. It belongs to that one sign-in: show it to the person who asks, and do not log it. No other
+  answer carries it, nor any token, code or secret.
+- `_saya/mcp/signOut {"name"}` answers `{ "signedOut" }`: whether there was a sign-in to forget.
+
+In `_saya/sessionDetails`, `"needsSignIn": true` marks a server the chat is without, or has lost,
+until the person signs in. A server that did not start is not retried, so a chat opened before the
+sign-in uses it once it is closed and loaded again. A server that had started takes up a new sign-in
+when the access it holds ends. After a sign-out an open chat keeps the access it has until that ends, and does
+not renew it.
 
 A chat reads the configuration when it is opened. Adding, changing or removing a server changes
 nothing in an open chat: it keeps the servers it started, a removed one included, until it is
@@ -1133,14 +1223,80 @@ runs in.
 `_saya/setup/apply {planId}` writes exactly that plan through the engine `saya setup` commits with
 (private backup, atomic publish, a reload check that rolls the file back if the new configuration
 does not load) and answers `{ "written": ["<path>"] }`, or `[]` when nothing changed. A plan is used
-once. It is refused with `-32003` when `config.toml` is no longer what the plan saw (plan again),
+once. It is refused with `-32003` when a file it writes is no longer what the plan saw (plan again),
 and with `-32002` when the id is unknown, spent or forgotten. Running sessions keep the
-configuration they started with: restart the engine to use the new one.
+configuration they started with (spending limits and prices excepted): restart the engine to use the
+new one.
 
 `_saya/setup/probe {}` sends one minimal request ("ping", no tools) to the configured provider and
 answers `{ "ok": true, "code": "ok", "message": "provider answered" }`, or `ok: false` with a
 `code` (as in `check`) and a redacted one-line reason. Calling it is the consent; it makes no request when no provider is stated, gives up after 20
 seconds, and a second probe while one runs is `-32001`.
+
+### Spending limits (`spending` version 1)
+
+`agentCapabilities._meta.saya.spending` is `{ version, limits: ["chat", "day", "month"],
+nearPercent: 80, maxPrices, currency: "USD" }`. Amounts are US dollars. What counts and what happens
+at a limit is in [the limits reference](../reference/config-limits.md#spending-limits).
+
+`_saya/spending/get {sessionId?}` reads, and changes nothing:
+
+```json
+{ "currency": "USD", "date": "2026-12-26",
+  "today": { "amount": 4.2, "reported": 4.0, "estimated": 0.2, "calls": 31, "unknownCalls": 2 },
+  "month": { "amount": 61.0, "reported": 60.8, "estimated": 0.2, "calls": 512, "unknownCalls": 2 },
+  "chat": { "amount": 0.9, "reported": 0.9, "estimated": 0, "calls": 8, "unknownCalls": 0 },
+  "limits": {
+    "chat": { "amount": null, "layer": "default", "editable": true },
+    "day": { "amount": 5, "spent": 4.2, "state": "near", "layer": "user", "editable": true },
+    "month": { "amount": 100, "spent": 61.0, "state": "ok", "layer": "user", "editable": true } },
+  "unpricedModels": [{ "provider": "openai_compatible", "model": "new-model", "calls": 2 }],
+  "prices": [{ "model": "my-model", "input": 1.4, "output": 4.4, "cachedInput": null }] }
+```
+
+`chat` is there when `sessionId` was sent. `state` is `ok`, `near` or `reached`. `unknownCalls` are
+calls whose cost is not known: no amount and no limit includes them, so show a limit as not working
+for the models in `unpricedModels`. `problem: { code, message }` is there when something is wrong.
+`settings`: `spending.toml` could not be read, or states a setting this version does not know; the
+message says which limits hold meanwhile. With the record: `unsaved` (a call could not be saved, and
+counts while the engine runs), `unread` or `newer` (what was spent before is not known, so limits
+count only what this engine spends), and `remade` (it was deleted while the engine ran, and made
+again with what this engine spent). Show the message for a code you do not know.
+
+`_saya/setup/plan` accepts `"spending": { "limits"?: { "chat"?, "day"?, "month"? }, "prices"?: [...] }`:
+a limit is an amount above 0, or `null` to remove it; a price is
+`{ "model", "input", "output", "cachedInput"? }` in US dollars per million tokens, or
+`{ "model", "remove": true }`. The changes are listed as `limits.session_cost_usd`,
+`limits.day_cost_usd`, `limits.month_cost_usd` and `ai.prices.<model>`. The first is written to
+`config.toml`; the others are written to `spending.toml` beside it, under the tables these names
+state. The plan's `file` is `spending.toml` when it changes nothing in `config.toml`, and `written`
+lists every file. Anything that is no amount is
+`-32602`; a limit a stronger layer decides is `-32002`. `_saya/setup/apply` writes it, and open chats
+follow it from their next request, without a restart. Send it only for the person's own act.
+
+A client that states `clientCapabilities._meta.saya.spending: true` is sent
+`_saya/spending/notice { sessionId, kind, message, ... }`, once for each occasion (`near`: once a day):
+
+- `near`: 80 % of a limit is used, with `limit` (`chat`, `day`, `month`), `amount`, `spent` and
+  `estimated` (whether part of it is an estimate);
+- `noPrice`: a limit cannot count `model` of `provider`; offer to state a price;
+- `noUsage`: the provider did not say what a whole answer of `model` used;
+- `problem`: `problem: { code, message }` as above.
+
+Other clients get none, and the engine's log has the line.
+
+A prompt that meets a limit ends as a pause: `stopReason` is `end_turn`, with
+`_meta.saya.stopped = { "reason": "cost", "spending": { "limit": "day", "amount": 5, "spent": 5.1 } }`
+and one sentence in the chat. Nothing is lost: raise the limit, then send the next prompt. A chat
+loaded again replays the pause with the same `stopped` (one saved by an earlier version has only the
+`reason`). A prompt also pauses, with `{ "reason": "cost" }` alone and a sentence that says why, when
+`spending.toml` could not be read since the engine started.
+
+A helper or worker that meets a limit ends: its last `_saya/childSession`, and a worker's rows in
+`_saya/team/list` and its live updates, are `failed` with the same `stopped`. A job's own cost ceiling gives
+`{ "reason": "cost" }` alone. A stopped worker does not start again by itself when the limit is raised.
+What a writing worker made can be reviewed and applied at once, and the model reads why the worker
+stopped with the next prompt, where it can finish the work or start another.
 
 ### Switching the provider of a session
 

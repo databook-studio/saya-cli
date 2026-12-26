@@ -10,6 +10,7 @@ use std::time::Duration;
 use saya_config::{KeyStore, RemoteMcpServer, SecretResolver};
 use url::Url;
 
+use super::attempt::Attempt;
 use super::callback::Listener;
 use super::discovery::{self, AuthServer};
 use super::open::Opener;
@@ -17,12 +18,13 @@ use super::pkce::{METHOD, Pkce};
 use super::store::{Registration, TokenAuth, TokenStore};
 use super::{AuthError, http, random, register, token};
 
-/// What a login is handed: where tokens go, how a browser is opened, and how
-/// long the user has.
+/// What a login is handed: where tokens go, how a browser is opened, how long
+/// the user has, and what may end it.
 pub(crate) struct LoginContext<'a> {
     pub(crate) resolver: &'a dyn SecretResolver,
     pub(crate) opener: &'a dyn Opener,
     pub(crate) wait: Duration,
+    pub(crate) attempt: &'a Attempt,
 }
 
 /// Signs in to `server` and stores the tokens. Progress goes to `out`; no
@@ -46,13 +48,8 @@ pub(crate) async fn run_login(
     let client_id = match server.oauth_client_id() {
         Some(id) => id.to_owned(),
         None => {
-            let endpoint = auth.registration_endpoint.as_deref().ok_or_else(|| {
-                AuthError::Protocol(
-                    "the authorization server offers no client registration, so Saya has no \
-                     client id to sign in with: set `oauth_client_id` for this server"
-                        .to_owned(),
-                )
-            })?;
+            let endpoint = auth.registration_endpoint.as_deref();
+            let endpoint = endpoint.ok_or(AuthError::NoClient)?;
             register::register(&client, endpoint, &redirect_uri).await?
         }
     };
@@ -61,6 +58,9 @@ pub(crate) async fn run_login(
     let state = random::token(24).map_err(AuthError::Protocol)?;
     let url = authorization_url(&auth, &client_id, &redirect_uri, &pkce, &state, resource)?;
 
+    if !context.attempt.opens(&url) {
+        return Err(AuthError::Stopped);
+    }
     let _ = writeln!(out, "Sign in to {name} in your browser:\n{url}");
     if context.opener.open(&url).is_err() {
         let _ = writeln!(
@@ -89,6 +89,9 @@ pub(crate) async fn run_login(
         &redirect_uri,
     )
     .await?;
+    if !context.attempt.keeps() {
+        return Err(AuthError::Stopped);
+    }
     TokenStore::new(context.resolver.key_store(), name).save(&registration, &tokens)?;
     let _ = writeln!(out, "Signed in to {name}.");
     Ok(())

@@ -45,7 +45,8 @@ async fn request_head(mut ai: ResolvedAi, secrets: &[(&str, &str)]) -> String {
             .iter()
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
     );
-    let provider = super::build(&ai, &resolver).expect("the provider builds");
+    let provider = super::build(&ai, &resolver, crate::spending::test_support::nobody())
+        .expect("the provider builds");
     let _ = provider
         .complete(ChatRequest::new(
             ai.model.clone(),

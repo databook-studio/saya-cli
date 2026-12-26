@@ -181,8 +181,14 @@ fn an_oversized_request_is_refused_before_it_is_sent() {
     let saya_config::McpTransport::Remote(remote) = entry.transport() else {
         panic!("remote");
     };
-    let transport =
-        RemoteTransport::connect(entry, remote, Vec::new(), &resolver(&[])).expect("transport");
+    let transport = RemoteTransport::connect(
+        entry,
+        remote,
+        Vec::new(),
+        &resolver(&[]),
+        &Default::default(),
+    )
+    .expect("transport");
     let error = transport
         .exchange(
             &vec![b'x'; MAX_REMOTE_REQUEST_BYTES + 1],

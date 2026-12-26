@@ -95,6 +95,7 @@ fn refusing_runtime(root: &Path, endpoint: &str) -> RuntimeConfig {
         cache_scope: root.to_path_buf(),
         investigations_root: root.join("investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     };
     runtime.resolved.ai.provider = saya_config::AiProvider::OpenaiCompatible;
     runtime.resolved.ai.model = "composition".into();

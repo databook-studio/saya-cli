@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use saya_agent::TokenUsage;
-use saya_config::{ConnectionsFile, PriceOverrides, ResolutionInput, resolve};
+use saya_config::{ConnectionsFile, ResolutionInput, resolve};
 
 use super::meters_of;
 use crate::chat::{ops_usage::answer, window_tokens};
@@ -25,6 +25,7 @@ fn runtime() -> RuntimeConfig {
         cache_scope: PathBuf::from("/tmp/saya-meter-tests"),
         investigations_root: PathBuf::from("/tmp/saya-meter-tests/investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 
@@ -42,7 +43,7 @@ fn session(model: &str, reported_cost: Option<u64>) -> SessionState {
 
 fn segment(state: &SessionState, runtime: &RuntimeConfig, show: bool) -> Option<String> {
     let window = window_tokens(runtime, &state.model);
-    meters_of(state, window, &runtime.resolved.ai.prices, show).segment()
+    meters_of(state, window, &runtime.resolved.prices, show).segment()
 }
 
 /// An estimated session: the row and the panel state the same token total,
@@ -102,5 +103,4 @@ fn the_switch_off_hides_the_segment() {
     let state = session("gpt-4o", None);
 
     assert_eq!(segment(&state, &runtime, false), None);
-    let _ = PriceOverrides::default();
 }

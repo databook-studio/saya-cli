@@ -48,6 +48,8 @@ pub(crate) struct Settings {
     /// process, an in-memory one in tests. Only ever read here: keys are never
     /// accepted over the protocol.
     pub(crate) keys: Arc<dyn saya_config::KeyStore>,
+    /// How a sign-in to an MCP server reaches a browser, and how long it gets.
+    pub(crate) sign_in: SignInMeans,
     /// How long `session/close` waits for a cancelled turn to stop.
     pub(crate) close_wait: Duration,
     /// A gate the close wait also needs open before it counts the turn as
@@ -56,6 +58,15 @@ pub(crate) struct Settings {
     pub(crate) close_gate: Option<Arc<AtomicBool>>,
     /// Holds a session operation part-way: `None` in the process.
     pub(crate) holds: Option<Arc<super::hold::Holds>>,
+}
+
+/// What signing in to an MCP server needs from the host. A test states its own
+/// opener: the real one starts a browser.
+#[derive(Clone)]
+pub(crate) struct SignInMeans {
+    pub(crate) opener: Arc<dyn crate::mcp::oauth::Opener>,
+    /// The longest one sign-in may take, from the request to the answer.
+    pub(crate) limit: Duration,
 }
 
 /// How long `session/close` waits for a cancelled turn to stop.
@@ -129,6 +140,7 @@ where
         setup: RefCell::default(),
         tasks: RefCell::default(),
         searches: Arc::default(),
+        sign_ins: RefCell::default(),
     });
     // Before the first request: a list answered now already has them gone.
     let (sessions, jobs) = (server.settings.session_dir.clone(), server.jobs_root());
@@ -211,6 +223,8 @@ pub(super) struct Server {
     pub(super) tasks: RefCell<JoinSet<()>>,
     /// The number of the newest search: an older one stops.
     pub(super) searches: Arc<std::sync::atomic::AtomicU64>,
+    /// The sign-ins to MCP servers under way.
+    pub(super) sign_ins: RefCell<super::mcp_sign_in::SignIns>,
 }
 
 impl Server {

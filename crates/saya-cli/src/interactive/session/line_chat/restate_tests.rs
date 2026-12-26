@@ -78,6 +78,7 @@ pub(super) fn session(base: &Path) -> LineSession {
         facts: None,
         seed: Vec::new(),
         typed: None,
+        documents: Default::default(),
         skills: Default::default(),
     }
 }

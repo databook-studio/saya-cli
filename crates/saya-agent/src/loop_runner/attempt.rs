@@ -65,6 +65,11 @@ impl AttemptError {
             Self::UnsupportedPhysicalCoverage | Self::AttemptLimit => {
                 Err(AgentError::UnsupportedPhysicalCoverage)
             }
+            // Nothing was sent, so there is no attempt to recover or to report.
+            Self::Terminal {
+                error: error @ ProviderError::SpendingLimit(_),
+                ..
+            } => Err(AgentError::Provider(error)),
             error => Ok(error),
         }
     }

@@ -113,9 +113,9 @@ pub enum SlashCommand {
     Context,
     /// Run `config doctor` in-session: secrets resolve? provider endpoint?
     Doctor,
-    /// `/usage [--limit <usd>]` — this session's requests, prompt, cached and
-    /// completion tokens, reported cost, and context share, in one bounded
-    /// panel; `--limit` also states this session's cost ceiling.
+    /// `/usage` — this session's requests, tokens, cost and context share, and
+    /// what the chat, the day and the month cost against their limits, in one
+    /// bounded panel; `--limit`, `--day` or `--month` also sets that limit.
     Usage(UsageRequest),
     /// Toggle display of the model's chain-of-thought in the transcript.
     Thinking(Option<bool>),

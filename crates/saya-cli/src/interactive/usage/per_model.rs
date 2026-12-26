@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use saya_agent::TokenUsage;
-use saya_config::{CostBasis, CostUsage, Estimate, PriceOverrides};
+use saya_config::{CostBasis, CostUsage, Estimate, PriceBook};
 
 /// Distinct models a session's estimate is kept for.
 pub(crate) const MAX_MODELS: usize = 16;
@@ -52,7 +52,7 @@ impl PerModel {
     /// The sum of each model's own estimate. `None` when nothing was spent,
     /// the cap was exceeded, or any model's price is unknown — an unknown
     /// price is never a zero, and one model's is not borrowed from another.
-    pub(crate) fn estimate(&self, prices: &PriceOverrides) -> Option<Estimate> {
+    pub(crate) fn estimate(&self, prices: &PriceBook) -> Option<Estimate> {
         if self.overflowed || self.models.is_empty() {
             return None;
         }
@@ -66,7 +66,7 @@ impl PerModel {
                 cached_input_tokens: tokens.reported_cached.then_some(tokens.cached),
                 reported_cost_micros: None,
             };
-            let one = saya_config::cost(model, &usage, prices)?;
+            let one = prices.cost(model, &usage, true)?;
             micros = micros.saturating_add(one.micros);
             match one.basis {
                 // The oldest list date is the one the sum can be trusted to.

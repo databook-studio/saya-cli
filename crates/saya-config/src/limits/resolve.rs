@@ -25,9 +25,13 @@ impl Default for ResolvedAnsweringLimits {
 /// are the values it projects into that engine.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ResolvedLimits {
-    /// The interactive session's provider-reported cost ceiling in micro-USD;
-    /// `None` is no ceiling. `[limits] session_cost_usd`.
+    /// What one chat may cost, in micro-USD; `None` is no limit.
+    /// `[limits] session_cost_usd`.
     pub session_cost_micros: Option<u64>,
+    /// What one local calendar day may cost, from `spending.toml`.
+    pub day_cost_micros: Option<u64>,
+    /// What one local calendar month may cost, from `spending.toml`.
+    pub month_cost_micros: Option<u64>,
     /// The database work a turn may spend: `[limits.database]`, or the retired
     /// `[limits.session]` mapped onto it for one release.
     pub database: ResolvedAnsweringLimits,
@@ -53,7 +57,10 @@ pub struct ResolvedLimits {
 
 /// Resolves `[limits]`. The keys are spelled out rather than assembled from the
 /// sub-table name so an invalid value names the exact config key to fix.
-pub(crate) fn resolve(file: &LimitsFile) -> Result<ResolvedLimits, ConfigError> {
+pub(crate) fn resolve(
+    file: &LimitsFile,
+    spending: &crate::SpendingSettings,
+) -> Result<ResolvedLimits, ConfigError> {
     let defaults = ResolvedAnsweringLimits::default();
     let session = ResolvedAnsweringLimits {
         requests: BudgetLimit::parse(
@@ -105,6 +112,8 @@ pub(crate) fn resolve(file: &LimitsFile) -> Result<ResolvedLimits, ConfigError> 
             file.session_cost_usd.as_ref(),
             "limits.session_cost_usd",
         )?,
+        day_cost_micros: spending.day_cost_micros,
+        month_cost_micros: spending.month_cost_micros,
         database: resolved_database.database,
         ask_override: resolved_database.ask_override,
         session,

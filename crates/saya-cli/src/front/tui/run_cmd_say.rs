@@ -33,23 +33,13 @@ impl SessionPort {
             // match total, and says nothing rather than saying something twice.
             Asked::Setup => {}
             // `/continue` is the one session op that states a turn: the chat
-            // session sends the paused turn's message through its own path —
-            // unless the ceiling stops it first, because it is a request too.
-            Asked::Continue => match self.ceiling_stop() {
-                Some(sentence) => self.front.say(sentence),
-                None => self.line.continue_turn(),
-            },
+            // session sends the paused turn's message through its own path.
+            Asked::Continue => self.line.continue_turn(),
             // `/init` is an ordinary turn with a built-in prompt, sent the way a
-            // typed line is — and stopped by the same ceiling.
-            Asked::Send(prompt) => match self.ceiling_stop() {
-                Some(sentence) => self.front.say(sentence),
-                None => self.line.send(prompt),
-            },
+            // typed line is.
+            Asked::Send(prompt) => self.line.send(prompt),
             // `/review` is the same turn, held read-only until it settles.
-            Asked::Review(prompt) => match self.ceiling_stop() {
-                Some(sentence) => self.front.say(sentence),
-                None => self.line.review(prompt),
-            },
+            Asked::Review(prompt) => self.line.review(prompt),
             Asked::Escalate => self.escalate(),
             Asked::Job(request) => self.perform_job(request),
             // The running work: the run's one start, stop and listing, through
@@ -96,14 +86,6 @@ impl SessionPort {
             }
             Err(refusal) => self.front.say(refusal),
         }
-    }
-
-    /// The one sentence the session's ceiling owes a turn that must not start,
-    /// or `None` when the next request may go ahead. Only reported spend can
-    /// trip a ceiling; an unreported cost leaves it silent.
-    pub(super) fn ceiling_stop(&self) -> Option<String> {
-        let state = self.state();
-        crate::interactive::ceiling_stop(state.usage.cost_micros(), state.session_cost_limit_micros)
     }
 
     /// `/resume`: an id opens that record in place of this session, and an empty

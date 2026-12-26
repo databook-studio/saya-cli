@@ -37,6 +37,8 @@ pub(super) struct AcpFront {
     reminders: Option<Arc<dyn ReminderHost>>,
     /// The host's hook for structured SQL events, when it asked for them.
     sql: Option<crate::chat::db::SqlEvents>,
+    /// Whether the client shows spending notices.
+    spending: bool,
     /// The connections the run could not open, as it told them.
     skipped: Mutex<Vec<(String, String)>>,
 }
@@ -81,6 +83,7 @@ impl AcpFront {
             asker,
             reminders,
             sql,
+            spending: offers.spending,
             skipped: Mutex::default(),
             peer,
             session: session.to_owned(),
@@ -315,6 +318,16 @@ impl ChatFront for AcpFront {
             // to stdout: stdout is the protocol.
             ChatEvent::Notice { message } => {
                 eprintln!("saya acp: {}", super::updates::one_line(&message));
+            }
+            // A client that did not ask for them has the notice in its log.
+            ChatEvent::Spending(notice) if self.spending => {
+                let mut params = super::spending::notice(&notice);
+                params["sessionId"] = serde_json::json!(self.session);
+                self.sink.chunks.notify("_saya/spending/notice", params);
+            }
+            ChatEvent::Spending(notice) => {
+                let words = crate::spending::words::notice(&notice);
+                eprintln!("saya acp: {}", super::updates::one_line(&words));
             }
             _ => {}
         }

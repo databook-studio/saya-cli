@@ -2,8 +2,9 @@
 
 mod auth_method;
 mod callback;
+mod changed;
 mod discovery;
-mod fake_auth;
+pub(crate) mod fake_auth;
 mod flow;
 mod pkce;
 mod query;

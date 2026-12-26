@@ -139,6 +139,8 @@ mod plan_gate_tests;
 mod plan_gate_twin_tests;
 
 #[cfg(test)]
+mod document_tool_tests;
+#[cfg(test)]
 #[path = "notebook_advertisement_tests.rs"]
 mod notebook_advertisement_tests;
 

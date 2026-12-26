@@ -43,7 +43,7 @@ pub use protocol::contracts::{
     PermissionMode, PhysicalAttempt, PlanGateCell, ProposedClaimDto, ProviderContinuationPhase,
     ProviderError, ProviderFailureKind, ProviderRecoveryPhase, ProviderRecoveryReason,
     ProviderWaitCause, ReasoningEffort, ResponseFormat, RouteChange, RouteReason, SessionGrants,
-    SessionPolicy, SuppliedClaimDto, SuppliedContractDto, ToolCall, ToolConcurrency,
+    SessionPolicy, SpendingStop, SuppliedClaimDto, SuppliedContractDto, ToolCall, ToolConcurrency,
     ToolDefinition, ToolEffect, ToolError, ToolExecutionContext, ToolExecutor, ToolMetadata,
     ToolResultShape, UsageCall, WORKSPACE_WRITE_TOKEN, context_utilisation_percent,
     read_only_permits,

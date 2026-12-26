@@ -32,6 +32,7 @@
 //! could not serve.
 
 pub(crate) mod bounds;
+mod last_words;
 mod launch;
 mod name;
 mod probe;
@@ -45,7 +46,7 @@ mod stop;
 mod tools;
 mod transport;
 
-pub(crate) use probe::{Offered, TEST_SECONDS, test};
+pub(crate) use probe::{Failed, Needs, Offered, TEST_SECONDS, test};
 pub(crate) use stop::Stop;
 pub(crate) use tools::MAX_ERROR_CHARS;
 pub(crate) use tools::{McpTools, ServerState, ServerStatus};

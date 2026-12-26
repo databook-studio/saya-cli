@@ -35,6 +35,7 @@ fn fixture_runtime(connections_toml: &str, config_toml: &str) -> RuntimeConfig {
         cache_scope: PathBuf::new(),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 

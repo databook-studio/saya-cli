@@ -342,6 +342,10 @@ impl ChatFront for LineFront {
             ChatEvent::Notice { message } => {
                 self.say_notice(message, &mut super::notice_gate::print_rendered);
             }
+            ChatEvent::Spending(notice) => {
+                let message = crate::spending::words::notice(&notice);
+                self.say_notice(message, &mut super::notice_gate::print_rendered);
+            }
             // The rest is the sink's or the operator's: a question is put
             // through `ask`, a capture is the front's preview, a ready event
             // names a run the plain loop already described at startup.

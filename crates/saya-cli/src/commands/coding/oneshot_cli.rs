@@ -39,6 +39,7 @@ pub(crate) async fn run(
     schema: Option<StructuredSchema>,
 ) -> Result<i32, Box<dyn std::error::Error>> {
     let (state_root, program_dir) = session_inputs(&runtime)?;
+    let spending = runtime.spending.clone();
     let git = find_git();
     let session = match resume.as_deref() {
         Some(id) => HeadlessSession::resume(id, &runtime).await?,
@@ -93,6 +94,8 @@ pub(crate) async fn run(
             (application, plan)
         }
     };
+    application.set_paid_by(crate::spending::PaidBy::Chat(session.id().to_owned()));
+    spending.chat_opened(session.id(), None);
     let application = Launch::Detached(plan.policy).compose(application);
 
     let mode = request.mode;
@@ -104,6 +107,12 @@ pub(crate) async fn run(
     let offered = super::job_skills::offered(&application, &config_home);
     let message = super::oneshot_invoke::turn_text(&task, &offered, &config_home)?;
     let skills = offered.skills;
+    // Documents the task names are read before the job opens. The model reads
+    // any other file the task names itself.
+    let documents: Arc<crate::documents::shelf::Shelf> = Arc::default();
+    let read_from = matches!(workspace, crate::chat::Workspace::Here).then(|| folder.clone());
+    let named = super::oneshot_documents::attach(&task, read_from, &documents).await?;
+    let (message, task) = named.around(message, task);
     // The instruction rides on the turn's message only when the flag is
     // stated; the session still records the task as the user wrote it.
     let turn_task = match schema.as_ref() {
@@ -136,6 +145,7 @@ pub(crate) async fn run(
         opened.seed,
         turn_task.clone(),
         skills,
+        documents,
     )
     .await;
 
@@ -204,8 +214,9 @@ pub(super) async fn drive(
     seed: Vec<crate::chat::SettledTurn>,
     task: String,
     skills: Arc<crate::plugins::skills::Skills>,
+    documents: Arc<crate::documents::shelf::Shelf>,
 ) -> Result<AgentOutput, CodingError> {
-    let work = job.run_as_session_seeded(sink, seed, task, skills);
+    let work = job.run_as_session_seeded(sink, seed, task, skills, documents);
     tokio::pin!(work);
     tokio::select! {
         result = &mut work => result,

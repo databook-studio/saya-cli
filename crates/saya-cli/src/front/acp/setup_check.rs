@@ -89,9 +89,10 @@ impl Server {
 
 async fn run(server: &Rc<Server>, candidate: Candidate) -> Value {
     let settings = &server.settings;
-    let secrets = (settings.runtime)(&settings.config_home)
-        .map(|runtime| runtime.secret_values)
-        .unwrap_or_default();
+    let (secrets, spending) = (settings.runtime)(&settings.config_home).map_or_else(
+        |_| (Default::default(), crate::config::spending::of_user()),
+        |runtime| (runtime.secret_values, runtime.spending),
+    );
     let keys = Arc::clone(&settings.keys);
     let name = candidate.key_name.clone();
     let stored = match name {
@@ -127,7 +128,7 @@ async fn run(server: &Rc<Server>, candidate: Candidate) -> Value {
     };
     let resolver = MapSecretResolver::new(secrets).with_key_store(Arc::clone(&settings.keys));
     let timeout = Duration::from_secs(PROBE_SECONDS);
-    let result = probe_provider::provider_within(&draft, &resolver, timeout).await;
+    let result = probe_provider::provider_within(&draft, &resolver, timeout, &spending).await;
     let code = probe_code::code(result.ok, &result.message, typed);
     outcome(result.ok, code, &result.message)
 }

@@ -2,9 +2,8 @@
 //!
 //! A composition is given what a session resolved: the application over its
 //! folder, the databases it connected, and the front it talks to. This fixture
-//! builds the first two — an in-place root under `target/` and, when the test
-//! asks for one, a seeded SQLite database named `primary` — and the tests state
-//! the front, the mode and the session's name themselves.
+//! builds the first two — an in-place root under `target/` and, when asked, a
+//! seeded SQLite database named `primary` — and the tests state the rest.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -92,6 +91,7 @@ impl Fixture {
                 skipped_primary: None,
                 skills: Default::default(),
                 typed: None,
+                documents: Default::default(),
             },
             root,
         }

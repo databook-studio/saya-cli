@@ -99,8 +99,14 @@ pub(crate) async fn turn_as(&mut self, message: String, front: &crate::front::tu
         let _ = front.take_settled();
         return Said::Nothing;
     }
-    let message = match self.composed(message) {
-        Ok(message) => message,
+    let Ok(named) = self.read_documents(&message).await else {
+        // Stopped before anything was sent: the turn ends as a cancelled one.
+        front.emit(crate::chat::ChatEvent::TurnEnded(ChatOutcome::Cancelled));
+        let _ = front.take_settled();
+        return Said::Nothing;
+    };
+    let Outgoing { said: message, sent, .. } = match self.composed(message, named) {
+        Ok(outgoing) => outgoing,
         Err(words) => return Said::Error(words),
     };
     let Some(session) = self.chat() else {
@@ -120,7 +126,7 @@ pub(crate) async fn turn_as(&mut self, message: String, front: &crate::front::tu
     };
     // A message the session holds rather than runs belongs to the turn after it:
     // nothing settled here, so nothing crosses the boundary.
-    if !matches!(session.send(message.clone()).await, crate::chat::Admission::Ran) {
+    if !matches!(session.send(sent).await, crate::chat::Admission::Ran) {
         return Said::Nothing;
     }
     let Some(settled) = front.take_settled() else {
@@ -267,6 +273,7 @@ pub(crate) async fn bang(&mut self, command: &str) -> crate::chat::bang::Ran {
 pub(crate) async fn clear(&mut self) -> Said {
     self.compaction.clear();
     self.notes.clear();
+    self.parts.documents.clear();
     let Some(next) = self.next() else {
         return Said::Nothing;
     };

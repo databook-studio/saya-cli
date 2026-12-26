@@ -31,6 +31,7 @@ fn a_variable_or_header_name_that_is_none_is_said_to_be_wrong() {
         assert!(why.contains("not an environment variable name"), "{why}");
     }
     let web = WantedReach::Web {
+        sign_in: None,
         url: "https://mcp.example.com/".into(),
         headers: vec![keyed("")],
     };

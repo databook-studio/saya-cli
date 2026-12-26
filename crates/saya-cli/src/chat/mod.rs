@@ -17,9 +17,11 @@ mod compose;
 mod compose_memory;
 mod compose_plugins;
 mod compose_request;
+mod compose_spending;
 #[cfg_attr(feature = "databases", path = "db.rs")]
 #[cfg_attr(not(feature = "databases"), path = "db_none.rs")]
 pub(crate) mod db;
+pub(crate) mod document_attach;
 pub(crate) mod editor;
 mod event;
 mod folder_access;

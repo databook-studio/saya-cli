@@ -28,8 +28,8 @@ default is `read`, `write`, `edit`, `glob`, `grep`, `shell` and `checklist`,
 plus `notebook_edit` where the checkout holds a notebook, `submit_plan` in plan
 mode, the background shell readers after a background run, and configured MCP
 tools. `list` and `delete` are composed but withheld by default, and
-`web_fetch`, `web_search` and `helpers` appear only when the request or
-configuration gives evidence for them. Naming a withheld tool in the list
+`web_fetch`, `web_search`, `helpers` and `create_document` appear only when the
+request or configuration gives evidence for them. Naming a withheld tool in the list
 advertises it again, so `allow = ["list", "delete"]` opts back in. Duplicates
 are de-duplicated and `bash` names `shell`; an empty
 list, a word that names no tool, or a database tool name is a typed error that
