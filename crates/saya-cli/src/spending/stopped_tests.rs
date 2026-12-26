@@ -3,6 +3,7 @@
 
 use futures_util::StreamExt;
 use saya_agent::{ChatMessage, ProviderEvent, ProviderStream};
+use tokio::sync::Notify;
 
 use super::*;
 use crate::spending::report::SpendingReport;
@@ -14,8 +15,9 @@ const PRICED: &str = "[ai]\nprovider = 'openai'\nmodel = 'mine'\n[limits]\nday_c
                       [ai.prices.mine]\ninput_per_mtok = 1000000\noutput_per_mtok = 2000000\n";
 const DOLLAR: u64 = 1_000_000;
 
-/// Hands on its events and then says nothing more.
-struct Hangs(Vec<Result<ProviderEvent, ProviderError>>);
+/// Hands on its events and then says nothing more. Tells when it was asked for a
+/// whole answer.
+struct Hangs(Vec<Result<ProviderEvent, ProviderError>>, Arc<Notify>);
 
 #[async_trait]
 impl ChatProvider for Hangs {
@@ -23,6 +25,7 @@ impl ChatProvider for Hangs {
         "hangs"
     }
     async fn complete(&self, _request: ChatRequest) -> Result<ChatResponse, ProviderError> {
+        self.1.notify_one();
         std::future::pending().await
     }
     async fn stream(
@@ -44,8 +47,12 @@ fn request(model: &str) -> ChatRequest {
 }
 
 fn metered_by(spending: &Spending, events: Vec<Result<ProviderEvent, ProviderError>>) -> Metered {
+    metered(spending, Hangs(events, Arc::default()))
+}
+
+fn metered(spending: &Spending, provider: Hangs) -> Metered {
     let payer = spending.payer(PaidBy::Chat("a".into()), SpendCall::Main);
-    Metered::new(Box::new(Hangs(events)), payer, &resolved(PRICED).ai)
+    Metered::new(Box::new(provider), payer, &resolved(PRICED).ai)
 }
 
 /// Takes every event that comes and then goes away.
@@ -155,11 +162,13 @@ async fn a_stopped_answer_without_a_price_is_unknown_and_said() {
 async fn a_stopped_whole_answer_counts_and_one_that_never_left_does_not() {
     let root = scratch("before");
     let spending = spending(&root, PRICED);
-    let provider = metered_by(&spending, Vec::new());
+    let asked = Arc::new(Notify::new());
+    let provider = metered(&spending, Hangs(Vec::new(), Arc::clone(&asked)));
     // Dropped while it waits for the answer.
-    let waiting = provider.complete(request("mine"));
-    let limit = std::time::Duration::from_millis(100);
-    assert!(tokio::time::timeout(limit, waiting).await.is_err());
+    tokio::select! {
+        _ = provider.complete(request("mine")) => panic!("it never answers"),
+        () = asked.notified() => {}
+    }
     assert!(is_the_input(report(&spending).today.estimated_micros));
     // Cancelled before it was sent.
     let cancelled = CancellationToken::new();

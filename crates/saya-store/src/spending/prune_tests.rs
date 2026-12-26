@@ -1,4 +1,6 @@
 //! The two bounds of the record, at sizes a test can fill.
+//!
+//! Tidying up may fail: Windows removes no file that is still open.
 
 use super::{SpendingBasis, SpendingDay, SpendingEntry, SpendingStore, rows};
 
@@ -73,7 +75,7 @@ async fn the_newest_days_stay_and_the_running_month_always() {
         4,
         "the running month is kept whole"
     );
-    std::fs::remove_dir_all(dir).unwrap();
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -86,7 +88,7 @@ async fn whole_days_go_until_the_rows_fit() {
         .await
         .unwrap();
     assert_eq!(days(&store).await, ["2026-03-03", "2026-04-03"]);
-    std::fs::remove_dir_all(dir).unwrap();
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -102,5 +104,5 @@ async fn a_clock_that_jumped_ahead_once_costs_one_day_of_the_record() {
     store.prune(&recorded[1]).await.unwrap();
     let totals = store.totals(&recorded[1], None).await.unwrap();
     assert_eq!((totals.day.micros(), totals.month.micros()), (1, 2));
-    std::fs::remove_dir_all(dir).unwrap();
+    let _ = std::fs::remove_dir_all(dir);
 }

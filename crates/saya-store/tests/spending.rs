@@ -1,5 +1,7 @@
 //! The spending record on disk: sums, several processes at once, a file from
 //! another version, and what is not in it.
+//!
+//! Tidying up may fail: Windows removes no file that is still open.
 
 use saya_store::{
     AuditStore, SpendingBasis, SpendingDay, SpendingEntry, SpendingStore, SqliteStateStore,
@@ -83,7 +85,7 @@ async fn a_day_a_month_and_a_chat_add_up_apart() {
     let unpriced = store.unpriced(&today(), 8).await.unwrap();
     assert_eq!(unpriced.len(), 1);
     assert_eq!((unpriced[0].model.as_str(), unpriced[0].calls), ("m", 1));
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -103,7 +105,7 @@ async fn an_amount_out_of_all_measure_neither_wraps_nor_fails() {
     let totals = store.totals(&today(), Some("chat-1")).await.unwrap();
     assert!(totals.month.micros() >= 1_000_000_000);
     assert_eq!(totals.day.calls, 3);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// The bytes of the record and what SQLite keeps beside it.
@@ -151,7 +153,7 @@ async fn a_deleted_chat_leaves_its_amounts_and_not_its_id() {
     assert_eq!((merged.chat.micros(), merged.chat.calls), (123, 4));
     assert!(!holds(&path, "chat-gone") && !holds(&path, "chat-too"));
     assert!(holds(&path, "stays"));
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -171,7 +173,7 @@ async fn a_call_that_ends_after_its_chat_was_deleted_does_not_bring_the_id_back(
     other.add(&call(SpendingBasis::Reported, 6)).await.unwrap();
     let totals = store.totals(&today(), Some("chat-1")).await.unwrap();
     assert_eq!(totals.chat.micros(), 6);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 const CHILD: &str = "SAYA_TEST_SPENDING_CHILD";
@@ -212,7 +214,7 @@ async fn processes_that_spend_at_once_lose_no_entry() {
     let totals = store.totals(&today(), Some("chat-1")).await.unwrap();
     assert_eq!(totals.day.calls, 4 * CALLS);
     assert_eq!(totals.day.micros(), 4 * CALLS * 7);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -228,7 +230,7 @@ async fn an_older_installation_gains_the_record_and_its_state_store_is_left_alon
         .unwrap();
     store.add(&call(SpendingBasis::Local, 0)).await.unwrap();
     assert_eq!(std::fs::read(&state).unwrap(), before);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -252,7 +254,7 @@ async fn a_record_of_a_newer_version_or_no_record_at_all_is_refused_and_kept() {
         SpendingStore::open(&broken).await.err(),
         Some(StoreError::OpenFailed)
     );
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[cfg(unix)]
@@ -265,7 +267,7 @@ async fn only_the_owner_can_read_the_record() {
     store.add(&call(SpendingBasis::Reported, 1)).await.unwrap();
     let mode = std::fs::metadata(&path).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// For a record that was made again: what is missing comes back once, and what
@@ -287,7 +289,7 @@ async fn a_row_can_be_brought_up_to_its_sums_without_counting_twice() {
     let sum = store.totals(&today(), Some("chat-1")).await.unwrap().chat;
     assert_eq!((sum.calls, sum.unknown_calls), (6, 2));
     assert_eq!(sum.reported_micros, 350);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -314,5 +316,5 @@ async fn an_id_is_idle_once_it_has_cost_nothing_for_two_days() {
     let first = SpendingDay::new(2027, 1, 1);
     let then = store.idle(&first, 10).await.unwrap();
     assert_eq!(then, ["old", "yesterday", "back"], "across the year");
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }

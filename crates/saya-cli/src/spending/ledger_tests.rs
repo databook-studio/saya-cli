@@ -1,4 +1,6 @@
 //! The record as a process holds it: shared, and kept when it cannot be saved.
+//!
+//! Tidying up may fail: Windows removes no file that is still open.
 
 use super::*;
 use crate::spending::test_support::scratch;
@@ -58,7 +60,7 @@ async fn calls_that_cannot_be_saved_still_count_and_are_saved_later() {
     let answer = ledger.totals(day(), Some("c")).await;
     assert_eq!(answer.trouble, None);
     assert_eq!(answer.totals.day.micros(), 100);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -78,7 +80,7 @@ async fn a_newer_record_is_left_alone_and_said() {
     let answer = ledger.add(call(9)).await;
     assert_eq!(answer.trouble, Some(Trouble::Newer));
     assert_eq!(answer.totals.day.micros(), 9);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[tokio::test]
@@ -87,7 +89,7 @@ async fn a_call_nobody_waits_for_is_written() {
     let ledger = shared(&root.join("spending.sqlite3"));
     ledger.add_detached(call(4), |_| ());
     assert_eq!(ledger.read(day(), Some("c")).totals.chat.micros(), 4);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// A title still being asked for, or a helper cut by the close, ends after the
@@ -103,7 +105,7 @@ async fn a_call_in_flight_when_its_chat_is_deleted_counts_without_its_id() {
     let answer = ledger.add(call(1)).await;
     assert_eq!(answer.totals.day.micros(), 16);
     assert_eq!(ledger.read(day(), Some("c")).totals.chat.micros(), 0);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// Calls held in memory name the chat as well, and lose it as well.
@@ -121,7 +123,7 @@ async fn a_delete_that_cannot_reach_the_file_says_so_and_works_later() {
     let answer = ledger.read(day(), Some("c"));
     assert_eq!(answer.totals.chat.micros(), 0);
     assert_eq!(answer.totals.day.micros(), 10);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -167,7 +169,7 @@ async fn a_record_deleted_while_two_programs_run_is_made_again_with_what_both_sp
     assert_eq!(answer.totals.day.micros(), 124);
     let read = second.read(day(), Some("a")).totals;
     assert_eq!((read.chat.micros(), read.day.micros()), (121, 124));
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// A chat deleted before the record was: its id does not come back with it.
@@ -183,7 +185,7 @@ async fn a_deleted_chat_is_not_named_in_a_record_that_is_made_again() {
     let answer = ledger.totals(day(), Some("c")).await;
     assert_eq!(answer.totals.chat.calls, 0);
     assert_eq!(answer.totals.day.micros(), 10);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// What an older version deletes keeps its id here. It is taken out with the
@@ -209,7 +211,7 @@ async fn an_id_that_names_nothing_any_more_is_taken_out() {
     let calls = |chat: &str| ledger.read(day(), Some(chat)).totals.chat.calls;
     assert_eq!(["gone-old", "kept-old", "gone-new"].map(calls), [0, 1, 1]);
     assert_eq!(ledger.read(day(), None).totals.month.micros(), 16);
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// A refusal that is about one call and lasts, made here by a trigger: the calls
@@ -245,5 +247,5 @@ async fn a_call_the_record_refuses_for_good_holds_up_no_other() {
     assert_eq!(answer.totals.day.micros(), 1_206);
     let saved = store.totals(&day(), Some("c")).await.unwrap();
     assert_eq!(saved.day.micros(), 6, "every other call is on the disk");
-    std::fs::remove_dir_all(root).unwrap();
+    let _ = std::fs::remove_dir_all(root);
 }
