@@ -84,6 +84,10 @@ impl ToolExecutor for HookGate {
         }
     }
 
+    fn refused_before_asking(&self, name: &str, arguments: &Value) -> Option<ToolError> {
+        self.inner.refused_before_asking(name, arguments)
+    }
+
     fn advertised_definitions(&self) -> Option<Vec<ToolDefinition>> {
         self.inner.advertised_definitions()
     }

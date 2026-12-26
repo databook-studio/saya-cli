@@ -250,6 +250,8 @@ mod transcript_extension_tests;
 #[cfg(test)]
 mod transcript_tests;
 #[cfg(test)]
+mod unread_edit_tests;
+#[cfg(test)]
 mod updates_tests;
 #[cfg(test)]
 mod window_tests;

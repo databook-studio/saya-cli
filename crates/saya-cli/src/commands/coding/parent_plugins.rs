@@ -118,6 +118,14 @@ impl ToolExecutor for Routed {
             .map(|core| definitions(core, &self.plugins, &self.tools))
     }
 
+    fn refused_before_asking(
+        &self,
+        name: &str,
+        arguments: &serde_json::Value,
+    ) -> Option<ToolError> {
+        self.core.refused_before_asking(name, arguments)
+    }
+
     fn take_background_exits(&self) -> Vec<BackgroundExit> {
         self.core.take_background_exits()
     }

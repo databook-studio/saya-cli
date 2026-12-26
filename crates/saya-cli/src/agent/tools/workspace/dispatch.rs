@@ -9,7 +9,7 @@ use super::names::{canonical_name, normalize_arguments};
 /// the read witness, the checkpoint recorder and every containment check see
 /// one form. Any other path is left as it is, so each tool refuses it with the
 /// same typed error it always has.
-fn relative_path(workspace: &Workspace, arguments: Value) -> Value {
+pub(super) fn relative_path(workspace: &Workspace, arguments: Value) -> Value {
     let Some(object) = arguments.as_object() else {
         return arguments;
     };

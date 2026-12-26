@@ -240,6 +240,16 @@ impl ToolExecutor for RootTools {
         }
     }
 
+    fn refused_before_asking(&self, name: &str, arguments: &Value) -> Option<ToolError> {
+        let RootTools::WorkingCheckout(direct) = self else {
+            return None;
+        };
+        let name = crate::agent::tools::workspace::canonical_name(name);
+        (direct.advertises(name))
+            .then(|| direct.workspace.refused_before_asking(name, arguments))
+            .flatten()
+    }
+
     fn turn_context_note(&self) -> Option<String> {
         let RootTools::WorkingCheckout(direct) = self else {
             return None;

@@ -7,6 +7,7 @@
 
 use saya_agent::{LocalStateEffect, ToolConcurrency, ToolDefinition, ToolEffect, ToolError};
 use saya_harness::HarnessError;
+use saya_harness::workspace::Workspace;
 use saya_types::EditSource;
 use serde_json::{Map, Value, json};
 
@@ -89,6 +90,15 @@ fn refuse(why: String) -> ToolError {
     ToolError::WorkspaceWrite(why)
 }
 
+/// The kind of the document `path` names, or why none can be made there.
+pub(super) fn refused(workspace: &Workspace, path: &str) -> Result<Kind, ToolError> {
+    let kind = Kind::of(path).ok_or_else(|| refuse(OTHER_KIND.into()))?;
+    if workspace.read(path, 0).is_ok() {
+        return Err(refuse(EXISTS.into()));
+    }
+    Ok(kind)
+}
+
 impl DatabaseTools {
     pub(super) fn workspace_create_document(&self, arguments: &Value) -> Result<Value, ToolError> {
         let text = |key: &str| arguments.get(key).and_then(Value::as_str);
@@ -104,11 +114,8 @@ impl DatabaseTools {
                 limit: WORKSPACE_WRITE_MAX_BYTES,
             });
         }
-        let kind = Kind::of(path).ok_or_else(|| refuse(OTHER_KIND.into()))?;
         // Looked at before the work; the write itself is what holds it.
-        if workspace.read(path, 0).is_ok() {
-            return Err(refuse(EXISTS.into()));
-        }
+        let kind = refused(workspace, path)?;
         // A masked value must not be written where the real one belongs.
         redaction_guard::refuse_marker_growth(path, 0, content.as_bytes(), refuse)?;
         let made = make(kind, content, formulas).map_err(refuse)?;

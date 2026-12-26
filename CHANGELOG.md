@@ -77,6 +77,12 @@ All notable changes to SAYA CLI are recorded here. This project follows
   brings back one that was signed out of. A sign-in the server has ended is listed as expired.
 - The statement's `usualSettings` says which variables in `alsoPassed` are usual system settings.
 
+### Approvals
+
+- **Nobody is asked about an edit that cannot be made.** An edit of a file the model has not read, and
+  a new document whose name is taken, are refused before the question, in the words the model always
+  got after it. It then reads the file and asks. The file is checked again when it is written.
+
 ### Spending limits
 
 - **A limit for a day and for a month**, beside the one for a chat: `/usage --day <usd>` and
