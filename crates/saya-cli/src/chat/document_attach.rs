@@ -13,7 +13,7 @@ use saya_harness::workspace::Workspace;
 use super::mention_attach::{HEADER, mentioned, private_sentence};
 use crate::documents::kinds::is_document_name;
 use crate::documents::limits::{MAX_DOCUMENTS, MAX_FILE_BYTES, MAX_HELD};
-use crate::documents::note::sentences;
+use crate::documents::note::told as told_of;
 use crate::documents::shelf::{Held, Shelf};
 use crate::documents::show::{
     FIRST_LOOK_BYTES, FIRST_LOOKS_BYTES, From, SMALLEST_LOOK_BYTES, clean_name, reminder, show,
@@ -269,7 +269,7 @@ pub(crate) fn carry(read: Vec<(String, Document)>, spent: usize, shelf: &Shelf) 
             name,
             first_page: shown.first_page,
             last_page: shown.last_page,
-            notes: sentences(&held.document.notes, held.document.unit),
+            notes: told_of(&held.document),
             held,
         });
     }

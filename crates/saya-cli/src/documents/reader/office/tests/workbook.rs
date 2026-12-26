@@ -42,7 +42,10 @@ fn cells_have_their_address_their_saved_value_and_their_formula() {
          A5: 2 (=B5*2)\n\
          A6: 4 (formula as in A5)"
     );
-    assert_eq!(notes, ["part 1: 1 formula has no result saved in the file"]);
+    assert_eq!(
+        notes,
+        ["Sheet Costs, B4: 1 formula has no result saved in the file"]
+    );
 }
 
 #[test]
@@ -112,7 +115,7 @@ fn remarks_links_and_drawings_are_with_their_sheet() {
         notes,
         [
             "in the document, 1 other file is named by formulas and not opened",
-            "part 1: 2 charts were not read",
+            "Sheet S: 2 charts were not read",
         ]
     );
 }
@@ -136,7 +139,7 @@ fn a_sheet_too_long_says_which_rows_were_left_out_and_starves_no_other() {
         "",
     );
     let document = document(&file);
-    let notes = crate::documents::note::sentences(&document.notes, document.unit);
+    let notes = crate::documents::note::told(&document);
     let last = document.pages.last().unwrap();
     assert!(
         last.contains("Sheet \"Short\"") && last.contains("A1: 42"),
@@ -144,7 +147,7 @@ fn a_sheet_too_long_says_which_rows_were_left_out_and_starves_no_other() {
     );
     assert_eq!(notes.len(), 1, "{notes:?}");
     assert!(
-        notes[0].contains("the sheet goes on: rows ") && notes[0].contains(" to 60000 were"),
+        notes[0].starts_with("Sheet Long, rows ") && notes[0].contains(" to 60000: not read"),
         "{notes:?}"
     );
     assert!(document.pages[0].starts_with("Sheet \"Long\", rows 1 to "));
@@ -167,4 +170,25 @@ fn an_empty_deck_and_an_empty_book_hold_nothing() {
     assert_eq!(super::read(&pictures).unwrap_err(), Refusal::Scanned);
     let empty = deck(&[&shape("title", &[""])]).bytes();
     assert_eq!(super::read(&empty).unwrap_err(), Refusal::Empty);
+}
+
+/// Each note says where to look: never a part, which is nothing a person sees.
+#[test]
+fn what_was_not_read_is_said_by_sheet_and_cell() {
+    let formula = |cell: &str| format!("<c r=\"{cell}\"><f>1+1</f></c>");
+    let one = rows(&format!("<row r=\"6\">{}</row>", formula("C6")));
+    let two = rows(&format!(
+        "<row r=\"2\">{}{}</row>",
+        formula("AB2"),
+        formula("AC2")
+    ));
+    let sheets = [("Forecast", "visible", &*one), ("Q1, plan", "hidden", &two)];
+    let (_, notes) = told(&excel(&sheets, ""));
+    assert_eq!(
+        notes,
+        [
+            "Sheet Forecast, C6: 1 formula has no result saved in the file",
+            "Sheet Q1, plan, from AB2 on: 2 formulas have no result saved in the file",
+        ]
+    );
 }

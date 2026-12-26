@@ -50,6 +50,7 @@ All notable changes to SAYA CLI are recorded here. This project follows
   what a page is.
 - **A chat that is loaded again shows its steps in the same words**, so also which pages of a document
   were read. What was asked of a database, a search or the web is still not kept.
+- **What was not read of a workbook is said by its place**: the sheet, and the cell or the rows.
 
 ### MCP servers
 

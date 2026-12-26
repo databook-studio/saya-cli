@@ -3,7 +3,7 @@
 
 use super::fixtures::{File, deck, excel, p, shape, slide, word, word_part};
 use super::read;
-use crate::documents::note::sentences;
+use crate::documents::note::told as told_of;
 use crate::documents::{Document, Unit};
 
 mod slides;
@@ -17,7 +17,7 @@ fn document(file: &File) -> Document {
 /// The whole text of a file and what is said of it.
 fn told(file: &File) -> (String, Vec<String>) {
     let document = document(file);
-    let notes = sentences(&document.notes, document.unit);
+    let notes = told_of(&document);
     (document.pages.join("\n---\n"), notes)
 }
 

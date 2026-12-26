@@ -1,6 +1,7 @@
 //! What a sheet has beside its cells: remarks, and the drawing laid over it.
 //! And the letters columns are called by.
 
+pub(super) use crate::documents::column_name;
 use std::collections::{BTreeMap, HashMap};
 
 use super::super::blocks::{lose, one_line};
@@ -198,17 +199,6 @@ pub(super) fn column_of(address: &str) -> u32 {
     letters.fold(0, |column, letter| {
         column * 26 + u32::from(letter - b'A') + 1
     })
-}
-
-pub(super) fn column_name(mut column: u32) -> String {
-    let mut name = Vec::new();
-    while column > 0 {
-        column -= 1;
-        name.push(b'A' + u8::try_from(column % 26).unwrap_or(0));
-        column /= 26;
-    }
-    name.reverse();
-    String::from_utf8(name).unwrap_or_default()
 }
 
 /// Ranges of columns as they are called.

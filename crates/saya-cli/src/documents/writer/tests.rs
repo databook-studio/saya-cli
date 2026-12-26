@@ -2,7 +2,7 @@
 //! the parts name each other as a program needs them to.
 
 use super::*;
-use crate::documents::note::sentences;
+use crate::documents::note::told as told_of;
 use crate::documents::reader::read;
 
 fn made(kind: Kind, content: &str) -> Made {
@@ -12,7 +12,7 @@ fn made(kind: Kind, content: &str) -> Made {
 /// The pages of a made file, and what the reader says of it.
 fn back(kind: Kind, content: &str) -> (Vec<String>, Vec<String>) {
     let document = read(made(kind, content).bytes).expect("it is read");
-    let notes = sentences(&document.notes, document.unit);
+    let notes = told_of(&document);
     (document.pages, notes)
 }
 

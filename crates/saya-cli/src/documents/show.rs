@@ -8,7 +8,7 @@ use std::sync::Arc;
 use saya_agent::{ContextBlock, render_untrusted_block};
 
 use super::Unit;
-use super::note::sentences;
+use super::note::told as told_of;
 use super::shelf::Held;
 
 /// What an attached document shows at once.
@@ -144,7 +144,7 @@ fn part(
 
 /// The losses, as lines of the block.
 fn lost(held: &Held) -> String {
-    let told = sentences(&held.document.notes, held.document.unit);
+    let told = told_of(&held.document);
     if told.is_empty() {
         return String::new();
     }

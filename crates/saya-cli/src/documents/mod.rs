@@ -18,7 +18,7 @@ mod unit;
 mod watch;
 pub(crate) mod writer;
 
-pub(crate) use note::{Loss, Note};
+pub(crate) use note::{Loss, Note, column_name};
 pub(crate) use parent::{Stop, read};
 pub(crate) use refusal::Refusal;
 pub(crate) use unit::Unit;

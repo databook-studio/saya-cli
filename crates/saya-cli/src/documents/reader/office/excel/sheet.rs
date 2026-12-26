@@ -44,6 +44,8 @@ pub(super) struct Sheet {
 #[derive(Debug, Default)]
 struct Cell {
     address: String,
+    row: u32,
+    column: u32,
     kind: String,
     style: usize,
     value: String,
@@ -191,7 +193,12 @@ impl Sheet {
             return;
         }
         if formula.is_some() && value.is_none() && cell.kind != "str" {
-            lose(&mut self.losses, Loss::Unsaved(1));
+            let place = Loss::Unsaved {
+                number: 1,
+                row: cell.row,
+                column: cell.column,
+            };
+            lose(&mut self.losses, place);
         }
         let value = value.or_else(|| formula.is_some().then(|| "(no saved result)".to_owned()));
         let said = [value, formula, remark];
@@ -310,6 +317,8 @@ impl Rows {
         Cell {
             address: stated
                 .unwrap_or_else(|| format!("{}{}", beside::column_name(column), self.row)),
+            row: self.row,
+            column,
             kind: tag.get("t").unwrap_or_default(),
             style: tag.number("s").unwrap_or(0),
             ..Cell::default()

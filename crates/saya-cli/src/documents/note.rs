@@ -3,7 +3,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Unit;
+use super::{Document, Unit};
+
+#[path = "note_sheets.rs"]
+mod sheets;
+pub(crate) use sheets::column_name;
 
 /// The most sentences one document's losses are told in.
 pub(crate) const MAX_SENTENCES: usize = 20;
@@ -55,8 +59,13 @@ pub(crate) enum Loss {
     Macros,
     /// Ready-made pieces a template keeps and the document does not show.
     Pieces,
-    /// This many formulas of cells have no result in the file.
-    Unsaved(usize),
+    /// This many formulas of cells have no result in the file; the first of them
+    /// is in this cell.
+    Unsaved {
+        number: usize,
+        row: u32,
+        column: u32,
+    },
     /// Rows of a sheet there was no room for.
     Rows { from: u32, to: u32 },
     /// This many links and remarks there was no room for.
@@ -81,8 +90,19 @@ impl Loss {
             (Self::Media(a), Self::Media(b)) => both(a, Self::Media, b),
             (Self::Equations(a), Self::Equations(b)) => both(a, Self::Equations, b),
             (Self::Changes(a), Self::Changes(b)) => both(a, Self::Changes, b),
-            (Self::Unsaved(a), Self::Unsaved(b)) => both(a, Self::Unsaved, b),
             (Self::NoRoom(a), Self::NoRoom(b)) => both(a, Self::NoRoom, b),
+            (
+                Self::Unsaved {
+                    number,
+                    row,
+                    column,
+                },
+                Self::Unsaved { number: more, .. },
+            ) => Some(Self::Unsaved {
+                number: number.saturating_add(more),
+                row,
+                column,
+            }),
             (a, b) => (a == b).then_some(a),
         }
     }
@@ -94,6 +114,14 @@ const MAX_NAMED: usize = 12;
 /// What is not sure of right-to-left text.
 const ORDER: &str = "right-to-left text, where the order of words, numbers and \
                      table cells may be wrong; check the document";
+
+/// What is not read in full of `document`, in words.
+pub(crate) fn told(document: &Document) -> Vec<String> {
+    if document.unit == Unit::Rows {
+        return sheets::about_sheets(document);
+    }
+    sentences(&document.notes, document.unit)
+}
 
 /// The losses in words, in page order, pages with the same loss together.
 pub(crate) fn sentences(notes: &[Note], unit: Unit) -> Vec<String> {
@@ -124,6 +152,10 @@ pub(crate) fn sentences(notes: &[Note], unit: Unit) -> Vec<String> {
         told.push(about_pages(unit, first, last, loss));
     }
     told.dedup();
+    shortened(told)
+}
+
+fn shortened(mut told: Vec<String>) -> Vec<String> {
     if told.len() > MAX_SENTENCES {
         let more = told.len() - (MAX_SENTENCES - 1);
         told.truncate(MAX_SENTENCES - 1);
@@ -240,7 +272,7 @@ fn what(loss: Loss, each: bool) -> String {
         ),
         Loss::Macros => "macros were not run and not read".to_owned(),
         Loss::Pieces => "ready-made pieces were not read".to_owned(),
-        Loss::Unsaved(number) => format!(
+        Loss::Unsaved { number, .. } => format!(
             "{} no result saved in the file",
             count(number, "formula has", "formulas have")
         ),
@@ -268,76 +300,5 @@ fn not_read(counted: String, number: usize, each: bool) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn on(page: usize, loss: Loss) -> Note {
-        Note {
-            page: Some(page),
-            loss,
-        }
-    }
-
-    #[test]
-    fn each_loss_names_its_page() {
-        let notes = [
-            on(7, Loss::Picture),
-            on(4, Loss::Letters(12)),
-            on(9, Loss::Fields(1)),
-        ];
-        assert_eq!(
-            sentences(&notes, Unit::Page),
-            [
-                "page 4: 12 letters could not be read",
-                "page 7: this page is a picture, and its text was not read",
-                "page 9: 1 form field could not be read",
-            ]
-        );
-    }
-
-    #[test]
-    fn pages_in_a_row_with_one_loss_are_told_together() {
-        let mut notes: Vec<Note> = (2..=9).map(|page| on(page, Loss::Picture)).collect();
-        notes.push(on(3, Loss::Letters(1)));
-        assert_eq!(
-            sentences(&notes, Unit::Page),
-            [
-                "pages 2-9: each is a picture, and its text was not read",
-                "page 3: 1 letter could not be read",
-            ]
-        );
-    }
-
-    /// One sentence for all of them, first, so that no list pushes it out.
-    #[test]
-    fn right_to_left_pages_are_told_once_and_before_the_rest() {
-        let mut notes: Vec<Note> = (1..=60).map(|p| on(p, Loss::Letters(p))).collect();
-        for page in [9, 2, 3, 4, 60] {
-            notes.push(on(page, Loss::RightToLeft));
-        }
-        let told = sentences(&notes, Unit::Page);
-        let of_order = "right-to-left text, where the order of words, numbers and \
-                        table cells may be wrong; check the document";
-        assert_eq!(told[0], format!("pages 2-4, 9, 60: {of_order}"));
-        assert_eq!(told.len(), MAX_SENTENCES);
-        assert_eq!(told.iter().filter(|t| t.contains("order")).count(), 1);
-        assert_eq!(
-            sentences(&[on(5, Loss::RightToLeft)], Unit::Page),
-            [format!("page 5: {of_order}")]
-        );
-        let scattered: Vec<Note> = (1..=300)
-            .step_by(2)
-            .map(|p| on(p, Loss::RightToLeft))
-            .collect();
-        let told = sentences(&scattered, Unit::Page);
-        assert!(told[0].contains(", 23 and 138 more pages: "), "{told:?}");
-    }
-
-    #[test]
-    fn a_long_list_says_how_much_it_leaves_out() {
-        let notes: Vec<Note> = (1..=60).map(|p| on(p, Loss::Letters(p))).collect();
-        let told = sentences(&notes, Unit::Page);
-        assert_eq!(told.len(), MAX_SENTENCES);
-        assert_eq!(told[19], "41 more places could not be read in full");
-    }
-}
+#[path = "note_tests.rs"]
+mod tests;
