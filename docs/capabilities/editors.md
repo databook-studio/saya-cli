@@ -114,6 +114,10 @@ the same change another way unless you ask. A call a policy or a rule refuses, a
 and a client that cannot answer keep the policy's own words. The terminal does the same when you
 answer no.
 
+The call's last `tool_call_update` is `failed` with `_meta.saya.rejected: true`, and so is the step that
+`session/load` replays, so that a host can say that you said no. A refusal by a rule, or a question nobody
+answered, does not carry it.
+
 ## Models that cannot chat
 
 When the provider's model list says what a model writes and text is not among it (an image or audio

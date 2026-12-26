@@ -265,6 +265,11 @@ impl ChatFront for AcpFront {
             reply = self.peer.request("session/request_permission", params) => reply,
             _ = cancelled.changed() => return Answer::Deny,
         };
+        if reply.as_ref().is_ok_and(|reply| {
+            permission::chosen(reply) && permission::answer_of(reply, true) == Answer::Deny
+        }) {
+            self.sink.calls().rejected(&id);
+        }
         let answer = permission::settled(reply.ok(), question.grant.is_some());
         if matches!(answer, Answer::Once | Answer::Session) {
             let update = self.sink.calls().granted(&id);

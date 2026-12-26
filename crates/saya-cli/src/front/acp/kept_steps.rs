@@ -36,6 +36,7 @@ impl Kept {
             command: (tool == "shell")
                 .then(|| text("command").map(cut_command))
                 .flatten(),
+            rejected: false,
         });
         if self.steps.len() > STEPS_PER_TURN_MAX {
             self.steps.remove(0);
@@ -43,9 +44,10 @@ impl Kept {
         }
     }
 
-    pub(super) fn settled(&mut self, id: &str, status: StepStatus) {
+    pub(super) fn settled(&mut self, id: &str, status: StepStatus, rejected: bool) {
         if let Some(step) = self.steps.iter_mut().rev().find(|step| step.id == id) {
             step.status = status;
+            step.rejected = rejected;
             if status != StepStatus::Completed {
                 step.lines_added = None;
                 step.lines_removed = None;
@@ -133,6 +135,9 @@ pub(super) fn replayed(turn: &RedactedTurn, message: usize) -> Vec<Value> {
             }
             if let Some(command) = &step.command {
                 saya["command"] = json!(command);
+            }
+            if step.rejected {
+                saya["rejected"] = json!(true);
             }
             if index == 0 && turn.steps_dropped > 0 {
                 saya["stepsDropped"] = json!(turn.steps_dropped);

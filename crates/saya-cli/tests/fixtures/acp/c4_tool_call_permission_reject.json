@@ -296,6 +296,11 @@
       "params": {
         "sessionId": "<session>",
         "update": {
+          "_meta": {
+            "saya": {
+              "rejected": true
+            }
+          },
           "content": [
             {
               "content": {

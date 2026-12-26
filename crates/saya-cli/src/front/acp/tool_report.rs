@@ -30,6 +30,8 @@ pub(super) struct Open {
     pub(super) tool: String,
     /// The editor allowed it: it is running, not waiting.
     granted: bool,
+    /// The person said no to it.
+    rejected: bool,
 }
 
 /// The calls of one session: the ids handed out and the calls still open.
@@ -55,6 +57,7 @@ impl Calls {
             id: id.clone(),
             tool: tool.to_owned(),
             granted: false,
+            rejected: false,
         });
         self.kept.requested(&id, tool, arguments);
         let mut call = json!({
@@ -116,6 +119,13 @@ impl Calls {
         }))
     }
 
+    /// The person said no to `id`, which the engine then reports as denied.
+    pub(super) fn rejected(&mut self, id: &str) {
+        if let Some(call) = self.open.iter_mut().find(|call| call.id == id) {
+            call.rejected = true;
+        }
+    }
+
     /// Ids start past `last`, those a loaded record already holds.
     pub(super) fn after(&mut self, last: u64) {
         self.next = self.next.max(last);
@@ -155,13 +165,17 @@ impl Calls {
             "completed" => StepStatus::Completed,
             _ => StepStatus::Failed,
         };
-        self.kept.settled(&call.id, kept);
-        Some(json!({
+        self.kept.settled(&call.id, kept, call.rejected);
+        let mut update = json!({
             "sessionUpdate": "tool_call_update",
             "toolCallId": call.id,
             "status": status,
             "content": [text_content(text)],
-        }))
+        });
+        if call.rejected {
+            update["_meta"] = json!({"saya": {"rejected": true}});
+        }
+        Some(update)
     }
 
     /// The diff a file change states, or a note saying why there is none.

@@ -86,6 +86,8 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - **Nobody is asked about an edit that cannot be made.** An edit of a file the model has not read, and
   a new document whose name is taken, are refused before the question, in the words the model always
   got after it. It then reads the file and asks. The file is checked again when it is written.
+- **A call you said no to is marked** over the protocol (`_meta.saya.rejected`), live and when the chat
+  is loaded again, so that an app does not show it as something that went wrong.
 
 ### Spending limits
 

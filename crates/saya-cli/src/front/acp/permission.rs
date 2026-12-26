@@ -70,7 +70,7 @@ pub(super) fn settled(reply: Option<Value>, grant_offered: bool) -> Answer {
 }
 
 /// Whether the reply says a person picked an option.
-fn chosen(reply: &Value) -> bool {
+pub(super) fn chosen(reply: &Value) -> bool {
     reply["outcome"]["outcome"] == "selected"
 }
 
