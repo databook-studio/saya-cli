@@ -178,9 +178,12 @@ scripts/generate-package-manifests.sh X.Y.Z
   `bucket/saya.json` in the scoop bucket (the manifest carries `checkver` and
   `autoupdate`, so a bucket's automatic updater can follow later releases).
 
-The glibc floor in `scripts/install.sh` (`GLIBC_MIN`) is the glibc of the Linux
-runner image that builds the glibc archive; raise it when `ubuntu-latest` moves
-to a newer image.
+The glibc archives are built on the oldest Ubuntu runner images, because a binary
+built on a new image can need that image's glibc.
+`scripts/check_glibc_floor.py` fails the build when a glibc archive needs more
+than 2.35. The floor in `scripts/install.sh` (`GLIBC_MIN`) is set higher: below
+it the script picks the static musl build. When GitHub retires the image, move to
+the next oldest and let the check decide.
 
 ### Recovering a partial publish
 

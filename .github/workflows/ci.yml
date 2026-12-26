@@ -183,6 +183,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: python3 -m unittest discover -s scripts/tests/file_limits -t scripts/tests/file_limits
       - run: python3 -m unittest discover -s scripts/tests -p 'test_perf_compare_report.py'
+      - run: python3 -m unittest discover -s scripts/tests -p 'test_glibc_floor.py'
       - run: python3 scripts/check_file_limits.py --view index
 
   msrv:
