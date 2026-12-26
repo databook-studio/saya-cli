@@ -15,37 +15,30 @@ use saya_config::{
 
 use super::process::ServerProcess;
 use super::remote::RemoteTransport;
-use super::server::McpServer;
-use super::stop::{Stop, watched};
+use super::server::{McpServer, Refused};
+use super::stop::{STOPPED, Stop, watched};
 use crate::mcp::oauth::SignInFlag;
 
-/// Connects `server`, or says in one sentence why it could not be. `sign_in`
-/// says, then and later, whether it waits for the person to sign in.
-pub(super) fn connect(
-    server: &ResolvedMcpServer,
-    resolver: &dyn SecretResolver,
-    sign_in: &SignInFlag,
-) -> Result<McpServer, String> {
-    connect_watched(server, resolver, None, sign_in)
-}
-
-/// [`connect`], for a server that may have to be stopped from outside.
+/// Connects `server`, or says in one sentence why it could not be. `stop` ends
+/// it from outside. `sign_in` says, then and later, whether it waits for the
+/// person to sign in.
 pub(super) fn connect_watched(
     server: &ResolvedMcpServer,
     resolver: &dyn SecretResolver,
-    stop: Option<&Arc<Stop>>,
+    stop: &Arc<Stop>,
     sign_in: &SignInFlag,
-) -> Result<McpServer, String> {
-    let named = |reason: String| format!("mcp server {:?}: {reason}", server.name());
+) -> Result<McpServer, Refused> {
+    let named =
+        |reason: String| Refused::because(format!("mcp server {:?}: {reason}", server.name()));
     match server.transport() {
         McpTransport::Stdio(stdio) => {
             let env = resolve_env(stdio, resolver).map_err(named)?;
             let secrets = env.iter().map(|(_, value)| value.clone()).collect();
-            if stop.is_some_and(|stop| stop.stopped()) {
-                return Err(named("the test was stopped".to_owned()));
+            if stop.stopped() {
+                return Err(named(STOPPED.to_owned()));
             }
-            let process =
-                ServerProcess::spawn(stdio.command(), stdio.args(), &env, stop).map_err(named)?;
+            let process = ServerProcess::spawn(stdio.command(), stdio.args(), &env, Some(stop))
+                .map_err(named)?;
             McpServer::connect(server, watched(Box::new(process), stop), secrets)
         }
         McpTransport::Remote(remote) => {

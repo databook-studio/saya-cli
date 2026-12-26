@@ -302,3 +302,7 @@ async fn a_project_files_server_is_listed_as_such_and_never_replaces_the_users()
 #[cfg(unix)]
 #[path = "mcp_config_tests/running.rs"]
 mod running;
+
+#[cfg(unix)]
+#[path = "mcp_config_tests/slow.rs"]
+mod slow;

@@ -40,7 +40,7 @@ impl DirectCodingTools {
             return false;
         }
         let evidence = self.evidence();
-        self.defs.iter().any(|definition| {
+        let offered = |definition: &ToolDefinition| {
             definition.name == name
                 && (name != "notebook_edit" || self.advertises_notebook())
                 && (!shell_policy::reaches_background(name)
@@ -49,7 +49,8 @@ impl DirectCodingTools {
                 && self.plan_permits(definition)
                 && self.mode_permits(definition)
                 && crate::agent::tools::advertisement::advertised(&evidence, &self.tools, name)
-        })
+        };
+        self.defs.iter().any(&offered) || self.late_mcp().iter().any(offered)
     }
 
     /// Whether the team tools are offered now: the lead's while a worker lives,
@@ -129,9 +130,10 @@ impl DirectCodingTools {
     /// The advertisement itself: the composed definitions this run has
     /// reached, in composition order.
     pub(super) fn advertised_definitions(&self) -> Vec<ToolDefinition> {
-        let mut advertised = match &self.mcp_search {
+        let mut advertised = match self.mcp_search.get() {
             Some(search) => self.searching_definitions(search),
             None => (self.defs.iter())
+                .chain(&self.late_mcp())
                 .filter(|definition| self.advertises(&definition.name))
                 .cloned()
                 .collect(),

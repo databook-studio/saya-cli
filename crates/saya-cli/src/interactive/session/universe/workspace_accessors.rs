@@ -5,13 +5,6 @@ impl SessionUniverse {
         self.host.as_ref().map(|_| ())
     }
 
-    /// This session's started MCP servers, or `None` where no server is
-    /// configured or the mode reaches none. Carried across a recomposition,
-    /// so a recomposed session keeps the servers it already started.
-    pub(crate) fn mcp(&self) -> Option<Arc<McpTools>> {
-        self.mcp.clone()
-    }
-
     /// Whether the host lane composed: the bypass activation line's lane
     /// fact and the status header's `host:` segment read this.
     pub(crate) fn host_composed(&self) -> bool {

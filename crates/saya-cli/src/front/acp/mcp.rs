@@ -29,6 +29,9 @@ pub(super) fn row(status: &ServerStatus) -> Value {
     if status.needs_sign_in {
         row["needsSignIn"] = json!(true);
     }
+    if status.timed_out {
+        row["timedOut"] = json!(true);
+    }
     if let Some(error) = &status.error {
         row["error"] = json!(error);
     }
@@ -56,6 +59,7 @@ pub(super) fn servers(session: &Session) -> Vec<Value> {
                 tools: 0,
                 error: Some("not available in this session's mode".to_owned()),
                 needs_sign_in: false,
+                timed_out: false,
             })
         })
         .collect()

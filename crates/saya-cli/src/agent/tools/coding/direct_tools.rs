@@ -56,7 +56,10 @@ pub(crate) struct DirectCodingTools {
     /// The MCP family's search, present only when the family is past the
     /// lane's `mcp_search_threshold` (see `attach_mcp_search`). Absent — every
     /// small setup — the family is advertised whole, exactly as before.
-    pub(super) mcp_search: Option<crate::mcp::client::search::McpSearch>,
+    pub(super) mcp_search: std::sync::OnceLock<crate::mcp::client::search::McpSearch>,
+    /// The tools of servers that were ready only after the composition, in the
+    /// order they joined (`root_mcp_late.rs`).
+    pub(super) late_mcp: Mutex<Vec<ToolDefinition>>,
     /// The root's plan gate, for a job started plan-first. Absent — every job
     /// that never stated `--plan` — means the composition's whole surface is
     /// advertised from the first request, exactly as before this existed.
@@ -217,7 +220,8 @@ impl DirectCodingTools {
             shell,
             web,
             mcp,
-            mcp_search: None,
+            mcp_search: std::sync::OnceLock::new(),
+            late_mcp: Mutex::default(),
             plan,
             rewind: None,
             team: None,
@@ -312,7 +316,7 @@ impl DirectCodingTools {
             return web.as_ref();
         }
         if self.is_mcp_search(name)
-            && let Some(search) = &self.mcp_search
+            && let Some(search) = self.mcp_search.get()
         {
             return search;
         }

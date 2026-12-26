@@ -135,6 +135,22 @@ pub(super) fn unknown(why: Unknown) -> String {
     }
 }
 
+/// Said while a server starts: how long that may take, and why.
+pub(super) fn patience(server: &saya_config::ResolvedMcpServer) -> String {
+    let limit = crate::mcp::manage::TEST_LIMIT;
+    let time = server.clone().starting_within(limit).startup_timeout();
+    let time = crate::mcp::client::said_time(time);
+    match server.transport() {
+        saya_config::McpTransport::Stdio(_) => format!(
+            "Starting it. The first start may download something, so this waits up to {time} \
+             (Ctrl-C stops it).\n"
+        ),
+        saya_config::McpTransport::Remote(_) => {
+            format!("Asking it for its tools; this waits up to {time} (Ctrl-C stops it).\n")
+        }
+    }
+}
+
 /// A failed test, with what to do about it here.
 pub(super) fn failed(name: &str, why: Failed) -> String {
     let next = match why.needs {
@@ -143,6 +159,9 @@ pub(super) fn failed(name: &str, why: Failed) -> String {
              run `saya mcp login {name}`."
         ),
         Some(Needs::Key) => "\nName a key for it with --header.".to_owned(),
+        _ if why.timed_out => "\nRun this again: what a first start downloaded may be there by \
+             then. A server that always needs longer can state `startup_timeout_ms`."
+            .to_owned(),
         _ => String::new(),
     };
     format!("{}{next}", why.words)

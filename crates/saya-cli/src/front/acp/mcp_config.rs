@@ -77,6 +77,9 @@ fn listed(listing: Listing) -> Value {
 
 fn failed(why: &Failed) -> Value {
     let mut answer = json!({"ok": false, "error": why.words});
+    if why.timed_out {
+        answer["timedOut"] = json!(true);
+    }
     if let Some(needs) = why.needs {
         answer["needs"] = json!(match needs {
             Needs::SignIn => "sign-in",

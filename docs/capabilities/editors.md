@@ -285,7 +285,7 @@ they were.
   "jobs": { "maxOutputBytes": 65536, "maxJobs": 12, "maxCommandChars": 200 },
   "grants": { "maxGrants": 192 },
   "mcp": { "maxServers": 32, "maxErrorChars": 200,
-           "config": { "version": 1, "maxConfigured": 8, "testSeconds": 30 },
+           "config": { "version": 1, "maxConfigured": 8, "testSeconds": 60 },
            "signIn": { "version": 1, "seconds": 300 } },
   "setup": { "maxModels": 24, "maxProblems": 8, "maxPlans": 4, "probeSeconds": 20 },
   "hooks": { "maxHooks": 50, "maxCommandChars": 200 } }
@@ -863,10 +863,14 @@ configuration order (at most 32):
   { "name": "old", "status": "failed", "tools": 0, "error": "could not start ..." } ]
 ```
 
-`status` is `connected`, `failed` (with `error`, one redacted line cut at 200 characters) or
-`disabled`; `tools` is how many the server offers this session. A status never carries a server's
+`status` is `connected`, `starting`, `failed` (with `error`, one redacted line cut at 200 characters)
+or `disabled`; `tools` is how many the server offers this session. A status never carries a server's
 command, arguments, URL or any value it was handed. `[]` means none is configured. A server is
 connected once, when the session opens, and is not retried.
+`starting` is a server that needs longer than the first message waits, a first start that downloads
+something for one. Nothing announces its end: ask again while one is `starting`. Once it reads
+`connected`, its tools are in the next prompt. `"timedOut": true` marks a `failed` server that did
+not answer in time; it may only be slow to start, and `_saya/mcp/test` waits longer.
 For a server that ran and ended or spoke out of turn, `error` ends with `the server said:` and the
 last line it wrote to stderr: the server's words, not Saya's, scrubbed and cut at 120 characters.
 
@@ -959,7 +963,9 @@ one inline table is refused.
 one, and is refused when the server is no longer what that digest stated. It starts or contacts
 the server once, lists its tools and stops it with everything it started:
 `{ "ok": true, "tools": [{ "name", "description" }], "dropped": [] }` or
-`{ "ok": false, "error", "needs"? }`. `needs` is `sign-in` when the server wants the person to sign
+`{ "ok": false, "error", "needs"?, "timedOut"? }`. A test waits up to `testSeconds` for the server to
+start, or the `startup_timeout_ms` its entry states; a first start may download something, so a host
+should say that this can take a while. `"timedOut": true` says that the time ran out. `needs` is `sign-in` when the server wants the person to sign
 in: it is set to and there is no sign-in, or it answered HTTP 401 and says itself, in its OAuth
 metadata, that people sign in to it. It is `key` for any other 401, a refused key included. Only that
 server is asked, and nothing is registered or opened. One test runs at a time (`-32001`), for at most `testSeconds`, and

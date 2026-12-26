@@ -10,7 +10,8 @@
 //! the job composes it, under the helper's own caller line: the job layer
 //! does not pool server connections across surfaces, so each helper's lane is
 //! its own connection, started when the helper is composed and closed when it
-//! ends. Servers start lazily — a job whose mode reaches no server, or whose
+//! ends. A server that is not ready in time joins the root at its next turn; a
+//! helper has one turn, so there it is stopped. Servers start lazily — a job whose mode reaches no server, or whose
 //! configuration names none, composes `None` and starts nothing.
 
 use std::sync::Arc;
@@ -39,14 +40,13 @@ pub(crate) async fn build_for_helper(
     job: &NativeCodingJob,
     agent_id: AgentId,
 ) -> Option<Arc<McpTools>> {
-    connect(
-        job,
-        Caller::Helper {
-            agent_id,
-            job_id: job.job_id().clone(),
-        },
-    )
-    .await
+    let caller = Caller::Helper {
+        agent_id,
+        job_id: job.job_id().clone(),
+    };
+    let lane = connect(job, caller).await?;
+    lane.give_up_starting();
+    Some(lane)
 }
 
 /// One lane over the job's configured servers. The same resolver every other

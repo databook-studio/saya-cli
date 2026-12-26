@@ -9,7 +9,7 @@ use super::*;
 
 /// A server that answers the handshake and lists one tool, whose description
 /// repeats the value it was handed.
-const ANSWERS: &str = r#"read line
+pub(super) const ANSWERS: &str = r#"read line
 echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}'
 read line
 read line
@@ -19,7 +19,7 @@ sleep 300
 
 /// An executable script that first leaves a child of its own behind and
 /// records both pids.
-fn script(rig: &Rig, name: &str, body: &str) -> String {
+pub(super) fn script(rig: &Rig, name: &str, body: &str) -> String {
     let pids = pids_file(rig);
     let prelude = format!(
         "sleep 300 >/dev/null 2>&1 &\necho \"$$ $!\" > '{}'\n",
@@ -40,7 +40,7 @@ fn pids_file(rig: &Rig) -> std::path::PathBuf {
     rig.root.join("pids")
 }
 
-fn pids(rig: &Rig) -> Vec<i32> {
+pub(super) fn pids(rig: &Rig) -> Vec<i32> {
     std::fs::read_to_string(pids_file(rig))
         .unwrap_or_default()
         .split_whitespace()
@@ -49,7 +49,7 @@ fn pids(rig: &Rig) -> Vec<i32> {
 }
 
 /// Waits for every process the script started to be gone.
-fn assert_all_gone(rig: &Rig) {
+pub(super) fn assert_all_gone(rig: &Rig) {
     let started = pids(rig);
     assert_eq!(started.len(), 2, "the script did not start");
     let until = Instant::now() + Duration::from_secs(10);
@@ -63,7 +63,7 @@ fn assert_all_gone(rig: &Rig) {
     }
 }
 
-fn saved(rig: &Rig, command: &str, extra: &str) {
+pub(super) fn saved(rig: &Rig, command: &str, extra: &str) {
     rig.write_config(
         "config.toml",
         &format!(
@@ -74,7 +74,7 @@ fn saved(rig: &Rig, command: &str, extra: &str) {
 }
 
 /// Lists, then tests the saved server `a` with the digest the list gave.
-async fn test_saved(rig: &Rig) -> Value {
+pub(super) async fn test_saved(rig: &Rig) -> Value {
     let keys = keys();
     let (_, answer) = run(real(rig, &[], &keys), async |client: &mut Client| {
         let listed = client.call(LIST, json!({})).await;
@@ -212,7 +212,11 @@ async fn the_time_limit_holds_whatever_the_entry_allows() {
     )
     .await;
     let why = ran.err().expect("the server never answers");
-    assert!(why.words.contains("within 2 seconds"), "{why:?}");
+    assert!(
+        why.words
+            .contains("did not answer within 2 s; its first start may"),
+        "{why:?}"
+    );
     assert_all_gone(&rig);
 }
 

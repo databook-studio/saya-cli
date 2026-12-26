@@ -155,6 +155,8 @@ impl NativeCodingJob {
         // job root's first turn is its task, a chat session's is the message
         // the operator sent, and a later message can only add a tool.
         session.tools.note_request_text(&own);
+        // A server that was slow to start is taken in here, never mid-turn.
+        session.tools.join_late_mcp();
         if crate::documents::show::brings_office_file(&asked) {
             session.tools.note_office_file();
         }

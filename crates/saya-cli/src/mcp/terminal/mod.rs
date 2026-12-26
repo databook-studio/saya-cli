@@ -37,7 +37,8 @@ pub(crate) type Outcome = Result<String, String>;
 
 /// Runs one server until it listed its tools, or Ctrl-C. The server leads a
 /// process group of its own, so the terminal's interrupt has to be passed on.
-fn started(env: &Env<'_>, server: ResolvedMcpServer) -> Result<Offered, Failed> {
+fn started(env: &mut Env<'_>, server: ResolvedMcpServer) -> Result<Offered, Failed> {
+    (env.say)(&words::patience(&server));
     let stop = Arc::new(Stop::default());
     let resolver = Box::new(manage::resolver(&env.runtime, &env.keys));
     let runtime = tokio::runtime::Builder::new_current_thread()

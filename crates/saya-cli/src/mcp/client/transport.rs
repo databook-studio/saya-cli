@@ -18,6 +18,21 @@ use super::bounds::PROTOCOL_VERSION;
 pub(super) const NOT_PROTOCOL: &str = "the server wrote something that is not a protocol message \
      where its messages go (a server's logs belong on stderr)";
 
+/// A time as a person reads it.
+pub(crate) fn said_time(time: Duration) -> String {
+    let millis = time.as_millis();
+    if millis >= 1000 && millis.is_multiple_of(1000) {
+        format!("{} s", millis / 1000)
+    } else {
+        format!("{millis} ms")
+    }
+}
+
+/// What every transport says of a server that ran out of `time`.
+pub(super) fn out_of_time(time: Duration) -> String {
+    format!("the server did not answer within {}", said_time(time))
+}
+
 pub(crate) trait Transport: Send + Sync {
     /// Sends one request frame and returns the reply whose id is `id`, as the
     /// bytes of one JSON object. Every failure is a sentence for the report;

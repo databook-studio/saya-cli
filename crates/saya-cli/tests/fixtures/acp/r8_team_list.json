@@ -81,7 +81,7 @@
               "mcp": {
                 "config": {
                   "maxConfigured": 8,
-                  "testSeconds": 30,
+                  "testSeconds": 60,
                   "version": 1
                 },
                 "maxErrorChars": 200,

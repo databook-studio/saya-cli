@@ -6,8 +6,6 @@
 //! answer. None of those may be unbounded, and each cap here is named so the
 //! refusal that fires can say which one it was.
 
-use std::time::Duration;
-
 /// The MCP revision this client speaks. Sent in `initialize`; the server's
 /// answer is accepted whatever it states, because the three requests this
 /// client makes (`initialize`, `tools/list`, `tools/call`) have carried the
@@ -57,12 +55,6 @@ pub(crate) const MAX_ARGUMENT_BYTES: usize = 64 * 1024;
 /// drained whatever its size — a server whose stderr pipe fills would block —
 /// and only this tail is retained for the report.
 pub(crate) const MAX_STDERR_BYTES: usize = 8 * 1024;
-
-/// The whole connection pass's ceiling, across every configured server. Each
-/// server also has its own `startup_timeout_ms`; whichever is smaller wins, so
-/// a config with eight slow servers still cannot hold a session's start longer
-/// than this.
-pub(crate) const MAX_CONNECT_TOTAL: Duration = Duration::from_secs(30);
 
 /// The revision a remote server is asked for. Streamable HTTP, the transport
 /// remote servers speak, is defined from this revision on; the server's answer

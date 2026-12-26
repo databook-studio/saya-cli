@@ -56,6 +56,14 @@ All notable changes to SAYA CLI are recorded here. This project follows
   processor, the processor's description), never the whole environment and no key. On macOS and
   Linux it also gets `HOME`. The statement's `alsoPassed` names what is added.
 - **An entry's own variable wins**, `PATH` included.
+- **A slow first start is no longer a failure.** `npx` and `uvx` download a server the first time.
+  A test waits up to 60 seconds and says that it may take a while. In a chat the first message waits
+  about 5 seconds as before; a server that is ready later joins at the next message. A
+  `startup_timeout_ms` you set stays as it is.
+- **A server that ran out of time says so**, that its first start may take longer, and how to test
+  it. The terminal now says in every chat why a server did not start.
+- **Servers start side by side**, and only once for a chat in the terminal. One that is still
+  starting when the chat ends is stopped with everything it started.
 - **A failed start says why.** The quoted line of a server's stderr is the first that reads as an
   error, not the bottom of a stack trace.
 - **Signing in over the protocol.** An editor or app can sign in to and out of a saved MCP server

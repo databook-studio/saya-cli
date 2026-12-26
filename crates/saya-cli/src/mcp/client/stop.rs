@@ -8,17 +8,21 @@ use super::transport::Transport;
 
 const SWEEPS: usize = 40;
 
+/// What a stopped server's start answers.
+pub(super) const STOPPED: &str = "it was stopped while it started";
+
 #[derive(Default)]
 struct State {
     stopped: bool,
     group: Option<u32>,
 }
 
-/// One test's handle on what it started.
+/// A handle on one started server, a test's or a session's.
 #[derive(Default)]
 pub(crate) struct Stop {
     state: Mutex<State>,
     told: tokio::sync::Notify,
+    session: bool,
 }
 
 fn kill(group: Option<u32>) {
@@ -28,6 +32,18 @@ fn kill(group: Option<u32>) {
 }
 
 impl Stop {
+    /// For a server that a session goes on using once it has started.
+    pub(super) fn for_session() -> Self {
+        Self {
+            session: true,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn is_test(&self) -> bool {
+        !self.session
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state
             .lock()
@@ -90,20 +106,17 @@ struct Watched {
 }
 
 /// `inner`, refusing requests once `stop` has fired.
-pub(super) fn watched(inner: Box<dyn Transport>, stop: Option<&Arc<Stop>>) -> Box<dyn Transport> {
-    match stop {
-        Some(stop) => Box::new(Watched {
-            inner,
-            stop: Arc::clone(stop),
-        }),
-        None => inner,
-    }
+pub(super) fn watched(inner: Box<dyn Transport>, stop: &Arc<Stop>) -> Box<dyn Transport> {
+    Box::new(Watched {
+        inner,
+        stop: Arc::clone(stop),
+    })
 }
 
 impl Transport for Watched {
     fn exchange(&self, frame: &[u8], id: u64, timeout: Duration) -> Result<Vec<u8>, String> {
         if self.stop.stopped() {
-            return Err("the test was stopped".to_owned());
+            return Err(STOPPED.to_owned());
         }
         self.inner.exchange(frame, id, timeout)
     }

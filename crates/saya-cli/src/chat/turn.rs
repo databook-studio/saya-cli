@@ -162,6 +162,11 @@ impl RunPort for JobPort {
         Ok(Prepared::default())
     }
 
+    fn server_notices(&self) -> Vec<String> {
+        let mcp = self.job.handles().mcp();
+        mcp.map(|mcp| mcp.notices()).unwrap_or_default()
+    }
+
     async fn next_turn(
         &self,
         sink: Arc<dyn AgentEventSink>,

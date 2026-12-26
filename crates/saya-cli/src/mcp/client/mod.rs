@@ -23,9 +23,11 @@
 //! - **A bounded, redacted result.** What comes back is cut to a byte cap with
 //!   both ends kept, and the credential values the server was handed are
 //!   scrubbed out before the model reads a byte.
-//! - **A lifecycle that ends.** Servers start once, lazily, for the session or
-//!   job that composes them; each one is killed and reaped when its client drops,
-//!   and one that stops answering is killed rather than waited on.
+//! - **A lifecycle that ends.** Servers start once, side by side, for the session
+//!   or job that composes them. The first message waits a bounded time, and one
+//!   that is ready later joins at the next turn ([`roster`]). Each is killed and
+//!   reaped when its client drops, a starting one too, and one that stops
+//!   answering is killed rather than waited on.
 //!
 //! [`tools::McpTools`] is the value a surface holds: one advertisement, one
 //! dispatch, and one approval decision, so a surface cannot offer a tool it
@@ -40,6 +42,7 @@ mod process;
 mod process_io;
 mod protocol;
 pub(crate) mod remote;
+mod roster;
 pub(crate) mod search;
 mod server;
 mod stop;
@@ -50,6 +53,7 @@ pub(crate) use probe::{Failed, Needs, Offered, TEST_SECONDS, test};
 pub(crate) use stop::Stop;
 pub(crate) use tools::MAX_ERROR_CHARS;
 pub(crate) use tools::{McpTools, ServerState, ServerStatus};
+pub(crate) use transport::said_time;
 
 #[cfg(test)]
 pub(crate) mod fixture;
@@ -61,6 +65,10 @@ pub(crate) mod fixture;
 /// `[tools] allow` vocabulary every other advertised name is.
 #[cfg(test)]
 pub(crate) mod support;
+
+#[cfg(test)]
+#[path = "roster_tests.rs"]
+pub(crate) mod roster_tests;
 
 #[cfg(test)]
 #[path = "tests.rs"]

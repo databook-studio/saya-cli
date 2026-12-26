@@ -83,11 +83,16 @@ pub const MAX_MCP_ENV_VARS: usize = 32;
 pub const MAX_MCP_ENV_NAME_CHARS: usize = 64;
 
 /// How long a server is given to answer `initialize` when its entry names no
-/// timeout, and the ceiling an entry may not exceed. A server that misses its
-/// bound is killed and its tools are simply absent — the failure is reported,
-/// never waited on.
-pub const DEFAULT_MCP_STARTUP_TIMEOUT_MS: u64 = 5_000;
+/// timeout, and the ceiling an entry may not exceed. Generous, because a
+/// server's first start may download what it runs. A server that misses its
+/// bound is killed and its tools are absent — the failure is reported.
+pub const DEFAULT_MCP_STARTUP_TIMEOUT_MS: u64 = 30_000;
 pub const MAX_MCP_STARTUP_TIMEOUT_MS: u64 = 30_000;
+
+/// How long a run's first message waits for a server whose entry names no
+/// timeout. One that is ready later joins at the next turn; an entry's own
+/// timeout is waited for in full.
+pub const DEFAULT_MCP_FIRST_WAIT: Duration = Duration::from_secs(5);
 
 /// The same two bounds for one `tools/call`. The default is generous because a
 /// server's tool may legitimately do slow work; the ceiling keeps a hung
@@ -217,6 +222,7 @@ pub struct ResolvedMcpServer {
     pub(crate) name: String,
     pub(crate) transport: McpTransport,
     pub(crate) startup_timeout: Duration,
+    pub(crate) startup_stated: bool,
     pub(crate) call_timeout: Duration,
 }
 
@@ -236,6 +242,16 @@ impl ResolvedMcpServer {
         self.startup_timeout
     }
 
+    /// The same server, given `timeout` to start unless its entry states a
+    /// time of its own.
+    #[must_use]
+    pub fn starting_within(mut self, timeout: Duration) -> Self {
+        if !self.startup_stated {
+            self.startup_timeout = timeout;
+        }
+        self
+    }
+
     /// How long one call to this server's tools may take.
     pub fn call_timeout(&self) -> Duration {
         self.call_timeout
@@ -249,6 +265,8 @@ pub struct ResolvedMcpServers {
     pub servers: Vec<ResolvedMcpServer>,
     /// How many tools are advertised in full before `mcp_search` replaces them.
     pub search_threshold: usize,
+    /// How long a run's first message waits for a server that states no time.
+    pub first_wait: Duration,
 }
 
 impl Default for ResolvedMcpServers {
@@ -256,6 +274,7 @@ impl Default for ResolvedMcpServers {
         Self {
             servers: Vec::new(),
             search_threshold: DEFAULT_MCP_SEARCH_THRESHOLD,
+            first_wait: DEFAULT_MCP_FIRST_WAIT,
         }
     }
 }
@@ -265,5 +284,14 @@ impl ResolvedMcpServers {
     /// no MCP client and advertises no `mcp__` tool.
     pub fn is_empty(&self) -> bool {
         self.servers.is_empty()
+    }
+
+    /// How long a run's first message waits for `server`.
+    pub fn first_wait_for(&self, server: &ResolvedMcpServer) -> Duration {
+        if server.startup_stated {
+            server.startup_timeout
+        } else {
+            self.first_wait
+        }
     }
 }

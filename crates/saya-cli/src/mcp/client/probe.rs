@@ -6,12 +6,15 @@ use std::time::Duration;
 
 use saya_config::{McpTransport, RemoteMcpServer, ResolvedMcpServer, SecretResolver};
 
+use super::server::FIRST_START;
 use super::stop::Stop;
+use super::transport::out_of_time;
 use crate::agent::tools::shell_policy::sanitise_prompt_text;
 use crate::mcp::oauth::SignInFlag;
 
-/// The longest a test runs, whatever the entry's own timeouts say.
-pub(crate) const TEST_SECONDS: u64 = 30;
+/// The longest a test runs. A server whose entry states no time of its own may
+/// use all of it to start: the first start of many downloads what they run.
+pub(crate) const TEST_SECONDS: u64 = 60;
 /// How much of one description an answer carries.
 const DESCRIPTION_CHARS: usize = 400;
 const MAX_DROPPED: usize = 8;
@@ -38,6 +41,8 @@ pub(crate) struct Failed {
     pub(crate) needs: Option<Needs>,
     /// Whether the server is already set to sign in.
     pub(crate) signs_in: bool,
+    /// Whether it ran out of time.
+    pub(crate) timed_out: bool,
 }
 
 impl Failed {
@@ -46,6 +51,7 @@ impl Failed {
             words: words.into(),
             needs: None,
             signs_in: false,
+            timed_out: false,
         }
     }
 }
@@ -67,7 +73,7 @@ fn run(
     stop: &Arc<Stop>,
 ) -> Result<Offered, Failed> {
     let flag = SignInFlag::default();
-    match super::launch::connect_watched(server, resolver, Some(stop), &flag) {
+    match super::launch::connect_watched(server, resolver, stop, &flag) {
         Ok(started) => {
             let secrets = started.secrets();
             let tools = started
@@ -95,7 +101,7 @@ fn run(
         // A failure can quote the server, and a server can quote its keys.
         Err(error) => {
             let handed = super::launch::values(server, resolver);
-            let words = clean(&error, &handed, DESCRIPTION_CHARS);
+            let words = clean(&error.words, &handed, DESCRIPTION_CHARS);
             Err(Failed {
                 needs: match (flag.needed(), flag.refused()) {
                     (true, _) => Some(Needs::SignIn),
@@ -103,6 +109,7 @@ fn run(
                     _ => None,
                 },
                 signs_in: flag.needed(),
+                timed_out: error.timed_out,
                 words,
             })
         }
@@ -145,6 +152,7 @@ pub(crate) async fn test(
     stop: Arc<Stop>,
     limit: Duration,
 ) -> Result<Offered, Failed> {
+    let server = server.starting_within(limit);
     let watched = Arc::clone(&stop);
     let work = async {
         let tested = server.clone();
@@ -160,8 +168,11 @@ pub(crate) async fn test(
         () = stop.fired() => Err(Failed::because("the test was stopped")),
         () = tokio::time::sleep(limit) => {
             stop.fire();
-            let words = format!("the server did not finish within {} seconds", limit.as_secs());
-            Err(Failed::because(words))
+            let mut words = out_of_time(limit);
+            if matches!(server.transport(), McpTransport::Stdio(_)) {
+                words = format!("{words}; {FIRST_START}");
+            }
+            Err(Failed { timed_out: true, ..Failed::because(words) })
         }
     }
 }

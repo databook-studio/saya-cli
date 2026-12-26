@@ -46,7 +46,7 @@ use url::Url;
 use super::bounds::{
     MAX_FRAME_BYTES, MAX_REMOTE_REQUEST_BYTES, MAX_REMOTE_RESPONSE_BYTES, REMOTE_PROTOCOL_VERSION,
 };
-use super::transport::Transport;
+use super::transport::{Transport, out_of_time};
 use crate::mcp::oauth::{SignInFlag, TokenProvider};
 use wire::Wire;
 
@@ -149,10 +149,7 @@ impl RemoteTransport {
             .map_err(|_| "the connection to the server has stopped".to_owned())?;
         match answer.recv_timeout(timeout + GRACE) {
             Ok(result) => result,
-            Err(RecvTimeoutError::Timeout) => Err(format!(
-                "the server did not answer within {} ms",
-                timeout.as_millis()
-            )),
+            Err(RecvTimeoutError::Timeout) => Err(out_of_time(timeout)),
             Err(RecvTimeoutError::Disconnected) => {
                 Err("the connection to the server has stopped".to_owned())
             }

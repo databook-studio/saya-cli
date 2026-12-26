@@ -234,6 +234,9 @@ impl ChatSession {
     async fn run_turns(&self, message: String) {
         let mut next = Some(message);
         while let Some(message) = next {
+            for message in self.port.server_notices() {
+                self.front.emit(ChatEvent::Notice { message });
+            }
             match offer_turn(self.port.as_ref(), self.front.sink(), message).await {
                 TurnOutcome::Ended(outcome) => {
                     // The session's own memory of how a turn ended: bare

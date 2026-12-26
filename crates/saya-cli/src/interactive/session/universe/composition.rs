@@ -44,7 +44,6 @@ impl SessionUniverse {
             launch,
             path: std::env::var_os("PATH").map(|value| value.to_string_lossy().into_owned()),
             recovery: None,
-            mcp: None,
         })
     }
 
@@ -66,7 +65,6 @@ impl SessionUniverse {
             launch,
             path,
             recovery,
-            mcp,
         } = composition;
         // The deny list, once per session: the launch's `--deny` refusals
         // plus the user-layer `[session_commands] deny`. Launch-only — a
@@ -119,14 +117,6 @@ impl SessionUniverse {
         // ask under `ask`, and the bypass activation line's lane fact under
         // `bypass`, carry the consent surfaces; there is no launch notice
         // to emit for a stated frame.
-        // The MCP servers' own reports join the same notice: a server that
-        // could not be started, or a tool this client refused to offer, is a
-        // startup fact the user must read once — its absence from the tool
-        // list would otherwise look like a server with nothing to offer.
-        let mcp_notice = mcp
-            .as_ref()
-            .map(|lane| lane.reports().join("\n"))
-            .filter(|reports| !reports.is_empty());
         // The default coding root edits a Git worktree in place: a fresh
         // session names that, and the rewind remedy, once at startup.
         let coding_notice = (walk_when_unpinned
@@ -136,7 +126,7 @@ impl SessionUniverse {
             .and_then(|bound| {
                 crate::interactive::session_workspace::coding_in_place_notice(&bound.root)
             });
-        let notice = [notice, no_path_notice, mcp_notice, coding_notice]
+        let notice = [notice, no_path_notice, coding_notice]
             .into_iter()
             .flatten()
             .reduce(|mut notices, notice| {
@@ -156,7 +146,6 @@ impl SessionUniverse {
             tasks: crate::interactive::session::tasks::SessionTasks::default(),
             notice,
             recovery,
-            mcp,
             plan,
             session_hooks: crate::agent::hooks::SessionHooks::new(),
         })

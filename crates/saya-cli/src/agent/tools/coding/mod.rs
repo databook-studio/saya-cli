@@ -16,6 +16,7 @@ mod root_approval;
 #[cfg(feature = "databases")]
 mod root_db_lane;
 mod root_mcp;
+mod root_mcp_late;
 mod root_mcp_search;
 pub(crate) use root_mcp::build_for_helper;
 pub(crate) mod root_change;
@@ -41,6 +42,10 @@ pub(crate) use team_tools::TeamTools;
 #[cfg(test)]
 #[path = "direct_allow_tests.rs"]
 mod direct_allow_tests;
+
+#[cfg(test)]
+#[path = "root_mcp_late_tests.rs"]
+mod root_mcp_late_tests;
 
 #[cfg(test)]
 #[path = "direct_mcp_search_tests.rs"]

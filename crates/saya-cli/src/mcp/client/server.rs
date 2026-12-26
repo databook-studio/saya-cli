@@ -19,7 +19,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use saya_config::ResolvedMcpServer;
+use saya_config::{McpTransport, ResolvedMcpServer};
 use saya_harness::runner::{OutputRing, output::capture};
 use serde_json::{Map, Value, json};
 
@@ -29,7 +29,7 @@ use super::bounds::{
 };
 use super::name;
 use super::protocol;
-use super::transport::Transport;
+use super::transport::{Transport, out_of_time};
 
 /// One tool a connected server offers, as this client advertises it.
 #[derive(Debug, Clone, PartialEq)]
@@ -44,6 +44,26 @@ pub(crate) struct McpTool {
     /// The server's input schema, verbatim and bounded.
     pub(crate) parameters: Value,
 }
+
+/// Why a server could not be used.
+#[derive(Clone, Debug)]
+pub(super) struct Refused {
+    pub(super) words: String,
+    /// It ran out of time, so it may only be slow to start.
+    pub(super) timed_out: bool,
+}
+
+impl Refused {
+    pub(super) fn because(words: String) -> Self {
+        Self {
+            words,
+            timed_out: false,
+        }
+    }
+}
+
+/// Added to a program's timeout: many download what they run at first.
+pub(super) const FIRST_START: &str = "its first start may take longer";
 
 /// The most of a server's own last line a report quotes.
 const LAST_WORDS_CHARS: usize = 120;
@@ -77,7 +97,7 @@ impl McpServer {
         server: &ResolvedMcpServer,
         transport: Box<dyn Transport>,
         secrets: Vec<String>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Refused> {
         let mut connected = Self {
             name: server.name().to_owned(),
             transport,
@@ -88,23 +108,28 @@ impl McpServer {
             drops: Vec::new(),
             failure: Mutex::new(None),
         };
-        if let Err(error) = connected.handshake(server.startup_timeout()) {
-            return Err(connected.refusal(error));
-        }
-        connected.tools = match connected.list_tools(server.startup_timeout()) {
+        let limit = server.startup_timeout();
+        let listed = (connected.handshake(limit)).and_then(|()| connected.list_tools(limit));
+        connected.tools = match listed {
             Ok(tools) => tools,
-            Err(error) => return Err(connected.refusal(error)),
+            Err(mut reason) => {
+                let timed_out = reason.ends_with(&out_of_time(limit));
+                if timed_out && matches!(server.transport(), McpTransport::Stdio(_)) {
+                    reason = format!("{reason}; {FIRST_START}");
+                }
+                return Err(connected.refusal(reason, timed_out));
+            }
         };
         Ok(connected)
     }
 
     /// Why the server could not be used, named, with its own last words.
-    fn refusal(&self, reason: String) -> String {
-        format!(
-            "mcp server {:?}: {}",
-            self.name,
-            self.with_last_words(reason)
-        )
+    fn refusal(&self, reason: String, timed_out: bool) -> Refused {
+        let words = self.with_last_words(reason);
+        Refused {
+            words: format!("mcp server {:?}: {words}", self.name),
+            timed_out,
+        }
     }
 
     /// `reason`, and the line of the server's stderr that says most: its

@@ -11,7 +11,7 @@ Saya can load tools from MCP servers, and it can serve its own tools as an MCP s
 command = "mcp-files"
 args = ["--root", "."]
 env = { FILES_TOKEN = { env = "FILES_TOKEN" } }
-startup_timeout_ms = 5000
+startup_timeout_ms = 20000
 call_timeout_ms = 30000
 ```
 
@@ -21,9 +21,28 @@ as `mcp__files__<tool>`. Off until configured. `env` values are secret
 literal is refused with the reference form named. A server can also be remote:
 state a `url` instead of a `command` (see [Remote servers](#remote-servers)).
 Bounds: 8 servers, 64 tools per server, 1024 characters per
-description (truncated, not refused), 16 KiB per input schema, 30 s for the
-whole startup pass, and `startup_timeout_ms` per server (default 5000, ceiling
-30000; `call_timeout_ms` defaults to 60000 with a ceiling of 600000).
+description (truncated, not refused), 16 KiB per input schema, and
+`startup_timeout_ms` per server (default and ceiling 30000; `call_timeout_ms`
+defaults to 60000 with a ceiling of 600000).
+
+### A server that is slow to start
+
+Many servers are started with `npx` or `uvx`, which download the package the first time. The
+servers of a chat start side by side, and the first message waits up to 5 seconds for them. One
+that needs longer goes on starting, for up to 30 seconds, and its tools can be used from the next
+message after it is ready: they are added behind the tools the chat already has, never in the
+middle of an answer. The terminal says when a server is still starting, when it is ready, and why
+one did not start.
+
+If you state `startup_timeout_ms`, the first message waits that long for the server, so its tools
+are there from the start. State it for a server that always needs more than 5 seconds and that you
+use with `saya ask` or another command that runs a single turn, or with helpers: they cannot take a
+server in later.
+
+A server that runs out of time is reported as "did not answer within 30 s; its first start may take
+longer". `saya mcp test <name>` waits up to 60 seconds, or the time you stated, and what it
+downloads is usually kept for the next start. A server that is still starting when a chat ends is
+stopped with everything it started.
 
 A server's definitions are untrusted input: a tool whose name a provider's
 function field cannot carry, whose schema is over the byte cap, or whose exposed
@@ -85,7 +104,8 @@ mcp.<server>.<name>`. A key that is not the server's own also needs
 is removed. `--test` starts the server first and saves only if it lists its
 tools. `--sign-in` sets a web server to [sign in](#signing-in) with the browser, and
 `--no-sign-in` stops that; without either, `--replace` keeps what it had. `test`
-says what it starts before starting it, and tells a server that wants a sign-in
+says what it starts before starting it, waits up to 60 seconds (or the server's own
+`startup_timeout_ms`; Ctrl-C stops it), and tells a server that wants a sign-in
 from one that wants a key. `remove` names stored keys
 nothing uses any more and does not delete them; a sign-in is forgotten with its
 server. A server set in a stronger layer
@@ -139,7 +159,7 @@ threshold and the same bounds on names, descriptions, schemas and results.
 | `auth` | remote | `"oauth"` to sign in with `saya mcp login <name>` |
 | `oauth_client_id` | remote, `auth = "oauth"` | a pre-registered client id, used instead of dynamic registration |
 | `oauth_client_secret` | remote, with `oauth_client_id` | the client secret as a secret reference (`env`, `file`, `keyring`) — never a literal; absent means a public client |
-| `startup_timeout_ms`, `call_timeout_ms` | both | per-server deadlines (defaults 5000 and 60000) |
+| `startup_timeout_ms`, `call_timeout_ms` | both | per-server deadlines (defaults 30000 and 60000) |
 
 ### Signing in
 
@@ -242,9 +262,10 @@ neither takes the whole family away, from the advertisement and from the
 dispatch door alike. A malformed `mcp__` word is refused at launch by shape,
 not silently ignored.
 
-**Lifecycle.** Servers start lazily, once per session or job, bounded to 30
-seconds for the whole pass and `startup_timeout_ms` per server; each is killed
-and reaped when its lane drops. A server that fails to start, hangs, or exits
+**Lifecycle.** Servers start side by side, once per session or job, each
+bounded by `startup_timeout_ms`; each is killed and reaped, with what it
+started, when its lane drops. One that is [slow to start](#a-server-that-is-slow-to-start)
+joins at the next turn. A server that fails to start, hangs, or exits
 is reported at start and its tools are simply absent — never silently mistaken
 for a server with nothing to offer.
 

@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use super::bounds::{MAX_FRAME_BYTES, MAX_SKIPPED_FRAMES};
 use super::process_io::{Line, drain_stderr, read_frames};
 use super::stop::{Stop, sweep};
-use super::transport::NOT_PROTOCOL;
+use super::transport::{NOT_PROTOCOL, out_of_time};
 use crate::mcp::environment;
 use crate::mcp::program::Search;
 
@@ -48,8 +48,8 @@ pub(crate) struct ServerProcess {
     /// transport failure, so a later call fails at once instead of waiting out
     /// another deadline.
     alive: AtomicBool,
-    /// Set for a server started to be tested: it leads its own process group,
-    /// and stopping it stops everything it started.
+    /// Set for a server that can be stopped from outside: it leads its own
+    /// process group, and stopping it stops everything it started.
     stop: Option<Arc<Stop>>,
 }
 
@@ -104,7 +104,7 @@ impl ServerProcess {
             .ok_or_else(|| format!("{command:?} started without a stderr pipe"))?;
         // A tested server is held to a few frames in memory; a session's is
         // drained as it writes, so a large request cannot wait on it.
-        let rx = if stop.is_some() {
+        let rx = if stop.is_some_and(|stop| stop.is_test()) {
             let (tx, rx) = std::sync::mpsc::sync_channel(4);
             std::thread::spawn(move || read_frames(stdout, |line| tx.send(line).is_ok()));
             rx
@@ -156,10 +156,7 @@ impl ServerProcess {
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                return Err(self.fail(format!(
-                    "the server did not answer within {} ms",
-                    timeout.as_millis()
-                )));
+                return Err(self.fail(out_of_time(timeout)));
             }
             let received = self
                 .lines

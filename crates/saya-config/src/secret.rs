@@ -33,6 +33,7 @@ pub trait SecretResolver: Send + Sync {
 }
 
 /// Runtime-independent resolver seam used by tests and later CLI environment wiring.
+#[derive(Clone)]
 pub struct MapSecretResolver {
     values: BTreeMap<String, String>,
     keys: Arc<dyn KeyStore>,

@@ -34,6 +34,11 @@ fn main() {
                 std::thread::sleep(Duration::from_secs(60));
                 continue;
             }
+            // A server that takes its time to start.
+            let delay = std::env::var("FIXTURE_DELAY_MS").ok();
+            if let Some(ms) = delay.and_then(|ms| ms.parse().ok()) {
+                std::thread::sleep(Duration::from_millis(ms));
+            }
             reply(
                 &mut out,
                 &id,

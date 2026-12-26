@@ -32,22 +32,21 @@
 //! cannot drift.
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use saya_agent::{ApprovalPolicy, CancellationToken, ToolDefinition};
 use saya_config::{ResolvedMcpServers, SecretResolver};
 
-use super::bounds::MAX_CONNECT_TOTAL;
 use super::name;
-use super::server::McpServer;
+use super::roster::Roster;
+use super::server::{McpServer, McpTool};
 use crate::agent::tools::consent::{Caller, Operator};
 use crate::agent::tools::shell_policy::ModeCell;
-use crate::mcp::oauth::SignInFlag;
 
 use approval::definition;
 
 mod approval;
 mod call;
+mod notices;
 mod status;
 
 pub(crate) use status::{MAX_ERROR_CHARS, ServerState, ServerStatus};
@@ -94,24 +93,10 @@ pub(crate) enum Consent {
 
 /// The MCP client one surface holds.
 ///
-/// Two halves, and the split is what lets one session share one set of
-/// servers across every turn: the started servers and their reports are the
-/// session's or the job's, and the mode, the consent, the caller, and the
-/// cancellation are one *turn's*. [`McpTools::with_consent`] is the seam
-/// between them, so a surface that composes per turn (the interactive
-/// session) starts each server once and still puts every call to whoever is
-/// there when it is made.
+/// Dropping it stops every server, one that is still starting included.
 pub(crate) struct McpTools {
-    servers: Arc<Vec<Arc<McpServer>>>,
-    /// One line per server that could not be started, per tool that was
-    /// dropped, and per listing that was cut short. Reported, never silent: a
-    /// server that is unusable must not look like a server with nothing to
-    /// offer.
-    reports: Arc<Vec<String>>,
-    /// How each configured server stands, in configuration order: what a host
-    /// lists. Kept beside the free-form `reports` so a status is never parsed
-    /// back out of a sentence.
-    outcomes: Arc<Vec<status::Outcome>>,
+    /// The configured servers, started or starting.
+    roster: Arc<Roster>,
     /// The servers this session switched off (`status::set_enabled`): their
     /// tools are neither advertised nor served. Per session, never persisted.
     disabled: Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
@@ -129,16 +114,17 @@ pub(crate) struct McpTools {
 }
 
 impl McpTools {
-    /// Connects every configured server, bounded, and returns the client.
+    /// Starts every configured server side by side and returns the client once
+    /// each has started, failed, or had the time the first message gives it.
+    /// One that needs longer goes on starting; [`McpTools::join`] takes it in.
     ///
     /// `None` means this surface has no MCP tools and no client: the mode reaches
     /// no server, or the configuration names none. A server that fails to start
     /// does not make the client `None` — it is reported, and its tools are simply
-    /// absent, which is what "a failing server is reported and its tools are
-    /// simply absent" means in practice.
+    /// absent.
     pub(crate) fn connect(
         servers: &ResolvedMcpServers,
-        resolver: &dyn SecretResolver,
+        resolver: Arc<dyn SecretResolver>,
         policy: ApprovalPolicy,
         operator: Option<Arc<dyn Operator>>,
         caller: &Caller,
@@ -147,44 +133,11 @@ impl McpTools {
         if !advertised(policy) || servers.is_empty() {
             return None;
         }
-        let mut reports = Vec::new();
-        let mut outcomes = Vec::new();
-        let mut connected: Vec<Arc<McpServer>> = Vec::new();
-        let deadline = Instant::now() + MAX_CONNECT_TOTAL;
-        for server in &servers.servers {
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                let reason = format!(
-                    "the {}-second limit for starting configured servers passed before this \
-                     one was tried",
-                    MAX_CONNECT_TOTAL.as_secs()
-                );
-                reports.push(format!("mcp server {:?}: {reason}", server.name()));
-                outcomes.push(status::Outcome::failed(server.name(), &reason));
-                continue;
-            }
-            let sign_in = SignInFlag::default();
-            match super::launch::connect(server, resolver, &sign_in) {
-                Ok(started) => {
-                    reports.extend(
-                        started
-                            .drops()
-                            .iter()
-                            .map(|reason| format!("mcp server {:?}: {reason}", started.name())),
-                    );
-                    outcomes.push(status::Outcome::connected(&started, sign_in));
-                    connected.push(Arc::new(started));
-                }
-                Err(reason) => {
-                    outcomes.push(status::Outcome::refused(server.name(), &reason, sign_in));
-                    reports.push(reason);
-                }
-            }
-        }
+        let roster = Roster::start(servers, &resolver);
+        roster.wait_first(&cancellation);
+        roster.join();
         Some(Arc::new(Self {
-            servers: Arc::new(connected),
-            reports: Arc::new(reports),
-            outcomes: Arc::new(outcomes),
+            roster,
             disabled: Arc::default(),
             policy,
             live: None,
@@ -195,9 +148,8 @@ impl McpTools {
         }))
     }
 
-    /// The connection pass off the async runtime's worker: starting a process
-    /// and reading its handshake is blocking work with a bounded deadline, and
-    /// it must not hold the runtime while it runs.
+    /// [`McpTools::connect`] off the async runtime's worker, which its wait
+    /// must not hold.
     pub(crate) async fn connect_async(
         servers: ResolvedMcpServers,
         resolver: Arc<dyn SecretResolver>,
@@ -207,14 +159,7 @@ impl McpTools {
         cancellation: CancellationToken,
     ) -> Option<Arc<Self>> {
         tokio::task::spawn_blocking(move || {
-            Self::connect(
-                &servers,
-                resolver.as_ref(),
-                policy,
-                operator,
-                &caller,
-                cancellation,
-            )
+            Self::connect(&servers, resolver, policy, operator, &caller, cancellation)
         })
         .await
         .ok()
@@ -235,15 +180,37 @@ impl McpTools {
         self.live.as_ref().map_or(self.policy, ModeCell::get)
     }
 
-    /// What the connection pass has to report: servers that could not be
-    /// started, tools that were dropped, listings that were cut short.
-    pub(crate) fn reports(&self) -> &[String] {
-        &self.reports
+    /// Why servers could not be started and why tools were dropped, whole.
+    #[cfg(test)]
+    pub(crate) fn reports(&self) -> Vec<String> {
+        use super::roster::State;
+        (self.roster.rows().into_iter())
+            .flat_map(|row| match row.state {
+                State::Starting => Vec::new(),
+                State::Failed(why) => vec![why.words],
+                State::Ready(server) => server.drops().to_vec(),
+            })
+            .collect()
     }
 
-    /// The definitions this client advertises, in server-then-listing order.
+    /// The definitions of the tools the run has: server by server as each
+    /// joined, each in its own listing order.
     pub(crate) fn definitions(&self) -> Vec<ToolDefinition> {
-        self.tools().map(definition).collect()
+        let joined = self.roster.joined();
+        let tools = joined.iter().flat_map(|server| server.tools());
+        tools.map(definition).collect()
+    }
+
+    /// Takes in the servers that became ready since the last time and returns
+    /// their tools, in configuration order: called between turns only.
+    pub(crate) fn join(&self) -> Vec<ToolDefinition> {
+        self.roster.join().iter().map(definition).collect()
+    }
+
+    /// Stops the servers that are still starting, for a surface whose tools are
+    /// fixed when it is composed.
+    pub(crate) fn give_up_starting(&self) {
+        self.roster.give_up_starting();
     }
 
     /// How many tools a surface that can search advertises in full before it
@@ -252,11 +219,6 @@ impl McpTools {
     /// definition, as it always did.
     pub(crate) fn search_threshold(&self) -> usize {
         self.search_threshold
-    }
-
-    /// Every tool this client offers, in advertisement order.
-    fn tools(&self) -> impl Iterator<Item = &super::server::McpTool> {
-        self.servers.iter().flat_map(|server| server.tools())
     }
 
     /// Whether `name` is one of this client's tool names. The one table the
@@ -283,16 +245,19 @@ impl McpTools {
     }
 
     /// The server that owns `name`, and its entry for the tool.
-    fn entry(&self, name: &str) -> Option<(&Arc<McpServer>, &super::server::McpTool)> {
+    fn entry(&self, name: &str) -> Option<(Arc<McpServer>, McpTool)> {
         let (server, tool) = name::split(name)?;
-        let owner = self
-            .servers
-            .iter()
-            .find(|candidate| candidate.name() == server)?;
-        let entry = owner
-            .tools()
-            .iter()
-            .find(|candidate| candidate.tool == tool)?;
+        let owner =
+            (self.roster.joined().into_iter()).find(|candidate| candidate.name() == server)?;
+        let entry = (owner.tools().iter())
+            .find(|candidate| candidate.tool == tool)?
+            .clone();
         Some((owner, entry))
+    }
+}
+
+impl Drop for McpTools {
+    fn drop(&mut self) {
+        self.roster.close();
     }
 }
