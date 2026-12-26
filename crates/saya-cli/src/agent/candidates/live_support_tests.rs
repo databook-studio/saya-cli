@@ -87,6 +87,7 @@ pub(super) fn one_second_scope(cancellation: CancellationToken) -> QuestionScope
         cache_scope: std::path::PathBuf::from("/tmp/saya-live-vote-tests"),
         investigations_root: std::path::PathBuf::from("/tmp/saya-live-vote-tests/investigations"),
         secret_values: std::collections::BTreeMap::new(),
+        spending: Default::default(),
     };
     QuestionScope::session(&runtime, cancellation)
 }

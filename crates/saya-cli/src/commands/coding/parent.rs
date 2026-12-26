@@ -41,7 +41,7 @@ impl NativeCodingJob {
             .take()
             .ok_or(CodingError::Busy)?;
         // A job's root run offers the same skills a session does.
-        let inputs = TurnInputs::for_job(Vec::new(), &self.load_skills());
+        let inputs = TurnInputs::for_job(Vec::new(), &self.load_skills(), &Arc::default());
         self.drive(Box::pin(self.open_root(sink, mailbox, inputs)))
             .await
     }
@@ -171,6 +171,15 @@ fn map_root_error(
         },
         // A progress stop names its guard; the loop's own class is only a
         // fallback for a stop that arrived without one.
+        // Nothing was sent: the run pauses on the person's own limit.
+        AgentError::Provider(ProviderError::SpendingLimit(stop)) => CodingError::Failed(Box::new(
+            CodingRunFailure::root(saya_types::CodingFailureClass::Cost).with_guard(
+                stop.limit,
+                Some(stop.limit_micros),
+                Some(stop.spent_micros),
+                stop.message,
+            ),
+        )),
         AgentError::Progress(stop) => {
             CodingError::Failed(Box::new(super::failure::progress_failure(*stop)))
         }

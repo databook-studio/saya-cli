@@ -14,7 +14,7 @@ use crate::mcp::client::remote::tests::harness::{connect, reports};
 
 /// Seeds a stored sign-in for `fake` whose access token is `access`, ending in
 /// `expires_in` seconds, issued for the server at `resource`.
-fn seed(
+pub(super) fn seed(
     keys: &MemoryKeyStore,
     resource: &str,
     access: &str,
@@ -38,7 +38,7 @@ fn seed(
     .expect("set");
 }
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
@@ -219,7 +219,9 @@ async fn concurrent_renewals_spend_the_refresh_token_once() {
         Some("rt-1"),
         now() + 3600,
     );
-    let provider = TokenProvider::open("fake", &server.url("/mcp"), keys, None).expect("provider");
+    let provider =
+        TokenProvider::open("fake", &server.url("/mcp"), keys, None, &Default::default())
+            .expect("provider");
     let http = client(true).expect("client");
     let (first, second) =
         tokio::join!(provider.renew(&http, "at-1"), provider.renew(&http, "at-1"));

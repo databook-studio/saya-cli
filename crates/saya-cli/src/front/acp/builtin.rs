@@ -198,15 +198,19 @@ impl Server {
                         .await;
                 }
                 Ran::Turn { prompt, review } => {
-                    match session.compose(Prompt {
-                        text: prompt,
-                        said: String::new(),
-                        images: Vec::new(),
-                        context: String::new(),
-                        slash: None,
-                        left_out: Vec::new(),
-                        attachments_dropped: false,
-                    }) {
+                    match session.compose(
+                        Prompt {
+                            text: prompt,
+                            said: String::new(),
+                            images: Vec::new(),
+                            documents: Vec::new(),
+                            context: String::new(),
+                            slash: None,
+                            left_out: Vec::new(),
+                            attachments_dropped: false,
+                        },
+                        Default::default(),
+                    ) {
                         Ok(composed) => server.turn(&id, session, composed, review),
                         Err(message) => {
                             session.busy.set(false);

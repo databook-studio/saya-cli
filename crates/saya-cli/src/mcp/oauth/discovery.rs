@@ -50,6 +50,22 @@ pub(super) async fn discover(client: &Client, resource: &str) -> Result<AuthServ
     server_metadata(client, &issuer).await
 }
 
+/// Whether the server at `resource` says that people sign in to it. Only that
+/// server is asked, by the discovery a sign-in begins with, and anything it
+/// says that a sign-in would refuse is a no.
+pub(crate) async fn offers_sign_in(resource: &str) -> bool {
+    let offered = async {
+        let url = parse(resource)?;
+        let client = http::client(http::is_loopback(&url))?;
+        if protected_resource(&client, &url).await?.is_some() {
+            return Ok(true);
+        }
+        server_metadata(&client, &origin_of(&url)).await?;
+        Ok::<_, AuthError>(true)
+    };
+    offered.await.unwrap_or(false)
+}
+
 /// The authorization server a protected resource names, or `None` where the
 /// resource publishes no metadata at all.
 async fn protected_resource(client: &Client, resource: &Url) -> Result<Option<String>, AuthError> {

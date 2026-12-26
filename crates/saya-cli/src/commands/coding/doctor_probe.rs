@@ -45,7 +45,11 @@ impl CodingApplication {
         ai.timeout_seconds = 10;
         ai.idle_timeout_seconds = 10;
         ai.retry_delays_ms.clear();
-        let provider = crate::agent::provider::build(&ai, &self.runtime.secret_resolver())
+        let payer = self.runtime.spending.payer(
+            crate::spending::PaidBy::Nobody,
+            crate::spending::SpendCall::Probe,
+        );
+        let provider = crate::agent::provider::build(&ai, &self.runtime.secret_resolver(), payer)
             .map_err(CodingError::owner)?;
         let probe = Probe {
             called: AtomicBool::new(false),

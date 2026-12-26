@@ -130,27 +130,31 @@ pub enum RewindRequest {
     Restore(String),
 }
 
-/// One `/usage` request: bare shows the session's usage panel, and
-/// `--limit <usd>` also states this session's provider-reported cost ceiling.
-/// The ceiling is the session's alone — it is never written to config — and a
-/// later `/usage --limit` replaces it.
+/// One `/usage` request: bare shows what was spent and the limits; an option
+/// also sets one. `--limit` is this chat's, for as long as the program runs;
+/// `--day` and `--month` are written to the user's own config.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct UsageRequest {
-    /// The ceiling the session's reported spend must stay below, in
-    /// micro-USD. `None` shows the panel without changing the ceiling.
-    pub limit_micros: Option<u64>,
+    pub change: Option<UsageLimit>,
+}
+
+/// The limit a `/usage` option states, in micro-USD; `None` takes it away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UsageLimit {
+    Chat(u64),
+    Day(Option<u64>),
+    Month(Option<u64>),
 }
 
 impl UsageRequest {
-    /// Bare `/usage`: the panel, and no change to the ceiling.
+    /// Bare `/usage`: nothing changes.
     pub(crate) const fn show() -> Self {
-        Self { limit_micros: None }
+        Self { change: None }
     }
 
-    /// `/usage --limit <usd>`: the panel, with this session's ceiling stated.
-    pub(crate) const fn limit(micros: u64) -> Self {
+    pub(crate) const fn set(change: UsageLimit) -> Self {
         Self {
-            limit_micros: Some(micros),
+            change: Some(change),
         }
     }
 }

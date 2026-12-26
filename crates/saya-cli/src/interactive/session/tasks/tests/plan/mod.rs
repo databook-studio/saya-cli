@@ -14,6 +14,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
     };
     crate::config::runtime::RuntimeConfig {
         resolved: ResolvedConfig {
+            prices: Default::default(),
             hooks: Default::default(),
             web_search: Default::default(),
             mcp_servers: Default::default(),
@@ -84,6 +85,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
         cache_scope: std::path::PathBuf::from("/tmp/saya-tasks-tests"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: Default::default(),
+        spending: Default::default(),
     }
 }
 

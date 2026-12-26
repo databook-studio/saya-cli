@@ -212,6 +212,10 @@ price_output_per_mtok = 4.40
 price_cached_input_per_mtok = 0.26   # optional
 ```
 
+These hold for the model stated beside them. For any other model, use
+`[ai.prices."<model>"]` in `spending.toml`; see [Spending limits](config-limits.md#spending-limits),
+which count with the same prices. A project file cannot state a price.
+
 An estimate needs both the input and output price; cached tokens need the cached
 price. A negative or non-numeric price is rejected; `0` is allowed for a free
 local gateway. The label then reads `estimated (configured price)`.

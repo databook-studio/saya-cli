@@ -53,7 +53,18 @@ pub(crate) async fn run_with_trigger(
     }
     let overrides = state.prompt_overrides();
     let started = std::time::Instant::now();
-    let result = match summarise(runtime, &overrides, &state.turns, &history, metrics).await {
+    let payer = runtime.spending.payer(
+        crate::spending::PaidBy::Chat(state.id.clone()),
+        crate::spending::SpendCall::Compaction,
+    );
+    let asked = summarise(
+        (runtime, payer),
+        &overrides,
+        &state.turns,
+        &history,
+        metrics,
+    );
+    let result = match asked.await {
         Pass::Nothing => {
             return no_work("Nothing to compact: the conversation is short enough already.".into());
         }
@@ -115,7 +126,7 @@ pub(crate) enum Pass {
 /// validation, and never a copy of them. Applying the summary is the caller's:
 /// this half changes nothing.
 pub(crate) async fn summarise(
-    runtime: &RuntimeConfig,
+    (runtime, payer): (&RuntimeConfig, crate::spending::Payer),
     overrides: &crate::agent::turn_config::PromptOverrides,
     turns: &[saya_store::RedactedTurn],
     history: &[saya_agent::ChatMessage],
@@ -140,7 +151,7 @@ pub(crate) async fn summarise(
         side.unwrap_or(main)
     };
     let resolver = runtime.secret_resolver();
-    let provider = match provider::build(&ai, &resolver) {
+    let provider = match provider::build(&ai, &resolver, payer) {
         Ok(provider) => provider,
         Err(error) => {
             return Pass::Failed {

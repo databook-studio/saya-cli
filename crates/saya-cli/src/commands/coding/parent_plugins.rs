@@ -28,6 +28,9 @@ pub(super) fn definitions(
 ) -> Vec<ToolDefinition> {
     let mut definitions = core;
     definitions.extend(plugins.definitions());
+    // A run is offered it when one of its messages asks: at the very end it
+    // moves no name a provider has cached.
+    crate::agent::tools::workspace::document_last(&mut definitions);
     crate::agent::tools::narrow(&mut definitions, tools);
     definitions
 }
@@ -87,8 +90,12 @@ impl Routed {
     /// here, before the call it is used for executes.
     async fn owner(&self, name: &str) -> Option<Arc<dyn ToolExecutor>> {
         let owner = self.plugins.route(name);
-        // `remember` touches no database, so it spends none of that budget.
-        if owner.is_some() && name != crate::plugins::memory::NAME {
+        // These touch no database, so they spend none of that budget.
+        let no_database = [
+            crate::plugins::memory::NAME,
+            crate::plugins::attachment::NAME,
+        ];
+        if owner.is_some() && !no_database.contains(&name) {
             self.arming.arm_on_route().await;
         }
         owner

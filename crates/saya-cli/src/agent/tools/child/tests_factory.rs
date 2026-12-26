@@ -103,6 +103,7 @@ fn factory(sandbox: &Sandbox, checkout_id: &ManagedCheckoutId) -> CliChildFactor
         test_ai(),
         Arc::new(saya_config::MapSecretResolver::new([])),
     )
+    .with_payer(crate::spending::test_support::nobody())
 }
 
 // authored, not executed

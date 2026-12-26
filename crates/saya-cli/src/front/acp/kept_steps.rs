@@ -86,6 +86,7 @@ fn stored_title(tool: &str, arguments: &Value, path: Option<&str>) -> String {
         "shell" => title_of(tool, arguments),
         "read" => named("Read", path),
         "write" | "edit" | "notebook_edit" => named("Edit", path),
+        "create_document" => named("Create", path),
         "delete" => named("Delete", path),
         "list" | "glob" | "grep" | "mcp_search" => "Search".to_owned(),
         "bounded_sql_query" => named("Query", text("connection")),

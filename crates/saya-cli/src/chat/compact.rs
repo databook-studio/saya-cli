@@ -110,7 +110,11 @@ impl Compaction {
         if !due(job, output, transcript) {
             return Compacted::Idle;
         }
-        self.compact(job, transcript).await
+        match self.compact(job, transcript).await {
+            // Kept from starting by a spending limit, which the next turn says.
+            Compacted::Failed(_) if !self.latched() => Compacted::Idle,
+            compacted => compacted,
+        }
     }
 
     /// `/compact`: one compaction now, whether or not a turn crossed the
@@ -142,8 +146,9 @@ impl Compaction {
         let turns = transcript.record().turns.clone();
         let ai = &job.runtime_config().resolved.ai;
         let history = transcript.replayed(crate::data_replay::data_allowed(ai));
+        let payer = job.payer(crate::spending::SpendCall::Compaction);
         let result = engine::summarise(
-            job.runtime_config(),
+            (job.runtime_config(), payer.clone()),
             &PromptOverrides::default(),
             &turns,
             &history,
@@ -166,7 +171,10 @@ impl Compaction {
                 Compacted::Summarised(summary)
             }
             Pass::Failed { reason, .. } => {
-                self.latched.store(true, Ordering::Release);
+                // A spending limit says nothing about the conversation: once it
+                // is raised, the trigger works again.
+                let limited = payer.stop().await.is_some();
+                self.latched.store(!limited, Ordering::Release);
                 Compacted::Failed(reason)
             }
             // Nothing to compact is not a failure: the conversation is short

@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use saya_store::RedactedSession;
 
 use super::server::Out;
-use crate::commands::coding::{HelperEnd, HelperFacts, HelperObserver};
+use crate::commands::coding::{CostStop, HelperEnd, HelperFacts, HelperObserver};
 use tokio::sync::{mpsc, oneshot};
 
 /// The most child sessions one session makes.
@@ -101,6 +101,7 @@ enum Event {
         agent: String,
         end: HelperEnd,
         report: String,
+        cost: Option<CostStop>,
     },
     /// The turn ended: everything before this is sent, then what is open ends.
     EndTurn {
@@ -208,11 +209,12 @@ impl HelperObserver for Children {
         });
     }
 
-    fn finished(&self, agent: &str, end: HelperEnd, report: &str) {
+    fn finished(&self, agent: &str, end: HelperEnd, report: &str, cost: Option<&CostStop>) {
         let _ = self.events.send(Event::Finished {
             agent: agent.to_owned(),
             end,
             report: report.to_owned(),
+            cost: cost.cloned(),
         });
     }
 }

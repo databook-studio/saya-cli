@@ -78,7 +78,7 @@ fn completion_detail(
 ) -> String {
     if failed {
         let key: Option<String> = match name {
-            "write" | "edit" => arguments
+            "write" | "edit" | "create_document" => arguments
                 .get("path")
                 .and_then(Value::as_str)
                 .filter(|value| !value.is_empty())
@@ -92,17 +92,17 @@ fn completion_detail(
             _ => None,
         };
         return match (name, key) {
-            ("write" | "edit" | "run_command" | "skill", Some(key)) => {
+            ("write" | "edit" | "create_document" | "run_command" | "skill", Some(key)) => {
                 format!("failed {key}")
             }
-            ("write" | "edit" | "run_command" | "skill" | "helpers", None) => {
+            ("write" | "edit" | "create_document" | "run_command" | "skill" | "helpers", None) => {
                 format!("failed {name}")
             }
             (_, _) => format!("failed to complete: {base}"),
         };
     }
     let key = match name {
-        "write" => arguments
+        "write" | "create_document" => arguments
             .get("path")
             .and_then(Value::as_str)
             .filter(|value| !value.is_empty())

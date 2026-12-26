@@ -108,11 +108,15 @@ fn a_private_path_is_refused_with_its_content_left_out() {
 }
 
 #[test]
-fn a_binary_resource_and_audio_are_refused_by_name() {
+fn a_resource_of_another_kind_and_audio_are_refused_by_name() {
     let cwd = folder("binary");
     let blob =
         json!([{"type": "resource", "resource": {"uri": uri(&cwd.join("a.bin")), "blob": "AAAA"}}]);
-    assert!(plain(&cwd, blob).unwrap_err().contains("binary"));
+    let refused = plain(&cwd, blob).unwrap_err();
+    assert!(
+        refused.starts_with("a.bin: this is not a kind of document"),
+        "{refused}"
+    );
     let audio = json!([{"type": "audio", "data": "", "mimeType": "audio/wav"}]);
     assert!(plain(&cwd, audio).unwrap_err().contains("audio"));
 }

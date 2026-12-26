@@ -208,3 +208,31 @@ fn a_failed_headless_run_is_remembered_by_the_resumed_one() {
     assert!(body.contains("first question"), "{body}");
     assert!(body.contains("not finished"), "{body}");
 }
+
+/// A document the task names goes with the message as text; the record and
+/// every file of the run keep its name only.
+#[test]
+fn a_headless_run_reads_the_document_its_task_names() {
+    let root = temp_root("document");
+    let repo = repository(&root);
+    let bytes = include_bytes!("../src/documents/reader/pdf/corpus/h01-plain.pdf");
+    std::fs::write(repo.join("plan.pdf"), bytes).unwrap();
+    let truth = include_str!("../src/documents/reader/pdf/corpus/h01-plain.txt");
+    let words = truth.lines().next().expect("a line of text").trim();
+    let provider = answering(vec!["read it"]);
+    let task = "sum up @plan.pdf and @gone.pdf";
+    let (code, result, stderr) = run_json(&root, &repo, &provider.address, task, &[]);
+    assert_eq!(code, 0, "the run completes: {result} {stderr}");
+    let body = provider.bodies.lock().unwrap()[0].clone();
+    assert!(body.contains(words), "{words}: {body}");
+    assert!(body.contains("read_attachment"), "{body}");
+    assert!(stderr.contains("not attached: gone.pdf"), "{stderr}");
+    let saved = record(&root, result["session_id"].as_str().unwrap());
+    let user = saved["turns"][0]["user"].as_str().unwrap();
+    assert!(user.starts_with(task), "{user}");
+    assert!(
+        user.contains("plan.pdf (attached document, 1 page)"),
+        "{user}"
+    );
+    assert!(!saved.to_string().contains(words), "{saved}");
+}

@@ -7,20 +7,20 @@
 [advisories]
 ignore = [
     # rsa 0.9.x — "Marvin Attack" RSA timing side-channel (RUSTSEC-2023-0071).
-    # No fixed release exists (open upstream since 2023-11). `rsa` is used for
+    # Fixed in 0.10.0. `sqlx-mysql` 0.8.6 requires 0.9; `sqlx-mysql` 0.9.1 takes
+    # 0.10 but states Rust 1.94, newer than saya's minimum. `rsa` is used for
     # Snowflake key-pair JWT signing (performed locally with the user's own
     # private key) and is pulled transitively by `sqlx-mysql` for MySQL auth.
     # Neither path exposes a remote timing oracle over many operations against
-    # a secret, so practical exposure is low. Revisit when `rsa` ships a fix or
-    # when Snowflake signing is migrated to a constant-time backend.
+    # a secret, so practical exposure is low. Revisit when that
+    # minimum reaches 1.94.
     "RUSTSEC-2023-0071",
 
     # libsqlite3-sys 0.30.1 — C SQLite CVE-2026-119375 (RUSTSEC-2026-0459).
     # Pulled transitively by `sqlx-sqlite` 0.8.6, which requires exactly
-    # `libsqlite3-sys = 0.30.1`. The newest `sqlx-sqlite` (0.9.0) still caps
-    # the dependency at `<0.38.0` and raises its own MSRV to 1.94, so no sqlx
-    # release admits the patched 0.39.0 while saya's MSRV stays 1.89. Revisit
-    # when a sqlx release admits `libsqlite3-sys >= 0.39.0`.
+    # `libsqlite3-sys = 0.30.1`. `sqlx-sqlite` 0.9.1 admits the patched 0.39.0
+    # but states Rust 1.94, newer than saya's minimum. Revisit when that
+    # minimum reaches 1.94.
     "RUSTSEC-2026-0459",
 
     # rkyv 0.7.x — out-of-bounds read in archive validation (RUSTSEC-2026-0235).

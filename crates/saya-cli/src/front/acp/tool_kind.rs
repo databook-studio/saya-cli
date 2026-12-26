@@ -13,9 +13,9 @@ const MAX_TITLE: usize = 200;
 /// reported truthfully before this table learns it.
 pub(super) fn kind_of(tool: &str) -> &'static str {
     match tool {
-        "read" | "list" | "glob" | "skill" => "read",
+        "read" | "read_attachment" | "list" | "glob" | "skill" => "read",
         "grep" | "mcp_search" => "search",
-        "edit" | "write" | "notebook_edit" => "edit",
+        "edit" | "write" | "notebook_edit" | "create_document" => "edit",
         "delete" => "delete",
         "shell" => "execute",
         "web_fetch" | "web_search" => "fetch",
@@ -38,6 +38,7 @@ pub(super) fn sends_raw_input(tool: &str) -> bool {
             | "edit"
             | "write"
             | "notebook_edit"
+            | "create_document"
     )
 }
 

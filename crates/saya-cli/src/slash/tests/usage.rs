@@ -5,9 +5,13 @@
 fn usage_parses_the_panel_and_its_limit() {
     for (text, expected) in [
         ("/usage", UsageRequest::show()),
-        ("/usage --limit 2.5", UsageRequest::limit(2_500_000)),
-        ("/usage --limit 3", UsageRequest::limit(3_000_000)),
-        ("/usage --limit 0.000001", UsageRequest::limit(1)),
+        ("/usage --limit 2.5", UsageRequest::set(UsageLimit::Chat(2_500_000))),
+        ("/usage --limit 3", UsageRequest::set(UsageLimit::Chat(3_000_000))),
+        ("/usage --day 5", UsageRequest::set(UsageLimit::Day(Some(5_000_000)))),
+        ("/usage --day off", UsageRequest::set(UsageLimit::Day(None))),
+        ("/usage --month 50.5", UsageRequest::set(UsageLimit::Month(Some(50_500_000)))),
+        ("/usage --month off", UsageRequest::set(UsageLimit::Month(None))),
+        ("/usage --limit 0.000001", UsageRequest::set(UsageLimit::Chat(1))),
     ] {
         assert_eq!(
             parse_slash_command(text).unwrap(),
@@ -24,6 +28,10 @@ fn usage_refuses_an_argument_it_does_not_understand() {
     for text in [
         "/usage 2",
         "/usage --limit",
+        "/usage --limit off",
+        "/usage --day",
+        "/usage --day 0",
+        "/usage --day 5 --month 6",
         "/usage --limit cheap",
         "/usage --limit 0",
         "/usage --limit -1",

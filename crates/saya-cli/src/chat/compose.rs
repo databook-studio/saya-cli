@@ -101,6 +101,8 @@ pub(crate) struct SessionRun {
     /// What the person types, for a session with somebody at it: the run may
     /// then `remember`.
     pub(crate) typed: Option<Arc<crate::plugins::memory::TypedWords>>,
+    /// The documents attached to the session's chat.
+    pub(crate) documents: Arc<crate::documents::shelf::Shelf>,
 }
 
 /// One session's composed run: the job that runs it, what its one open is given,
@@ -162,6 +164,7 @@ impl RunComposition {
             skipped_primary,
             skills,
             typed,
+            documents,
         } = run;
         // The surface's own fact, stated beside the operator that answers its
         // asks: a front with nobody to ask cannot reach a write-shaped call, so
@@ -202,6 +205,7 @@ impl RunComposition {
             }
         };
         hold.tell_front(&notices);
+        super::compose_spending::open_chat(&job, &notices);
         job.adopt_data_hold(hold);
         let held = matches!(shape, WorkspaceShape::ReadOnlyFiles { .. })
             .then(|| folder_access::held_reason(&application));
@@ -248,6 +252,7 @@ impl RunComposition {
                 asker,
                 reminders,
                 remembering,
+                documents,
                 sql_events,
             },
         )
@@ -296,6 +301,7 @@ impl RunComposition {
                 asker: super::compose_memory::listening(run.front.asker(), run.typed.as_ref()),
                 reminders: run.front.reminders(),
                 remembering: super::compose_memory::remembering(application, &run.shape, run.typed),
+                documents: run.documents,
                 sql_events: run.front.sql_events(),
             },
         )

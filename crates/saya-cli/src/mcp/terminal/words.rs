@@ -3,6 +3,7 @@
 
 use clap::Args;
 
+use crate::mcp::client::{Failed, Needs};
 use crate::mcp::manage::{Given, KeySource, Refusal, Unknown, Wanted, WantedReach};
 
 #[derive(Debug, Clone, Args)]
@@ -20,6 +21,14 @@ pub struct Add {
     /// A header the web server is sent, in the same forms.
     #[arg(long, value_name = "NAME=REF", requires = "url")]
     pub(crate) header: Vec<String>,
+    /// The web server signs you in with the browser: after saving, run
+    /// `saya mcp login <NAME>`.
+    #[arg(long, requires = "url", conflicts_with = "test")]
+    pub(crate) sign_in: bool,
+    /// Stop signing in to the web server. Without either, a changed server
+    /// keeps what it had.
+    #[arg(long, requires = "url", conflicts_with = "sign_in")]
+    pub(crate) no_sign_in: bool,
     /// Give this variable or header a key that is not the server's own.
     #[arg(long = "allow-key", value_name = "NAME")]
     pub(crate) allow_key: Vec<String>,
@@ -86,6 +95,11 @@ impl Add {
             (Some(url), _) => WantedReach::Web {
                 url: url.clone(),
                 headers,
+                sign_in: match (self.sign_in, self.no_sign_in) {
+                    (true, _) => Some(true),
+                    (_, true) => Some(false),
+                    _ => None,
+                },
             },
             (None, Some((command, args))) => WantedReach::Program {
                 command: command.clone(),
@@ -119,4 +133,17 @@ pub(super) fn unknown(why: Unknown) -> String {
         Unknown::NoSuchServer => "no MCP server with that name".to_owned(),
         Unknown::Changed => "the server changed since it was shown; run this again".to_owned(),
     }
+}
+
+/// A failed test, with what to do about it here.
+pub(super) fn failed(name: &str, why: Failed) -> String {
+    let next = match why.needs {
+        Some(Needs::SignIn) if !why.signs_in => format!(
+            "\nSet it to sign in with `saya mcp add {name} --url <URL> --sign-in --replace`, then \
+             run `saya mcp login {name}`."
+        ),
+        Some(Needs::Key) => "\nName a key for it with --header.".to_owned(),
+        _ => String::new(),
+    };
+    format!("{}{next}", why.words)
 }

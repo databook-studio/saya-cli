@@ -32,6 +32,8 @@ pub(crate) enum ChatEvent {
         /// The sentence the operator reads.
         message: String,
     },
+    /// What there is to say about the chat's spending limits.
+    Spending(crate::spending::SpendingNotice),
     /// A call with an effect is put to the operator and waits for its answer.
     Question(Question),
     /// One turn ended, and how it ended.
@@ -179,7 +181,9 @@ impl ChatOutcome {
         match stop {
             None => Self::Answered,
             Some(TurnStop::Budget { dimension, .. }) => Self::Stopped(Budget { dimension }),
-            Some(TurnStop::Paused { message, reason }) => Self::Paused {
+            Some(TurnStop::Paused {
+                message, reason, ..
+            }) => Self::Paused {
                 message,
                 guard: reason,
             },

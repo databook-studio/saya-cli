@@ -7,6 +7,8 @@ use std::time::Duration;
 
 use saya_config::{KeyStore, McpTransport, ResolvedMcpServers, SecretResolver};
 
+use super::AuthError;
+use super::attempt::Attempt;
 use super::login::{LoginContext, logout, run_login};
 use super::open::Opener;
 
@@ -16,7 +18,8 @@ pub(crate) const LOGIN_WAIT: Duration = Duration::from_secs(300);
 /// What a command reports: the text, and the exit code.
 pub(crate) type Outcome = Result<(), String>;
 
-fn remote<'a>(
+/// The remote server called `name`, or why it cannot be signed in to.
+pub(crate) fn signs_in<'a>(
     servers: &'a ResolvedMcpServers,
     name: &str,
 ) -> Result<&'a saya_config::RemoteMcpServer, String> {
@@ -36,7 +39,7 @@ fn remote<'a>(
     }
 }
 
-/// Signs in to `name`.
+/// Signs in to `name` from the terminal, where only the process ending ends it.
 pub(crate) async fn login(
     servers: &ResolvedMcpServers,
     name: &str,
@@ -45,25 +48,50 @@ pub(crate) async fn login(
     wait: Duration,
     out: &mut dyn Write,
 ) -> Outcome {
-    let remote = remote(servers, name)?;
     let context = LoginContext {
         resolver,
         opener,
         wait,
+        attempt: &Attempt::default(),
     };
-    run_login(name, remote, &context, out)
-        .await
-        .map_err(|error| format!("sign-in to {name:?} failed: {error}"))
+    let done = sign_in(servers, name, &context, out).await;
+    done.map_err(|failure| failure.words)
 }
 
-/// Forgets `name`'s sign-in.
+/// Why a sign-in failed, and whether a client id has to be configured first.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Failure {
+    pub(crate) words: String,
+    pub(crate) needs_client: bool,
+}
+
+/// The one sign-in, for every surface.
+pub(super) async fn sign_in(
+    servers: &ResolvedMcpServers,
+    name: &str,
+    context: &LoginContext<'_>,
+    out: &mut dyn Write,
+) -> Result<(), Failure> {
+    let remote = signs_in(servers, name).map_err(|words| Failure {
+        words,
+        needs_client: false,
+    })?;
+    run_login(name, remote, context, out)
+        .await
+        .map_err(|error| Failure {
+            words: format!("sign-in to {name:?} failed: {error}"),
+            needs_client: matches!(error, AuthError::NoClient),
+        })
+}
+
+/// Forgets `name`'s sign-in. Returns whether there was one.
 pub(crate) fn sign_out(
     servers: &ResolvedMcpServers,
     name: &str,
     keys: Arc<dyn KeyStore>,
     out: &mut dyn Write,
-) -> Outcome {
-    remote(servers, name)?;
+) -> Result<bool, String> {
+    signs_in(servers, name)?;
     let found =
         logout(name, keys).map_err(|error| format!("sign-out of {name:?} failed: {error}"))?;
     let _ = writeln!(
@@ -75,5 +103,5 @@ pub(crate) fn sign_out(
             format!("There was no stored sign-in for {name}.")
         }
     );
-    Ok(())
+    Ok(found)
 }

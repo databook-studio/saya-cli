@@ -10,12 +10,14 @@ use saya_agent::BackgroundResults;
 use super::mail::WorkerMail;
 use super::view::line;
 use super::{MAX_FILES, MAX_TAIL_ITEMS, MAX_WORKERS, Message, Status, TeamListener};
-use crate::commands::coding::HelperFacts;
+use crate::commands::coding::{CostStop, HelperFacts};
 
 pub(super) struct Rec {
     pub(super) id: String,
     pub(super) label: String,
     pub(super) facts: HelperFacts,
+    /// The cost it stopped on, when that ended it.
+    pub(super) cost_stop: Option<CostStop>,
     pub(super) started: Instant,
     pub(super) ended: Option<Instant>,
     pub(super) status: Status,
@@ -160,6 +162,7 @@ impl TeamHub {
                 seq,
                 usage: None,
                 pause: None,
+                cost_stop: None,
             });
         }
         self.changed(agent);
@@ -239,6 +242,14 @@ impl TeamHub {
         let open = bounded_open(&open);
         self.update(agent, |rec| {
             rec.open = open;
+            false
+        });
+    }
+
+    /// The cost the worker stopped on, stated before its end is.
+    pub(crate) fn set_cost_stop(&self, agent: &str, stop: Option<CostStop>) {
+        self.update(agent, |rec| {
+            rec.cost_stop = stop;
             false
         });
     }

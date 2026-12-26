@@ -7,7 +7,8 @@
 //! An embedded text `resource` is the editor's own buffer, so it is carried as
 //! text (bounded the same way, private paths refused) instead of being read
 //! from disk. An `image` is decoded, size-bounded and signature-checked; one
-//! over the bound refuses the whole prompt. `audio` and binary resources are
+//! over the bound refuses the whole prompt. A resource with a `blob` is a
+//! document ([`super::documents`]), read before the turn starts. `audio` is
 //! refused by name. A slash line that names a user command expands to that
 //! command's prompt and is never executed.
 
@@ -18,8 +19,10 @@ use saya_agent::ImageBlock;
 use serde_json::Value;
 
 use crate::agent::tools::workspace::{MAX_IMAGE_BYTES, media_type};
+use crate::chat::document_attach::Unread;
 use crate::chat::image_attach::MAX_IMAGES;
 use crate::chat::mention_attach::{MAX_FILE_BYTES, MAX_TOTAL_BYTES, private_sentence};
+use crate::documents::limits::MAX_DOCUMENTS;
 use crate::plugins::skills::Skills;
 use crate::slash::catalog;
 use crate::slash::parse_slash_command;
@@ -35,6 +38,8 @@ pub(super) struct Prompt {
     /// buffers, attached context or a command file's expansion.
     pub(super) said: String,
     pub(super) images: Vec<ImageBlock>,
+    /// The documents attached as bytes, not read yet.
+    pub(super) documents: Vec<Unread>,
     /// The host's attached context (`_meta.saya.context`), already rendered as
     /// untrusted blocks; empty when none. It rides ahead of the composed
     /// message and is never recorded with the turn.
@@ -65,6 +70,7 @@ pub(super) fn parse(
     let mut mentions: Vec<String> = Vec::new();
     let mut buffers = String::new();
     let mut images: Vec<ImageBlock> = Vec::new();
+    let mut documents: Vec<Unread> = Vec::new();
     let (mut bytes, mut buffered) = (0usize, 0usize);
     let mut left_out: Vec<String> = Vec::new();
     for block in blocks {
@@ -79,6 +85,13 @@ pub(super) fn parse(
             }
             Some("resource_link") => mentions.push(link_mention(block, cwd)?),
             Some("resource") => {
+                if let Some(document) = super::documents::attached(&block["resource"])? {
+                    if documents.len() == MAX_DOCUMENTS {
+                        return Err(format!("only {MAX_DOCUMENTS} documents ride one prompt"));
+                    }
+                    documents.push(document);
+                    continue;
+                }
                 let skipped = embedded(block, cwd, &mut buffers, &mut buffered, &mut bytes)?;
                 left_out.extend(skipped);
             }
@@ -101,7 +114,9 @@ pub(super) fn parse(
     let context = super::context::render(&super::context::parse(params)?);
     let said = words.join("\n\n");
     let typed = said.clone();
-    if said.trim().is_empty() && mentions.is_empty() && buffers.is_empty() && images.is_empty() {
+    let bare =
+        mentions.is_empty() && buffers.is_empty() && images.is_empty() && documents.is_empty();
+    if said.trim().is_empty() && bare {
         return Err("the prompt is empty".to_owned());
     }
     let mut text = match commands.route(said.trim()) {
@@ -113,14 +128,12 @@ pub(super) fn parse(
                 && !matches!(parse_slash_command(said.trim()), Ok(None)) =>
         {
             let slash = Some(said.trim().to_owned());
-            let attachments_dropped = !(mentions.is_empty()
-                && buffers.is_empty()
-                && images.is_empty()
-                && context.is_empty());
+            let attachments_dropped = !(bare && context.is_empty());
             return Ok(Prompt {
                 text: String::new(),
                 said: String::new(),
                 images: Vec::new(),
+                documents: Vec::new(),
                 context: String::new(),
                 slash,
                 left_out: Vec::new(),
@@ -138,6 +151,7 @@ pub(super) fn parse(
         text,
         said: typed,
         images,
+        documents,
         context,
         slash: None,
         left_out,
@@ -198,7 +212,7 @@ fn embedded(
         .unwrap_or_default();
     let relative = inside(uri, cwd)?;
     let Some(text) = resource.get("text").and_then(Value::as_str) else {
-        return Err("a binary resource is not supported".to_owned());
+        return Err("a resource needs a text or a blob".to_owned());
     };
     let name = relative.to_string_lossy();
     if saya_harness::workspace::private_path(&name) {

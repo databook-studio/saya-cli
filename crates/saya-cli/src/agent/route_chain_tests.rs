@@ -13,6 +13,7 @@ use serde_json::Value;
 use super::compose;
 use crate::agent::tools::consent::Operator;
 use crate::chat::EscalationAsk;
+use crate::spending::test_support::nobody;
 
 const POOL: &str = "[ai]\nprovider = 'ollama'\nmodel = 'main'\n\n\
 [[ai.endpoints]]\nname = 'backup'\nprovider = 'ollama'\nmodel = 'b'\n\n\
@@ -26,7 +27,8 @@ fn config(extra: &str) -> ResolvedConfig {
 }
 
 fn plain(resolved: &ResolvedConfig) -> Box<dyn ChatProvider> {
-    super::provider::build(&resolved.ai, &MapSecretResolver::new([])).expect("ollama builds")
+    super::provider::build(&resolved.ai, &MapSecretResolver::new([]), nobody())
+        .expect("ollama builds")
 }
 
 struct Yes(bool);
@@ -50,7 +52,7 @@ fn composed(extra: &str, operator: Option<Arc<dyn Operator>>) -> super::Composed
         &MapSecretResolver::new([]),
         operator,
         std::sync::Arc::default(),
-        &std::sync::Arc::default(),
+        (&std::sync::Arc::default(), &nobody()),
     )
 }
 
@@ -169,7 +171,7 @@ fn a_review_endpoint_joins_the_chain_and_follows_the_flag() {
         &MapSecretResolver::new([]),
         None,
         Arc::clone(&flag),
-        &Arc::default(),
+        (&Arc::default(), &nobody()),
     );
     assert!(chain.switching);
     assert!(chain.provider.begin_run().is_none());

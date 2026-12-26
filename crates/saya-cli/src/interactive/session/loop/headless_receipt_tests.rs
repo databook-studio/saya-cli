@@ -24,6 +24,7 @@ use saya_config::{
 pub(super) fn receipt_runtime() -> RuntimeConfig {
     RuntimeConfig {
         resolved: ResolvedConfig {
+            prices: Default::default(),
             hooks: Default::default(),
             web_search: Default::default(),
             mcp_servers: Default::default(),
@@ -94,6 +95,7 @@ pub(super) fn receipt_runtime() -> RuntimeConfig {
         cache_scope: PathBuf::from("/tmp/saya-h1-receipts"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: Default::default(),
+        spending: Default::default(),
     }
 }
 

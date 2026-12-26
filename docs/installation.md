@@ -3,7 +3,8 @@
 Saya ships prebuilt binaries for macOS (Apple Silicon + Intel), Linux
 (x86_64, arm64; glibc and static musl builds), and Windows (x86_64) on every
 [release](https://github.com/databook-studio/saya-cli/releases), and is
-published on crates.io. Building from source requires Rust 1.89.0 or newer.
+published on crates.io. Building from source, `cargo install saya-cli`
+included, needs Rust 1.92.0 or newer; the prebuilt binaries need no Rust.
 
 ## One-line install
 

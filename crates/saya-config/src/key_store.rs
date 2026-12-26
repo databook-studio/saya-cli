@@ -6,12 +6,14 @@
 //! The service name is fixed ([`KEYRING_SERVICE`]); the account is the
 //! reference name. Errors carry no key material and no store-supplied text.
 
-use std::{collections::BTreeMap, sync::Mutex};
+use std::{collections::BTreeMap, sync::Mutex, time::Duration};
 
 mod bounded;
 mod os;
+mod turn;
 
 pub use os::{BackendKeyStore, os_key_store};
+pub use turn::Turn;
 
 /// Every Saya entry lives under this service name; the account is the
 /// reference name from the config.
@@ -36,6 +38,11 @@ pub trait KeyStore: Send + Sync {
     fn get(&self, name: &str) -> Result<String, KeyStoreError>;
     fn set(&self, name: &str, value: &str) -> Result<(), KeyStoreError>;
     fn delete(&self, name: &str) -> Result<(), KeyStoreError>;
+
+    /// Waits at most `wait` until nobody else, here or in another process, is
+    /// in the middle of several steps on this store, and keeps them out until
+    /// the turn is dropped. The calls above do not wait for it.
+    fn turn(&self, wait: Duration) -> Result<Turn, KeyStoreError>;
 }
 
 /// A reference name is a bounded, non-empty, printable identifier: it becomes
@@ -70,6 +77,7 @@ pub fn validate_new_key_name(name: &str) -> Result<(), KeyStoreError> {
 #[derive(Default)]
 pub struct MemoryKeyStore {
     entries: Mutex<BTreeMap<String, String>>,
+    turns: turn::Turns,
     unavailable: bool,
 }
 
@@ -117,5 +125,9 @@ impl KeyStore for MemoryKeyStore {
             .remove(name)
             .map(|_| ())
             .ok_or(KeyStoreError::Missing)
+    }
+
+    fn turn(&self, wait: Duration) -> Result<Turn, KeyStoreError> {
+        self.turns.take(wait)
     }
 }

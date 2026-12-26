@@ -11,7 +11,6 @@ use super::content;
 use super::schema;
 use super::server::Server;
 use super::session::{Composed, Session};
-use super::updates::one_line;
 use super::wire::{
     self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, RESOURCE_NOT_FOUND,
 };
@@ -85,6 +84,7 @@ impl Server {
             "_saya/team/control" => return self.team_control(id, &params),
             "_saya/team/review" => return self.team_review(id, &params),
             "_saya/team/apply" => return self.team_apply(id, &params),
+            "_saya/spending/get" => return self.get_spending(id, &params),
             "_saya/setup/status" => return self.setup_status(id),
             "_saya/setup/providers" => return self.setup_providers(id),
             "_saya/setup/plan" => return self.setup_plan(id, &params),
@@ -100,13 +100,13 @@ impl Server {
             "_saya/session/setPhaseModel" => return self.set_phase_model(id, &params),
             "_saya/session/review" => return self.review_session(id, &params),
             "_saya/session/escalate" => return self.escalate_session(id, &params),
-            "_saya/mcp/setEnabled" => return self.set_mcp_enabled(id, &params),
-            "_saya/mcp/list" => return self.mcp_list(id, &params),
-            "_saya/mcp/test" => return self.mcp_test(id, &params),
             "_saya/grants/list" => return self.list_grants(id, &params),
             "_saya/grants/remove" => return self.remove_grant(id, &params),
             "session/set_config_option" => return self.set_config_option(id, &params),
-            _ => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
+            _ => match self.mcp_request(id, method, &params) {
+                Some(answered) => return answered,
+                None => Err((METHOD_NOT_FOUND, "method not found".to_owned())),
+            },
         };
         Some(answered.unwrap_or_else(|(code, message)| wire::error(id, code, &message)))
     }
@@ -191,15 +191,11 @@ impl Server {
             self.builtin(id, session, line, prompt.attachments_dropped);
             return None;
         }
-        session.record.borrow().state.typed.record(&prompt.said);
-        match session.compose(prompt) {
-            Ok(composed) => self.turn(id, session, composed, false),
-            Err(message) => {
-                session.busy.set(false);
-                return invalid(&one_line(&message));
-            }
+        if super::documents::waits(&prompt.documents, &prompt.text) {
+            self.prompt_with_documents(id, session, prompt);
+            return None;
         }
-        None
+        self.composed(id, session, prompt, Default::default())
     }
 
     /// Runs one turn on `session`, which the caller holds busy, and answers
@@ -215,6 +211,8 @@ impl Server {
         let holding = Some(Rc::clone(&session));
         self.answering(id.clone(), holding, async move |reply| {
             let before = session.record.borrow().state.turns.len();
+            let documents = super::documents::meta(&composed.documents);
+            session.note_documents(&composed.documents, before + 1);
             let mut result = session.prompt(composed, review).await;
             match &result {
                 Ok("end_turn") if session.offer_plan().await => {
@@ -235,6 +233,9 @@ impl Server {
                     }
                     if let Some(why) = session.stopped.borrow_mut().take() {
                         result["_meta"]["saya"]["stopped"] = why;
+                    }
+                    if let Some(documents) = documents {
+                        result["_meta"]["saya"]["documents"] = documents;
                     }
                     if review {
                         result["_meta"]["saya"]["kind"] = json!("review");
@@ -287,6 +288,7 @@ impl Server {
         }
         // A server started to be tested ends with the connection.
         self.setup.borrow().stop_mcp_test();
+        self.sign_ins.borrow().stop();
         let mut tasks = std::mem::take(&mut *self.tasks.borrow_mut());
         while tasks.join_next().await.is_some() {}
         for session in sessions {

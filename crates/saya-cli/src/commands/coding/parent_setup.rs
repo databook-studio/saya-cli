@@ -64,22 +64,23 @@ impl NativeCodingJob {
             ai.model = model;
         }
         self.lifecycle().enter("provider");
-        let provider =
-            provider::build(&ai, &self.application.runtime.secret_resolver()).map_err(|_| {
-                CodingError::Failed(Box::new(CodingRunFailure::root(
-                    saya_types::CodingFailureClass::ProviderError,
-                )))
-            })?;
+        let payer = self.payer(self.root_call());
+        let resolver = self.application.runtime.secret_resolver();
+        let provider = provider::build(&ai, &resolver, payer.clone()).map_err(|_| {
+            CodingError::Failed(Box::new(CodingRunFailure::root(
+                saya_types::CodingFailureClass::ProviderError,
+            )))
+        })?;
         // `[ai.roles]` fallback and escalate: the run starts on this provider
         // and can move between endpoints; with neither named it is unchanged.
         let provider = crate::agent::route_chain::compose(
             provider,
             &ai,
             config,
-            &self.application.runtime.secret_resolver(),
+            &resolver,
             self.application.operator.clone(),
             self.application.mode.review_flag(),
-            self.data_hold(),
+            (self.data_hold(), &payer),
         )
         .provider;
         self.lifecycle().enter("tools");

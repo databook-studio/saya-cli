@@ -43,9 +43,10 @@ jobs:
           - windows-x86_64
         # Each entry adds its runner (and target) to that platform's two builds.
         include:
-          - os: ubuntu-latest
+          # The glibc builds use the oldest images, so that they start on older systems too.
+          - os: ubuntu-22.04
             platform: linux-x86_64
-          - os: ubuntu-24.04-arm # native ARM64 -> aarch64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm # native ARM64 -> aarch64-unknown-linux-gnu
             platform: linux-arm64
           - os: ubuntu-latest # static musl build for minimal and older distributions
             platform: linux-musl-x86_64
@@ -107,6 +108,9 @@ jobs:
           if [ -z "${{ matrix.target }}" ]; then BIN="$TARGET_DIR/release/saya"; fi
           if [ "${{ matrix.os }}" = "windows-latest" ]; then BIN="${BIN}.exe"; fi
           if [ "${{ matrix.os }}" = "windows-latest" ]; then python scripts/check-artifact-content.py binary "$BIN"; else python3 scripts/check-artifact-content.py binary "$BIN"; fi
+          case "${{ matrix.platform }}" in
+            linux-x86_64 | linux-arm64) python3 scripts/check_glibc_floor.py "$BIN" ;;
+          esac
       - name: Smoke test binary on Unix
         # Skip for cross-compiled targets — the binary's arch may differ from the runner's.
         if: matrix.build == 'full' && matrix.os != 'windows-latest' && matrix.target == ''

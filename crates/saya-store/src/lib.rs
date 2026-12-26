@@ -23,6 +23,7 @@ mod session_journal;
 mod session_lifecycle;
 mod session_search;
 mod session_store;
+mod spending;
 mod sqlite;
 mod sqlite_support;
 mod state_contracts;
@@ -83,6 +84,10 @@ pub use session_lifecycle::{
 };
 pub use session_search::{SNIPPET_CHARS, SearchBounds, SearchHit, SearchOutcome};
 pub use session_store::{SessionHistoryQuery, SessionStore, SessionSummary};
+pub use spending::{
+    MAX_SPENDING_DAYS, MAX_SPENDING_ROWS, SpendingBasis, SpendingDay, SpendingEntry, SpendingStore,
+    SpendingSum, SpendingTotals, UnpricedModel,
+};
 pub use sqlite::{OPEN_BUSY_CEILING, SqliteStateStore};
 pub use sqlite_support::state_sidecar_path;
 pub use state_contracts::{
@@ -90,7 +95,7 @@ pub use state_contracts::{
     SchemaCacheEntry, SchemaStore,
 };
 pub use steps::{RedactedStep, STEPS_PER_TURN_MAX, STEPS_RECORD_MAX_BYTES, StepStatus};
-pub use turn_ending::{ENDING_FILES_MAX, TurnEndKind, TurnEnding};
+pub use turn_ending::{ENDING_FILES_MAX, EndingLimit, TurnEndKind, TurnEnding};
 
 pub use coding::{
     CodingCompletion, CodingCompletionPage, MAX_COMPLETION_PAGE_SIZE, MAX_COMPLETIONS_PER_JOB,

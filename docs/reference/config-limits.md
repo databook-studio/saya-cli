@@ -27,7 +27,7 @@ key below.
 | Surface | Table | Defaults |
 | --- | --- | --- |
 | A turn's database work | `[limits.database]` | 24 requests, 64 tool calls, 300 s, 250,000 known tokens |
-| A chat session's reported spend | `[limits] session_cost_usd` | unset (no ceiling) |
+| What a chat, a day and a month may cost | `[limits] session_cost_usd`; `day_cost_usd` and `month_cost_usd` in `spending.toml` | unset (no limit) |
 | `saya ask` | `[limits.ask]` | every unset key falls back to `[limits.database]` |
 | Job | `[limits.job]` | bounded: 2,000 logical requests, 6,000 transport attempts, 10,000 tool calls, a 604,800 s deadline, unlimited per-loop tokens; no job-wide token ceiling |
 | `saya run` | `[limits.job]` | a job's limits, as above |
@@ -39,19 +39,8 @@ positive integer or the exact string `"unlimited"`. `[limits.ask]` is the
 one-shot `ask` surface's override of the same budget: every key it leaves
 unset keeps the database value.
 
-`[limits] session_cost_usd` is a chat session's cost ceiling, in US dollars.
-Unset means no ceiling. It is compared with the spend the provider reports:
-when the next request would start with reported spend at or above the ceiling,
-the turn stops with one sentence instead of running. `/usage --limit <usd>`
-sets or raises it for the session, and `/usage` states the ceiling in force.
-A provider that reports no cost leaves the spend unknown, and an unknown spend
-never trips the ceiling — `/usage` says so. The key is protected: a project
-layer cannot raise a ceiling the user set.
-
-```toml
-[limits]
-session_cost_usd = 2.50
-```
+What model calls may cost is limited by `session_cost_usd`, `day_cost_usd` and
+`month_cost_usd`; see [Spending limits](#spending-limits).
 
 `[limits.session]` is retired: it now maps onto `[limits.database]` for one
 release, and a config that states it is read with a diagnostic naming the
@@ -142,6 +131,94 @@ exact program name named in the ask, never content or resolved identity:
 [session_commands]
 deny = ["curl", "ssh"]
 ```
+
+## Spending limits
+
+The limit of a chat is in `config.toml`:
+
+```toml
+[limits]
+session_cost_usd = 2.50   # one chat
+```
+
+The limits of a day and a month, and your own prices, are in `spending.toml`
+beside it (`~/.config/saya/spending.toml`, or the folder `SAYA_CONFIG_HOME`
+names):
+
+```toml
+[limits]
+day_cost_usd = 10         # everything this user runs in one day
+month_cost_usd = 100      # and in one month
+
+[ai.prices."my-gateway-model"]   # US dollars per million tokens
+input_per_mtok = 1.40
+output_per_mtok = 4.40
+cached_input_per_mtok = 0.26     # optional
+```
+
+They have a file of their own because a SAYA older than 0.5.13 refuses a
+`config.toml` with a setting it does not know. A `config.toml` that states them is
+refused with the name of the right file.
+
+All three are unset until you state one, in US dollars above 0. Day and month
+are those of the computer's own calendar. Every model call counts: the chat's
+own, its helpers and workers, titles, memory, compaction, reviews, jobs,
+`saya ask`, `saya -p`, `saya acp` and setup's test request. Several Saya
+processes count into the same day.
+
+- **What counts.** The cost the provider reports; without one, an estimate from
+  your own price or the bundled list price, always called an estimate. An
+  estimate can be lower or higher than what the provider bills. A model
+  that runs on this computer through Ollama costs nothing. A model with no
+  known price, or a whole answer without usage, is *not known*: it is never taken
+  as zero, no limit can count it, and Saya says so and names the model.
+- **An answer that is stopped or cut off** counts too, though most providers say
+  what a call used only at its end. Saya then estimates it from the size of the
+  request, at the full input price because it is not known what was cached, and
+  from the text that had arrived, reasoning included. What a provider reported
+  before the stop is used as reported, and only text that came after it is added.
+  Reasoning a provider does not send, and a tool call that was still being
+  written, are not in the estimate. A request that was stopped before it was sent
+  counts nothing.
+- **At 80 %** Saya says so, once a day for each limit.
+- **At 100 %** no further request starts. A request that was already sent
+  finishes, because it is paid for, so the total can end somewhat above the
+  limit. The turn pauses and names the limit; helpers, workers and jobs stop the
+  same way, and what they made stays.
+- **To go on**, raise the limit: `/usage --limit <usd>` for this chat while Saya
+  runs, `/usage --day <usd|off>` or `/usage --month <usd|off>`, which write
+  `spending.toml`, or edit the file. A running session reads the change before its next
+  request; then send a message or `/continue`. A helper or worker that was
+  stopped does not start again by itself: the chat goes on with what it reported
+  and made, and can start another.
+
+A job that belongs to no chat counts into the day and the month. Its own ceiling
+is `[limits.job] max_cost_usd`.
+
+A project's `.saya/config.toml` can neither set, raise nor remove a limit, and it
+cannot state a price; a session follows your files whatever becomes of the
+project's. `[ai] price_*_per_mtok` in `config.toml` is the price of the model stated
+beside it; use `[ai.prices."<model>"]` in `spending.toml` for any other.
+
+If `spending.toml` cannot be read, Saya says so. What it stated before stays in
+force while Saya runs. If it could not be read since Saya started, no limit is
+known, and Saya does not take that for none: requests that cost money wait until
+the file is repaired or removed. A setting this version does not know is named and
+limits nothing; the others hold. `saya config doctor` lists the file, the limits in
+force and what is wrong.
+
+The record is `spending.sqlite3` beside the state database: for each day, the
+chat's id, the kind of call, provider and model names, token counts and amounts.
+It holds no prompt, answer, path or key. The newest 400 days with a call are
+kept, and at most 200,000 rows; the current month always stays. Deleting a chat
+takes its id out of the record, and what it cost stays in its day and month. If
+a call cannot be saved, Saya says so, still counts it while it runs, and tries
+again. If the record is a newer Saya's, or cannot be read, Saya says so and the
+limits count only what this Saya spends. If the record is deleted while Saya runs,
+it is made again with what this Saya spent, and Saya says so; what others spent
+before is gone. The id of a chat that an older version deleted is taken out of the
+record when Saya next spends, once the chat has cost nothing for two days, or when
+you delete that chat again.
 
 ## Job limits
 

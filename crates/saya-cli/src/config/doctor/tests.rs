@@ -316,6 +316,7 @@ pub(super) fn test_report(ai_toml: &str) -> DoctorReport {
         cache_scope: std::path::PathBuf::from("/tmp/saya-doctor-test"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: Default::default(),
+        spending: Default::default(),
     })
 }
 

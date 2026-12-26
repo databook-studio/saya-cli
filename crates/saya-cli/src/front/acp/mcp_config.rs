@@ -14,7 +14,7 @@ use super::setup::{BAD_PARAMS, REFUSED};
 use super::updates::one_line;
 use super::wire::{self, BUSY, INVALID_PARAMS};
 use crate::config::runtime::RuntimeConfig;
-use crate::mcp::client::{Stop, TEST_SECONDS};
+use crate::mcp::client::{Failed, Needs, Stop, TEST_SECONDS};
 use crate::mcp::manage::{self, Listed, Listing, Unknown};
 
 #[path = "mcp_config/params.rs"]
@@ -54,6 +54,9 @@ fn row(listed: Listed) -> Value {
     row["layer"] = json!(listed.layer);
     row["editable"] = json!(listed.editable);
     row["used"] = json!(listed.used);
+    if let Some(state) = listed.sign_in {
+        row["signInState"] = json!(state);
+    }
     if let Some(same) = listed.same_name_as_used {
         row["sameNameAsUsed"] = json!(same);
     }
@@ -68,6 +71,17 @@ fn listed(listing: Listing) -> Value {
     });
     if let Some(problem) = listing.project_problem {
         answer["projectProblem"] = json!(problem);
+    }
+    answer
+}
+
+fn failed(why: &Failed) -> Value {
+    let mut answer = json!({"ok": false, "error": why.words});
+    if let Some(needs) = why.needs {
+        answer["needs"] = json!(match needs {
+            Needs::SignIn => "sign-in",
+            Needs::Key => "key",
+        });
     }
     answer
 }
@@ -174,7 +188,7 @@ impl Server {
                         .collect();
                     json!({"ok": true, "tools": tools, "dropped": offered.dropped})
                 }
-                Err(why) => json!({"ok": false, "error": why}),
+                Err(why) => failed(&why),
             };
             reply.send(wire::response(&id, answer)).await;
         });

@@ -131,8 +131,9 @@ impl NativeCodingJob {
         let mut body = serde_json::to_value(&summary).unwrap_or_default();
         body["tail"] = self.team_tail(&agent, &summary.summary);
         let body = body.to_string();
+        let cost = self.cost_stop(agent.as_str(), class.as_deref());
         let finished = self.background.finish(&agent, done, body, class);
-        self.observe_ended(&agent, finished.as_ref(), &summary.summary);
+        self.observe_ended(&agent, finished.as_ref(), &summary.summary, cost);
         self.announce(&agent, finished);
         self.release_helpers(1).await;
     }

@@ -54,6 +54,7 @@ pub(in crate::chat) async fn run_plugins(
         asker,
         reminders,
         remembering,
+        documents,
         sql_events,
     } = setup;
     let runtime = job.runtime_config();
@@ -154,8 +155,9 @@ pub(in crate::chat) async fn run_plugins(
         remembering,
         job.approval_mode(),
     ));
-    // `reminder` is the newest name, so it is the last.
     plugins.extend(crate::plugins::reminder::plugin(reminders));
+    // `read_attachment` is the newest name, so it is the last.
+    plugins.push(crate::plugins::attachment::plugin(documents));
     // The chat's plugins declare their own names only, and the core root's names
     // are composed after this point by the run itself; the database plugin
     // filters the core's workspace names out of its own definitions, so no core

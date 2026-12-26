@@ -226,9 +226,15 @@ impl CodingJobRequest {
             return Ok(false);
         };
         let tools = saya_config::ResolvedTools::from_stated(Some(stated))?;
-        Ok(["write", "edit", "notebook_edit", "delete"]
-            .iter()
-            .any(|name| crate::agent::tools::admits(&tools, name)))
+        Ok([
+            "write",
+            "edit",
+            "notebook_edit",
+            "create_document",
+            "delete",
+        ]
+        .iter()
+        .any(|name| crate::agent::tools::admits(&tools, name)))
     }
 
     /// Whether the job states a write scope at all: a `--write` path, or a

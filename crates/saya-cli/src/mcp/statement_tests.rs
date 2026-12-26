@@ -92,6 +92,20 @@ fn a_program_named_by_path_says_whether_it_is_there_and_what_the_path_gains() {
     assert_eq!(found["found"], true, "{found}");
     assert_eq!(found["foundAt"], there.to_string_lossy().as_ref());
     assert_eq!(found["pathAdds"], folder.to_string_lossy().as_ref());
+    // An entry that sets its own search path gains nothing on it.
+    let env = [("PATH".to_owned(), SecretRef::Env { env: "P".into() })].into();
+    let command = there.to_string_lossy().into_owned();
+    let parts = super::Parts {
+        command: Some(&command),
+        args: &[],
+        env: &env,
+        url: None,
+        headers: &super::NONE,
+        sign_in: false,
+        client_secret: None,
+    };
+    let own = super::statement("s", &parts, &temp, None);
+    assert!(own.get("pathAdds").is_none(), "{own}");
     let missing = stated(&folder.join("absent"));
     assert_eq!(missing["found"], false, "{missing}");
     assert!(missing.get("foundAt").is_none() && missing.get("pathAdds").is_none());

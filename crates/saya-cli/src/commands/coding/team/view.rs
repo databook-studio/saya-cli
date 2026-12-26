@@ -46,6 +46,7 @@ pub(super) fn view(rec: &Rec, now: Instant) -> WorkerView {
         has_changes: !files.is_empty(),
         seq: rec.seq,
         tokens: rec.usage,
+        cost_stop: rec.cost_stop.clone(),
         tail: (!status.is_live()).then(|| tail(rec)),
         files,
     }

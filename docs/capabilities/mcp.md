@@ -45,11 +45,31 @@ nothing, nor does a folder anyone on the machine may write to (a Unix check; Win
 are not read). The statement shown before a server is saved or tested says which file will run and
 what `PATH` gains.
 
+### What a server is given
+
+A server's environment is not Saya's. It gets its entry's own `env`, `PATH`, and only these, where
+they are set:
+
+- on macOS and Linux, `HOME`;
+- on Windows, `SystemRoot`, `windir`, `SystemDrive`, `ComSpec`, `PATHEXT`, `TEMP`, `TMP`,
+  `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`,
+  `ProgramFiles`, `ProgramFiles(x86)`, `ProgramW6432`, `NUMBER_OF_PROCESSORS`,
+  `PROCESSOR_ARCHITECTURE` and `OS`. Programs there need them to start at all.
+
+Chats, tests and the terminal commands start a server the same way. An entry that names one of
+these in `env` replaces it; on Windows the names compare without case. No key, token, proxy or
+agent socket is passed unless the entry names it. The statement's `alsoPassed` lists what is added
+to `env`, by name; the values are not part of its digest.
+
+When a server fails to start, the reason quotes one line of what it wrote to stderr: the first
+that reads as an error, or else the last one, skipping stack frames.
+
 ### Adding, testing and removing from the terminal
 
 ```bash
 saya mcp add files --env FILES_TOKEN=keyring:mcp.files.token -- mcp-files --root .
 saya mcp add team --url https://mcp.example.com/mcp --header Authorization=env:TEAM_TOKEN --allow-key Authorization
+saya mcp add notes --url https://notes.example.com/mcp --sign-in   # then: saya mcp login notes
 saya mcp add files --replace --test -- mcp-files --root ./data
 saya mcp test files
 saya mcp remove files
@@ -63,8 +83,12 @@ warning, then asks; `--yes` skips the question, and with no terminal and no
 mcp.<server>.<name>`. A key that is not the server's own also needs
 `--allow-key <NAME>`. An existing name needs `--replace`, and what is left out
 is removed. `--test` starts the server first and saves only if it lists its
-tools. `test` says what it starts before starting it. `remove` names stored keys
-nothing uses any more and does not delete them. A server set in a stronger layer
+tools. `--sign-in` sets a web server to [sign in](#signing-in) with the browser, and
+`--no-sign-in` stops that; without either, `--replace` keeps what it had. `test`
+says what it starts before starting it, and tells a server that wants a sign-in
+from one that wants a key. `remove` names stored keys
+nothing uses any more and does not delete them; a sign-in is forgotten with its
+server. A server set in a stronger layer
 is changed there.
 
 ## Remote servers
@@ -144,9 +168,12 @@ checks the `state` and the `Host`, and ends the login on a mismatch. If no
 browser can be opened, the address is printed. Tokens go to the OS key store
 only — never to config, a session, a log, or history — and are bound to the
 server's URL, so changing the `url` asks you to sign in again. The access token
-is refreshed before it ends and once after a rejection; when a session finds no
+is refreshed before it ends and once after a rejection. A session that is open takes up a sign-in
+made since, and does not renew one that was signed out of. When a session finds no
 sign-in, or one it can no longer refresh, the report says to run
-`saya mcp login <server>`. The token is sent to the server's origin only. Every advertised endpoint must be
+`saya mcp login <server>`. The token is sent to the server's origin only. An
+editor or app can sign in the same way (see
+[Signing in to a server](editors.md#signing-in-to-a-server)). Every advertised endpoint must be
 HTTPS (or loopback), and no redirect is followed.
 
 By default the authorization server must offer client registration. For one that

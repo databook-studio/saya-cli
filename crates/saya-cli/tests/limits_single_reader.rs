@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 /// The enforcement adapters: the only code outside `saya-config` allowed to
 /// read a resolved ceiling. One per engine.
 const ADAPTERS: &[&str] = &[
-    // Session and `ask` -> `saya_agent::{AnsweringLimits, AnsweringScope}`.
+    // Session and `ask` -> `saya_agent::{AnsweringLimits, AnsweringScope}`; the
+    // chat, day and month spending limits -> `spending::Policy`.
     "crates/saya-cli/src/agent/limits.rs",
     // Coding root, helpers, and the durable ledger -> `CountLimits` and friends.
     "crates/saya-cli/src/commands/coding/limits.rs",
@@ -50,6 +51,8 @@ const MARKERS: &[&str] = &[
     ".limits.ask",
     ".limits.run",
     ".limits.job",
+    ".limits.day",
+    ".limits.month",
 ];
 
 /// Reading a dimension without the dotted path still reads it: naming the

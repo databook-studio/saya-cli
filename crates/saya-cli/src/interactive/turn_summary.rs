@@ -43,7 +43,7 @@ impl ToolTally {
                 // Only the file-writing tools carry the path: their
                 // cancellation may have landed a write the stream never
                 // reported; every other tool's effects are cancelled with it.
-                let path = matches!(name.as_str(), "write" | "edit")
+                let path = matches!(name.as_str(), "write" | "edit" | "create_document")
                     .then(|| crate::agent::tools::tool_call_detail(name, arguments))
                     .flatten();
                 self.pending.push(PendingCall {

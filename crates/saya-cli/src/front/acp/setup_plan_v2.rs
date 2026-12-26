@@ -19,7 +19,7 @@ use crate::setup::cloud_route::CloudChoice;
 use crate::setup::draft::ProviderDraft;
 use crate::setup::prompt_provider::{ProviderAsk, provider_choices};
 use crate::setup::user_ai::{UserAiPlan, Wanted, plan_edits, wanted};
-use crate::setup::{user_mcp, user_permissions, user_profiles, user_web_search};
+use crate::setup::{user_mcp, user_permissions, user_profiles, user_spending, user_web_search};
 
 /// The one setting here that is not an `[ai]` key: whether editors may offer
 /// Bypass permissions (`[permissions] allow_bypass_in_editors`).
@@ -167,15 +167,17 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<(UserAiPlan, P
     let choices = flag_edit(params, CHOICES)?;
     let search = super::setup_web_search::change(settings, params)?;
     let servers = super::mcp_config::changes(settings, params)?;
+    let spending = super::spending::changes(settings, params)?;
     if edits.is_empty()
         && profiles.is_empty()
         && bypass.is_none()
         && choices.is_none()
         && search.is_none()
         && servers.is_empty()
+        && spending.is_empty()
     {
         return Err(bad(
-            "provider and model, settings, profiles, roles, webSearch or mcp are required",
+            "provider and model, settings, profiles, roles, webSearch, mcp or spending are required",
         ));
     }
     let mut planned = plan_edits(&settings.config_home, draft.as_ref(), edits)
@@ -197,6 +199,10 @@ pub(super) fn plan(settings: &Settings, params: &Value) -> Result<(UserAiPlan, P
         user_web_search::apply(&settings.config_home, &mut planned, change)
             .map_err(|error| super::setup::refusal(&error))?;
         super::setup_web_search::permitted(&planned.content, *chosen)?;
+    }
+    if !spending.is_empty() {
+        user_spending::apply(&settings.config_home, &mut planned, &spending)
+            .map_err(|error| super::setup::refusal(&error))?;
     }
     let mut mcp = None;
     if !servers.is_empty() {

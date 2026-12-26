@@ -60,7 +60,7 @@ impl DirectCodingTools {
             "run_command" => {
                 grant_families::command_available(posture, mode, can_obtain_approval, Some(&grants))
             }
-            "write" | "edit" | "notebook_edit" | REWIND => {
+            "write" | "edit" | "notebook_edit" | "create_document" | REWIND => {
                 grant_surface::workspace_files_available(
                     posture,
                     mode,

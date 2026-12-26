@@ -48,6 +48,9 @@
 //! - `sessionDetails.mcpServers [{name, status, tools, error?}]` and
 //!   `_saya/mcp/setEnabled {sessionId, name, enabled}`: the configured MCP
 //!   servers and a per-session switch (`mcp.rs`).
+//! - `mcp.signIn {version, seconds}` and `_saya/mcp/{signIn, cancelSignIn,
+//!   signInAddress, signOut}`: signing in to a saved server
+//!   (`mcp_sign_in.rs`).
 //! - `sessionDetails.memory {file, choices, items [{id, text, scope}]}`,
 //!   `_saya/memory/add {sessionId, text, everywhere?}` answering
 //!   `{added, item}` and `_saya/memory/forget {sessionId, id}` answering
@@ -60,3 +63,8 @@
 //!   `session/load` and `_saya/forkSession`, and on a `session_info_update`
 //!   when it changes: `access` is `writable`, `read-only` or `none`; `reason`
 //!   is plain words with no path, present unless writable (`session_run.rs`).
+//! - `agentCapabilities._meta.saya.spending`, `_saya/spending/get {sessionId?}`
+//!   and, to a client that states `clientCapabilities._meta.saya.spending:
+//!   true`, `_saya/spending/notice`: what model calls cost and the person's
+//!   limits on it, which `_saya/setup/plan` changes. A prompt a limit paused
+//!   names it in `_meta.saya.stopped.spending` (`spending.rs`).

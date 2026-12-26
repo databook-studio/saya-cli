@@ -99,6 +99,8 @@ pub(crate) struct ChildComposeRequest<'a> {
     /// The route the helper's requests take: the job's own endpoint, or the
     /// profile the call chose.
     pub(crate) endpoint: &'a saya_config::ResolvedEndpoint,
+    /// Who pays for the helper's requests: whoever pays for its job's.
+    pub(crate) payer: crate::spending::Payer,
 }
 
 #[derive(Debug, Error)]
@@ -282,6 +284,7 @@ pub(crate) async fn compose_child(
     );
 
     let factory = CliChildFactory::new(pair, ai, Arc::new(input.runtime.secret_resolver()))
+        .with_payer(input.payer)
         .with_shell(shell)
         .with_read_witnesses(read_witnesses)
         .with_spool_dir(spool_dir)

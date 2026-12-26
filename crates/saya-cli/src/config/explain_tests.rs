@@ -48,6 +48,7 @@ fn runtime_from(
         // fixture mirrors that, so a leak of an env-sourced VALUE is visible
         // to the sentinel test below.
         secret_values: process_env,
+        spending: Default::default(),
     }
 }
 

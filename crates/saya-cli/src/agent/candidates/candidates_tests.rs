@@ -50,6 +50,7 @@ fn test_scope(cancellation: CancellationToken) -> QuestionScope {
         cache_scope: PathBuf::from("/tmp/saya-candidate-tests"),
         investigations_root: PathBuf::from("/tmp/saya-candidate-tests/investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     };
     QuestionScope::session(&runtime, cancellation)
 }

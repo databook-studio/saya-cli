@@ -118,6 +118,20 @@ impl Chunks {
         self.flush_locked(&mut pending).await;
         self.out.send(frame(&self.session, update)).await;
     }
+
+    /// One extension notification, from a caller that cannot wait: it goes out
+    /// after anything already held.
+    pub(super) fn notify(&self, method: &'static str, params: Value) {
+        let this = self.clone();
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                let mut pending = this.pending.lock().await;
+                this.flush_locked(&mut pending).await;
+                let frame = super::wire::notification(method, params);
+                this.out.send(frame).await;
+            });
+        }
+    }
 }
 
 /// How a settled turn answers `session/prompt`.

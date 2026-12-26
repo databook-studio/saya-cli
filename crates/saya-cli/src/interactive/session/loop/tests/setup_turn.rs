@@ -17,6 +17,7 @@ mod setup_turn_tests {
     pub(super) fn handoff_runtime() -> RuntimeConfig {
         RuntimeConfig {
             resolved: ResolvedConfig {
+                prices: Default::default(),
                 hooks: Default::default(),
                 web_search: Default::default(),
                 mcp_servers: Default::default(),
@@ -87,6 +88,7 @@ mod setup_turn_tests {
             cache_scope: PathBuf::new(),
             investigations_root: crate::config::runtime::temp_investigations_root(),
             secret_values: BTreeMap::new(),
+            spending: Default::default(),
         }
     }
 

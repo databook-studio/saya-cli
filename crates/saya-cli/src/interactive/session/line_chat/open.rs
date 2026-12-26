@@ -111,6 +111,8 @@ pub(crate) struct LineSession {
     /// What the person types, for a surface with somebody at it: the run may
     /// then `remember`. `None` for a one-shot ask or a piped loop.
     pub(crate) typed: Option<Arc<crate::plugins::memory::TypedWords>>,
+    /// The documents attached to this chat. Every run of it shares them.
+    pub(crate) documents: Arc<crate::documents::shelf::Shelf>,
 }
 
 /// The same composition, driven by a surface that already runs on a runtime:
@@ -288,16 +290,26 @@ pub(super) async fn session_run(
     // the live registry its database plugin activates on. The provider object
     // is the run's own (composed at open), so this one is only how the registry
     // and the privacy facts are resolved through the one composition path.
-    let inputs = prepare_turn(config, &parts.overrides, parts.can_prompt, None)
-        .await
-        // A setup failure is worded the way the `ask` has always worded it: an
-        // unresolved secret names the step that resolves it, at the one seam
-        // both the question and the plain loop pass through.
-        .map_err(|error| {
-            #[cfg(feature = "databases")]
-            let error = crate::agent::turn_config::with_next_step(error);
-            error.to_string()
-        })?;
+    let payer = config.spending.payer(
+        crate::spending::PaidBy::Chat(parts.session.clone()),
+        crate::spending::SpendCall::Learning,
+    );
+    let inputs = prepare_turn(
+        config,
+        &parts.overrides,
+        parts.can_prompt,
+        None,
+        payer.clone(),
+    )
+    .await
+    // A setup failure is worded the way the `ask` has always worded it: an
+    // unresolved secret names the step that resolves it, at the one seam
+    // both the question and the plain loop pass through.
+    .map_err(|error| {
+        #[cfg(feature = "databases")]
+        let error = crate::agent::turn_config::with_next_step(error);
+        error.to_string()
+    })?;
     let allow_query_data = query_data_allowed_for_endpoint(
         inputs.ai.provider,
         inputs.ai.base_url.as_deref(),
@@ -329,7 +341,7 @@ pub(super) async fn session_run(
     let hold = Arc::<crate::data_hold::DataHold>::default();
     let (learning, learning_model) = learning_route(
         config,
-        (&inputs.ai, &hold),
+        (&inputs.ai, &hold, payer),
         inputs.provider,
         &parts.overrides,
         front.as_ref(),
@@ -356,6 +368,7 @@ pub(super) async fn session_run(
         skipped_primary: skipped.map(|(name, _)| name),
         skills: Arc::clone(&parts.skills),
         typed: parts.typed.clone(),
+        documents: Arc::clone(&parts.documents),
     })
 }
 

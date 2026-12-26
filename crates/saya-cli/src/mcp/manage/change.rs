@@ -36,6 +36,8 @@ pub(crate) enum WantedReach {
     Web {
         url: String,
         headers: Vec<(String, Given)>,
+        /// Whether it signs in; `None` where the request does not say.
+        sign_in: Option<bool>,
     },
 }
 
@@ -141,9 +143,14 @@ pub(crate) fn validated(wanted: &Wanted) -> Result<McpChange, Refusal> {
     }
     let reach = match &wanted.reach {
         None => None,
-        Some(WantedReach::Web { url, headers }) => Some(Reach::Web {
+        Some(WantedReach::Web {
+            url,
+            headers,
+            sign_in,
+        }) => Some(Reach::Web {
             url: address(url)?,
             headers: references(name, header_name, headers)?,
+            sign_in: *sign_in,
         }),
         Some(WantedReach::Program { command, args, env }) => {
             let args = args

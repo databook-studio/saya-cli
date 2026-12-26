@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::cli::{GlobalOptions, McpCommand};
 use crate::config::runtime::RuntimeConfig;
-use crate::mcp::client::{Offered, Stop};
+use crate::mcp::client::{Failed, Offered, Stop};
 use crate::mcp::manage;
 
 mod print;
@@ -37,13 +37,13 @@ pub(crate) type Outcome = Result<String, String>;
 
 /// Runs one server until it listed its tools, or Ctrl-C. The server leads a
 /// process group of its own, so the terminal's interrupt has to be passed on.
-fn started(env: &Env<'_>, server: ResolvedMcpServer) -> Result<Offered, String> {
+fn started(env: &Env<'_>, server: ResolvedMcpServer) -> Result<Offered, Failed> {
     let stop = Arc::new(Stop::default());
     let resolver = Box::new(manage::resolver(&env.runtime, &env.keys));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| Failed::because(error.to_string()))?;
     runtime.block_on(async {
         let test =
             crate::mcp::client::test(server, resolver, Arc::clone(&stop), manage::TEST_LIMIT);
@@ -111,13 +111,20 @@ fn add(env: &mut Env<'_>, asked: &Add) -> Outcome {
     if asked.test {
         let server = manage::chosen_for_test(&env.runtime, Some(&planned.content), name, None)
             .map_err(words::unknown)?;
-        let offered = started(env, server)
-            .map_err(|why| format!("{said}The test failed, so nothing was saved: {why}"))?;
+        let offered = started(env, server).map_err(|why| {
+            let why = words::failed(name, why);
+            format!("{said}The test failed, so nothing was saved: {why}")
+        })?;
         said.push_str(&print::offered(&offered));
     }
+    let leaving = manage::leaving_sign_in(&env.runtime, &planned.content);
     manage::save(&env.dir, &planned, env.reload).map_err(|error| error.to_string())?;
+    said.push_str(&print::forgotten(&manage::forget(&leaving, &env.keys)));
     let file = env.dir.join(crate::setup::CONFIG_FILE);
     said.push_str(&format!("Saved {name} to {}.", file.display()));
+    if asked.sign_in {
+        said.push_str(&format!("\nSign in with `saya mcp login {name}`."));
+    }
     Ok(said)
 }
 
@@ -134,8 +141,13 @@ fn remove(env: &mut Env<'_>, name: &str) -> Outcome {
     }
     let (planned, unused) =
         manage::planned_change(&env.dir, &changes).map_err(|error| error.to_string())?;
+    let leaving = manage::leaving_sign_in(&env.runtime, &planned.content);
     manage::save(&env.dir, &planned, env.reload).map_err(|error| error.to_string())?;
-    Ok(format!("{}Removed {name}.", print::unused(&unused)))
+    let forgotten = print::forgotten(&manage::forget(&leaving, &env.keys));
+    Ok(format!(
+        "{}{forgotten}Removed {name}.",
+        print::unused(&unused)
+    ))
 }
 
 fn test(env: &mut Env<'_>, name: &str) -> Outcome {
@@ -155,7 +167,8 @@ fn test(env: &mut Env<'_>, name: &str) -> Outcome {
     let digest = stated["digest"].as_str().map(str::to_owned);
     let server = manage::chosen_for_test(&env.runtime, None, name, digest.as_deref())
         .map_err(words::unknown)?;
-    let offered = started(env, server).map_err(|why| format!("The test failed: {why}"))?;
+    let offered = started(env, server)
+        .map_err(|why| format!("The test failed: {}", words::failed(name, why)))?;
     Ok(print::offered(&offered).trim_end().to_owned())
 }
 

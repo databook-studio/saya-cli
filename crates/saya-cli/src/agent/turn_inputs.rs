@@ -40,9 +40,10 @@ pub(crate) async fn prepare_turn(
     overrides: &super::turn_config::PromptOverrides,
     can_prompt: bool,
     metrics: Option<&LocalMetrics>,
+    payer: crate::spending::Payer,
 ) -> Result<TurnInputs, AgentRuntimeError> {
     let ai = effective_ai(&runtime.resolved.ai, overrides);
-    let provider = provider::build(&ai, &runtime.secret_resolver())
+    let provider = provider::build(&ai, &runtime.secret_resolver(), payer)
         .map_err(|error| AgentRuntimeError::Provider(error.to_string()))?;
     #[cfg(feature = "databases")]
     let (registry, failures) = database_registry(runtime, overrides, can_prompt, metrics).await?;

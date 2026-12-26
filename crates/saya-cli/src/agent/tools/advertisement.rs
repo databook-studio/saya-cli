@@ -17,11 +17,19 @@
 
 use saya_config::ResolvedTools;
 
+mod documents;
 mod words;
 
 /// The names this rule can suppress. Every other composed name is advertised
 /// exactly as composed.
-const ON_EVIDENCE: &[&str] = &["list", "delete", "web_fetch", "web_search", "helpers"];
+const ON_EVIDENCE: &[&str] = &[
+    "list",
+    "delete",
+    "web_fetch",
+    "web_search",
+    "helpers",
+    "create_document",
+];
 
 /// What the run has been asked, read into the facts the optional tools follow,
 /// and whether the user configured a web search backend (the only web setting
@@ -30,6 +38,8 @@ const ON_EVIDENCE: &[&str] = &["list", "delete", "web_fetch", "web_search", "hel
 pub(crate) struct Evidence {
     url: bool,
     helpers: bool,
+    /// A Word, Excel or PowerPoint file is asked for, or one was attached.
+    document: bool,
     web_configured: bool,
 }
 
@@ -40,6 +50,7 @@ impl Evidence {
         Self {
             url: names_url(request),
             helpers: names_helpers(request) || words::asks_for_people(&words::own_words(request)),
+            document: documents::asks_for_one(&words::own_words(request)),
             web_configured,
         }
     }
@@ -50,6 +61,12 @@ impl Evidence {
         let typed = words::own_words(message);
         self.url |= names_url(&typed);
         self.helpers |= names_helpers(&typed) || words::asks_for_people(&typed);
+        self.document |= documents::asks_for_one(&typed);
+    }
+
+    /// Notes that the person attached a Word, Excel or PowerPoint file.
+    pub(crate) fn add_office_file(&mut self) {
+        self.document = true;
     }
 
     /// Whether a request text contained an absolute http(s) URL.
@@ -95,7 +112,7 @@ fn names_helpers(text: &str) -> bool {
 ///
 /// `tools.states(name)` is the explicit override: naming a default-suppressed
 /// tool in `[tools] allow` advertises it again, so a user can opt back in to
-/// `list`, `delete`, the web tools, or `helpers`.
+/// `list`, `delete`, the web tools, `helpers`, or `create_document`.
 pub(crate) fn advertised(evidence: &Evidence, tools: &ResolvedTools, name: &str) -> bool {
     if !ON_EVIDENCE.contains(&name) {
         return true;
@@ -107,6 +124,7 @@ pub(crate) fn advertised(evidence: &Evidence, tools: &ResolvedTools, name: &str)
         "list" | "delete" => false,
         "web_fetch" | "web_search" => evidence.mentions_url() || evidence.web_configured(),
         "helpers" => evidence.asks_for_helpers(),
+        "create_document" => evidence.document,
         _ => true,
     }
 }

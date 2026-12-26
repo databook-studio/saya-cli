@@ -74,7 +74,7 @@ fn reach(map: &Map<String, Value>) -> Result<Option<WantedReach>, Refusal> {
             .all(|key| known.contains(&key.as_str()))
             .then_some(())
             .ok_or_else(|| {
-                bad("an mcp entry is name with command, args, env; or url, headers; or remove")
+                bad("an mcp entry is name with command, args, env; or url, headers, signIn; or remove")
             })
     };
     if let Some(remove) = map.get("remove") {
@@ -84,10 +84,15 @@ fn reach(map: &Map<String, Value>) -> Result<Option<WantedReach>, Refusal> {
         }
         Ok(None)
     } else if let Some(url) = map.get("url") {
-        only(&["name", "url", "headers"])?;
+        only(&["name", "url", "headers", "signIn"])?;
+        let sign_in = map.get("signIn").map(|on| {
+            let on = on.as_bool();
+            on.ok_or_else(|| bad("signIn must be true or false"))
+        });
         Ok(Some(WantedReach::Web {
             url: string("url", url)?,
             headers: keys(map.get("headers"))?,
+            sign_in: sign_in.transpose()?,
         }))
     } else {
         only(&["name", "command", "args", "env"])?;

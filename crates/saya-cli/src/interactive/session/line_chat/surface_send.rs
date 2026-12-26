@@ -9,6 +9,8 @@ pub(crate) struct Outgoing {
     pub(crate) said: String,
     pub(crate) sent: String,
     pub(crate) left_out: Vec<String>,
+    /// The documents the turn carries, for a surface that states them.
+    pub(crate) documents: Vec<crate::chat::document_attach::Sent>,
 }
 
 impl Line {
@@ -26,7 +28,24 @@ impl Line {
 
     async fn send_as(&mut self, message: String, review: bool) -> Result<Option<Sent>, String> {
         self.unblocked().await?;
-        let message = self.composed(message)?;
+        // One listener for the read and the turn: a Ctrl-C between the two is
+        // the turn's.
+        let interrupt = tokio::signal::ctrl_c();
+        tokio::pin!(interrupt);
+        let read = {
+            let read = self.read_documents(&message);
+            tokio::pin!(read);
+            tokio::select! {
+                biased;
+                _ = &mut interrupt => {
+                    self.documents().stop_reading();
+                    read.await
+                }
+                read = &mut read => read,
+            }
+        };
+        let named = read.map_err(|_| STOPPED_READING.to_owned())?;
+        let Outgoing { said: message, sent, .. } = self.composed(message, named)?;
         let Some(run) = self.run.as_ref() else {
             return Err(ENDED.to_owned());
         };
@@ -53,11 +72,11 @@ impl Line {
             }
         };
         {
-            let send = run.session().send(message.clone());
+            let send = run.session().send(sent);
             tokio::pin!(send);
             tokio::select! {
                 _ = &mut send => {}
-                _ = tokio::signal::ctrl_c() => {
+                _ = &mut interrupt => {
                     // The turn's own stop and the single instant the
                     // settlement sample is measured from. The message does not
                     // run, and the run stays open for the next line.
@@ -126,8 +145,47 @@ impl Line {
     /// the turn that runs the composed text and shown as one transcript line each.
     /// A model known not to take images refuses the message here, in one line,
     /// before anything is sent.
-    fn composed(&mut self, message: String) -> Result<String, String> {
-        Ok(self.composed_with(message, Vec::new(), "")?.sent)
+    ///
+    /// `named` are the documents the message mentions, read by
+    /// [`read_documents`](Self::read_documents). Their text is sent and never
+    /// recorded, so what is sent and what was said may differ.
+    fn composed(
+        &mut self,
+        message: String,
+        named: Vec<crate::chat::document_attach::Taken>,
+    ) -> Result<Outgoing, String> {
+        let documents = ReadDocuments {
+            named,
+            attached: Vec::new(),
+        };
+        self.composed_with(message, Vec::new(), "", documents)
+    }
+
+    /// The documents this chat holds.
+    pub(crate) fn documents(&self) -> Arc<crate::documents::shelf::Shelf> {
+        Arc::clone(&self.parts.documents)
+    }
+
+    /// The folder mentions are read from, when the run has one.
+    pub(crate) fn mention_folder(&self) -> Option<std::path::PathBuf> {
+        match self.shape.workspace() {
+            crate::chat::Workspace::None => None,
+            _ => self.parts.folder.clone(),
+        }
+    }
+
+    /// Reads the documents the message mentions, off this thread. A run with no
+    /// workspace reads none.
+    async fn read_documents(
+        &self,
+        message: &str,
+    ) -> Result<
+        Vec<crate::chat::document_attach::Taken>,
+        crate::chat::document_attach::Stopped,
+    > {
+        let reading = self.parts.documents.reading();
+        crate::chat::document_attach::take_named(message, self.mention_folder(), &reading.stop)
+            .await
     }
 
     /// The skills the run is composed with.
@@ -144,6 +202,7 @@ impl Line {
         message: String,
         extra: Vec<saya_agent::ImageBlock>,
         context: &str,
+        documents: ReadDocuments,
     ) -> Result<Outgoing, String> {
         // A `/name words` line carries that skill: its text joins after the
         // attachments are read, so nothing in a skill attaches a file.
@@ -178,13 +237,28 @@ impl Line {
             self.front
                 .emit(crate::chat::ChatEvent::Notice { message: line });
         }
-        let (message, refused) = self.mentioned(message);
+        let ReadDocuments { named, attached: mut read } = documents;
+        let (mut message, spent, refused) = self.mentioned(message, &named);
         for line in refused {
             let event = crate::chat::ChatEvent::Notice {
                 message: line.clone(),
             };
             self.front.emit(event);
             left_out.push(line);
+        }
+        for (name, document) in &read {
+            message.push('\n');
+            message.push_str(&crate::chat::document_attach::line(name, document));
+        }
+        // Nothing refuses the message from here on, so what it carries is held.
+        read.extend(
+            (named.into_iter()).filter_map(|taken| Some((taken.name, taken.read.ok()?))),
+        );
+        let carried =
+            crate::chat::document_attach::carry(read, spent, &self.parts.documents);
+        for line in carried.told() {
+            self.front
+                .emit(crate::chat::ChatEvent::Notice { message: line });
         }
         let message = match skill {
             Some(block) => format!("{message}\n\n{block}"),
@@ -193,10 +267,14 @@ impl Line {
         let message = self.notes.attach(message);
         // The pictures are held for the turn by its whole text, so what is
         // staged is exactly what is sent: nothing may be added after this.
-        let sent = match context {
-            "" => message.clone(),
-            context => format!("{context}\n\n{message}"),
-        };
+        let mut sent = String::new();
+        for ahead in [context, carried.blocks.as_str()] {
+            if !ahead.is_empty() {
+                sent.push_str(ahead);
+                sent.push_str("\n\n");
+            }
+        }
+        sent.push_str(&message);
         if let Some(run) = self.run.as_ref() {
             run.job().stage_images(&sent, attached.images);
         }
@@ -204,36 +282,45 @@ impl Line {
             said: message,
             sent,
             left_out,
+            documents: carried.sent,
         })
     }
 
     /// The message with the files its `@path` mentions name attached, and a
-    /// line for each one that was not.
-    fn mentioned(&self, message: String) -> (String, Vec<String>) {
+    /// line for each one that was not; between them, the bytes they took.
+    fn mentioned(
+        &self,
+        message: String,
+        documents: &[crate::chat::document_attach::Taken],
+    ) -> (String, usize, Vec<String>) {
         if crate::chat::mention_attach::mentioned(&message).is_empty()
             || self.shape.workspace() == crate::chat::Workspace::None
         {
-            return (message, Vec::new());
+            return (message, 0, Vec::new());
         }
         let Some(folder) = self.parts.folder.as_deref() else {
-            return (message, Vec::new());
+            return (message, 0, Vec::new());
         };
         // The run's own contained workspace, opened the one way the file tools open
         // it, so the mention's read is the read tool's read.
         match saya_harness::workspace::Workspace::open(folder) {
             Ok(workspace) => {
                 let mut refused = Vec::new();
-                let carried = crate::chat::mention_attach::attach_noting(
+                let (carried, spent) = crate::chat::mention_attach::attach_noting(
                     &message,
                     Some(&workspace),
+                    documents,
                     &mut refused,
                 );
-                (carried, refused)
+                (carried, spent, refused)
             }
             Err(error) => {
                 let line = format!("mentioned files not attached ({error})");
-                (message, vec![line])
+                (message, 0, vec![line])
             }
         }
     }
 }
+
+/// What a message whose document was stopped while it was read says.
+const STOPPED_READING: &str = "reading the document was stopped: the message was not sent";

@@ -25,6 +25,7 @@
 pub const GOVERNED_TOOLS: &[&str] = &[
     "ask_user",
     "checklist",
+    "create_document",
     "delete",
     "edit",
     "glob",
@@ -36,6 +37,7 @@ pub const GOVERNED_TOOLS: &[&str] = &[
     "list",
     "notebook_edit",
     "read",
+    "read_attachment",
     "remember",
     "reminder",
     "request_clarification",

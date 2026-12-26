@@ -51,6 +51,16 @@ pub fn contain(child: &std::process::Child) {
     let _ = child;
 }
 
+/// [`contain`] for a child that may start no process of its own and may commit
+/// no more than `memory` bytes. False when the job could not be made: then
+/// nothing bounds the child, and the caller ends it.
+#[cfg(windows)]
+#[must_use]
+pub fn contain_alone(child: &std::process::Child, memory: u64) -> bool {
+    let memory = usize::try_from(memory).unwrap_or(usize::MAX);
+    windows_job::adopt_alone(child, memory)
+}
+
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt as _;
 

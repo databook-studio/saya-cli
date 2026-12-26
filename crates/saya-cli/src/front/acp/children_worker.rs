@@ -10,7 +10,7 @@ use serde_json::json;
 use super::{
     Event, Known, MARK, MAX_CHILDREN, Open, SUMMARY_CHARS, TITLE_CHARS, TURN_BYTES, Worker, bounded,
 };
-use crate::commands::coding::{HelperEnd, HelperFacts};
+use crate::commands::coding::{CostStop, HelperEnd, HelperFacts};
 use crate::front::acp::record::Record;
 use crate::front::acp::titles;
 use crate::front::acp::updates::one_line;
@@ -28,9 +28,14 @@ impl Worker {
                     facts,
                 } => self.started(agent, &description, &prompt, facts).await,
                 Event::Team(live) => self.team_fact(live).await,
-                Event::Finished { agent, end, report } => {
+                Event::Finished {
+                    agent,
+                    end,
+                    report,
+                    cost,
+                } => {
                     if let Some(open) = self.open.remove(&agent) {
-                        self.finish(open, end, &report).await;
+                        self.finish(open, end, &report, cost.as_ref()).await;
                     }
                 }
                 Event::EndTurn { cancelled, done } => {
@@ -52,7 +57,7 @@ impl Worker {
                             .partition(|(_, open)| open.facts.background);
                     self.open = kept;
                     for open in rest.into_values() {
-                        self.finish(open, end, report).await;
+                        self.finish(open, end, report, None).await;
                     }
                     self.cancelling.store(false, Ordering::Release);
                     let _ = done.send(());
@@ -100,7 +105,7 @@ impl Worker {
         self.open.insert(agent, open);
     }
 
-    async fn finish(&self, open: Open, end: HelperEnd, report: &str) {
+    async fn finish(&self, open: Open, end: HelperEnd, report: &str, cost: Option<&CostStop>) {
         let end = match end {
             HelperEnd::Failed
                 if !open.facts.background && self.cancelling.load(Ordering::Acquire) =>
@@ -117,10 +122,12 @@ impl Worker {
         let report = bounded(report, TURN_BYTES);
         self.write(&open, &report).await;
         let summary: String = one_line(&report).chars().take(SUMMARY_CHARS).collect();
-        self.announce(&open, status, Some(&summary)).await;
+        let cost = cost.filter(|_| end == HelperEnd::Failed);
+        self.announce(&open, status, Some((&summary, cost))).await;
     }
 
-    async fn announce(&self, open: &Open, status: &str, summary: Option<&str>) {
+    /// `ended` is the summary of one that ended, and the cost it stopped on.
+    async fn announce(&self, open: &Open, status: &str, ended: Option<(&str, Option<&CostStop>)>) {
         let mut params = json!({
             "sessionId": self.parent,
             "parentSessionId": self.parent,
@@ -128,8 +135,13 @@ impl Worker {
             "title": open.title,
             "status": status,
         });
-        if let Some(summary) = summary.filter(|text| !text.is_empty()) {
-            params["summary"] = json!(summary);
+        if let Some((summary, cost)) = ended {
+            if !summary.is_empty() {
+                params["summary"] = json!(summary);
+            }
+            if let Some(cost) = cost {
+                params["stopped"] = crate::front::acp::client_words::cost_stop(cost);
+            }
         }
         let facts = &open.facts;
         params["background"] = json!(facts.background);

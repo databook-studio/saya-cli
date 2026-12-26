@@ -1,0 +1,7 @@
+Item Quantity Price Total
+Kettle 3 24.50 73.50
+Bicycle 2 310.00 620.00
+Lantern 12 7.25 87.00
+Notebook 40 2.10 84.00
+Ladder 1 89.99 89.99
+Watering can 5 11.40 57.00

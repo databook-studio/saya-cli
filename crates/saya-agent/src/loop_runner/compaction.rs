@@ -48,7 +48,7 @@ const MAX_DIGEST_PATH_BYTES: usize = 256;
 fn is_coding_tool(name: &str) -> bool {
     matches!(
         name,
-        "read" | "write" | "edit" | "delete" | "follow_up_child"
+        "read" | "write" | "edit" | "create_document" | "delete" | "follow_up_child"
     )
 }
 
@@ -74,12 +74,14 @@ pub(super) fn records_evicted_findings(digest: &ChatMessage, evicted: &[ChatMess
 /// the cheap half of [`coding_line`], so counting omitted calls never parses
 /// a result.
 fn recordable_coding_call(call: &crate::ToolCall) -> bool {
-    matches!(call.name.as_str(), "read" | "write" | "edit" | "delete")
-        && call
-            .arguments
-            .get("path")
-            .and_then(Value::as_str)
-            .is_some_and(|path| saya_types::redact(path) == path)
+    matches!(
+        call.name.as_str(),
+        "read" | "write" | "edit" | "create_document" | "delete"
+    ) && call
+        .arguments
+        .get("path")
+        .and_then(Value::as_str)
+        .is_some_and(|path| saya_types::redact(path) == path)
 }
 
 /// The tool result for `call_id`, when the evicted slice still holds it and it
@@ -147,7 +149,7 @@ fn coding_line(call: &crate::ToolCall, evicted: &[ChatMessage]) -> Option<String
             Some((start, end)) => format!("read {path} lines {start}-{end}"),
             None => format!("read {path}"),
         },
-        "write" => {
+        "write" | "create_document" => {
             let bytes = result
                 .as_ref()
                 .and_then(|value| value.get("size").and_then(Value::as_u64))

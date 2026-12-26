@@ -157,6 +157,8 @@ pub(crate) fn delete_saved_session(
         let look = owned::look(jobs_root, |chat| chat == id);
         if look.named.is_empty() {
             return match look.complete {
+                // An earlier version left the chat's id in the spending record.
+                true if crate::spending::forget_left(id) => DeleteOutcome::Deleted,
                 true => DeleteOutcome::NoSuchSession,
                 false => DeleteOutcome::Failed(LOOK_CUT_SHORT.to_owned()),
             };
@@ -176,23 +178,38 @@ pub(crate) fn delete_saved_session(
     if let Err(error) = owned::set_unforced(jobs_root, id, !chosen.complete && !force) {
         return DeleteOutcome::Failed(error.to_string());
     }
+    // What the chats cost stays in its day and month; their ids go. A record
+    // that cannot be reached now is no reason to keep the chat's own files: the
+    // tombstones are written again instead, and the next try comes back to it.
+    let spending_left = std::cell::Cell::new(false);
+    let mut chats = vec![id.to_owned()];
+    chats.extend(related.children.iter().cloned());
     let deleted = saya_harness::session_lifecycle::delete_session_with(
         store,
         sessions_root,
         id,
         &related.children,
         || {
-            let mut chats = vec![id];
-            chats.extend(related.children.iter().map(String::as_str));
             // A look cut short has not seen what else is the chat's, or
             // what would refuse this: nothing goes until one is complete.
             if !chosen.complete {
                 return 1;
             }
-            owned::erase(jobs_root, &chosen.jobs).max(owned::interrupted(jobs_root, &chats))
+            let left = !crate::spending::forget_chats(&crate::spending::record_path(), &chats);
+            spending_left.set(left);
+            let named: Vec<&str> = chats.iter().map(String::as_str).collect();
+            owned::erase(jobs_root, &chosen.jobs).max(owned::interrupted(jobs_root, &named))
         },
     );
     match deleted {
+        Ok(DeleteStatus::Complete) if spending_left.get() => {
+            for chat in &chats {
+                if let Err(error) = store.begin_delete(chat) {
+                    return DeleteOutcome::Failed(error.to_string());
+                }
+            }
+            DeleteOutcome::Pending { remaining: 1 }
+        }
         Ok(DeleteStatus::Complete) => DeleteOutcome::Deleted,
         Ok(DeleteStatus::Pending { remaining }) => DeleteOutcome::Pending { remaining },
         Err(HarnessError::LockHeld { pid }) => DeleteOutcome::Live { pid },

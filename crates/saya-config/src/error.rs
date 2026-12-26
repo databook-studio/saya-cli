@@ -6,6 +6,9 @@ pub enum ConfigError {
     /// A declared `[ai]` price is negative or not a finite number.
     #[error("[ai] {field} must be a finite, non-negative number of US dollars per million tokens")]
     InvalidPrice { field: &'static str },
+    /// A spending limit that is no amount: a limit of nothing is not a limit.
+    #[error("{key} must be an amount in US dollars above 0")]
+    InvalidCost { key: &'static str },
     #[error("job extension profile is invalid or exceeds its bounds")]
     InvalidCodingExtension,
     #[error(

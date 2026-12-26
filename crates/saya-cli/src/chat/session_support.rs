@@ -73,6 +73,7 @@ impl ChatFront for RecordingFront {
                 format!("ready db={db:?} workspace={workspace:?}")
             }
             ChatEvent::Notice { message } => format!("notice: {message}"),
+            ChatEvent::Spending(notice) => format!("spending: {notice:?}"),
             ChatEvent::TurnEnded(outcome) => format!("turn-ended {outcome:?}"),
             ChatEvent::Question(_) => "question".to_owned(),
             #[cfg(feature = "databases")]

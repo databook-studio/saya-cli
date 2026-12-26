@@ -27,7 +27,11 @@ pub(super) fn resolver(secrets: &[(&str, &str)]) -> MapSecretResolver {
 }
 
 fn error_of(ai: &ResolvedAi, secrets: &[(&str, &str)]) -> String {
-    match super::build(ai, &resolver(secrets)) {
+    match super::build(
+        ai,
+        &resolver(secrets),
+        crate::spending::test_support::nobody(),
+    ) {
         Ok(_) => panic!("the provider must not build"),
         Err(error) => error.to_string(),
     }
@@ -82,7 +86,12 @@ pub(super) fn serve(
 }
 
 async fn send(ai: &ResolvedAi, secrets: &[(&str, &str)]) {
-    let provider = super::build(ai, &resolver(secrets)).expect("the provider builds");
+    let provider = super::build(
+        ai,
+        &resolver(secrets),
+        crate::spending::test_support::nobody(),
+    )
+    .expect("the provider builds");
     let _ = provider
         .complete(ChatRequest::new(
             ai.model.clone(),
@@ -155,7 +164,14 @@ fn an_auth_mode_that_is_not_an_azure_one_is_refused_by_name() {
 #[test]
 fn a_plain_provider_ignores_a_stated_cloud_table() {
     let ai = resolved_ai("[ai]\nprovider = 'groq'\n[ai.cloud]\nauth = 'aws'\n");
-    assert!(super::build(&ai, &resolver(&[("GROQ_API_KEY", "k")])).is_ok());
+    assert!(
+        super::build(
+            &ai,
+            &resolver(&[("GROQ_API_KEY", "k")]),
+            crate::spending::test_support::nobody()
+        )
+        .is_ok()
+    );
 }
 
 const API_REPLY: &str =
@@ -226,7 +242,14 @@ fn a_ready_token_wins_over_client_credentials() {
          client_secret = { env = 'SAYA_AZ_SECRET' }\n",
     );
     // Only the token resolves: client credentials would need the secret.
-    assert!(super::build(&ai, &resolver(&[("SAYA_AZ_TOKEN", "t")])).is_ok());
+    assert!(
+        super::build(
+            &ai,
+            &resolver(&[("SAYA_AZ_TOKEN", "t")]),
+            crate::spending::test_support::nobody()
+        )
+        .is_ok()
+    );
 }
 
 #[test]

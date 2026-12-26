@@ -63,6 +63,7 @@ pub(super) fn line_session(
             &crate::plugins::packages::session::headless(&settings.config_home, Some(cwd)),
         )),
         typed: Some(Arc::default()),
+        documents: Default::default(),
     })
 }
 

@@ -87,6 +87,12 @@ impl DirectCodingTools {
         }
     }
 
+    /// Notes that a Word, Excel or PowerPoint file came with a turn's message.
+    pub(super) fn note_office_file(&self) {
+        let mut evidence = self.evidence.lock().unwrap_or_else(PoisonError::into_inner);
+        evidence.add_office_file();
+    }
+
     /// Whether the notebook edit is advertised: the workspace holds a
     /// notebook. Decided by the bounded presence check — the same contained,
     /// gitignore-aware walk the searches use, stopped at the first `.ipynb`
@@ -123,13 +129,14 @@ impl DirectCodingTools {
     /// The advertisement itself: the composed definitions this run has
     /// reached, in composition order.
     pub(super) fn advertised_definitions(&self) -> Vec<ToolDefinition> {
-        if let Some(search) = &self.mcp_search {
-            return self.searching_definitions(search);
-        }
-        self.defs
-            .iter()
-            .filter(|definition| self.advertises(&definition.name))
-            .cloned()
-            .collect()
+        let mut advertised = match &self.mcp_search {
+            Some(search) => self.searching_definitions(search),
+            None => (self.defs.iter())
+                .filter(|definition| self.advertises(&definition.name))
+                .cloned()
+                .collect(),
+        };
+        crate::agent::tools::workspace::document_last(&mut advertised);
+        advertised
     }
 }

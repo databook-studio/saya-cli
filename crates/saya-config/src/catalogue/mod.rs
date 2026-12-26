@@ -13,6 +13,7 @@ use crate::AiProvider;
 mod cost;
 mod defaults;
 mod model_info;
+mod price_book;
 mod rows_anthropic;
 mod rows_bedrock;
 mod rows_google_ollama;
@@ -25,6 +26,7 @@ mod tests;
 pub use cost::{CostBasis, CostUsage, Estimate, PriceOverrides, cost};
 pub use defaults::default_model;
 pub use model_info::{ListPrice, ModelInfo};
+pub use price_book::PriceBook;
 
 /// The vendor groups, in presentation order. Each group names its source page
 /// next to its rows.

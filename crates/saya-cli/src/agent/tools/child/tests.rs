@@ -161,7 +161,9 @@ async fn definitions_and_executor_agree() {
     let view = implementer_view(&checkout);
     let sandbox = Sandbox::new("agree");
     let pair = sandbox.pair(&checkout);
-    let (definitions, tools) = child_toolset(&view, &pair).unwrap();
+    let (definitions, mut tools) = child_toolset(&view, &pair).unwrap();
+    // The one of them that waits for a request is asked for.
+    tools.follow_the_root();
 
     assert!(advertises(&definitions, "write"));
     assert!(advertises(&definitions, "edit"));

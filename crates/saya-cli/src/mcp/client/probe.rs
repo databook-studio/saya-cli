@@ -4,10 +4,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use saya_config::{ResolvedMcpServer, SecretResolver};
+use saya_config::{McpTransport, RemoteMcpServer, ResolvedMcpServer, SecretResolver};
 
 use super::stop::Stop;
 use crate::agent::tools::shell_policy::sanitise_prompt_text;
+use crate::mcp::oauth::SignInFlag;
 
 /// The longest a test runs, whatever the entry's own timeouts say.
 pub(crate) const TEST_SECONDS: u64 = 30;
@@ -21,6 +22,32 @@ pub(crate) struct Offered {
     pub(crate) tools: Vec<(String, String)>,
     /// Why tools it advertised are not among them.
     pub(crate) dropped: Vec<String>,
+}
+
+/// What a server that could not be used is waiting for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Needs {
+    SignIn,
+    Key,
+}
+
+/// Why a test failed.
+#[derive(Debug)]
+pub(crate) struct Failed {
+    pub(crate) words: String,
+    pub(crate) needs: Option<Needs>,
+    /// Whether the server is already set to sign in.
+    pub(crate) signs_in: bool,
+}
+
+impl Failed {
+    pub(crate) fn because(words: impl Into<String>) -> Self {
+        Self {
+            words: words.into(),
+            needs: None,
+            signs_in: false,
+        }
+    }
 }
 
 /// The text with the values the server was handed scrubbed, on one line.
@@ -38,8 +65,9 @@ fn run(
     server: &ResolvedMcpServer,
     resolver: &dyn SecretResolver,
     stop: &Arc<Stop>,
-) -> Result<Offered, String> {
-    match super::launch::connect_watched(server, resolver, Some(stop)) {
+) -> Result<Offered, Failed> {
+    let flag = SignInFlag::default();
+    match super::launch::connect_watched(server, resolver, Some(stop), &flag) {
         Ok(started) => {
             let secrets = started.secrets();
             let tools = started
@@ -65,12 +93,47 @@ fn run(
             Ok(Offered { tools, dropped })
         }
         // A failure can quote the server, and a server can quote its keys.
-        Err(error) => Err(clean(
-            &error,
-            &super::launch::values(server, resolver),
-            DESCRIPTION_CHARS,
-        )),
+        Err(error) => {
+            let handed = super::launch::values(server, resolver);
+            let words = clean(&error, &handed, DESCRIPTION_CHARS);
+            Err(Failed {
+                needs: match (flag.needed(), flag.refused()) {
+                    (true, _) => Some(Needs::SignIn),
+                    (_, true) => Some(Needs::Key),
+                    _ => None,
+                },
+                signs_in: flag.needed(),
+                words,
+            })
+        }
     }
+}
+
+/// The remote server, when it is not set to sign in.
+fn keyed(server: &ResolvedMcpServer) -> Option<&RemoteMcpServer> {
+    match server.transport() {
+        McpTransport::Remote(remote) if !remote.oauth() => Some(remote),
+        _ => None,
+    }
+}
+
+/// What a refused server (HTTP 401) wants: a key, unless it says that people
+/// sign in to it and it was given none.
+async fn told_apart(server: &ResolvedMcpServer, mut failed: Failed) -> Failed {
+    let (Some(Needs::Key), Some(remote)) = (failed.needs, keyed(server)) else {
+        return failed;
+    };
+    let authorization = |name: &String| name.eq_ignore_ascii_case("authorization");
+    failed.words = if remote.headers().keys().any(authorization) {
+        "the server refused the key it was given (HTTP 401)"
+    } else if crate::mcp::oauth::offers_sign_in(remote.url()).await {
+        failed.needs = Some(Needs::SignIn);
+        "the server wants you to sign in (HTTP 401)"
+    } else {
+        "the server refused the request (HTTP 401): a key is probably missing or wrong"
+    }
+    .to_owned();
+    failed
 }
 
 /// Tests `server` off the session's thread. `stop` ends it early; so does the
@@ -81,15 +144,24 @@ pub(crate) async fn test(
     resolver: Box<dyn SecretResolver + Send>,
     stop: Arc<Stop>,
     limit: Duration,
-) -> Result<Offered, String> {
+) -> Result<Offered, Failed> {
     let watched = Arc::clone(&stop);
-    let started = tokio::task::spawn_blocking(move || run(&server, &*resolver, &watched));
+    let work = async {
+        let tested = server.clone();
+        let run = move || run(&tested, &*resolver, &watched);
+        match tokio::task::spawn_blocking(run).await {
+            Ok(Ok(offered)) => Ok(offered),
+            Ok(Err(failed)) => Err(told_apart(&server, failed).await),
+            Err(_) => Err(Failed::because("the test did not finish")),
+        }
+    };
     tokio::select! {
-        ran = started => ran.unwrap_or_else(|_| Err("the test did not finish".to_owned())),
-        () = stop.fired() => Err("the test was stopped".to_owned()),
+        ran = work => ran,
+        () = stop.fired() => Err(Failed::because("the test was stopped")),
         () = tokio::time::sleep(limit) => {
             stop.fire();
-            Err(format!("the server did not finish within {} seconds", limit.as_secs()))
+            let words = format!("the server did not finish within {} seconds", limit.as_secs());
+            Err(Failed::because(words))
         }
     }
 }

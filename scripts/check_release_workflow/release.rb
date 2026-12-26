@@ -12,6 +12,7 @@ raise "publish input is not boolean" unless publish["type"] == "boolean"
 jobs = workflow.fetch("jobs")
 build_steps = jobs.fetch("build").fetch("steps")
 build_run = build_steps.map { |step| step["run"] }.compact.join("\n")
+raise "release build does not check the glibc floor" unless build_run.include?("check_glibc_floor.py")
 raise "release build does not scan the binary" unless build_run.include?("check-artifact-content.py binary")
 raise "release build does not use shared path remapping" unless build_run.include?("release-build-env.sh") && build_run.include?("configure_saya_release_build_env")
 raise "release binary path ignores CARGO_TARGET_DIR" unless build_run.include?("${CARGO_TARGET_DIR:-target}")
@@ -31,7 +32,7 @@ matrix = jobs.dig("build", "strategy", "matrix", "include")
 arm64 = matrix.find { |entry| entry["platform"] == "linux-arm64" }
 raise "linux-arm64 matrix entry missing" if arm64.nil?
 raise "linux-arm64 must build natively (no target key)" if arm64.key?("target")
-raise "linux-arm64 must run on a native ARM runner" unless arm64["os"] == "ubuntu-24.04-arm"
+raise "linux-arm64 must run on a native ARM runner" unless arm64["os"] == "ubuntu-22.04-arm"
 text = File.read(path)
 release = 'gh release create "v${{ steps.version.outputs.version }}" release-assets/* --target "${{ github.sha }}" --generate-notes'
 raise "release target is not github.sha" unless text.include?(release)

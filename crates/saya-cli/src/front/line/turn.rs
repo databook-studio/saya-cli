@@ -240,8 +240,12 @@ impl TurnTotals {
         // Every settled turn is one request this session made, even when the
         // provider completed it without reporting usage: the count is separate
         // from the reported-usage turns, so a silent provider is not "no
-        // requests yet".
-        session.count_request();
+        // requests yet". A turn a spending limit paused at its start sent none.
+        let unsent = matches!(outcome, ChatOutcome::Paused { guard: "cost", .. })
+            && self.answering.is_none();
+        if !unsent {
+            session.count_request();
+        }
         match outcome {
             ChatOutcome::Failed { .. } | ChatOutcome::Cancelled => {
                 if let Some(usage) = &self.answering {

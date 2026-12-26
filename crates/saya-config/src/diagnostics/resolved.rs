@@ -57,10 +57,14 @@ pub struct ResolvedDiagnostics {
     pub max_rows: usize,
     pub read_only: bool,
     pub candidates: usize,
+    /// What a chat, a day and a month may cost, in US dollars; `None` is no
+    /// limit.
+    pub limits_session_cost_usd: Option<f64>,
+    pub limits_day_cost_usd: Option<f64>,
+    pub limits_month_cost_usd: Option<f64>,
     /// The effective `[limits.session]` and `[limits.ask]` answering ceilings.
     /// `None` is the effective unlimited, stated by the key itself; `[limits.ask]`
     /// carries the session's value for every key it left unset.
-    pub limits_session_cost_usd: Option<f64>,
     pub limits_session_requests: Option<u64>,
     pub limits_session_tool_calls: Option<u64>,
     pub limits_session_elapsed_seconds: Option<u64>,
@@ -174,10 +178,9 @@ impl ResolvedConfig {
             max_rows: self.max_rows,
             read_only: self.read_only,
             candidates: self.candidates,
-            limits_session_cost_usd: self
-                .limits
-                .session_cost_micros
-                .map(|micros| micros as f64 / 1_000_000.0),
+            limits_session_cost_usd: dollars(self.limits.session_cost_micros),
+            limits_day_cost_usd: dollars(self.limits.day_cost_micros),
+            limits_month_cost_usd: dollars(self.limits.month_cost_micros),
             limits_session_requests: self.limits.session.requests.value(),
             limits_session_tool_calls: self.limits.session.tool_calls.value(),
             limits_session_elapsed_seconds: self.limits.session.elapsed_seconds.value(),

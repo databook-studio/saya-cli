@@ -40,7 +40,7 @@ pub(crate) use execution_root::JobSlot;
 #[cfg(test)]
 pub(crate) use helper_choices::ProfileOffer;
 pub(crate) use helper_choices::{HelperExtras, HelperOffers, MAX_HELPER_SKILLS};
-pub(crate) use helper_observer::{HelperEnd, HelperFacts, HelperObserver};
+pub(crate) use helper_observer::{CostStop, HelperEnd, HelperFacts, HelperObserver};
 mod child_composition;
 mod child_controls;
 mod controls;
@@ -142,10 +142,12 @@ pub(crate) use lease_registry::lease_owner as folder_lease_owner;
 mod notes;
 mod oneshot;
 pub(crate) mod oneshot_cli;
+mod oneshot_documents;
 mod oneshot_invoke;
 mod oneshot_repair;
 mod oneshot_session;
 pub(crate) mod oneshot_structured;
+mod paying;
 mod prompts;
 mod proposal;
 mod provider_binding;
@@ -167,7 +169,7 @@ mod task_merge_record;
 mod transcript;
 pub use proposal::CodingApprovalRequest;
 mod turn_stop;
-pub(crate) use turn_stop::TurnStop;
+pub(crate) use turn_stop::{PausedAt, TurnStop};
 mod review;
 mod review_diff;
 mod review_in_place;
@@ -303,6 +305,10 @@ mod background_writer_apply_tests;
 #[cfg(all(test, unix))]
 #[path = "background_writer_applied_tests.rs"]
 mod background_writer_applied_tests;
+
+#[cfg(all(test, unix))]
+#[path = "background_writer_spending_tests.rs"]
+mod background_writer_spending_tests;
 
 #[cfg(all(test, unix))]
 #[path = "background_writer_type_tests.rs"]

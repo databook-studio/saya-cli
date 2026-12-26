@@ -21,6 +21,8 @@ pub(crate) mod user_ai;
 pub(crate) mod user_mcp;
 pub(crate) mod user_permissions;
 pub(crate) mod user_profiles;
+pub(crate) mod user_spending;
+mod user_spending_edit;
 pub(crate) mod user_web_search;
 pub(crate) mod web_search_rules;
 pub(crate) use shown_base_url::shown_base_url;
@@ -91,6 +93,7 @@ mod prompt_provider_tests;
 mod prompt_warehouse_tests;
 
 pub const CONFIG_FILE: &str = "config.toml";
+pub use saya_config::SPENDING_FILE;
 pub const CONNECTIONS_FILE: &str = "connections.toml";
 /// Existing files are read bounded; the same bound backs up and restores them.
 pub const MAX_FILE_BYTES: u64 = 1024 * 1024;

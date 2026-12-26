@@ -11,18 +11,22 @@ mod cloud;
 #[path = "provider_vertex.rs"]
 pub(crate) mod vertex;
 
+/// The one way to a provider: every request it sends is checked against the
+/// spending limits and recorded, on `payer`'s account.
 pub(crate) fn build(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
+    payer: crate::spending::Payer,
 ) -> Result<Box<dyn ChatProvider>, ProviderError> {
-    build_with_env(config, resolver, &|name| std::env::var(name).ok())
+    let provider = build_with_env(config, resolver, &|name| std::env::var(name).ok())?;
+    Ok(payer.meter(provider, config))
 }
 
 /// [`build`] with the environment lookup the routes read: the Bedrock region
 /// and AWS credential chain (only when Bedrock is the provider chosen) and a
 /// Vertex credential-file location, so a test passes its own lookup instead of
 /// changing the process's.
-pub(crate) fn build_with_env(
+fn build_with_env(
     config: &ResolvedAi,
     resolver: &dyn SecretResolver,
     env: &dyn Fn(&str) -> Option<String>,
@@ -116,6 +120,7 @@ pub(crate) const PROVIDER_UNREACHABLE_ADVICE: &str =
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spending::test_support::nobody;
     use saya_config::{ConfigFile, ConnectionsFile, MapSecretResolver, ResolutionInput};
     use std::time::Duration;
 
@@ -124,7 +129,7 @@ mod tests {
         let input = ResolutionInput::new(ConnectionsFile::default())
             .with_user(ConfigFile::from_toml(config).unwrap());
         let ai = saya_config::resolve(input).unwrap().ai;
-        build(&ai, &MapSecretResolver::new(Vec::new()))
+        build(&ai, &MapSecretResolver::new(Vec::new()), nobody())
             .unwrap()
             .retry_delays()
     }
@@ -163,7 +168,7 @@ mod tests {
         let input = ResolutionInput::new(ConnectionsFile::default())
             .with_user(ConfigFile::from_toml(config).unwrap());
         let ai = saya_config::resolve(input).unwrap().ai;
-        build(&ai, &MapSecretResolver::new(Vec::new()))
+        build(&ai, &MapSecretResolver::new(Vec::new()), nobody())
             .unwrap()
             .stall_timeout()
     }

@@ -92,6 +92,8 @@ pub struct CodingApplication {
     /// it states one: the folder's lease names that session, so a job it opens
     /// over its own folder is admitted alongside its run instead of refused.
     pub(super) session_parent: std::sync::Mutex<Option<String>>,
+    /// Who pays for the runs' model calls, when it is not that session.
+    pub(super) paid_by: std::sync::Mutex<Option<crate::spending::PaidBy>>,
 }
 impl CodingApplication {
     /// Opens the application over `repository`, falling back to an in-place
@@ -224,6 +226,7 @@ impl CodingApplication {
             workspace: std::sync::atomic::AtomicBool::new(mode != RootMode::NoWorkspace),
             one_turn: std::sync::atomic::AtomicBool::new(false),
             session_parent: std::sync::Mutex::new(None),
+            paid_by: std::sync::Mutex::new(None),
         }))
     }
     pub async fn open_default(

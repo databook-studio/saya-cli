@@ -33,6 +33,7 @@ pub use crate::tools::ToolsFile;
 pub use crate::web_search::WebSearchFile;
 pub use agents::{AgentFile, AgentRole, AgentsFile};
 pub use ai::{AiFile, EndpointFile};
+pub(crate) use config::safe_parse_message;
 pub use config::{ConfigFile, ConnectionsFile, MAX_CONFIG_FILE_BYTES};
 pub use job::{JobFile, JobRootMode};
 pub use jobs::RunFile;

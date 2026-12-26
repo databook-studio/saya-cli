@@ -60,6 +60,14 @@ impl RootTools {
         }
     }
 
+    /// States that a Word, Excel or PowerPoint file came with the turn, which
+    /// asks for the tool that makes one as words do.
+    pub(crate) fn note_office_file(&self) {
+        if let RootTools::WorkingCheckout(direct) = self {
+            direct.note_office_file();
+        }
+    }
+
     /// Starts the root shell's held composition, if this surface has one, once
     /// the turn's context is built: the probe it starts mutates W.
     pub(crate) fn start_shell_composition(&self) {
