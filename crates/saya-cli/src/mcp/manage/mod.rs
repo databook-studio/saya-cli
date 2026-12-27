@@ -10,7 +10,7 @@ mod view;
 
 pub(crate) use change::{Given, KeySource, Wanted, WantedReach, permitted, validated};
 pub(crate) use save::{planned_change, save};
-pub(crate) use signing::{Forgotten, forget, leaving_sign_in, to_sign_in, to_sign_out};
+pub(crate) use signing::{Forgotten, forget, leaving_sign_in, still_has, to_sign_in, to_sign_out};
 pub(crate) use view::{
     Listed, Listing, Unknown, chosen_for_test, layer_of, list, resolver, statements,
 };

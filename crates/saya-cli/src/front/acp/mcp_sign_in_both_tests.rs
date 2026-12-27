@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::mcp_sign_in_tests::{Desk, SIGN_IN, asked};
+use super::mcp_sign_in_tests::{Desk, LOOK_UP, SIGN_IN, asked};
 use super::test_client::{Client, run};
 use crate::mcp::auth_command;
 use crate::mcp::client::remote::tests::fake::{Body, Reply};
@@ -103,7 +103,12 @@ fn desk(label: &str, case: &Case) -> Desk {
 
 async fn over_the_wire(desk: &Desk) -> Value {
     let (_, answer) = run(desk.settings(), async |client: &mut Client| {
-        let params = asked(client, "fake").await;
+        let mut params = asked(client, "fake").await;
+        let looked = client.call(LOOK_UP, params.clone()).await;
+        if looked["result"]["ok"] != true {
+            return looked;
+        }
+        params["lookUpId"] = looked["result"]["lookUpId"].clone();
         client.call(SIGN_IN, params).await
     })
     .await;
@@ -114,8 +119,12 @@ async fn in_the_terminal(desk: &Desk) -> (Result<(), String>, String) {
     let settings = desk.settings();
     let runtime = (settings.runtime)(&settings.config_home).expect("loads");
     let mut said = Vec::new();
-    let outcome =
-        auth_command::sign_in(&runtime, &settings.keys, &desk.browser, "fake", &mut said).await;
+    let here = auth_command::Here {
+        opener: &desk.browser,
+        goes_on: &|| panic!("asked where everything is one host"),
+        reload: &|| (settings.runtime)(&settings.config_home),
+    };
+    let outcome = auth_command::sign_in(&runtime, &settings.keys, &here, "fake", &mut said).await;
     (outcome, String::from_utf8(said).unwrap())
 }
 

@@ -71,7 +71,7 @@ async fn a_server_that_is_removed_or_moved_takes_its_sign_in_with_it() {
         desk.rig
             .write_config("config.toml", &super::entry("fake", &desk.server));
         run(desk.settings(), async |client: &mut Client| {
-            let params = asked(client, "fake").await;
+            let params = found(client, "fake").await;
             let done = client.call(SIGN_IN, params).await;
             assert_eq!(done["result"]["ok"], true, "{done}");
             // A change that leaves it where it is leaves its sign-in alone.
@@ -93,7 +93,7 @@ async fn a_server_that_is_removed_or_moved_takes_its_sign_in_with_it() {
 async fn removing_a_server_ends_a_sign_in_under_way() {
     let desk = Desk::new("saved-under-way", FakeAuth::new(), Browser::Nothing);
     run(desk.settings(), async |client: &mut Client| {
-        let params = asked(client, "fake").await;
+        let params = found(client, "fake").await;
         let pending = client.begin(SIGN_IN, params).await;
         let (port, state) = desk.waiting().await;
         change(client, json!({"name": "fake", "remove": true})).await;
@@ -105,4 +105,28 @@ async fn removing_a_server_ends_a_sign_in_under_way() {
     })
     .await;
     assert!(!desk.stored("fake"));
+}
+
+#[tokio::test]
+async fn a_server_that_another_process_removes_or_changes_gets_no_tokens() {
+    let elsewhere = "[mcp_servers.fake]\nurl = \"https://other.example.test/mcp\"\n\
+                     auth = \"oauth\"\n";
+    let unreadable = "[mcp_servers.fake\n";
+    for (at, file) in ["", elsewhere, unreadable].into_iter().enumerate() {
+        let label = format!("saved-other-process-{at}");
+        let desk = Desk::new(&label, FakeAuth::new(), Browser::Nothing);
+        run(desk.settings(), async |client: &mut Client| {
+            let params = found(client, "fake").await;
+            let pending = client.begin(SIGN_IN, params).await;
+            let (port, state) = desk.waiting().await;
+            desk.rig.write_config("config.toml", file);
+            answer(port, &state).await;
+            let done = client.finish(pending).await;
+            assert_eq!(done["result"]["reason"], "failed", "{file}: {done}");
+            let said = done["result"]["error"].as_str().unwrap();
+            assert!(said.contains("removed or changed"), "{said}");
+        })
+        .await;
+        assert!(!desk.stored("fake"), "{file}");
+    }
 }

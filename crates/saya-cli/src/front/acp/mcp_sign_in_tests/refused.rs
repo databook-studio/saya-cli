@@ -12,7 +12,7 @@ async fn a_name_that_is_no_saved_server_is_refused_and_not_repeated() {
     let desk = Desk::new("signin-names", FakeAuth::new(), Browser::Approve);
     run(desk.settings(), async |client: &mut Client| {
         for name in ["ghost", "fa\u{7}ke", "fake\n", "fake\u{202e}", ""] {
-            for method in [SIGN_IN, SIGN_OUT] {
+            for method in [LOOK_UP, SIGN_IN, SIGN_OUT] {
                 let params = json!({"name": name, "digest": "d"});
                 let answer = client.call(method, params).await;
                 assert_eq!(code(&answer), -32602, "{name:?}: {answer}");
@@ -22,7 +22,7 @@ async fn a_name_that_is_no_saved_server_is_refused_and_not_repeated() {
             let answer = client.call(ADDRESS, json!({"name": name})).await;
             assert_eq!(code(&answer), -32002, "{name:?}: {answer}");
         }
-        for method in [SIGN_IN, SIGN_OUT, CANCEL, ADDRESS] {
+        for method in [LOOK_UP, SIGN_IN, SIGN_OUT, CANCEL, ADDRESS] {
             for params in [json!({}), json!({"name": 7}), json!([])] {
                 let answer = client.call(method, params).await;
                 assert_eq!(code(&answer), -32602, "{method}: {answer}");
@@ -38,13 +38,17 @@ async fn a_server_that_is_no_longer_what_was_shown_is_refused() {
     let desk = Desk::new("signin-digest", FakeAuth::new(), Browser::Approve);
     run(desk.settings(), async |client: &mut Client| {
         let shown = asked(client, "fake").await;
-        let answer = client.call(SIGN_IN, json!({"name": "fake"})).await;
-        assert_eq!(code(&answer), -32602, "{answer}");
+        for method in [LOOK_UP, SIGN_IN] {
+            let answer = client.call(method, json!({"name": "fake"})).await;
+            assert_eq!(code(&answer), -32602, "{answer}");
+        }
         let elsewhere = "[mcp_servers.fake]\nurl = \"https://other.example.test/mcp\"\n\
                          auth = \"oauth\"\n";
         desk.rig.write_config("config.toml", elsewhere);
-        let answer = client.call(SIGN_IN, shown).await;
-        assert_eq!(code(&answer), -32002, "{answer}");
+        for method in [LOOK_UP, SIGN_IN] {
+            let answer = client.call(method, shown.clone()).await;
+            assert_eq!(code(&answer), -32002, "{answer}");
+        }
     })
     .await;
     assert!(desk.browser.url().is_none() && desk.server.requests().is_empty());
@@ -68,8 +72,10 @@ async fn a_project_files_server_is_never_signed_in_to() {
         let row = listed_with(client).await;
         assert!(row.get("signInState").is_none(), "{row}");
         let params = json!({"name": "theirs", "digest": row["digest"]});
-        let answer = client.call(SIGN_IN, params).await;
-        assert_eq!(code(&answer), -32602, "{answer}");
+        for method in [LOOK_UP, SIGN_IN] {
+            let answer = client.call(method, params.clone()).await;
+            assert_eq!(code(&answer), -32602, "{answer}");
+        }
     })
     .await;
 
@@ -86,7 +92,7 @@ async fn a_project_files_server_is_never_signed_in_to() {
     });
     run(settings, async |client: &mut Client| {
         let params = asked(client, "theirs").await;
-        for method in [SIGN_IN, SIGN_OUT] {
+        for method in [LOOK_UP, SIGN_IN, SIGN_OUT] {
             let answer = client.call(method, params.clone()).await;
             assert_eq!(code(&answer), -32002, "{method}: {answer}");
         }

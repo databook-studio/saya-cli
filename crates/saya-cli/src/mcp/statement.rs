@@ -152,6 +152,7 @@ pub(crate) fn own_key(server: &str, reference: &SecretRef) -> bool {
 pub(crate) fn reach(url: &url::Url) -> &'static str {
     let host = url.host_str().unwrap_or("");
     let host = host.trim_start_matches('[').trim_end_matches(']');
+    let host = host.trim_end_matches('.');
     let local = |ip: IpAddr| match ip.to_canonical() {
         IpAddr::V4(ip) if ip.is_loopback() || ip.is_unspecified() => "this-computer",
         IpAddr::V4(ip) if ip.is_private() || ip.is_link_local() => "local-network",

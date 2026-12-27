@@ -18,6 +18,8 @@ use crate::mcp::oauth::tests::fake_auth::{Browser, FakeAuth, ScriptedBrowser, ge
 
 #[path = "mcp_sign_in_tests/ending.rs"]
 mod ending;
+#[path = "mcp_sign_in_tests/looked_up.rs"]
+mod looked_up;
 #[path = "mcp_sign_in_tests/refused.rs"]
 mod refused;
 #[path = "mcp_sign_in_tests/saved.rs"]
@@ -26,6 +28,7 @@ mod saved;
 mod wanted;
 
 pub(super) const LIST: &str = "_saya/mcp/list";
+pub(super) const LOOK_UP: &str = "_saya/mcp/lookUpSignIn";
 pub(super) const SIGN_IN: &str = "_saya/mcp/signIn";
 const CANCEL: &str = "_saya/mcp/cancelSignIn";
 const ADDRESS: &str = "_saya/mcp/signInAddress";
@@ -149,6 +152,15 @@ pub(super) async fn asked(client: &mut Client, name: &str) -> Value {
     json!({"name": name, "digest": row["digest"]})
 }
 
+/// What a sign-in to `name` is asked for with, once it was looked up.
+pub(super) async fn found(client: &mut Client, name: &str) -> Value {
+    let mut params = asked(client, name).await;
+    let looked = client.call(LOOK_UP, params.clone()).await;
+    assert_eq!(looked["result"]["ok"], true, "{looked}");
+    params["lookUpId"] = looked["result"]["lookUpId"].clone();
+    params
+}
+
 #[tokio::test]
 async fn a_client_is_told_sign_in_is_offered_and_for_how_long() {
     let (_, answer) = run(super::test_client::bare_settings(), async |client| {
@@ -166,7 +178,7 @@ async fn a_sign_in_is_listed_used_by_new_chats_and_forgotten_by_sign_out() {
     run(desk.settings(), async |client: &mut Client| {
         client.initialize().await;
         assert_eq!(row(client, "fake").await["signInState"], "needed");
-        let params = asked(client, "fake").await;
+        let params = found(client, "fake").await;
         let answer = client.call(SIGN_IN, params).await;
         assert_eq!(answer["result"], json!({"ok": true}), "{answer}");
         assert_eq!(row(client, "fake").await["signInState"], "signed-in");
@@ -203,7 +215,7 @@ async fn a_chat_says_which_server_wants_a_sign_in() {
 async fn other_requests_are_answered_while_a_sign_in_waits_and_no_frame_holds_a_secret() {
     let desk = Desk::new("signin-free", FakeAuth::new(), Browser::Nothing);
     let (_, log) = run(desk.settings(), async |client: &mut Client| {
-        let params = asked(client, "fake").await;
+        let params = found(client, "fake").await;
         let pending = client.begin(SIGN_IN, params.clone()).await;
         let (port, state) = desk.waiting().await;
         row(client, "fake").await;
@@ -244,10 +256,10 @@ async fn two_servers_at_one_address_are_signed_in_to_apart() {
     desk.rig
         .append_config("config.toml", &entry("other", &desk.server));
     run(desk.settings(), async |client: &mut Client| {
-        let params = asked(client, "fake").await;
+        let params = found(client, "fake").await;
         let first = client.begin(SIGN_IN, params).await;
         let (port, state) = desk.waiting().await;
-        let params = asked(client, "other").await;
+        let params = found(client, "other").await;
         let second = client.begin(SIGN_IN, params).await;
         desk.until(|| {
             let url = desk.browser.url().unwrap();

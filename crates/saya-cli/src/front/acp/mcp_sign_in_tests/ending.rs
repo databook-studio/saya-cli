@@ -46,8 +46,14 @@ async fn cancel_ends_it_at_every_stage_and_stores_nothing() {
             browser,
         );
         run(desk.settings(), async |client: &mut Client| {
-            let params = asked(client, "fake").await;
-            let pending = client.begin(SIGN_IN, params).await;
+            let looking = path == "/mcp" || path.starts_with("/.well-known");
+            let pending = if looking {
+                let params = asked(client, "fake").await;
+                client.begin(LOOK_UP, params).await
+            } else {
+                let params = found(client, "fake").await;
+                client.begin(SIGN_IN, params).await
+            };
             desk.reached(path).await;
             let started = Instant::now();
             let cancelled = client.call(CANCEL, json!({"name": "fake"})).await;
@@ -70,14 +76,15 @@ async fn cancel_ends_it_at_every_stage_and_stores_nothing() {
 async fn the_browsers_answer_after_a_cancel_reaches_nobody() {
     let desk = Desk::new("signin-late", FakeAuth::new(), Browser::Nothing);
     run(desk.settings(), async |client: &mut Client| {
-        let params = asked(client, "fake").await;
-        let pending = client.begin(SIGN_IN, params.clone()).await;
+        let params = found(client, "fake").await;
+        let pending = client.begin(SIGN_IN, params).await;
         let (port, state) = desk.waiting().await;
         client.call(CANCEL, json!({"name": "fake"})).await;
         client.finish(pending).await;
         assert_eq!(answer(port, &state).await, "");
         assert!(desk.auth.token_calls().is_empty());
         // The server can be signed in to again at once.
+        let params = found(client, "fake").await;
         let again = client.begin(SIGN_IN, params).await;
         desk.until(|| !desk.browser.url().unwrap().as_str().contains(&state))
             .await;
@@ -93,7 +100,7 @@ async fn it_ends_with_the_connection() {
     let desk = Desk::new("signin-closed", FakeAuth::new(), Browser::Nothing);
     let started = Instant::now();
     let (code, (port, state)) = run(desk.settings(), async |client: &mut Client| {
-        let params = asked(client, "fake").await;
+        let params = found(client, "fake").await;
         client.begin(SIGN_IN, params).await;
         desk.waiting().await
     })
@@ -106,14 +113,21 @@ async fn it_ends_with_the_connection() {
 
 #[tokio::test]
 async fn it_has_a_time_limit_wherever_it_is_stuck() {
-    let auths = [FakeAuth::new(), stuck_at("/register", hang)];
-    for (at, auth) in auths.into_iter().enumerate() {
+    let stuck = [
+        (FakeAuth::new(), SIGN_IN),
+        (stuck_at("/register", hang), SIGN_IN),
+        (stuck_at("/.well-known", hang), LOOK_UP),
+    ];
+    for (at, (auth, method)) in stuck.into_iter().enumerate() {
         let desk = Desk::new(&format!("signin-limit-{at}"), auth, Browser::Nothing);
         let mut settings = desk.settings();
         settings.sign_in.limit = Duration::from_millis(500);
         run(settings, async |client: &mut Client| {
-            let params = asked(client, "fake").await;
-            let done = client.call(SIGN_IN, params).await;
+            let params = match method {
+                SIGN_IN => found(client, "fake").await,
+                _ => asked(client, "fake").await,
+            };
+            let done = client.call(method, params).await;
             assert_eq!(done["result"]["ok"], false, "{done}");
             assert_eq!(done["result"]["reason"], "timed-out", "{done}");
         })

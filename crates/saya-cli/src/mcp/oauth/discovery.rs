@@ -10,23 +10,27 @@
 //!   origin and must name that origin as its resource, so a server cannot point
 //!   the login at someone else's metadata;
 //! - the server metadata must name the issuer it was fetched for;
-//! - every endpoint passes the same URL rule as the server's own `url`;
+//! - every endpoint passes the same URL rule as the server's own `url`, and
+//!   only a server on this computer may name an address on it ([`may_name`]);
 //! - `S256` PKCE and the authorization-code grant must not be ruled out.
 //!
 //! Requests carry no configured header and follow no redirect.
 
 use reqwest::{Client, StatusCode};
-use saya_config::check_mcp_url;
 use serde_json::Value;
 use url::Url;
 
 use super::AuthError;
+use super::addresses::may_name;
 use super::http::{self, MAX_BODY_BYTES};
 use super::pkce::METHOD;
 
 /// What discovery settled on.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct AuthServer {
+    pub(super) issuer: String,
+    /// Whether it says that its answers name it (RFC 9207).
+    pub(super) names_itself: bool,
     pub(super) authorization_endpoint: String,
     pub(super) token_endpoint: String,
     pub(super) registration_endpoint: Option<String>,
@@ -47,7 +51,7 @@ pub(super) async fn discover(client: &Client, resource: &str) -> Result<AuthServ
         // server, which is how the first revision of the protocol worked.
         None => origin_of(&resource_url),
     };
-    server_metadata(client, &issuer).await
+    server_metadata(client, &issuer, resource).await
 }
 
 /// Whether the server at `resource` says that people sign in to it. Only that
@@ -60,7 +64,7 @@ pub(crate) async fn offers_sign_in(resource: &str) -> bool {
         if protected_resource(&client, &url).await?.is_some() {
             return Ok(true);
         }
-        server_metadata(&client, &origin_of(&url)).await?;
+        server_metadata(&client, &origin_of(&url), resource).await?;
         Ok::<_, AuthError>(true)
     };
     offered.await.unwrap_or(false)
@@ -103,7 +107,7 @@ async fn protected_resource(client: &Client, resource: &Url) -> Result<Option<St
         return servers
             .iter()
             .filter_map(Value::as_str)
-            .find(|issuer| check_mcp_url(issuer).is_ok())
+            .find(|issuer| may_name(resource.as_str(), issuer))
             .map(|issuer| Some(issuer.to_owned()))
             .ok_or_else(|| {
                 AuthError::Protocol(
@@ -142,8 +146,12 @@ pub(super) fn metadata_param(challenge: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
-/// The metadata of `issuer`, validated.
-async fn server_metadata(client: &Client, issuer: &str) -> Result<AuthServer, AuthError> {
+/// The metadata of `issuer`, validated as what `resource` may name.
+async fn server_metadata(
+    client: &Client,
+    issuer: &str,
+    resource: &str,
+) -> Result<AuthServer, AuthError> {
     let issuer_url = parse(issuer)?;
     let origin = origin_of(&issuer_url);
     let path = issuer_url.path().trim_end_matches('/');
@@ -158,14 +166,14 @@ async fn server_metadata(client: &Client, issuer: &str) -> Result<AuthServer, Au
         let Some(document) = fetch_json(client, &candidate).await? else {
             continue;
         };
-        return validate(&document, issuer);
+        return validate(&document, issuer, resource);
     }
     Err(AuthError::Protocol(
         "the authorization server publishes no metadata SAYA can read".to_owned(),
     ))
 }
 
-fn validate(document: &Value, issuer: &str) -> Result<AuthServer, AuthError> {
+fn validate(document: &Value, issuer: &str, resource: &str) -> Result<AuthServer, AuthError> {
     let bad = |why: &str| AuthError::Protocol(format!("the authorization server's metadata {why}"));
     let named = document.get("issuer").and_then(Value::as_str);
     if named.map(|n| n.trim_end_matches('/')) != Some(issuer.trim_end_matches('/')) {
@@ -174,7 +182,7 @@ fn validate(document: &Value, issuer: &str) -> Result<AuthServer, AuthError> {
     let endpoint = |field: &str| -> Result<Option<String>, AuthError> {
         match document.get(field).and_then(Value::as_str) {
             None => Ok(None),
-            Some(url) if check_mcp_url(url).is_ok() => Ok(Some(url.to_owned())),
+            Some(url) if may_name(resource, url) => Ok(Some(url.to_owned())),
             Some(_) => Err(bad(&format!("has an unusable {field}"))),
         }
     };
@@ -206,7 +214,10 @@ fn validate(document: &Value, issuer: &str) -> Result<AuthServer, AuthError> {
                 .map(str::to_owned)
                 .collect()
         });
+    let names_itself = document.get("authorization_response_iss_parameter_supported");
     Ok(AuthServer {
+        issuer: issuer.to_owned(),
+        names_itself: names_itself.and_then(Value::as_bool) == Some(true),
         authorization_endpoint,
         token_endpoint,
         registration_endpoint,

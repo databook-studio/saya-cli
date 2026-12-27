@@ -183,18 +183,39 @@ only. It prints no token, and takes `--format json` or `ndjson` (`sign_in` is
 `signed_in`, `signed_out`, `expired_refreshable`, `expired` or `unknown`;
 `layer` and `target` carry the rest).
 
+Saya looks up once where the server signs people in and goes there. Where the
+sign-in page, or the address your sign-in is handed to, is on another host than
+the MCP server, as with many servers, it says both before the browser opens and
+waits for Enter (or goes on by itself where there is no terminal to press it on):
+
+```text
+You sign in at: login.example.com
+Your sign-in is then handed to: login.example.com
+Many servers use another host for signing in. Go on if you expect these names.
+```
+
+A name with letters outside a to z is shown in its `xn--` form, and a very long
+one by its end.
+
 The sign-in finishes on a loopback listener (`127.0.0.1`, a random port) that
-checks the `state` and the `Host`, and ends the login on a mismatch. If no
+checks the `state`, the `Host` and, where the answer names one, the issuer
+(`iss`), and ends the login on a mismatch. If no
 browser can be opened, the address is printed. Tokens go to the OS key store
 only — never to config, a session, a log, or history — and are bound to the
 server's URL, so changing the `url` asks you to sign in again. The access token
 is refreshed before it ends and once after a rejection. A session that is open takes up a sign-in
 made since, and does not renew one that was signed out of. When a session finds no
 sign-in, or one it can no longer refresh, the report says to run
-`saya mcp login <server>`. The token is sent to the server's origin only. An
+`saya mcp login <server>`. Several Saya processes can share the key store: each
+changes a sign-in in one step, a sign-out or a newer sign-in stands against a
+refresh that was under way, and a sign-in that could not be stored whole leaves
+none. A server that was removed or changed while you were signing in gets no
+tokens. The token is sent to the server's origin only. An
 editor or app can sign in the same way (see
 [Signing in to a server](editors.md#signing-in-to-a-server)). Every advertised endpoint must be
-HTTPS (or loopback), and no redirect is followed.
+HTTPS, and no redirect is followed. Only a server on this computer may name an
+address on this computer (`localhost`, `127.0.0.0/8`, `::1`), which may then be
+plain `http`; addresses in your local network are taken over HTTPS.
 
 By default the authorization server must offer client registration. For one that
 does not, register Saya there yourself (a native app, with a loopback redirect)

@@ -9,7 +9,9 @@
 //!
 //! Refreshes are serialised, and a caller that lost the race takes the winner's
 //! token instead of spending the refresh token twice — a rotating refresh token
-//! is single-use, so a second use would sign the user out.
+//! is single-use, so a second use would sign the user out. What a refresh gives
+//! is kept only in place of what it was made from: a sign-out, or another
+//! sign-in, that came first stands, and this session follows it.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,7 +20,7 @@ use reqwest::Client;
 use saya_config::KeyStore;
 
 use super::AuthError;
-use super::store::{Registration, TokenSet, TokenStore};
+use super::store::{Registration, Renewed, SignedIn, TokenSet, TokenStore};
 use super::token::{self, EXPIRY_SKEW_SECS};
 
 const NOTHING: u8 = 0;
@@ -62,9 +64,20 @@ impl SignInFlag {
 struct Held {
     registration: Registration,
     tokens: TokenSet,
-    /// The access token the store had when it was last read or written: while
-    /// it is unchanged, what is held here is the newer.
-    stored: String,
+    /// What the store had when it was last read or written: while it is
+    /// unchanged, what is held here is the newer.
+    stored: SignedIn,
+}
+
+impl Held {
+    fn of(stored: SignedIn) -> Self {
+        let (registration, tokens) = stored.clone();
+        Self {
+            registration,
+            tokens,
+            stored,
+        }
+    }
 }
 
 pub(crate) struct TokenProvider {
@@ -97,21 +110,17 @@ impl TokenProvider {
         flag: &SignInFlag,
     ) -> Result<Self, AuthError> {
         let store = TokenStore::new(keys, server);
-        let (registration, tokens) = store
+        let stored = store
             .load()?
             .ok_or_else(|| AuthError::NotSignedIn(server.to_owned()))?;
-        if registration.resource != resource {
+        if stored.0.resource != resource {
             return Err(AuthError::WrongResource(server.to_owned()));
         }
         Ok(Self {
             server: server.to_owned(),
             store,
             client_secret,
-            state: Mutex::new(Held {
-                registration,
-                stored: tokens.access_token.clone(),
-                tokens,
-            }),
+            state: Mutex::new(Held::of(stored)),
             gate: tokio::sync::Mutex::new(()),
             flag: flag.clone(),
         })
@@ -188,18 +197,12 @@ impl TokenProvider {
                 let mut ended = self.lock().tokens.clone();
                 ended.refresh_token = None;
                 ended.expires_at = Some(0);
-                self.keep(&registration, &ended);
-                self.lock().tokens = ended;
-                return Err(AuthError::Expired(server));
+                return self.keep(ended)?.ok_or(AuthError::Expired(server));
             }
             Err(error) => return Err(error),
         };
-        // Keep the session going even if the store refuses the new tokens: the
-        // next session then says to sign in again, which is the honest outcome.
-        self.keep(&registration, &renewed);
         let access = renewed.access_token.clone();
-        self.lock().tokens = renewed;
-        Ok(access)
+        Ok(self.keep(renewed)?.unwrap_or(access))
     }
 
     /// Takes up a sign-in made since this one was read, and says whether there
@@ -212,29 +215,39 @@ impl TokenProvider {
             Err(_) => return Ok(false),
         };
         let mut held = self.lock();
-        let (registration, tokens) = found;
-        if tokens.access_token == held.stored || registration.resource != held.registration.resource
-        {
+        if found == held.stored {
             return Ok(false);
         }
-        *held = Held {
-            registration,
-            stored: tokens.access_token.clone(),
-            tokens,
-        };
+        if found.0.resource != held.registration.resource {
+            return Err(AuthError::WrongResource(self.server.clone()));
+        }
+        *held = Held::of(found);
         Ok(true)
     }
 
-    /// Stores `tokens`, unless the person has signed in again or out meanwhile.
-    fn keep(&self, registration: &Registration, tokens: &TokenSet) {
-        let unchanged = match self.store.load() {
-            Ok(Some((_, stored))) => stored.access_token == self.lock().stored,
-            Ok(None) => false,
-            Err(_) => true,
-        };
-        if unchanged && self.store.save(registration, tokens).is_ok() {
-            self.lock().stored = tokens.access_token.clone();
+    /// Stores and holds `tokens`, renewed from what is held. Where the person
+    /// has signed in again meanwhile, that is taken up instead and its access
+    /// token returned; where they signed out, this session's sign-in ends too.
+    fn keep(&self, tokens: TokenSet) -> Result<Option<String>, AuthError> {
+        let from = self.lock().stored.clone();
+        match self.store.renew(&from, &tokens) {
+            Ok(Renewed::Gone) => return Err(AuthError::NotSignedIn(self.server.clone())),
+            Ok(Renewed::Replaced) => {
+                if self.take_up_stored()? {
+                    return Ok(Some(self.current()));
+                }
+            }
+            Ok(Renewed::Kept) => {
+                let mut held = self.lock();
+                held.stored = (from.0, tokens.clone());
+                held.tokens = tokens;
+            }
+            // Keep the session going even if the store refuses the new tokens:
+            // the next session then says to sign in again, which is the honest
+            // outcome.
+            Err(_) => self.lock().tokens = tokens,
         }
+        Ok(None)
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Held> {

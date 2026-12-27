@@ -33,15 +33,24 @@ fn own(runtime: &RuntimeConfig, name: &str) -> Result<(), Refusal> {
         .map_err(Refusal::Refused)
 }
 
-/// Whether `name` may be signed in to, being still what `shown` stated.
-pub(crate) fn to_sign_in(runtime: &RuntimeConfig, name: &str, shown: &str) -> Result<(), Refusal> {
+/// The server `name`, if it may be signed in to, being still what `shown` stated.
+pub(crate) fn to_sign_in(
+    runtime: &RuntimeConfig,
+    name: &str,
+    shown: &str,
+) -> Result<ResolvedMcpServer, Refusal> {
     match chosen_for_test(runtime, None, name, Some(shown)) {
-        Ok(_) => own(runtime, name),
+        Ok(server) => own(runtime, name).map(|()| server),
         Err(Unknown::Changed) => Err(Refusal::Refused(
             "digest is not the one of this server's statement: list it again".to_owned(),
         )),
         Err(Unknown::NoSuchServer | Unknown::Planned(_)) => Err(no_such()),
     }
+}
+
+/// Whether the configuration still has `server` as it was signed in to.
+pub(crate) fn still_has(runtime: &RuntimeConfig, server: &ResolvedMcpServer) -> bool {
+    runtime.resolved.mcp_servers.servers.contains(server)
 }
 
 /// Whether `name` may be signed out of.

@@ -33,6 +33,9 @@ pub(crate) struct FakeAuth {
     pub(crate) issuer: Option<String>,
     pub(crate) token_endpoint: Option<String>,
     pub(crate) authorization_endpoint: Option<String>,
+    pub(crate) registration_endpoint: Option<String>,
+    /// The authorization server the resource names, when it is not its own.
+    pub(crate) authorization_server: Option<String>,
     pub(crate) s256: bool,
     /// `token_endpoint_auth_methods_supported`, when the metadata states it.
     pub(crate) auth_methods: Option<Vec<&'static str>>,
@@ -57,6 +60,8 @@ impl FakeAuth {
             issuer: None,
             token_endpoint: None,
             authorization_endpoint: None,
+            registration_endpoint: None,
+            authorization_server: None,
             s256: true,
             auth_methods: None,
             registration: true,
@@ -100,7 +105,9 @@ impl FakeAuth {
                     200,
                     &json!({
                         "resource": self.prm_resource.clone().unwrap_or_else(|| format!("{origin}/mcp")),
-                        "authorization_servers": [origin],
+                        "authorization_servers": [
+                            self.authorization_server.clone().unwrap_or_else(|| origin.clone())
+                        ],
                     }),
                 )
             }
@@ -115,7 +122,11 @@ impl FakeAuth {
                     "grant_types_supported": ["authorization_code", "refresh_token"],
                 });
                 if self.registration {
-                    document["registration_endpoint"] = json!(format!("{origin}/register"));
+                    document["registration_endpoint"] = json!(
+                        self.registration_endpoint
+                            .clone()
+                            .unwrap_or_else(|| format!("{origin}/register"))
+                    );
                 }
                 if let Some(methods) = &self.auth_methods {
                     document["token_endpoint_auth_methods_supported"] = json!(methods);
@@ -207,6 +218,8 @@ impl FakeAuth {
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Browser {
     Approve,
+    /// Approves, and the answer names this `iss`.
+    ApproveAs(&'static str),
     WrongState,
     Deny,
     Nothing,
@@ -254,6 +267,7 @@ impl Opener for ScriptedBrowser {
         let state = param(&parsed, "state").unwrap_or_default();
         let query = match self.behaviour {
             Browser::Approve => format!("code=the-code&state={state}"),
+            Browser::ApproveAs(issuer) => format!("code=the-code&state={state}&iss={issuer}"),
             Browser::WrongState => "code=the-code&state=forged".to_owned(),
             Browser::Deny => format!("error=access_denied&state={state}"),
             Browser::Nothing => return Ok(()),

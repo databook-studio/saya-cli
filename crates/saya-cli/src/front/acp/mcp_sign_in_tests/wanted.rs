@@ -123,7 +123,7 @@ async fn a_sign_in_without_registration_says_a_client_id_is_needed() {
     let desk = Desk::new("wanted-client", auth, Browser::Approve);
     run(desk.settings(), async |client: &mut Client| {
         let params = asked(client, "fake").await;
-        let answer = client.call(SIGN_IN, params).await;
+        let answer = client.call(LOOK_UP, params).await;
         assert_eq!(answer["result"]["needs"], "client-id", "{answer}");
     })
     .await;

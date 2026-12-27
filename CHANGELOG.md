@@ -3,7 +3,7 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## 0.5.13
+## 0.5.13 — 2026-12-27
 
 ### The name
 
@@ -75,14 +75,21 @@ All notable changes to SAYA CLI are recorded here. This project follows
 - **A failed start says why.** The quoted line of a server's stderr is the first that reads as an
   error, not the bottom of a stack trace.
 - **Signing in over the protocol.** An editor or app can sign in to and out of a saved MCP server
-  (`_saya/mcp/signIn`, `cancelSignIn`, `signInAddress`, `signOut`) with the sign-in `saya mcp login`
-  runs. `_saya/mcp/list` says how each server stands, and a session's details mark one that needs a
+  (`_saya/mcp/lookUpSignIn`, `signIn`, `cancelSignIn`, `signInAddress`, `signOut`) with the sign-in
+  `saya mcp login` runs. The look-up says which hosts it goes to, for the question a host asks, and
+  the sign-in goes just there. `_saya/mcp/list` says how each server stands, and a session's details mark one that needs a
   sign-in.
 - **A web server can be saved with sign-in on**, with `saya mcp add --sign-in` or over the protocol,
   and testing one says whether it wants a sign-in or a key. Removing a server, or moving it to
   another address, forgets its sign-in.
 - **An open session follows the sign-in.** It takes up one made since it started, and no longer
   brings back one that was signed out of. A sign-in the server has ended is listed as expired.
+- **A sign-in is stored, renewed and removed in one step** among all SAYA processes that share the
+  key store. One that could not be stored whole leaves none, and a server that is removed or changed
+  while you sign in gets no tokens.
+- **Other hosts are named before the browser opens.** Where a server signs people in at another host
+  than its own, `saya mcp login` says which, and waits for Enter.
+- **Stricter checks when signing in** to an MCP server.
 - The statement's `usualSettings` says which variables in `alsoPassed` are usual system settings.
 - **Closing a chat ends its servers first**, one that is still starting too, and only then says that
   the chat is closed. When the connection to an editor or app ends, every chat's servers are stopped

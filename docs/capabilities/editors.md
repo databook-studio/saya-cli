@@ -995,14 +995,23 @@ chat.
 `saya mcp login` (see [Signing in](mcp.md#signing-in)) on a server saved in the user's own
 configuration, never one a folder's `.saya/config.toml` states.
 
-- `_saya/mcp/signIn {"name", "digest"}` opens the browser and answers when the sign-in has ended:
+- `_saya/mcp/lookUpSignIn {"name", "digest"}` asks the server, and the authorization server it names,
+  where people sign in. Nothing is opened, registered or stored. It answers `{ "ok": true,
+  "lookUpId", "name", "digest", "signInHost", "answerHost", "oneHost", "says" }`: the host of the
+  sign-in page, the host the finished sign-in is handed to, whether both are the server's own, and
+  the lines to put before the person when asking, made to be shown as they are. Where it cannot be
+  signed in to, it answers as `signIn` does.
+- `_saya/mcp/signIn {"name", "digest", "lookUpId"}` opens the browser and answers when the sign-in has ended:
   `{ "ok": true }`, or `{ "ok": false, "reason", "error" }` with `reason` `cancelled`, `timed-out` or
   `failed`. `"needs": "client-id"` is added when the authorization server registers no apps by
-  itself, so that `oauth_client_id` has to be [configured](mcp.md#signing-in) first. `digest` is the one `_saya/mcp/list` stated; a server that has changed since is refused.
-  Other requests are answered meanwhile. A server has one sign-in at a time (`-32001`), for at most
+  itself, so that `oauth_client_id` has to be [configured](mcp.md#signing-in) first. It goes where that
+  look-up said and looks nothing up again. A `lookUpId` serves one sign-in, and a newer look-up of the
+  server replaces it (`-32002`). `digest` is the one `_saya/mcp/list` stated; a server that has changed
+  since is refused, and one that is removed or changed before the sign-in ends gets no tokens.
+  Other requests are answered meanwhile. A server has one look-up or sign-in at a time (`-32001`), for at most
   `seconds`, and it ends when the connection does. One that did not end in `ok` stored nothing, even
   if the browser answers later.
-- `_saya/mcp/cancelSignIn {"name"}` answers `{ "cancelled": true }`, or `false` when none was under
+- `_saya/mcp/cancelSignIn {"name"}` ends a look-up or sign-in. It answers `{ "cancelled": true }`, or `false` when none was under
   way or it had already finished.
 - `_saya/mcp/signInAddress {"name"}` answers `{ "url" }`, to be opened by hand where no browser came
   up. It belongs to that one sign-in: show it to the person who asks, and do not log it. No other
