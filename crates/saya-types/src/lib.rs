@@ -89,7 +89,7 @@ pub use project_preference::{
     PreferenceSource, ProjectPreference, WorktreeId,
 };
 pub use query::{QueryRequest, QueryResult};
-pub use redaction::{CREDENTIAL_ENV_PREFIX, redact, redact_counted};
+pub use redaction::{CONTEXT_CLOSE, CONTEXT_OPEN, CREDENTIAL_ENV_PREFIX, redact, redact_counted};
 pub use run::{
     Budgets, Capabilities, Deliverable, DeliverableArtifact, Destination, EndpointBindings,
     FetchScope, MAX_BUDGET_ENDPOINTS, MAX_ENDPOINT_BINDINGS, MAX_FETCH_DESTINATIONS,

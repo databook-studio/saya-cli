@@ -145,6 +145,9 @@ mod lane_bounds;
 #[path = "fetch_adapter/sentinel_delivery.rs"]
 mod sentinel_delivery;
 
+#[path = "fetch_adapter/closed_delivery.rs"]
+mod closed_delivery;
+
 #[path = "fetch_adapter/download_budget.rs"]
 mod download_budget;
 

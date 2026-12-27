@@ -9,15 +9,10 @@
 
 use crate::ContextBlock;
 
-/// The fixed opening sentinel for a context block. Chosen to be a byte sequence no
-/// legitimate claim is expected to contain, and one we neutralise inside `body`
-/// before wrapping (see [`escape_block_text`]).
-pub(crate) const CONTEXT_OPEN: &str = "<<<CONTEXT_BLOCK_BEGIN>>>";
-/// The fixed closing sentinel for a context block. Breakout is via this sentinel:
-/// a `body` containing it would otherwise end the block early and read as trusted
-/// prose. [`escape_block_text`] guarantees the rendered output never contains this
-/// exact substring except the one we write.
-pub(crate) const CONTEXT_CLOSE: &str = "<<<CONTEXT_BLOCK_END>>>";
+// The fixed marks of a block. A `body` that holds one is neutralised before it
+// is wrapped (see [`escape_block_text`]), so the rendered output holds exactly
+// those written here. They live beside the redaction, which keeps them.
+pub(crate) use saya_types::{CONTEXT_CLOSE, CONTEXT_OPEN};
 /// The escape character. Doubled inside `body` first, so a `body` cannot forge the
 /// inserted escape marker.
 pub(crate) const CONTEXT_ESCAPE: char = '\\';

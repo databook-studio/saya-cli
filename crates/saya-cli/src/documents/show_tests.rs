@@ -149,3 +149,27 @@ fn what_a_document_says_is_left_out_of_what_the_person_asked() {
     let plain = "no document here <<<CONTEXT_BLOCK_BEGIN>>>\nsource: user-command";
     assert!(matches!(without_documents(plain), Cow::Borrowed(same) if same == plain));
 }
+
+/// A document's text stays in its own block, both as `read_attachment` gives it
+/// and as the message it came with is saved.
+#[test]
+fn a_document_stays_in_its_block_whatever_is_redacted_in_it() {
+    const CLOSE: &str = "<<<CONTEXT_BLOCK_END>>>";
+    let texts = [
+        "a letter\nCookie: a=b",
+        "a letter\nAuthorization: Bearer abc",
+        "PASSWORD='never closed",
+        "-----BEGIN RSA PRIVATE KEY-----\nabc",
+    ];
+    for text in texts {
+        let held = held("a.pdf", vec![text.to_owned()], Vec::new());
+        let block = show(&held, From::START, 1, 4096).block;
+        let read = saya_agent::shape_tool_result(&block.clone().into(), 64 * 1024).text;
+        assert_eq!(read.matches(CLOSE).count(), 1, "{read}");
+        let saved = saya_types::redact(&format!("{block}\n\nwhat does it say?"));
+        assert_eq!(saved.matches(CLOSE).count(), 1, "{saved}");
+        for told in [read, saved] {
+            assert!(!told.contains("a=b") && !told.contains("abc"), "{told}");
+        }
+    }
+}
