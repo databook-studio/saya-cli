@@ -28,6 +28,30 @@ fn an_mcp_call_states_its_arguments_and_redacts_them() {
     assert_eq!(out.raw_input.unwrap()["note"], "hi");
 }
 
+/// The question is the whole of what is asked, wherever an address and an `@`
+/// stand in it.
+#[test]
+fn a_question_with_an_address_keeps_its_beginning() {
+    let command = "make clean && curl https://a.example/x -d me@b.example";
+    let out = shown(
+        "shell",
+        &question(&format!("in: .\n$ {command}"), json!({"command": command})),
+    );
+    assert_eq!(out.title, command);
+    assert_eq!(
+        out.content["content"]["text"],
+        format!("in: .\n$ {command}")
+    );
+    assert_eq!(out.raw_input.unwrap()["command"], command);
+
+    let arguments = json!({"a": "first", "b": "https://a.example/ me@b.example"});
+    let call = json!({"mcp_call": {"tool": "mcp__a__send", "arguments": arguments}});
+    let facts = format!("mcp__a__send with {arguments}");
+    let out = shown("mcp__a__send", &question(&facts, call));
+    assert!(out.title.starts_with("mcp__a__send with "), "{}", out.title);
+    assert_eq!(out.raw_input.unwrap(), arguments);
+}
+
 #[test]
 fn a_plan_of_many_lines_says_its_title_is_one_of_them() {
     let plan = "1. add the table\n2. migrate\n3. verify";

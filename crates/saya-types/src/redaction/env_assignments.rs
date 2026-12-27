@@ -58,6 +58,7 @@ pub(super) fn redact_env_assignments(value: &str) -> String {
         let start = eq + 1;
         let end = super::bounded_value_end(value, start);
         output.push_str("[redacted]");
+        super::marks::keep(&mut output, &value[start..end]);
         cursor = end;
     }
     output.push_str(&value[cursor..]);

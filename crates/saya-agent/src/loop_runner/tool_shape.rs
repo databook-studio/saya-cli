@@ -6,7 +6,7 @@
 //! provider view.
 
 use crate::ChatMessage;
-use saya_types::redact_counted;
+use saya_types::{CONTEXT_CLOSE, CONTEXT_OPEN, redact_counted};
 use serde_json::Value;
 
 use super::tools::floor_boundary;
@@ -93,8 +93,21 @@ fn fit_text(text: &str, cap: usize) -> String {
 
 fn truncated_text(text: &str, cap: usize) -> String {
     let marker = &TRUNCATION_MARKER[..cap.min(TRUNCATION_MARKER.len())];
-    let head = floor_boundary(text, cap.saturating_sub(marker.len()));
-    format!("{}{marker}", &text[..head])
+    let room = cap.saturating_sub(marker.len());
+    let head = &text[..floor_boundary(text, room)];
+    if !in_block(head) {
+        return format!("{head}{marker}");
+    }
+    // The cut lies inside a block of somebody else's text, which is ended.
+    let head = &text[..floor_boundary(text, room.saturating_sub(CONTEXT_CLOSE.len()))];
+    let end = if in_block(head) { CONTEXT_CLOSE } else { "" };
+    format!("{head}{marker}{end}")
+}
+
+/// Whether the last block that `text` begins has no end in it.
+fn in_block(text: &str) -> bool {
+    text.rfind(CONTEXT_OPEN)
+        .is_some_and(|at| !text[at..].contains(CONTEXT_CLOSE))
 }
 
 struct BoundedWriter {

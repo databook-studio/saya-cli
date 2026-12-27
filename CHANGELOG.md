@@ -3,6 +3,13 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.14 — 2026-12-27
+
+- **Text before a web address is no longer lost.** Where a file, a page or a command's output held a
+  web address and an `@` anywhere after it, what stood before the address was missing in what
+  the model read, in saved chats, and in the question an editor or app asks before a command runs.
+- Files like that are covered by `/rewind` again.
+
 ## 0.5.13 — 2026-12-27
 
 ### The name

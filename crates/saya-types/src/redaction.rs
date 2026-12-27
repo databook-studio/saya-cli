@@ -1,9 +1,13 @@
 mod env_assignments;
+mod marks;
 
 pub use env_assignments::CREDENTIAL_ENV_PREFIX;
+pub use marks::{CONTEXT_CLOSE, CONTEXT_OPEN};
 
 use env_assignments::redact_env_assignments;
 
+/// Replaces secret-shaped values. The marks around a block of somebody else's
+/// text are never part of what goes.
 pub fn redact(value: &str) -> String {
     redact_urls(&redact_headers_and_keys(&redact_markers(
         &redact_env_assignments(value),
@@ -78,6 +82,7 @@ fn redact_markers(value: &str) -> String {
         let value_start = start + marker.len();
         let end = bounded_value_end(value, value_start);
         output.push_str("[redacted]");
+        marks::keep(&mut output, &value[value_start..end]);
         cursor = end;
     }
     output.push_str(&value[cursor..]);
@@ -124,12 +129,15 @@ fn redact_urls(value: &str) -> String {
             .find(|character: char| "/?# \t\r\n".contains(character))
             .unwrap_or(rest.len());
         if at_offset >= boundary {
+            output.push_str(&value[cursor..auth_start]);
             cursor = auth_start;
             continue;
         }
         let at = auth_start + at_offset;
         output.push_str(&value[cursor..auth_start]);
-        output.push_str("[redacted]@");
+        output.push_str("[redacted]");
+        marks::keep(&mut output, &value[auth_start..at]);
+        output.push('@');
         cursor = at + 1;
     }
     output.push_str(&value[cursor..]);
@@ -171,6 +179,7 @@ fn redact_headers_and_keys(value: &str) -> String {
             let (kept, rest) = line.split_at(name_end);
             output.push_str(kept);
             output.push_str(" [redacted]");
+            marks::keep(&mut output, rest);
             // Preserve the trailing newline, if any, without touching the
             // closing bracket we just wrote. (A CRLF terminator loses its
             // `\r` here — matching the prior behaviour; transcripts are
@@ -205,6 +214,7 @@ fn redact_headers_and_keys(value: &str) -> String {
         final_output.push_str(&output[cursor..begin]);
         if find_ignore_ascii_case(block, "private key").is_some() {
             final_output.push_str("[redacted private key]");
+            marks::keep(&mut final_output, block);
             if block.ends_with('\n') {
                 final_output.push('\n');
             }

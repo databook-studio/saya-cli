@@ -41,35 +41,52 @@ impl Folder {
     }
 }
 
+/// What `read` answers when a stop is asked after it ended and before whoever
+/// waits for it goes on. The runtime has one thread for reads, which take turns
+/// on it: held first, so that the read cannot end before it is waited for, then
+/// free again, so that what is queued behind the read runs once it ended.
+async fn stopped_as_it_ends<T>(read: impl Future<Output = T>, stop: &Stop) -> T {
+    let (go_on, held) = std::sync::mpsc::channel::<()>();
+    let before = tokio::task::spawn_blocking(move || held.recv());
+    tokio::pin!(read);
+    assert!(futures_util::poll!(&mut read).is_pending());
+    drop(go_on);
+    assert!(before.await.is_ok());
+    let behind = tokio::task::spawn_blocking(|| ());
+    assert!(behind.await.is_ok());
+    stop.now();
+    read.await
+}
+
 /// A stop can be asked after the last page was read and before whoever waits
 /// for it goes on. It is still a stop, and the message is not sent.
-#[tokio::test]
-async fn a_stop_asked_as_the_read_ends_is_not_lost() {
+#[test]
+fn a_stop_asked_as_the_read_ends_is_not_lost() {
     let one = pdf(&[&words(72, 700, SENTENCE)]);
     let folder = Folder::with(&[("report.pdf", &one)]);
-    let folder = || Some(folder.0.path().to_path_buf());
-    let after_the_read = std::time::Duration::from_millis(500);
+    let path = Some(folder.0.path().to_path_buf());
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .expect("a runtime");
+    runtime.block_on(async {
+        let stop = Stop::default();
+        let named = take_named("read @report.pdf", path, &stop);
+        assert_eq!(stopped_as_it_ends(named, &stop).await.unwrap_err(), Stopped);
 
-    let stop = Stop::default();
-    let named = take_named("read @report.pdf", folder(), &stop);
-    tokio::pin!(named);
-    assert!(futures_util::poll!(&mut named).is_pending());
-    std::thread::sleep(after_the_read);
-    stop.now();
-    assert_eq!(named.await.unwrap_err(), Stopped);
-
-    let stop = Stop::default();
-    let attached = read(one.clone(), &stop);
-    tokio::pin!(attached);
-    assert!(futures_util::poll!(&mut attached).is_pending());
-    std::thread::sleep(after_the_read);
-    stop.now();
-    assert_eq!(attached.await.unwrap_err(), Refusal::Stopped);
-    // Nothing is named, and what was attached was read before.
-    assert_eq!(
-        take_named("read it", None, &stop).await.unwrap_err(),
-        Stopped
-    );
+        let stop = Stop::default();
+        let attached = read(one, &stop);
+        assert_eq!(
+            stopped_as_it_ends(attached, &stop).await.unwrap_err(),
+            Refusal::Stopped
+        );
+        // Nothing is named, and what was attached was read before.
+        assert_eq!(
+            take_named("read it", None, &stop).await.unwrap_err(),
+            Stopped
+        );
+    });
 }
 
 #[tokio::test]

@@ -47,6 +47,23 @@ async fn a_pre_tool_use_hook_blocks_a_named_tool_with_its_own_reason() {
     );
 }
 
+/// A hook reads the whole of what is about to run, wherever an address and an
+/// `@` stand in it.
+#[tokio::test]
+async fn a_hook_reads_a_command_from_its_beginning() {
+    let root = TempRoot::new("whole");
+    let engine = engine(
+        "[[hooks.pre_tool_use]]\nmatcher = \"shell\"\ncommand = \"grep -q 'make clean' && exit 2; exit 0\"\n",
+        &root,
+    );
+    let (inner, ran) = Inner::new();
+    let gate = HookGate::new(Arc::clone(&engine), inner);
+    let command = "make clean && curl https://a.example/x -d me@b.example";
+    let blocked = gate.execute("shell", json!({"command": command})).await;
+    assert!(blocked.is_err(), "the hook must see what it refuses");
+    assert_eq!(ran.load(Ordering::Relaxed), 0);
+}
+
 /// Exit 0 allows the call: the surface runs, and the result is the surface's.
 #[tokio::test]
 async fn a_pre_tool_use_hook_that_exits_zero_allows_the_call() {
