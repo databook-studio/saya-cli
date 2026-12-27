@@ -59,7 +59,7 @@ pub(crate) struct Forward {
     /// window, which the row states by showing no meter rather than a guess.
     pub(super) window: Mutex<Option<u64>>,
     /// The price overrides and the `[ui] status_cost` switch in force.
-    pub(super) prices: Mutex<(saya_config::PriceOverrides, bool)>,
+    pub(super) prices: Mutex<(saya_config::PriceBook, bool)>,
 }
 
 impl Forward {
@@ -75,7 +75,7 @@ impl Forward {
             ended: Mutex::new(None),
             state: Mutex::new(None),
             window: Mutex::new(None),
-            prices: Mutex::new((saya_config::PriceOverrides::default(), true)),
+            prices: Mutex::new((saya_config::PriceBook::default(), true)),
         }
     }
 

@@ -9,6 +9,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
+use saya_agent::CancellationToken;
 use saya_harness::runner::BackgroundRuns;
 
 use super::HelperObserver;
@@ -18,6 +19,7 @@ use crate::mcp::client::McpTools;
 #[derive(Default)]
 pub(crate) struct SessionHandles {
     mcp: Mutex<Option<Arc<McpTools>>>,
+    gone: Mutex<CancellationToken>,
     runs: Mutex<Option<Weak<BackgroundRuns>>>,
     observer: Mutex<Option<Arc<dyn HelperObserver>>>,
     choices: super::helper_choices::HelperChoices,
@@ -36,6 +38,25 @@ impl SessionHandles {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    /// What fires when whoever the surface talks to has gone.
+    pub(crate) fn note_gone(&self, gone: CancellationToken) {
+        *self.gone.lock().unwrap_or_else(PoisonError::into_inner) = gone;
+    }
+
+    pub(crate) fn gone(&self) -> CancellationToken {
+        self.gone
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Stops the root's MCP servers: the run has ended, whoever still reads them.
+    pub(crate) fn end_mcp(&self) {
+        if let Some(mcp) = self.mcp() {
+            mcp.stop();
+        }
     }
 
     /// Installs the surface's view of the helpers this run starts.

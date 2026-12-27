@@ -15,7 +15,11 @@ use crate::data_replay::data_allowed;
 /// on the main route, said once.
 pub(super) fn learning_route(
     config: &RuntimeConfig,
-    (effective, hold): (&saya_config::ResolvedAi, &Arc<DataHold>),
+    (effective, hold, payer): (
+        &saya_config::ResolvedAi,
+        &Arc<DataHold>,
+        crate::spending::Payer,
+    ),
     main: Box<dyn saya_agent::ChatProvider>,
     overrides: &crate::agent::turn_config::PromptOverrides,
     front: &dyn ChatFront,
@@ -29,7 +33,7 @@ pub(super) fn learning_route(
         overrides.side_endpoint.as_deref(),
     );
     if let Some(ai) = side {
-        match crate::agent::provider::build(&ai, &config.secret_resolver()) {
+        match crate::agent::provider::build(&ai, &config.secret_resolver(), payer) {
             Ok(provider) => {
                 let mut provider: Arc<dyn saya_agent::ChatProvider> = Arc::from(provider);
                 if !data_allowed(&ai) && data_allowed(effective) {

@@ -4,7 +4,7 @@
 
 use super::delegate_direct_fixture::{Fixture, fixture_tweaked};
 use super::parent_turn_provider::Scripted;
-use super::{HelperEnd, HelperFacts, HelperObserver};
+use super::{CostStop, HelperEnd, HelperFacts, HelperObserver};
 use saya_config::{AiProvider, OpenAiApi, ResolvedEndpoint};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -116,7 +116,7 @@ impl HelperObserver for Watch {
             .push(format!("started {agent} {description} {facts:?}"));
     }
 
-    fn finished(&self, agent: &str, end: HelperEnd, report: &str) {
+    fn finished(&self, agent: &str, end: HelperEnd, report: &str, _: Option<&CostStop>) {
         self.0
             .lock()
             .unwrap()

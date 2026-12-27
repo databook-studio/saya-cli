@@ -51,7 +51,7 @@ pub(super) fn typed(model: &mut Model, text: &str) -> Vec<Cmd> {
 pub(super) fn card(id: u64) -> Msg {
     Msg::Chat(ChatEvent::Question(Question {
         id,
-        caller: "Saya".to_owned(),
+        caller: "SAYA".to_owned(),
         facts: "SELECT COUNT(*) FROM orders".to_owned(),
         why: None,
         grant: Some("sql:demo".to_owned()),

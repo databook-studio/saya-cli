@@ -11,6 +11,7 @@ use crate::limits::{AnsweringLimitsFile, JobLimitsFile};
 /// sub-table by sub-table, is what stops one of them silently inheriting the
 /// other's answer.
 pub(super) struct ProtectedLimits {
+    /// The spending limit of a chat.
     session_cost_usd: Option<toml::Value>,
     session: AnsweringLimitsFile,
     ask: AnsweringLimitsFile,
@@ -35,7 +36,9 @@ pub(super) fn snapshot(file: &ConfigFile) -> ProtectedLimits {
 pub(super) fn revert(file: &mut ConfigFile, trusted: &ProtectedLimits) -> Vec<String> {
     let mut ignored = Vec::new();
     if file.limits.session_cost_usd != trusted.session_cost_usd {
-        file.limits.session_cost_usd = trusted.session_cost_usd.clone();
+        file.limits
+            .session_cost_usd
+            .clone_from(&trusted.session_cost_usd);
         ignored.push("limits.session_cost_usd".into());
     }
     if file.limits.session != trusted.session {

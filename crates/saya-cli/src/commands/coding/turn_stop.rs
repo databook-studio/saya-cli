@@ -30,6 +30,44 @@ fn sentence(class: CodingFailureClass) -> Option<String> {
     }
 }
 
+/// The limit a pause names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PausedAt {
+    /// The dotted configuration key.
+    pub(crate) key: String,
+    pub(crate) value: Option<u64>,
+    pub(crate) measured: Option<u64>,
+}
+
+impl PausedAt {
+    /// The limit `failure` names, when it names one.
+    pub(crate) fn of(failure: &CodingRunFailure) -> Option<Self> {
+        failure.limit.as_deref().map(|key| Self {
+            key: key.to_owned(),
+            value: failure.limit_value,
+            measured: failure.measured,
+        })
+    }
+
+    /// The same, from a saved ending.
+    pub(crate) fn of_ending(ending: &saya_store::TurnEnding) -> Option<Self> {
+        ending.limit.as_ref().map(|limit| Self {
+            key: limit.key.clone(),
+            value: Some(limit.value),
+            measured: Some(limit.measured),
+        })
+    }
+
+    /// As a record keeps it: only with both figures.
+    pub(crate) fn kept(&self) -> Option<saya_store::EndingLimit> {
+        Some(saya_store::EndingLimit {
+            key: self.key.clone(),
+            value: self.value?,
+            measured: self.measured?,
+        })
+    }
+}
+
 /// What ended one turn, and the one line that says so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TurnStop {
@@ -45,6 +83,8 @@ pub(crate) enum TurnStop {
         message: String,
         /// The guard's class, for a surface that words the pause itself.
         reason: &'static str,
+        /// The limit it names and what was measured against it, when it does.
+        limit: Option<PausedAt>,
     },
     /// Anything else stopped the turn: a failure, with its own message.
     Failed { message: String },
@@ -76,6 +116,7 @@ impl TurnStop {
             Self::Paused {
                 message,
                 reason: failure.class.as_str(),
+                limit: PausedAt::of(failure),
             }
         } else {
             Self::Failed { message }

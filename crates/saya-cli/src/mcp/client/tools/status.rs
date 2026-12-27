@@ -8,55 +8,36 @@
 //! arguments or any value it was handed.
 
 use super::McpTools;
+use crate::mcp::client::roster::State;
 
 /// The longest failure reason a status carries, in characters.
 pub(crate) const MAX_ERROR_CHARS: usize = 200;
 
-/// How one configured server connected: the record kept per server.
-pub(super) struct Outcome {
-    name: String,
-    tools: usize,
-    error: Option<String>,
-}
-
-impl Outcome {
-    pub(super) fn connected(name: &str, tools: usize) -> Self {
-        Self {
-            name: name.to_owned(),
-            tools,
-            error: None,
-        }
-    }
-
-    /// A server that did not connect, with the reason as the connection pass
-    /// stated it: its own name prefix dropped, one redacted bounded line.
-    pub(super) fn failed(name: &str, reason: &str) -> Self {
-        let named = format!("mcp server {name:?}: ");
-        let said = reason.strip_prefix(&named).unwrap_or(reason);
-        let line = saya_types::redact(said);
-        let line: String = line
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .chars()
-            .take(MAX_ERROR_CHARS)
-            .collect();
-        Self {
-            name: name.to_owned(),
-            tools: 0,
-            error: Some(if line.is_empty() {
-                "the server could not be started".to_owned()
-            } else {
-                line
-            }),
-        }
+/// A server's reason as one redacted, bounded line without its name prefix.
+pub(super) fn one_line(name: &str, reason: &str) -> String {
+    let named = format!("mcp server {name:?}: ");
+    let said = reason.strip_prefix(&named).unwrap_or(reason);
+    let line = saya_types::redact(said);
+    let line: String = line
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .chars()
+        .take(MAX_ERROR_CHARS)
+        .collect();
+    if line.is_empty() {
+        "the server could not be started".to_owned()
+    } else {
+        line
     }
 }
 
 /// How a server stands for this session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ServerState {
+    /// Not ready yet: its tools join at the turn after it is.
+    Starting,
     Connected,
     Failed,
     Disabled,
@@ -65,6 +46,7 @@ pub(crate) enum ServerState {
 impl ServerState {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
+            Self::Starting => "starting",
             Self::Connected => "connected",
             Self::Failed => "failed",
             Self::Disabled => "disabled",
@@ -81,33 +63,44 @@ pub(crate) struct ServerStatus {
     /// connected or is switched off.
     pub(crate) tools: usize,
     pub(crate) error: Option<String>,
+    /// Whether it waits for the person to sign in, also when that came up
+    /// after it had connected.
+    pub(crate) needs_sign_in: bool,
+    /// Whether it failed by running out of time: it may only be slow to start.
+    pub(crate) timed_out: bool,
 }
 
 impl McpTools {
     /// Every configured server in configuration order, as this session sees it.
     pub(crate) fn status(&self) -> Vec<ServerStatus> {
-        let off = self.off();
-        self.outcomes
-            .iter()
-            .map(|outcome| {
-                if off.contains(&outcome.name) {
-                    return ServerStatus {
-                        name: outcome.name.clone(),
-                        state: ServerState::Disabled,
-                        tools: 0,
-                        error: None,
-                    };
+        let off = self.off().clone();
+        (self.roster.rows().into_iter())
+            .map(|row| {
+                let mut status = ServerStatus {
+                    state: ServerState::Disabled,
+                    tools: 0,
+                    error: None,
+                    needs_sign_in: false,
+                    timed_out: false,
+                    name: row.name,
+                };
+                if off.contains(&status.name) {
+                    return status;
                 }
-                ServerStatus {
-                    name: outcome.name.clone(),
-                    state: if outcome.error.is_some() {
-                        ServerState::Failed
-                    } else {
-                        ServerState::Connected
-                    },
-                    tools: outcome.tools,
-                    error: outcome.error.clone(),
+                status.needs_sign_in = row.needs_sign_in;
+                match row.state {
+                    State::Starting => status.state = ServerState::Starting,
+                    State::Ready(server) => {
+                        status.state = ServerState::Connected;
+                        status.tools = server.tools().len();
+                    }
+                    State::Failed(why) => {
+                        status.state = ServerState::Failed;
+                        status.error = Some(one_line(&status.name, &why.words));
+                        status.timed_out = why.timed_out;
+                    }
                 }
+                status
             })
             .collect()
     }
@@ -116,7 +109,7 @@ impl McpTools {
     /// configured server has that name. Switching a failed server on does not
     /// reconnect it: it still reports why it failed.
     pub(crate) fn set_enabled(&self, server: &str, enabled: bool) -> bool {
-        if !self.outcomes.iter().any(|outcome| outcome.name == server) {
+        if !self.roster.knows(server) {
             return false;
         }
         let mut off = self.off();

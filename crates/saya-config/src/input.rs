@@ -55,6 +55,7 @@ pub struct ResolutionInput {
     pub(crate) connections: ConnectionsFile,
     pub(crate) user: Option<ConfigFile>,
     pub(crate) project: Option<ConfigFile>,
+    pub(crate) spending: crate::SpendingSettings,
     pub(crate) env_file: BTreeMap<String, String>,
     pub(crate) process_env: BTreeMap<String, String>,
     pub(crate) cli: CliOverrides,
@@ -68,6 +69,7 @@ impl ResolutionInput {
             connections,
             user: None,
             project: None,
+            spending: crate::SpendingSettings::default(),
             env_file: BTreeMap::new(),
             process_env: BTreeMap::new(),
             cli: CliOverrides::default(),
@@ -82,6 +84,12 @@ impl ResolutionInput {
 
     pub fn with_project(mut self, value: ConfigFile) -> Self {
         self.project = Some(value);
+        self
+    }
+
+    /// What the user's own `spending.toml` states.
+    pub fn with_spending(mut self, value: crate::SpendingSettings) -> Self {
+        self.spending = value;
         self
     }
 

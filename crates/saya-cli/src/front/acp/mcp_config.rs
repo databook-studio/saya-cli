@@ -14,7 +14,7 @@ use super::setup::{BAD_PARAMS, REFUSED};
 use super::updates::one_line;
 use super::wire::{self, BUSY, INVALID_PARAMS};
 use crate::config::runtime::RuntimeConfig;
-use crate::mcp::client::{Stop, TEST_SECONDS};
+use crate::mcp::client::{Failed, Needs, Stop, TEST_SECONDS};
 use crate::mcp::manage::{self, Listed, Listing, Unknown};
 
 #[path = "mcp_config/params.rs"]
@@ -31,6 +31,7 @@ pub(super) fn capability() -> Value {
         "version": 1,
         "maxConfigured": saya_config::MAX_MCP_SERVERS,
         "testSeconds": TEST_SECONDS,
+        "cancelTest": true,
     })
 }
 
@@ -54,6 +55,9 @@ fn row(listed: Listed) -> Value {
     row["layer"] = json!(listed.layer);
     row["editable"] = json!(listed.editable);
     row["used"] = json!(listed.used);
+    if let Some(state) = listed.sign_in {
+        row["signInState"] = json!(state);
+    }
     if let Some(same) = listed.same_name_as_used {
         row["sameNameAsUsed"] = json!(same);
     }
@@ -68,6 +72,23 @@ fn listed(listing: Listing) -> Value {
     });
     if let Some(problem) = listing.project_problem {
         answer["projectProblem"] = json!(problem);
+    }
+    answer
+}
+
+fn failed(why: &Failed) -> Value {
+    let mut answer = json!({"ok": false, "error": why.words});
+    if why.stopped {
+        answer["cancelled"] = json!(true);
+    }
+    if why.timed_out {
+        answer["timedOut"] = json!(true);
+    }
+    if let Some(needs) = why.needs {
+        answer["needs"] = json!(match needs {
+            Needs::SignIn => "sign-in",
+            Needs::Key => "key",
+        });
     }
     answer
 }
@@ -118,6 +139,16 @@ impl Server {
         None
     }
 
+    /// `_saya/mcp/cancelTest {name}`: answers `{cancelled}`, false when no test
+    /// of that server is running. The next test can start at once.
+    pub(super) fn mcp_cancel_test(&self, id: &Value, params: &Value) -> Option<String> {
+        let Some(name) = params.get("name").and_then(Value::as_str) else {
+            return Some(wire::error(id, INVALID_PARAMS, "name is required"));
+        };
+        let cancelled = self.setup.borrow_mut().cancel_mcp_test(name);
+        Some(wire::response(id, json!({ "cancelled": cancelled })))
+    }
+
     /// `_saya/mcp/test {planId, name}` or `{name, digest}`: the person's own
     /// press. Starts or contacts that one server, lists its tools, stops it.
     pub(super) fn mcp_test(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
@@ -154,15 +185,16 @@ impl Server {
             }
         };
         let stop = Arc::new(Stop::default());
-        if !self.setup.borrow_mut().begin_mcp_test(&stop) {
+        if !self.setup.borrow_mut().begin_mcp_test(name, &stop) {
             return fail(BUSY, "a test is already running");
         }
         let resolver = manage::resolver(&runtime, &keys);
         let (server, id) = (Rc::clone(self), id.clone());
         self.answering(id.clone(), None, async move |reply| {
             let limit = manage::TEST_LIMIT;
+            let held = Arc::clone(&stop);
             let ran = crate::mcp::client::test(tested, Box::new(resolver), stop, limit).await;
-            server.setup.borrow_mut().end_mcp_test();
+            server.setup.borrow_mut().end_mcp_test(&held);
             let answer = match ran {
                 Ok(offered) => {
                     let tools: Vec<Value> = offered
@@ -174,7 +206,7 @@ impl Server {
                         .collect();
                     json!({"ok": true, "tools": tools, "dropped": offered.dropped})
                 }
-                Err(why) => json!({"ok": false, "error": why}),
+                Err(why) => failed(&why),
             };
             reply.send(wire::response(&id, answer)).await;
         });

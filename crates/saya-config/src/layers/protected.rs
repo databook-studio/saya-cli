@@ -8,6 +8,8 @@ mod destinations;
 mod job;
 #[path = "protected/limits.rs"]
 mod limits;
+#[path = "protected/prices.rs"]
+mod prices;
 
 /// The values of security-critical settings captured after the user layer
 /// merges. Project layers may not change them: a repository's
@@ -73,6 +75,9 @@ pub(crate) struct ProtectedSettings {
     /// [`limits`]. Protection is per sub-table so a future `[limits.run]` can
     /// stay ordinary without this one silently becoming unprotected.
     limits: limits::ProtectedLimits,
+    /// The user's own prices: a spending limit is only as good as the price
+    /// it counts with.
+    prices: prices::ProtectedPrices,
     run_read_only: Option<bool>,
     /// The `[instructions]` keys, protected one field at a time: they decide
     /// which instruction files are read and how many bytes of them the
@@ -113,6 +118,7 @@ pub(crate) fn snapshot_protected(file: &ConfigFile) -> ProtectedSettings {
         ai_allow_data_sharing: file.ai.allow_data_sharing,
         ai_cloud: file.ai.cloud.clone(),
         limits: limits::snapshot(file),
+        prices: prices::snapshot(file),
         run_read_only: file.run.read_only,
         instructions_project: file.instructions.project,
         instructions_personal: file.instructions.personal,
@@ -192,6 +198,7 @@ pub(crate) fn revert_untrusted(
         ignored.push("ai.allow_data_sharing".into());
     }
     ignored.append(&mut limits::revert(file, &before.limits));
+    ignored.append(&mut prices::revert(file, &before.prices));
     if file.run.read_only != before.run_read_only {
         file.run.read_only = before.run_read_only;
         ignored.push("run.read_only".into());

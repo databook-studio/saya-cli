@@ -3,7 +3,8 @@
 //! `session/list` reads the records `saya --resume` sees, through the
 //! saved-session operations: a session whose deletion is pending is not offered, and
 //! taking one back (`session/load`) claims it through the same tombstone and
-//! lock gate as every surface. `session/close` ends a session cleanly.
+//! lock gate as every surface. `session/close` ends a session cleanly,
+//! and so does the end of input for every session.
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -14,6 +15,7 @@ use saya_store::{FsSessionStore, RedactedSession, SessionHistoryCursor};
 use serde_json::{Value, json};
 
 use super::server::Server;
+use super::session::Session;
 use super::titles;
 use super::updates::one_line;
 use super::uri::{Platform, host_path};
@@ -36,7 +38,7 @@ pub(super) fn stamp(modified_unix_ms: u128) -> Option<String> {
 }
 
 /// One listed session, in the fields the schema defines.
-fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
+fn row(server: &Server, (modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
     let mut info = json!({
         "sessionId": record.id,
         "cwd": host_path(record.workspace_root.as_deref().unwrap_or_default(), Platform::HOST),
@@ -45,7 +47,8 @@ fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
         info["title"] = json!(title);
     }
     if let Some(parent) = super::children::parent_of(record) {
-        info["_meta"] = json!({"saya": {"parentSessionId": parent}});
+        let live = server.runs_helper(&record.id);
+        info["_meta"] = json!({"saya": super::children::meta(record, parent, live)});
     }
     if let Some(updated) = stamp(*modified_unix_ms) {
         info["updatedAt"] = json!(updated);
@@ -54,6 +57,14 @@ fn row((modified_unix_ms, record): &(u128, RedactedSession)) -> Value {
 }
 
 impl Server {
+    /// Whether a session open here is running the helper of child session `id`.
+    pub(super) fn runs_helper(&self, id: &str) -> bool {
+        let sessions = self.sessions.borrow();
+        sessions
+            .values()
+            .any(|session| session.children.is_running(id))
+    }
+
     /// `session/list`: the recorded sessions, newest first, a page of at most
     /// [`LISTED`] with `nextCursor` when more follow: of the folder `cwd` states, or of every folder without one.
     pub(super) fn list_sessions(self: &Rc<Self>, id: &Value, params: &Value) -> Option<String> {
@@ -94,7 +105,7 @@ impl Server {
             let unfinished: Vec<Value> = (unfinished.iter())
                 .filter(|(_, record)| listable(record))
                 .map(|chat| {
-                    let mut info = row(chat);
+                    let mut info = row(&server, chat);
                     info["_meta"]["saya"]["pendingDelete"] = json!(true);
                     info
                 })
@@ -105,7 +116,7 @@ impl Server {
                 Ok((sessions, next)) => {
                     let rows: Vec<Value> = unfinished
                         .into_iter()
-                        .chain(sessions.iter().map(row))
+                        .chain(sessions.iter().map(|chat| row(&server, chat)))
                         .collect();
                     let mut listed = json!({ "sessions": rows });
                     if let Some(next) = next {
@@ -173,5 +184,33 @@ impl Server {
             reply.send(frame).await;
         });
         None
+    }
+
+    /// End of input: stop what runs, let it answer, close every run.
+    pub(super) async fn shutdown(&self) {
+        // A search still scanning is nobody's now.
+        self.searches
+            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        let sessions: Vec<Rc<Session>> = self.sessions.borrow().values().cloned().collect();
+        for session in &sessions {
+            if session.busy.get() {
+                session.cancel().await;
+            }
+            // Now, not when the rest has ended: the host waits a moment only.
+            if let Some(handles) = session.handles() {
+                handles.end_mcp();
+            }
+        }
+        // A server started to be tested ends with the connection.
+        self.setup.borrow().stop_mcp_test();
+        self.sign_ins.borrow().stop();
+        let mut tasks = std::mem::take(&mut *self.tasks.borrow_mut());
+        while tasks.join_next().await.is_some() {}
+        // Read again: a chat that was opening is open now.
+        let sessions: Vec<Rc<Session>> = self.sessions.borrow().values().cloned().collect();
+        for session in sessions {
+            // At the end of input the process is leaving: a refusal changes nothing.
+            let _ = session.close().await;
+        }
     }
 }

@@ -137,6 +137,18 @@ pub trait ToolExecutor: Send + Sync {
         None
     }
 
+    /// Why this call cannot be made as it stands, when that is known before it
+    /// runs: asked just before a person would be, so nobody is asked about a
+    /// call that must fail. The model reads the error as if the call had run.
+    /// It only ever refuses; the call itself checks again.
+    fn refused_before_asking(
+        &self,
+        _name: &str,
+        _arguments: &serde_json::Value,
+    ) -> Option<ToolError> {
+        None
+    }
+
     /// The definitions the loop advertises on the next request, for a surface
     /// whose tool list can change while the run is going. `None` — the
     /// default, and every surface but the coding root — keeps the list the

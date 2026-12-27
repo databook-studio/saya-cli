@@ -143,6 +143,14 @@ impl Server {
                     if let Some(kind) = kind_of_turn(text).filter(|_| tag == "user_message_chunk") {
                         meta["saya"]["kind"] = json!(kind);
                     }
+                    let mut text = text.clone();
+                    if tag == "user_message_chunk" {
+                        let (typed, documents) = crate::chat::document_attach::apart(&text);
+                        if !documents.is_empty() {
+                            meta["saya"]["documents"] = super::documents::replayed(&documents);
+                        }
+                        text = typed;
+                    }
                     let update = json!({
                         "sessionUpdate": tag,
                         "content": {"type": "text", "text": text},
@@ -154,16 +162,18 @@ impl Server {
                     let mut meta = super::messages::meta(message);
                     // A pause reads as it did when it happened.
                     let paused = (ended.how == saya_store::TurnEndKind::Paused).then(|| {
-                        super::client_words::pause_words(ended.guard.as_deref().unwrap_or_default())
+                        let guard = ended.guard.as_deref().unwrap_or_default();
+                        let limit = crate::commands::coding::PausedAt::of_ending(ended);
+                        super::client_words::paused_at(guard, limit.as_ref())
                     });
-                    if let Some((code, _)) = paused {
-                        meta["saya"]["stopped"] = json!({ "reason": code });
+                    if let Some((_, why)) = &paused {
+                        meta["saya"]["stopped"] = why.clone();
                     }
                     meta["saya"]["ended"] = json!({
                         "how": ended.how,
                         "reason": paused.map_or_else(
                             || super::client_words::without_commands(&ended.reason),
-                            |(_, sentence)| sentence.to_owned(),
+                            |(sentence, _)| sentence,
                         ),
                         "files": ended.files,
                         "moreFiles": ended.more_files,

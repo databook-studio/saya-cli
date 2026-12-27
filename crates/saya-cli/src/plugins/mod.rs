@@ -7,6 +7,7 @@
 //! tools itself, and its wiring through a registry comes later.
 
 pub(crate) mod ask_user;
+pub(crate) mod attachment;
 #[cfg(feature = "databases")]
 pub(crate) mod database;
 pub(crate) mod reminder;

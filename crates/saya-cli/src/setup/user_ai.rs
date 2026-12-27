@@ -27,7 +27,16 @@ pub(crate) struct ProfileChange {
     pub(crate) after: Option<String>,
 }
 
-/// The planned change to the user's `config.toml`.
+/// The planned change to the user's `spending.toml`, when there is one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SpendingPlan {
+    pub(crate) changes: Vec<ProfileChange>,
+    pub(crate) content: String,
+    /// The bytes the plan was made against (`None`: no file yet).
+    pub(crate) snapshot: Option<Vec<u8>>,
+}
+
+/// The planned change to the user's `config.toml`, and to the spending file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UserAiPlan {
     pub(crate) created: bool,
@@ -37,23 +46,54 @@ pub(crate) struct UserAiPlan {
     pub(crate) content: String,
     /// The bytes the plan was made against (`None`: no file yet).
     pub(crate) snapshot: Option<Vec<u8>>,
+    pub(crate) spending: Option<SpendingPlan>,
 }
 
 impl UserAiPlan {
+    fn changes_config(&self) -> bool {
+        !self.changes.is_empty() || !self.profile_changes.is_empty()
+    }
+
+    fn changed_spending(&self) -> Option<&SpendingPlan> {
+        self.spending
+            .as_ref()
+            .filter(|plan| !plan.changes.is_empty())
+    }
+
     /// The engine plan to commit: no write at all when nothing changes.
     pub(crate) fn setup_plan(&self) -> SetupPlan {
-        let writes = if self.changes.is_empty() && self.profile_changes.is_empty() {
-            Vec::new()
-        } else {
-            vec![PlannedWrite {
-                file: super::CONFIG_FILE.into(),
-                created: self.created,
-                content: self.content.clone(),
-            }]
-        };
+        let config = self.changes_config().then(|| PlannedWrite {
+            file: super::CONFIG_FILE.into(),
+            created: self.created,
+            content: self.content.clone(),
+        });
+        let spending = self.changed_spending().map(|plan| PlannedWrite {
+            file: super::SPENDING_FILE.into(),
+            created: plan.snapshot.is_none(),
+            content: plan.content.clone(),
+        });
         SetupPlan {
-            writes,
+            writes: config.into_iter().chain(spending).collect(),
             notes: Vec::new(),
+        }
+    }
+
+    /// What each file the plan writes must still hold for it to be applied.
+    pub(crate) fn expected(&self) -> Vec<(&'static str, Option<&[u8]>)> {
+        let config = self
+            .changes_config()
+            .then_some((CONFIG_FILE, self.snapshot.as_deref()));
+        let spending = self.changed_spending();
+        let spending = spending.map(|plan| (super::SPENDING_FILE, plan.snapshot.as_deref()));
+        config.into_iter().chain(spending).collect()
+    }
+
+    /// The file the plan is about, and whether it makes it: the spending file
+    /// when nothing else changes.
+    pub(crate) fn main_file(&self) -> (&'static str, bool) {
+        match self.changed_spending() {
+            Some(plan) if !self.changes_config() => (super::SPENDING_FILE, plan.snapshot.is_none()),
+            _ => (CONFIG_FILE, self.created),
         }
     }
 }
@@ -115,6 +155,7 @@ pub(crate) fn plan_edits(
         profile_changes: Vec::new(),
         content,
         snapshot,
+        spending: None,
     })
 }
 

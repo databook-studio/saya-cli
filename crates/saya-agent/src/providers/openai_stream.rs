@@ -241,10 +241,10 @@ fn apply_usage(accumulated: &mut TokenUsage, usage: &super::openai_chunks::Usage
         .and_then(|details| details.reasoning_tokens);
     // OpenRouter reports cost in US dollars; micro-USD keeps the guard in
     // integers, and a negative or non-finite figure is not a report at all.
-    accumulated.cost_micros = usage.cost.and_then(|cost| {
-        cost.is_finite()
-            .then(|| (cost.max(0.0) * 1_000_000.0).round() as u64)
-    });
+    accumulated.cost_micros = usage
+        .cost
+        .filter(|cost| cost.is_finite() && *cost >= 0.0)
+        .map(|cost| (cost * 1_000_000.0).round() as u64);
 }
 
 #[cfg(test)]

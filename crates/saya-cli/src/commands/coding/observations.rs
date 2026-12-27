@@ -140,7 +140,13 @@ impl NativeCodingJob {
         // facts; only the result body is dropped once the job's result-body
         // budget is spent. The row's metadata is written either way.
         if let Some(transcript) = diagnostic.transcript() {
-            self.transcripts.attach(&mut value, transcript);
+            // What an attached document says is written nowhere: its call is
+            // kept, and the pages it gave are not.
+            if diagnostic.tool() == crate::plugins::attachment::NAME {
+                self.transcripts.attach_call(&mut value, transcript);
+            } else {
+                self.transcripts.attach(&mut value, transcript);
+            }
         }
         let result = serde_json::to_vec(&value)
             .map_err(|_| diagnostics::Fault::InvalidRecord)

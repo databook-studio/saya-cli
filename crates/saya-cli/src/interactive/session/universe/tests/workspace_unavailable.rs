@@ -54,7 +54,6 @@ fn no_root_still_no_lane() {
             launch: None,
             path: std::env::var_os("PATH").map(|value| value.to_string_lossy().into_owned()),
             recovery: None,
-        mcp: None,
         },
     )
     .expect("the unstated unbound session composes");

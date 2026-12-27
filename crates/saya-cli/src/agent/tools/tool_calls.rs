@@ -15,7 +15,7 @@ use super::sql_format::{collapse_whitespace, format_sql};
 /// arrives stripped and bounded, never raw.
 pub(crate) fn tool_call_detail(name: &str, arguments: &serde_json::Value) -> Option<String> {
     match name {
-        "write" | "edit" => {
+        "write" | "edit" | "create_document" => {
             let path = arguments
                 .get("path")
                 .and_then(serde_json::Value::as_str)

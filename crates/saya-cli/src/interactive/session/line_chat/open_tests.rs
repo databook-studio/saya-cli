@@ -103,6 +103,7 @@ pub(super) fn stale_session(label: &str) -> (PathBuf, LineSession) {
         facts: None,
         seed: Vec::new(),
         typed: None,
+        documents: Default::default(),
         skills: Default::default(),
     };
     (root, parts)

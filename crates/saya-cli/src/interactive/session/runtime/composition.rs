@@ -78,10 +78,6 @@ impl SessionRuntime {
             launch,
             path: std::env::var_os("PATH").map(|value| value.to_string_lossy().into_owned()),
             recovery: Some(self.recovery().clone()),
-            // The servers this session already started, carried across the
-            // recomposition: a recomposition rebinds the workspace, and it
-            // must not restart — or duplicate — an MCP server.
-            mcp: self.universe.mcp(),
         })
     }
 }

@@ -24,7 +24,8 @@ use super::body::{describe, read_json, read_stream};
 use super::client::build_client;
 use super::resume;
 use crate::mcp::client::bounds::{MAX_SESSION_ID_BYTES, SESSION_END_TIMEOUT};
-use crate::mcp::oauth::{self, TokenProvider};
+use crate::mcp::client::transport::out_of_time;
+use crate::mcp::oauth::{self, SignInFlag, TokenProvider};
 
 const SESSION_HEADER: &str = "mcp-session-id";
 const VERSION_HEADER: &str = "mcp-protocol-version";
@@ -38,6 +39,7 @@ pub(super) struct Wire {
     name: String,
     headers: HeaderMap,
     provider: Option<Arc<TokenProvider>>,
+    flag: SignInFlag,
     pub(super) session: Option<HeaderValue>,
     version: Option<HeaderValue>,
     /// Whether an `initialize` has been sent: a lost session can be started
@@ -53,6 +55,7 @@ impl Wire {
         url: Url,
         headers: HeaderMap,
         provider: Option<Arc<TokenProvider>>,
+        flag: SignInFlag,
     ) -> Result<Self, String> {
         let loopback = oauth::is_loopback(&url);
         Ok(Self {
@@ -62,6 +65,7 @@ impl Wire {
             name: name.to_owned(),
             headers,
             provider,
+            flag,
             session: None,
             version: None,
             initialized: false,
@@ -94,12 +98,7 @@ impl Wire {
     ) -> Result<Option<Vec<u8>>, String> {
         tokio::time::timeout(timeout, self.post_unbounded(frame, id))
             .await
-            .unwrap_or_else(|_| {
-                Err(format!(
-                    "the server did not answer within {} ms",
-                    timeout.as_millis()
-                ))
-            })
+            .unwrap_or_else(|_| Err(out_of_time(timeout)))
     }
 
     async fn post_unbounded(
@@ -134,9 +133,11 @@ impl Wire {
                 return self.accept(response, id).await;
             }
             let Some(provider) = &self.provider else {
+                self.flag.refuse();
                 return Err("the server rejected the configured credentials (HTTP 401)".to_owned());
             };
             if renewed {
+                provider.rejected();
                 return Err(format!(
                     "the server rejected the sign-in: run `saya mcp login {}`",
                     self.name
@@ -182,7 +183,7 @@ impl Wire {
         let status = response.status();
         if status.is_redirection() {
             return Err(
-                "the server redirected the request away from its own origin, which Saya does \
+                "the server redirected the request away from its own origin, which SAYA does \
                  not follow"
                     .to_owned(),
             );
@@ -214,7 +215,7 @@ impl Wire {
         match kind.as_str() {
             "application/json" => read_json(response, id).await.map(Some),
             "text/event-stream" => read_stream(response, id).await.map(Some),
-            _ => Err("the server answered with a content type Saya does not read".to_owned()),
+            _ => Err("the server answered with a content type SAYA does not read".to_owned()),
         }
     }
 

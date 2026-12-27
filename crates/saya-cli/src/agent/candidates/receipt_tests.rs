@@ -162,6 +162,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
     };
     RuntimeConfig {
         resolved: ResolvedConfig {
+            prices: Default::default(),
             hooks: Default::default(),
             tools: Default::default(),
             web_search: Default::default(),
@@ -260,6 +261,7 @@ async fn runtime_with_sqlite(root: &Path, base_url: String) -> RuntimeConfig {
         cache_scope: root.to_path_buf(),
         investigations_root: root.join("investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 

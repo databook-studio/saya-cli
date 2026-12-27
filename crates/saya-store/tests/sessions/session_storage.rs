@@ -5,6 +5,7 @@ fn filesystem_store_round_trips_redacted_sessions_and_recovers_corruption() {
     let root = temp_root("roundtrip");
     let store = FsSessionStore::new(&root);
     let session = RedactedSession {
+        helper: None,
         id: "session-1".into(),
         profile_names: vec!["analytics".into()],
         messages: vec![RedactedMessage {
@@ -93,6 +94,7 @@ fn filesystem_store_drops_tool_payload_metadata() {
     let root = temp_root("tool-metadata");
     let store = FsSessionStore::new(&root);
     block_on(store.save(RedactedSession {
+        helper: None,
         id: "minimal".into(),
         profile_names: vec![],
         messages: vec![],
@@ -150,6 +152,7 @@ fn repeated_saves_replace_the_same_session_on_all_platforms() {
     let root = temp_root("repeat");
     let store = FsSessionStore::new(&root);
     block_on(store.save(RedactedSession {
+        helper: None,
         id: "same".into(),
         profile_names: vec![],
         messages: vec![RedactedMessage {
@@ -160,6 +163,7 @@ fn repeated_saves_replace_the_same_session_on_all_platforms() {
     }))
     .unwrap();
     block_on(store.save(RedactedSession {
+        helper: None,
         id: "same".into(),
         profile_names: vec![],
         messages: vec![RedactedMessage {

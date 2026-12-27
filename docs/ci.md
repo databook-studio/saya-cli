@@ -6,9 +6,9 @@ and strict Clippy. Live PostgreSQL/MySQL contract jobs run on every push and
 pull request with ephemeral services; live Snowflake validation remains opt-in
 and outside CI.
 
-Every workspace crate inherits an MSRV of Rust 1.89, and the edition 2024
+Every workspace crate inherits an MSRV of Rust 1.92, and the edition 2024
 workspace uses Cargo resolver 3. A separate serialized Ubuntu job installs
-Rust 1.89.0 exactly and runs `cargo check --workspace --locked`. This catches
+Rust 1.92.0 exactly and runs `cargo check --workspace --locked`. This catches
 dependency or source MSRV drift without duplicating the stable test matrix.
 
 A separate Ubuntu job, `no-databases build`, covers `saya-cli` built without its
@@ -28,7 +28,7 @@ restore it without evicting it. `ci.yml` runs on pull requests and pushes to `ma
 
 Releases use `.github/workflows/release-candidate.yml`, triggered by pushing a
 `vX.Y.Z` tag (or manually with `publish: false` to validate without releasing).
-Its build matrix covers Linux x86_64, Linux arm64 (native `ubuntu-24.04-arm`
+Its build matrix covers Linux x86_64, Linux arm64 (native `ubuntu-22.04-arm`
 runner), macOS arm64, macOS x86_64 (cross-compiled
 on the Apple Silicon runner, since GitHub's Intel runners are scarce), and
 Windows x86_64. Each build compiles `saya` in release mode, smoke-tests

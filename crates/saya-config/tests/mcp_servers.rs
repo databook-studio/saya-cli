@@ -156,3 +156,29 @@ fn an_env_name_that_is_not_a_variable_name_is_refused() {
         refusal("[mcp_servers.files]\ncommand = \"x\"\nenv = { \"1BAD\" = { env = \"X\" } }\n");
     assert!(reason.contains("1BAD"), "{reason}");
 }
+
+/// A first message does not wait for a slow server that states no time; a
+/// stated time is waited for, and no caller's default replaces it.
+#[test]
+fn a_stated_startup_time_stays_and_an_unstated_one_gives_way() {
+    use std::time::Duration;
+    let resolved = resolved(
+        "[mcp_servers.own]\ncommand = \"x\"\nstartup_timeout_ms = 8000\n\
+         [mcp_servers.plain]\ncommand = \"x\"\n",
+    )
+    .mcp_servers;
+    let [own, plain] = &resolved.servers[..] else {
+        panic!("two servers");
+    };
+    assert_eq!(resolved.first_wait_for(own), Duration::from_secs(8));
+    assert_eq!(
+        resolved.first_wait_for(plain),
+        saya_config::DEFAULT_MCP_FIRST_WAIT
+    );
+    let minute = Duration::from_secs(60);
+    let test = |server: &saya_config::ResolvedMcpServer| {
+        server.clone().starting_within(minute).startup_timeout()
+    };
+    assert_eq!(test(own), Duration::from_secs(8));
+    assert_eq!(test(plain), minute);
+}

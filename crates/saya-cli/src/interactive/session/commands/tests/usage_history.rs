@@ -1,4 +1,4 @@
-use crate::slash::UsageRequest;
+use crate::slash::{UsageLimit, UsageRequest};
 
 /// `/history` and `/sessions` are one command under two names: both map to
 /// `SessionAction::History` (saved sessions on disk), and only the flag — the
@@ -24,8 +24,8 @@ fn usage_carries_the_panel_request_and_its_ceiling() {
         SessionAction::Usage(UsageRequest::show())
     );
     assert_eq!(
-        state.apply(SlashCommand::Usage(UsageRequest::limit(2_500_000)), &[]),
-        SessionAction::Usage(UsageRequest::limit(2_500_000))
+        state.apply(SlashCommand::Usage(UsageRequest::set(UsageLimit::Chat(2_500_000))), &[]),
+        SessionAction::Usage(UsageRequest::set(UsageLimit::Chat(2_500_000)))
     );
 }
 
@@ -34,7 +34,7 @@ fn usage_carries_the_panel_request_and_its_ceiling() {
 #[test]
 fn usage_on_empty_session_says_no_request_yet() {
     let state = SessionState::new("test", None, "gpt-4o");
-    let panel = state.usage.panel(None, None);
+    let panel = state.usage.panel(None);
     assert!(
         panel.contains("Session usage — no requests yet"),
         "empty session must say no request was made, got:\n{panel}"

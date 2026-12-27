@@ -59,14 +59,14 @@ impl ChildTools {
     ) -> Result<serde_json::Value, ToolError> {
         // The notebook edit is admitted exactly as `edit` is: it is the
         // same write, over one cell's bytes.
-        let mutation = matches!(name, "write" | "edit" | "notebook_edit");
+        let mutation = matches!(name, "write" | "edit" | "notebook_edit" | "create_document");
         if mutation {
             self.admit_mutation(&arguments)?;
         }
         let cancellation = context.cancellation.clone();
         let result_cap = context.result_cap;
         match workspace::execute_with_context(&self.tools, name, &arguments, context).await {
-            Ok(result) if matches!(name, "write" | "edit" | "notebook_edit") => {
+            Ok(result) if mutation => {
                 self.after_workspace_mutation(name, result, &cancellation, result_cap)
                     .await
             }
@@ -91,6 +91,7 @@ pub(super) fn serves_with_context(name: &str) -> bool {
             | "write"
             | "edit"
             | "notebook_edit"
+            | "create_document"
             | "glob"
             | "grep"
             | "web_fetch"

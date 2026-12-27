@@ -67,6 +67,7 @@ fn stalled_runtime(root: &std::path::Path) -> RuntimeConfig {
         cache_scope: root.to_path_buf(),
         investigations_root: root.join("investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     };
     runtime.resolved.profile_name = Some("analytics".into());
     runtime.resolved.profile = Some(profile);

@@ -10,7 +10,7 @@ pub enum RuntimeCheckAction {
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum RuntimeCommand {
-    /// Install Saya's pinned Node.js and npm runtime.
+    /// Install SAYA's pinned Node.js and npm runtime.
     InstallNode {
         /// Confirm the fixed managed-runtime installation.
         #[arg(long)]
@@ -25,7 +25,7 @@ pub enum RuntimeCommand {
         #[arg(long)]
         yes: bool,
     },
-    /// Run one fixed npm project check in Saya's no-egress managed runtime.
+    /// Run one fixed npm project check in SAYA's no-egress managed runtime.
     CheckNode {
         /// Project directory containing package.json and package-lock.json.
         #[arg(long, value_name = "PATH")]

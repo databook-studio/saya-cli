@@ -50,6 +50,7 @@ async fn headless(case: &str, with_skill: bool, script: Vec<Reply>) -> Vec<Strin
             Vec::new(),
             "ship it".into(),
             skills,
+            Arc::default(),
         ),
     )
     .await
@@ -97,7 +98,9 @@ async fn a_headless_run_with_no_skills_carries_nothing_of_the_feature() {
     assert!(!bodies[0].contains("Skills you can load"), "{}", bodies[0]);
     let none = Arc::new(Skills::default());
     assert!(
-        TurnInputs::for_job(Vec::new(), &none).plugins.is_none(),
+        TurnInputs::for_job(Vec::new(), &none, &Arc::default())
+            .plugins
+            .is_none(),
         "no skills, no plugin registry: the request is the one it always was"
     );
 }

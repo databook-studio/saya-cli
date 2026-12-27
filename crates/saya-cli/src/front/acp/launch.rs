@@ -44,6 +44,10 @@ pub(crate) fn serve_process(options: &GlobalOptions) -> i32 {
         session_dir: crate::interactive::session::lifecycle::paths::default_session_dir(),
         config_home: crate::config::sources::user_config_dir(),
         keys: saya_config::os_key_store(),
+        sign_in: super::server::SignInMeans {
+            opener: Arc::new(crate::mcp::oauth::SystemOpener),
+            limit: crate::mcp::oauth::LOGIN_WAIT,
+        },
         close_wait: super::server::CLOSE_WAIT,
         close_gate: None,
         holds: None,

@@ -29,7 +29,7 @@ pub(in crate::front::acp) const MAX_MESSAGES: usize = crate::commands::coding::t
 /// One worker, as the protocol states it.
 pub(in crate::front::acp) fn worker_json(view: &WorkerView, child: &str) -> Value {
     let facts = &view.facts;
-    json!({
+    let mut worker = json!({
         "id": child,
         "label": view.label,
         "profile": facts.profile,
@@ -46,7 +46,11 @@ pub(in crate::front::acp) fn worker_json(view: &WorkerView, child: &str) -> Valu
         "tokens": view.tokens.map_or(Value::Null, |(input, output)| json!({"input": input, "output": output})),
         "seq": view.seq,
         "hasChanges": view.has_changes,
-    })
+    });
+    if let Some(stop) = &view.cost_stop {
+        worker["stopped"] = crate::front::acp::client_words::cost_stop(stop);
+    }
+    worker
 }
 
 /// One message, its ends named as the protocol names them: `named` turns a

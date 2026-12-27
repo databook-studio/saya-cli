@@ -33,7 +33,7 @@ pub(super) async fn register(
     let reply = http::send(request, MAX_BODY_BYTES).await?;
     if !reply.status.is_success() {
         return Err(AuthError::Protocol(
-            "the authorization server refused to register Saya".to_owned(),
+            "the authorization server refused to register SAYA".to_owned(),
         ));
     }
     serde_json::from_slice::<Value>(&reply.body)

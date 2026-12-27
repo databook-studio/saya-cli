@@ -9,6 +9,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use saya_agent::{ApprovalPolicy, CancellationToken};
@@ -79,6 +80,42 @@ impl Fixture {
         resolved.mcp_servers
     }
 
+    /// Servers that each answer after so many milliseconds. One that is
+    /// `quick` states its own time, so the first message waits for it; the
+    /// others are waited for `first_wait`.
+    pub(crate) fn slow_servers(
+        &self,
+        servers: &[(&str, u64)],
+        first_wait: Duration,
+        threshold: Option<usize>,
+    ) -> (ResolvedMcpServers, MapSecretResolver) {
+        let mut toml = threshold.map_or_else(String::new, |count| {
+            format!("[tools]\nmcp_search_threshold = {count}\n")
+        });
+        let mut vars = Vec::new();
+        for (name, delay) in servers {
+            let variable = format!("DELAY_{}", name.to_uppercase());
+            let stated = if *name == "quick" {
+                "startup_timeout_ms = 20000\n"
+            } else {
+                ""
+            };
+            toml.push_str(&format!(
+                "[mcp_servers.{name}]\ncommand = '{}'\n{stated}\
+                 env = {{ FIXTURE_DELAY_MS = {{ env = \"{variable}\" }} }}\n",
+                self.binary.display()
+            ));
+            vars.push((variable, delay.to_string()));
+        }
+        let input = ResolutionInput::new(ConnectionsFile::default())
+            .with_user(ConfigFile::from_toml(&toml).expect("the fixture table parses"));
+        let mut servers = saya_config::resolve(input)
+            .expect("the fixture table resolves")
+            .mcp_servers;
+        servers.first_wait = first_wait;
+        (servers, MapSecretResolver::new(vars))
+    }
+
     pub(crate) fn resolver(&self, vars: &[(&str, &str)]) -> MapSecretResolver {
         MapSecretResolver::new(
             vars.iter()
@@ -90,7 +127,7 @@ impl Fixture {
 /// One composed client, under `policy`, against the session's own caller.
 pub(crate) fn lane(
     servers: &ResolvedMcpServers,
-    resolver: &dyn saya_config::SecretResolver,
+    resolver: &MapSecretResolver,
     policy: ApprovalPolicy,
     operator: Option<Arc<dyn Operator>>,
 ) -> Option<Arc<McpTools>> {
@@ -106,14 +143,14 @@ pub(crate) fn lane(
 /// The same client, with the cancellation token a test controls.
 pub(crate) fn lane_with_cancellation(
     servers: &ResolvedMcpServers,
-    resolver: &dyn saya_config::SecretResolver,
+    resolver: &MapSecretResolver,
     policy: ApprovalPolicy,
     operator: Option<Arc<dyn Operator>>,
     cancellation: CancellationToken,
 ) -> Option<Arc<McpTools>> {
     McpTools::connect(
         servers,
-        resolver,
+        Arc::new(resolver.clone()),
         policy,
         operator,
         &Caller::Session,

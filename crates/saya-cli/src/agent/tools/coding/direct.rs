@@ -60,6 +60,14 @@ impl RootTools {
         }
     }
 
+    /// States that a Word, Excel or PowerPoint file came with the turn, which
+    /// asks for the tool that makes one as words do.
+    pub(crate) fn note_office_file(&self) {
+        if let RootTools::WorkingCheckout(direct) = self {
+            direct.note_office_file();
+        }
+    }
+
     /// Starts the root shell's held composition, if this surface has one, once
     /// the turn's context is built: the probe it starts mutates W.
     pub(crate) fn start_shell_composition(&self) {
@@ -230,6 +238,16 @@ impl ToolExecutor for RootTools {
             RootTools::ReadOnly(_) => None,
             RootTools::WorkingCheckout(direct) => Some(direct.advertised_definitions()),
         }
+    }
+
+    fn refused_before_asking(&self, name: &str, arguments: &Value) -> Option<ToolError> {
+        let RootTools::WorkingCheckout(direct) = self else {
+            return None;
+        };
+        let name = crate::agent::tools::workspace::canonical_name(name);
+        (direct.advertises(name))
+            .then(|| direct.workspace.refused_before_asking(name, arguments))
+            .flatten()
     }
 
     fn turn_context_note(&self) -> Option<String> {

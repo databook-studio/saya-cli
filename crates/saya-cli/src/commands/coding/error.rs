@@ -15,18 +15,18 @@ pub enum CodingError {
     StaleReview,
     #[error("job request is invalid or exceeds its bound")]
     InvalidRequest,
-    #[error("git is not installed, and this needs it: install git and start Saya again")]
+    #[error("git is not installed, and this needs it: install git and start SAYA again")]
     GitMissing,
     #[error(
         "cannot resolve program directory {path} ({reason}): set job.program_dir to the folder your system programs are in"
     )]
     ProgramDir { path: String, reason: String },
     #[error(
-        "Saya cannot write its data folder {path} ({reason}): make it a folder only you can write, or point SAYA_STATE_DB somewhere else"
+        "SAYA cannot write its data folder {path} ({reason}): make it a folder only you can write, or point SAYA_STATE_DB somewhere else"
     )]
     DataFolder { path: String, reason: String },
     #[error(
-        "Saya cannot open its database {path}: check that you may read and write it, or move it aside if it is damaged"
+        "SAYA cannot open its database {path}: check that you may read and write it, or move it aside if it is damaged"
     )]
     Database { path: String },
     #[error("invalid `--write` path set: {detail}")]
@@ -87,7 +87,7 @@ pub enum CodingError {
     )]
     PlanNeedsGateTool,
     #[error(
-        "Saya's data folder cannot be used: it must be a folder only you can open, outside the project; point SAYA_STATE_DB somewhere else"
+        "SAYA's data folder cannot be used: it must be a folder only you can open, outside the project; point SAYA_STATE_DB somewhere else"
     )]
     StateDirectory,
     #[error(

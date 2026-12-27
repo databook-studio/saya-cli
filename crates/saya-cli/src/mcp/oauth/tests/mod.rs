@@ -2,12 +2,16 @@
 
 mod auth_method;
 mod callback;
+mod changed;
 mod discovery;
-mod fake_auth;
+pub(crate) mod fake_auth;
 mod flow;
+mod named;
 mod pkce;
+mod places;
 mod query;
 mod refresh;
+mod shared_store;
 mod static_client;
 mod status;
 mod store;

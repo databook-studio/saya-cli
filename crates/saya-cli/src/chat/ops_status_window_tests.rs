@@ -32,6 +32,7 @@ fn runtime_for(model: &str, window: Option<u64>) -> RuntimeConfig {
         cache_scope: PathBuf::from("/tmp/saya-ops-status-window-tests"),
         investigations_root: PathBuf::from("/tmp/saya-ops-status-window-tests/investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 

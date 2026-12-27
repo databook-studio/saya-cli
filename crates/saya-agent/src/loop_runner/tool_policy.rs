@@ -116,6 +116,21 @@ pub(super) fn execution_decision(
     }
 }
 
+/// Whether a person would now be asked about this call, and it could then run.
+pub(super) fn would_be_asked(
+    definition: &ToolDefinition,
+    limits: &AgentLimits,
+    arguments: &Value,
+    approval: &dyn ApprovalDecider,
+) -> bool {
+    definition.effect.requires_approval
+        && matches!(
+            execution_decision(definition, limits, ApprovalState::Granted),
+            ExecutionDecision::Allow
+        )
+        && approval.would_ask(definition, arguments) == Some(true)
+}
+
 /// Resolves a required approval prompt without folding it into the execution
 /// policy. Custom refusal text is observed only after an actual refusal.
 pub(super) async fn resolve_approval(

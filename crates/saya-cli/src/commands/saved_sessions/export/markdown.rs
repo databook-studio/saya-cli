@@ -70,7 +70,7 @@ const FOOTER_RESERVE: usize = 256;
 fn header(record: &RedactedSession, ctx: &ExportContext) -> String {
     let home = ctx.home.as_deref();
     let clean = |value: &str| bounded(&scrub(value, home), FIELD_MAX);
-    let mut out = format!("# Saya session {}\n\n", clean(&record.id));
+    let mut out = format!("# SAYA session {}\n\n", clean(&record.id));
     out.push_str(&format!("- Session: `{}`\n", clean(&record.id)));
     if let Some(root) = &record.workspace_root {
         out.push_str(&format!("- Folder: {}\n", clean(root)));

@@ -56,7 +56,7 @@ fn a_file_changed_on_disk_and_the_cuts_are_stated() {
         0,
     );
     assert!(
-        text.contains("a.txt  [+1 −1]  edited · changed on disk since Saya's last edit"),
+        text.contains("a.txt  [+1 −1]  edited · changed on disk since SAYA's last edit"),
         "{text}"
     );
     assert!(

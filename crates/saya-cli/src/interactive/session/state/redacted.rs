@@ -1,6 +1,7 @@
 impl SessionState {
     pub fn redacted(&self) -> RedactedSession {
         RedactedSession {
+helper: None,
             version: SESSION_VERSION,
             id: self.id.clone(),
             profile: self.profile.clone(),

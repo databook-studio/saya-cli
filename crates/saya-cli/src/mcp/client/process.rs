@@ -25,12 +25,15 @@ use std::time::{Duration, Instant};
 
 use super::bounds::{MAX_FRAME_BYTES, MAX_SKIPPED_FRAMES};
 use super::process_io::{Line, drain_stderr, read_frames};
-use super::stop::{Stop, sweep};
-use super::transport::NOT_PROTOCOL;
+use super::stop::{STOPPED, Stop, sweep};
+use super::transport::{NOT_PROTOCOL, out_of_time};
+use crate::mcp::environment;
 use crate::mcp::program::Search;
 
 /// The longest a report waits for an ended server's stderr to drain.
 const LAST_WORDS_WAIT: Duration = Duration::from_millis(300);
+/// How often a wait for an answer looks whether the server was stopped.
+const LOOK: Duration = Duration::from_millis(50);
 
 /// A started server process and the pipes to it.
 pub(crate) struct ServerProcess {
@@ -47,22 +50,19 @@ pub(crate) struct ServerProcess {
     /// transport failure, so a later call fails at once instead of waiting out
     /// another deadline.
     alive: AtomicBool,
-    /// Set for a server started to be tested: it leads its own process group,
-    /// and stopping it stops everything it started.
+    /// Set for a server that can be stopped from outside: it leads its own
+    /// process group, and stopping it stops everything it started.
     stop: Option<Arc<Stop>>,
 }
 
 impl ServerProcess {
-    /// Starts `command` with `args` and the entry's own `env`, plus the search
-    /// path and nothing else.
+    /// Starts `command` with `args`, the entry's own `env`, the search path
+    /// and the few system settings of [`crate::mcp::environment`].
     ///
     /// The environment is cleared first, so a credential the operator's shell
-    /// happens to hold does not reach a third-party program by accident. `PATH`
-    /// is the one exception and it is a deliberate one: most MCP servers are
-    /// launched through a package runner (`npx`, `uvx`), and without a search
-    /// path the command could not be found at all. `PATH` names where programs
-    /// live, not what this process holds. A program named by its full path has
-    /// its own folder put first ([`crate::mcp::program`]).
+    /// happens to hold does not reach a third-party program by accident. A
+    /// program named by its full path has its own folder put first on the
+    /// search path ([`crate::mcp::program`]).
     pub(crate) fn spawn(
         command: &str,
         args: &[String],
@@ -71,17 +71,16 @@ impl ServerProcess {
     ) -> Result<Self, String> {
         let folder = std::env::current_dir().unwrap_or_default();
         let program = crate::mcp::program::resolve(command, &folder, &Search::of_process());
+        let own: Vec<String> = env.iter().map(|(key, _)| key.clone()).collect();
         let mut builder = Command::new(&program.run);
         builder
             .args(args)
             .env_clear()
+            .envs(environment::of_process(program.path, &own))
             .envs(env.iter().map(|(key, value)| (key, value)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if let Some(path) = program.path {
-            builder.env("PATH", path);
-        }
         #[cfg(unix)]
         if stop.is_some() {
             std::os::unix::process::CommandExt::process_group(&mut builder, 0);
@@ -107,7 +106,7 @@ impl ServerProcess {
             .ok_or_else(|| format!("{command:?} started without a stderr pipe"))?;
         // A tested server is held to a few frames in memory; a session's is
         // drained as it writes, so a large request cannot wait on it.
-        let rx = if stop.is_some() {
+        let rx = if stop.is_some_and(|stop| stop.is_test()) {
             let (tx, rx) = std::sync::mpsc::sync_channel(4);
             std::thread::spawn(move || read_frames(stdout, |line| tx.send(line).is_ok()));
             rx
@@ -159,16 +158,18 @@ impl ServerProcess {
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                return Err(self.fail(format!(
-                    "the server did not answer within {} ms",
-                    timeout.as_millis()
-                )));
+                return Err(self.fail(out_of_time(timeout)));
+            }
+            // Its output may stay open after a stop: something it started can
+            // hold it. The end is this side's to make, not to wait for.
+            if self.stop.as_ref().is_some_and(|stop| stop.stopped()) {
+                return Err(self.fail(STOPPED.to_owned()));
             }
             let received = self
                 .lines
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .recv_timeout(remaining);
+                .recv_timeout(remaining.min(LOOK));
             match received {
                 Ok(Line::Frame(bytes)) => match serde_json::from_slice::<serde_json::Value>(&bytes)
                 {
@@ -283,3 +284,7 @@ impl Drop for ServerProcess {
         self.kill();
     }
 }
+
+#[cfg(test)]
+#[path = "process_env_tests.rs"]
+mod env_tests;

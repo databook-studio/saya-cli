@@ -37,6 +37,8 @@ pub(super) struct AcpFront {
     reminders: Option<Arc<dyn ReminderHost>>,
     /// The host's hook for structured SQL events, when it asked for them.
     sql: Option<crate::chat::db::SqlEvents>,
+    /// Whether the client shows spending notices.
+    spending: bool,
     /// The connections the run could not open, as it told them.
     skipped: Mutex<Vec<(String, String)>>,
 }
@@ -81,6 +83,7 @@ impl AcpFront {
             asker,
             reminders,
             sql,
+            spending: offers.spending,
             skipped: Mutex::default(),
             peer,
             session: session.to_owned(),
@@ -253,15 +256,19 @@ impl ChatFront for AcpFront {
             .zip(worker.as_ref())
             .map(|(children, worker)| children.wait_on(worker));
         if let Some(worker) = &worker {
-            params["_meta"] = serde_json::json!({
-                "saya": {"worker": {"id": worker.child, "label": worker.title}}
-            });
+            params["_meta"]["saya"]["worker"] =
+                serde_json::json!({"id": worker.child, "label": worker.title});
         }
         let mut cancelled = self.cancel.subscribe();
         let reply = tokio::select! {
             reply = self.peer.request("session/request_permission", params) => reply,
             _ = cancelled.changed() => return Answer::Deny,
         };
+        if reply.as_ref().is_ok_and(|reply| {
+            permission::chosen(reply) && permission::answer_of(reply, true) == Answer::Deny
+        }) {
+            self.sink.calls().rejected(&id);
+        }
         let answer = permission::settled(reply.ok(), question.grant.is_some());
         if matches!(answer, Answer::Once | Answer::Session) {
             let update = self.sink.calls().granted(&id);
@@ -284,6 +291,10 @@ impl ChatFront for AcpFront {
     /// into the next prompt, so it offers a background launch.
     fn delivers_background(&self) -> bool {
         true
+    }
+
+    fn gone(&self) -> saya_agent::CancellationToken {
+        self.peer.gone()
     }
 
     fn editor(&self) -> Option<Arc<dyn EditorHost>> {
@@ -315,6 +326,16 @@ impl ChatFront for AcpFront {
             // to stdout: stdout is the protocol.
             ChatEvent::Notice { message } => {
                 eprintln!("saya acp: {}", super::updates::one_line(&message));
+            }
+            // A client that did not ask for them has the notice in its log.
+            ChatEvent::Spending(notice) if self.spending => {
+                let mut params = super::spending::notice(&notice);
+                params["sessionId"] = serde_json::json!(self.session);
+                self.sink.chunks.notify("_saya/spending/notice", params);
+            }
+            ChatEvent::Spending(notice) => {
+                let words = crate::spending::words::notice(&notice);
+                eprintln!("saya acp: {}", super::updates::one_line(&words));
             }
             _ => {}
         }

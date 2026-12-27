@@ -21,6 +21,7 @@ fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
 
 fn session_with_content(id: &str, content: &str) -> RedactedSession {
     RedactedSession {
+        helper: None,
         id: id.into(),
         messages: vec![crate::RedactedMessage {
             role: "user".into(),

@@ -124,6 +124,7 @@ pub(super) fn project_dir(root: &std::path::Path) -> String {
 fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
     crate::config::runtime::RuntimeConfig {
         resolved: ResolvedConfig {
+            prices: Default::default(),
             hooks: Default::default(),
             web_search: Default::default(),
             mcp_servers: Default::default(),
@@ -196,6 +197,7 @@ fn test_runtime(deny: &[&str]) -> crate::config::runtime::RuntimeConfig {
         cache_scope: std::path::PathBuf::from("/tmp/saya-launch-posture"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: Default::default(),
+        spending: Default::default(),
     }
 }
 

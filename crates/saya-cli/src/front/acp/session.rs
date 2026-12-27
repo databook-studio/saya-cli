@@ -12,6 +12,7 @@ use super::front::AcpFront;
 use super::record::Record;
 use super::updates::{Chunks, Stop, one_line, stop_of};
 use crate::agent::tools::shell_policy::ModeCell;
+use crate::chat::document_attach::{ReadDocuments, Sent};
 use crate::chat::{Admission, ChatOutcome, ChatSession};
 use crate::config::runtime::RuntimeConfig;
 use crate::front::{SettledTurn, TurnRecord, TurnTotals};
@@ -90,6 +91,8 @@ pub(super) struct Composed {
     /// The turn goes on with a prompt already being answered, so that
     /// prompt's usage goes on counting.
     pub(super) continues: bool,
+    /// The documents the turn carries.
+    pub(super) documents: Vec<Sent>,
 }
 
 impl Composed {
@@ -100,6 +103,7 @@ impl Composed {
             sent: crate::chat::plan_handoff::CARRY_OUT.to_owned(),
             left_out: Vec::new(),
             continues: true,
+            documents: Vec::new(),
         }
     }
 }
@@ -118,6 +122,7 @@ impl Session {
             sent,
             left_out,
             continues,
+            documents: _,
         } = composed;
         // A mode stated while the last turn ran has its phase applied now.
         self.settle_phase().await;
@@ -181,7 +186,7 @@ impl Session {
         let stopped = match (paused, stopped) {
             (Some((sentence, why)), Stop::Reason(reason, _)) => {
                 *self.stopped.borrow_mut() = Some(why);
-                Stop::Reason(reason, Some(sentence.to_owned()))
+                Stop::Reason(reason, Some(sentence))
             }
             (_, stopped) => stopped,
         };
@@ -303,14 +308,21 @@ impl Session {
         self.front.chunks()
     }
 
-    /// The message the run receives for `prompt`: mentions read, images staged.
+    /// The message the run receives for `prompt`: mentions read, images staged,
+    /// `documents` held.
     /// A refusal (a model that takes no images, too many images) is the
     /// prompt's own and says so.
-    pub(super) fn compose(&self, prompt: Prompt) -> Result<Composed, String> {
-        let outgoing =
-            self.line
-                .borrow_mut()
-                .composed_with(prompt.text, prompt.images, &prompt.context)?;
+    pub(super) fn compose(
+        &self,
+        prompt: Prompt,
+        documents: ReadDocuments,
+    ) -> Result<Composed, String> {
+        let outgoing = self.line.borrow_mut().composed_with(
+            prompt.text,
+            prompt.images,
+            &prompt.context,
+            documents,
+        )?;
         let mut left_out = prompt.left_out;
         left_out.extend(outgoing.left_out);
         Ok(Composed {
@@ -318,12 +330,18 @@ impl Session {
             sent: outgoing.sent,
             left_out,
             continues: false,
+            documents: outgoing.documents,
         })
     }
 
     /// The editor cancelled: a question waiting on it is a no, and the turn in
     /// flight stops (its prompt then answers `cancelled`).
     pub(super) async fn cancel(&self) {
+        // Before the turn starts there is only the reading to stop.
+        let documents = self.line.try_borrow().map(|line| line.documents());
+        if documents.is_ok_and(|documents| documents.stop_reading()) {
+            return;
+        }
         self.children.cancelling();
         self.front.cancel_questions();
         let chat = Arc::clone(&self.chat.borrow());

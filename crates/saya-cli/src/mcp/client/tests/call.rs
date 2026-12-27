@@ -149,15 +149,15 @@ async fn a_cancelled_call_is_refused() {
     let fixture = Fixture::new("call-cancelled");
     let servers = fixture.servers(&[], TIMEOUTS);
     let cancellation = CancellationToken::new();
-    cancellation.cancel();
     let lane = super::super::support::lane_with_cancellation(
         &servers,
         &fixture.resolver(&[]),
         ApprovalPolicy::Bypass,
         None,
-        cancellation,
+        cancellation.clone(),
     )
     .expect("a lane is composed");
+    cancellation.cancel();
     let error = lane
         .execute("mcp__fixture__echo", json!({}))
         .await

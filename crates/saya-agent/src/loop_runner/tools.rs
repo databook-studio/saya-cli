@@ -17,7 +17,7 @@ pub use super::tool_shape::{
 pub(super) use boundary::floor_boundary;
 #[cfg(test)]
 pub(super) use execution::execute;
-pub(super) use execution::{MAX_CONCURRENT_TOOL_CALLS, execute_with_outcome};
+pub(super) use execution::{MAX_CONCURRENT_TOOL_CALLS, execute_with_outcome, failed_unrun};
 #[cfg(test)]
 use failure_summary::MAX_FAILURE_REASON_CHARS;
 pub(super) use validity::invalid_reason;

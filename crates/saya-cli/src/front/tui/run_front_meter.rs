@@ -29,16 +29,19 @@ impl Forward {
         *self.window.lock().unwrap_or_else(PoisonError::into_inner) = window;
     }
 
-    /// States the price overrides and the `[ui] status_cost` switch in force:
+    /// States the prices and the `[ui] status_cost` switch in force:
     /// what turns the session's usage into the row's cost, and whether the
     /// segment shows at all.
-    pub(crate) fn set_cost_policy(&self, prices: saya_config::PriceOverrides, show: bool) {
+    pub(crate) fn set_cost_policy(&self, prices: saya_config::PriceBook, show: bool) {
         *self.prices.lock().unwrap_or_else(PoisonError::into_inner) = (prices, show);
     }
 
-    /// The price overrides and switch last stated.
-    fn cost_policy(&self) -> (saya_config::PriceOverrides, bool) {
-        *self.prices.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The prices and switch last stated.
+    fn cost_policy(&self) -> (saya_config::PriceBook, bool) {
+        self.prices
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// The session's books, when the launch handed them over.
@@ -54,7 +57,7 @@ impl Forward {
 pub(super) fn meters_of(
     state: &SessionState,
     window: Option<u64>,
-    prices: &saya_config::PriceOverrides,
+    prices: &saya_config::PriceBook,
     show: bool,
 ) -> Meters {
     if !show {

@@ -149,6 +149,9 @@ impl NativeCodingJob {
             web,
             mcp,
             endpoint: &endpoint,
+            payer: self
+                .payer(crate::spending::SpendCall::Helper)
+                .for_worker(self.job_id().as_str(), task.agent_id.as_str()),
         })
         .await
         .map_err(CodingError::owner)?;

@@ -11,6 +11,7 @@ use super::Skills;
 use super::listing::context_block;
 use super::tool::{self, SkillTool};
 use crate::commands::coding::RunPlugins;
+use crate::documents::shelf::Shelf;
 
 /// The plugin for `skills`, or `None` when there are none: a session with no
 /// skill registers nothing, so its requests carry no byte of this feature.
@@ -24,11 +25,16 @@ pub(crate) fn plugin(skills: &Arc<Skills>) -> Option<Arc<dyn RunPlugin>> {
 }
 
 /// The registry a job's root run is supplied, or `None` when there are no
-/// skills: a job with none consults no registry at all, so its requests are
-/// byte-for-byte what they were.
-pub(crate) fn job_plugins(skills: &Arc<Skills>) -> Option<RunPlugins> {
-    let plugin = plugin(skills)?;
-    let registry = PluginRegistry::new(vec![plugin], &[]).ok()?;
+/// skills and no documents: a job with neither consults no registry at all, so
+/// its requests are byte-for-byte what they were.
+pub(crate) fn job_plugins(skills: &Arc<Skills>, documents: &Arc<Shelf>) -> Option<RunPlugins> {
+    let attachments =
+        (!documents.is_empty()).then(|| crate::plugins::attachment::plugin(Arc::clone(documents)));
+    let plugins: Vec<_> = plugin(skills).into_iter().chain(attachments).collect();
+    if plugins.is_empty() {
+        return None;
+    }
+    let registry = PluginRegistry::new(plugins, &[]).ok()?;
     Some(RunPlugins {
         registry,
         context: RunContext {

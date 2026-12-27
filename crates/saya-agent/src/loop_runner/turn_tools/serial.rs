@@ -63,11 +63,19 @@ pub(super) async fn run_serial_call(
         },
     )
     .await;
-    let (approval_state, refusal_detail, immutable_authority_refusal) =
-        tool_policy::resolve_approval(definition, &call.arguments, approval).await;
+    // Nobody is asked about a call that must fail: it fails as if it had run.
+    let must_fail = tool_policy::would_be_asked(definition, limits, &call.arguments, approval)
+        .then(|| tools.refused_before_asking(&call.name, &call.arguments))
+        .flatten();
+    let (approval_state, refusal_detail, immutable_authority_refusal) = match must_fail {
+        Some(_) => (tool_policy::ApprovalState::Granted, None, None),
+        None => tool_policy::resolve_approval(definition, &call.arguments, approval).await,
+    };
     let decision = tool_policy::execution_decision(definition, limits, approval_state);
     let executed = matches!(decision, tool_policy::ExecutionDecision::Allow);
-    let permit = if executed {
+    // What must fail starts nothing, so it takes no permit and settles none.
+    let starts = executed && must_fail.is_none();
+    let permit = if starts {
         match coding::admit_tool(effect_admission, definition.effect, cancellation).await {
             Ok(permit) => permit,
             Err(error) => {
@@ -101,7 +109,9 @@ pub(super) async fn run_serial_call(
     // How long this call took, from the loop's own view: the policy decision,
     // the admission gates and the execution it decided.
     let started = std::time::Instant::now();
-    let outcome = if executed {
+    let outcome = if let Some(error) = must_fail {
+        super::super::tools::failed_unrun(&call.name, &call.arguments, Some(definition), error)
+    } else if executed {
         if let Err(error) =
             coding::check_tool_dispatch(effect_admission, permit, cancellation).await
         {
@@ -191,7 +201,7 @@ pub(super) async fn run_serial_call(
             )),
     )
     .await;
-    if executed {
+    if starts {
         // Same rule as the concurrent batch: a failed call is a known one when the executor
         // proved it changed nothing or the tool is effect-free.
         let known =

@@ -27,6 +27,20 @@ pub(super) fn shown(path: &std::path::Path) -> String {
     super::uri::host_path(&path.to_string_lossy(), super::uri::Platform::HOST)
 }
 
+/// No test may start a real browser: one that signs in states its own opener.
+pub(super) fn no_browser() -> super::server::SignInMeans {
+    struct NoBrowser;
+    impl crate::mcp::oauth::Opener for NoBrowser {
+        fn open(&self, _: &str) -> Result<(), String> {
+            Err("no browser in this test".to_owned())
+        }
+    }
+    super::server::SignInMeans {
+        opener: Arc::new(NoBrowser),
+        limit: std::time::Duration::from_secs(20),
+    }
+}
+
 pub(super) struct Rig {
     pub(super) root: PathBuf,
     pub(super) folder: PathBuf,
@@ -69,6 +83,10 @@ impl Rig {
             config_home,
             workspace,
         }
+    }
+
+    pub(super) fn config_home(&self) -> &std::path::Path {
+        &self.config_home
     }
 
     /// A file in the rig's config home: what the user's own `config.toml` or
@@ -127,7 +145,11 @@ impl Rig {
                     &GlobalOptions::default(),
                     cwd,
                     &home,
-                    BTreeMap::new(),
+                    // Beside the state store of this test process's scratch home.
+                    BTreeMap::from([(
+                        "SAYA_STATE_DB".to_owned(),
+                        crate::state_path::state_db_path().display().to_string(),
+                    )]),
                 )
                 .map_err(|error| error.to_string())?;
                 let ai = &mut runtime.resolved.ai;
@@ -159,6 +181,7 @@ impl Rig {
             session_dir: self.root.join("sessions"),
             config_home: self.config_home.clone(),
             keys: Arc::new(saya_config::MemoryKeyStore::new()),
+            sign_in: no_browser(),
             close_wait: super::server::CLOSE_WAIT,
             close_gate: None,
             holds: None,

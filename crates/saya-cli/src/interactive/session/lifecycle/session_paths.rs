@@ -22,14 +22,14 @@ pub(crate) fn create_state_dir(sessions_root: &Path, id: &str) -> Result<PathBuf
     // started.
     if dir.is_relative() {
         return Err(
-            "Saya cannot find your home folder: set HOME (on Windows, APPDATA), \
+            "SAYA cannot find your home folder: set HOME (on Windows, APPDATA), \
              or point SAYA_SESSION_DIR at a folder"
                 .to_owned(),
         );
     }
     std::fs::create_dir_all(&dir).map_err(|error| {
         format!(
-            "Saya cannot write its data folder {} ({error}): make it a folder you can \
+            "SAYA cannot write its data folder {} ({error}): make it a folder you can \
              write, or point SAYA_SESSION_DIR somewhere else",
             dir.display()
         )

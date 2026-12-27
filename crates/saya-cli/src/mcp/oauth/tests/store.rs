@@ -28,7 +28,9 @@ fn tokens() -> TokenSet {
 fn a_sign_in_round_trips_in_separate_entries() {
     let keys = Arc::new(MemoryKeyStore::new());
     let store = TokenStore::new(Arc::clone(&keys) as Arc<dyn KeyStore>, "srv");
-    store.save(&registration(), &tokens()).expect("save");
+    store
+        .save(&registration(), &tokens(), &|| true)
+        .expect("save");
     let (loaded, set) = store.load().expect("load").expect("present");
     assert_eq!(loaded, registration());
     assert!(set == tokens());
@@ -45,7 +47,9 @@ fn a_missing_access_token_or_record_reads_as_no_sign_in() {
     let keys = Arc::new(MemoryKeyStore::new());
     let store = TokenStore::new(Arc::clone(&keys) as Arc<dyn KeyStore>, "srv");
     assert!(store.load().expect("empty").is_none());
-    store.save(&registration(), &tokens()).expect("save");
+    store
+        .save(&registration(), &tokens(), &|| true)
+        .expect("save");
     keys.delete("mcp-oauth:srv:access").expect("delete");
     assert!(store.load().expect("half").is_none());
 }
@@ -54,10 +58,14 @@ fn a_missing_access_token_or_record_reads_as_no_sign_in() {
 fn a_new_save_without_a_refresh_token_clears_the_old_one() {
     let keys = Arc::new(MemoryKeyStore::new());
     let store = TokenStore::new(Arc::clone(&keys) as Arc<dyn KeyStore>, "srv");
-    store.save(&registration(), &tokens()).expect("save");
+    store
+        .save(&registration(), &tokens(), &|| true)
+        .expect("save");
     let mut without = tokens();
     without.refresh_token = None;
-    store.save(&registration(), &without).expect("save");
+    store
+        .save(&registration(), &without, &|| true)
+        .expect("save");
     assert!(
         store
             .load()
@@ -73,7 +81,7 @@ fn a_new_save_without_a_refresh_token_clears_the_old_one() {
 fn servers_do_not_share_entries() {
     let keys: Arc<dyn KeyStore> = Arc::new(MemoryKeyStore::new());
     TokenStore::new(Arc::clone(&keys), "one")
-        .save(&registration(), &tokens())
+        .save(&registration(), &tokens(), &|| true)
         .expect("save");
     assert!(TokenStore::new(keys, "two").load().expect("load").is_none());
 }
@@ -82,7 +90,7 @@ fn servers_do_not_share_entries() {
 fn an_unavailable_store_is_an_error_not_a_silent_loss() {
     let keys: Arc<dyn KeyStore> = Arc::new(MemoryKeyStore::unavailable());
     let error = TokenStore::new(keys, "srv")
-        .save(&registration(), &tokens())
+        .save(&registration(), &tokens(), &|| true)
         .expect_err("no store");
     assert!(error.to_string().contains("no OS key store"), "{error}");
 }

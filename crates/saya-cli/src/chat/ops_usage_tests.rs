@@ -26,6 +26,7 @@ fn runtime_for(model: &str, window: Option<u64>) -> RuntimeConfig {
         cache_scope: PathBuf::from("/tmp/saya-ops-usage-tests"),
         investigations_root: PathBuf::from("/tmp/saya-ops-usage-tests/investigations"),
         secret_values: BTreeMap::new(),
+        spending: Default::default(),
     }
 }
 
@@ -103,11 +104,10 @@ fn an_unpriced_model_gets_no_estimate() {
 #[test]
 fn a_configured_price_is_labelled_as_configured() {
     let mut runtime = runtime_for("gateway-only-model", None);
-    runtime.resolved.ai.prices = saya_config::PriceOverrides {
-        input_micros_per_mtok: Some(1_000_000),
-        output_micros_per_mtok: Some(2_000_000),
-        cached_input_micros_per_mtok: None,
-    };
+    runtime.resolved.prices = crate::spending::test_support::resolved(
+        "[ai.prices.gateway-only-model]\ninput_per_mtok = 1\noutput_per_mtok = 2\n",
+    )
+    .prices;
     let mut state = SessionState::new("s", None, "gateway-only-model");
     state.usage.record(
         "gateway-only-model",

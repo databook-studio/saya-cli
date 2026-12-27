@@ -11,7 +11,7 @@ Saya can load tools from MCP servers, and it can serve its own tools as an MCP s
 command = "mcp-files"
 args = ["--root", "."]
 env = { FILES_TOKEN = { env = "FILES_TOKEN" } }
-startup_timeout_ms = 5000
+startup_timeout_ms = 20000
 call_timeout_ms = 30000
 ```
 
@@ -21,9 +21,28 @@ as `mcp__files__<tool>`. Off until configured. `env` values are secret
 literal is refused with the reference form named. A server can also be remote:
 state a `url` instead of a `command` (see [Remote servers](#remote-servers)).
 Bounds: 8 servers, 64 tools per server, 1024 characters per
-description (truncated, not refused), 16 KiB per input schema, 30 s for the
-whole startup pass, and `startup_timeout_ms` per server (default 5000, ceiling
-30000; `call_timeout_ms` defaults to 60000 with a ceiling of 600000).
+description (truncated, not refused), 16 KiB per input schema, and
+`startup_timeout_ms` per server (default and ceiling 30000; `call_timeout_ms`
+defaults to 60000 with a ceiling of 600000).
+
+### A server that is slow to start
+
+Many servers are started with `npx` or `uvx`, which download the package the first time. The
+servers of a chat start side by side, and the first message waits up to 5 seconds for them. One
+that needs longer goes on starting, for up to 30 seconds, and its tools can be used from the next
+message after it is ready: they are added behind the tools the chat already has, never in the
+middle of an answer. The terminal says when a server is still starting, when it is ready, and why
+one did not start.
+
+If you state `startup_timeout_ms`, the first message waits that long for the server, so its tools
+are there from the start. State it for a server that always needs more than 5 seconds and that you
+use with `saya ask` or another command that runs a single turn, or with helpers: they cannot take a
+server in later.
+
+A server that runs out of time is reported as "did not answer within 30 s; its first start may take
+longer". `saya mcp test <name>` waits up to 60 seconds, or the time you stated, and what it
+downloads is usually kept for the next start. A server that is still starting when a chat ends is
+stopped with everything it started.
 
 A server's definitions are untrusted input: a tool whose name a provider's
 function field cannot carry, whose schema is over the byte cap, or whose exposed
@@ -45,11 +64,31 @@ nothing, nor does a folder anyone on the machine may write to (a Unix check; Win
 are not read). The statement shown before a server is saved or tested says which file will run and
 what `PATH` gains.
 
+### What a server is given
+
+A server's environment is not Saya's. It gets its entry's own `env`, `PATH`, and only these, where
+they are set:
+
+- on macOS and Linux, `HOME`;
+- on Windows, `SystemRoot`, `windir`, `SystemDrive`, `ComSpec`, `PATHEXT`, `TEMP`, `TMP`,
+  `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`,
+  `ProgramFiles`, `ProgramFiles(x86)`, `ProgramW6432`, `NUMBER_OF_PROCESSORS`,
+  `PROCESSOR_ARCHITECTURE` and `OS`. Programs there need them to start at all.
+
+Chats, tests and the terminal commands start a server the same way. An entry that names one of
+these in `env` replaces it; on Windows the names compare without case. No key, token, proxy or
+agent socket is passed unless the entry names it. The statement's `alsoPassed` lists what is added
+to `env`, by name; the values are not part of its digest.
+
+When a server fails to start, the reason quotes one line of what it wrote to stderr: the first
+that reads as an error, or else the last one, skipping stack frames.
+
 ### Adding, testing and removing from the terminal
 
 ```bash
 saya mcp add files --env FILES_TOKEN=keyring:mcp.files.token -- mcp-files --root .
 saya mcp add team --url https://mcp.example.com/mcp --header Authorization=env:TEAM_TOKEN --allow-key Authorization
+saya mcp add notes --url https://notes.example.com/mcp --sign-in   # then: saya mcp login notes
 saya mcp add files --replace --test -- mcp-files --root ./data
 saya mcp test files
 saya mcp remove files
@@ -63,8 +102,13 @@ warning, then asks; `--yes` skips the question, and with no terminal and no
 mcp.<server>.<name>`. A key that is not the server's own also needs
 `--allow-key <NAME>`. An existing name needs `--replace`, and what is left out
 is removed. `--test` starts the server first and saves only if it lists its
-tools. `test` says what it starts before starting it. `remove` names stored keys
-nothing uses any more and does not delete them. A server set in a stronger layer
+tools. `--sign-in` sets a web server to [sign in](#signing-in) with the browser, and
+`--no-sign-in` stops that; without either, `--replace` keeps what it had. `test`
+says what it starts before starting it, waits up to 60 seconds (or the server's own
+`startup_timeout_ms`; Ctrl-C stops it), and tells a server that wants a sign-in
+from one that wants a key. `remove` names stored keys
+nothing uses any more and does not delete them; a sign-in is forgotten with its
+server. A server set in a stronger layer
 is changed there.
 
 ## Remote servers
@@ -115,7 +159,7 @@ threshold and the same bounds on names, descriptions, schemas and results.
 | `auth` | remote | `"oauth"` to sign in with `saya mcp login <name>` |
 | `oauth_client_id` | remote, `auth = "oauth"` | a pre-registered client id, used instead of dynamic registration |
 | `oauth_client_secret` | remote, with `oauth_client_id` | the client secret as a secret reference (`env`, `file`, `keyring`) — never a literal; absent means a public client |
-| `startup_timeout_ms`, `call_timeout_ms` | both | per-server deadlines (defaults 5000 and 60000) |
+| `startup_timeout_ms`, `call_timeout_ms` | both | per-server deadlines (defaults 30000 and 60000) |
 
 ### Signing in
 
@@ -139,15 +183,39 @@ only. It prints no token, and takes `--format json` or `ndjson` (`sign_in` is
 `signed_in`, `signed_out`, `expired_refreshable`, `expired` or `unknown`;
 `layer` and `target` carry the rest).
 
+Saya looks up once where the server signs people in and goes there. Where the
+sign-in page, or the address your sign-in is handed to, is on another host than
+the MCP server, as with many servers, it says both before the browser opens and
+waits for Enter (or goes on by itself where there is no terminal to press it on):
+
+```text
+You sign in at: login.example.com
+Your sign-in is then handed to: login.example.com
+Many servers use another host for signing in. Go on if you expect these names.
+```
+
+A name with letters outside a to z is shown in its `xn--` form, and a very long
+one by its end.
+
 The sign-in finishes on a loopback listener (`127.0.0.1`, a random port) that
-checks the `state` and the `Host`, and ends the login on a mismatch. If no
+checks the `state`, the `Host` and, where the answer names one, the issuer
+(`iss`), and ends the login on a mismatch. If no
 browser can be opened, the address is printed. Tokens go to the OS key store
 only — never to config, a session, a log, or history — and are bound to the
 server's URL, so changing the `url` asks you to sign in again. The access token
-is refreshed before it ends and once after a rejection; when a session finds no
+is refreshed before it ends and once after a rejection. A session that is open takes up a sign-in
+made since, and does not renew one that was signed out of. When a session finds no
 sign-in, or one it can no longer refresh, the report says to run
-`saya mcp login <server>`. The token is sent to the server's origin only. Every advertised endpoint must be
-HTTPS (or loopback), and no redirect is followed.
+`saya mcp login <server>`. Several Saya processes can share the key store: each
+changes a sign-in in one step, a sign-out or a newer sign-in stands against a
+refresh that was under way, and a sign-in that could not be stored whole leaves
+none. A server that was removed or changed while you were signing in gets no
+tokens. The token is sent to the server's origin only. An
+editor or app can sign in the same way (see
+[Signing in to a server](editors.md#signing-in-to-a-server)). Every advertised endpoint must be
+HTTPS, and no redirect is followed. Only a server on this computer may name an
+address on this computer (`localhost`, `127.0.0.0/8`, `::1`), which may then be
+plain `http`; addresses in your local network are taken over HTTPS.
 
 By default the authorization server must offer client registration. For one that
 does not, register Saya there yourself (a native app, with a loopback redirect)
@@ -215,9 +283,10 @@ neither takes the whole family away, from the advertisement and from the
 dispatch door alike. A malformed `mcp__` word is refused at launch by shape,
 not silently ignored.
 
-**Lifecycle.** Servers start lazily, once per session or job, bounded to 30
-seconds for the whole pass and `startup_timeout_ms` per server; each is killed
-and reaped when its lane drops. A server that fails to start, hangs, or exits
+**Lifecycle.** Servers start side by side, once per session or job, each
+bounded by `startup_timeout_ms`; each is killed and reaped, with what it
+started, when its lane drops. One that is [slow to start](#a-server-that-is-slow-to-start)
+joins at the next turn. A server that fails to start, hangs, or exits
 is reported at start and its tools are simply absent — never silently mistaken
 for a server with nothing to offer.
 

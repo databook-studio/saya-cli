@@ -25,6 +25,7 @@ fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
 
 fn message_session(id: &str, content: &str) -> RedactedSession {
     RedactedSession {
+        helper: None,
         id: id.into(),
         messages: vec![RedactedMessage {
             role: "user".into(),

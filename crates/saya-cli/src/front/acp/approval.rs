@@ -111,6 +111,10 @@ fn title(kind: &str, call: &Value, question: &Question) -> String {
         return headline(&format!("GET {}", safe(url)), "URL");
     }
     let facts = saya_types::redact(&question.facts);
+    if call.get(crate::chat::MCP_CALL).is_some() {
+        // The lines after the first name the server, and are in the content.
+        return headline(facts.lines().next().unwrap_or_default(), "text");
+    }
     if facts.trim().is_empty() {
         headline(&safe(&question.caller), "text")
     } else {
@@ -170,6 +174,23 @@ fn content(call: &Value, question: &Question) -> Value {
         text.push_str(&omitted);
     }
     json!({"type": "content", "content": {"type": "text", "text": text}})
+}
+
+/// The server an MCP call goes to, for `_meta.saya.mcp`.
+pub(super) fn mcp(question: &Question) -> Option<Value> {
+    let call = question.call.as_deref()?.get(crate::chat::MCP_CALL)?;
+    let mut named = Map::new();
+    for (key, from) in [
+        ("server", "server"),
+        ("host", "host"),
+        ("tool", "own_name"),
+        ("title", "title"),
+    ] {
+        if let Some(words) = string(call, from) {
+            named.insert(key.to_owned(), json!(safe(words)));
+        }
+    }
+    (!named.is_empty()).then(|| cleaned(&named.into()))
 }
 
 fn cut_to(text: &str, max: usize) -> (String, bool) {

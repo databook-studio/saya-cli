@@ -92,6 +92,7 @@ fn legacy_messages_migrate_to_one_safe_turn() {
     let root = std::env::temp_dir().join(format!("saya-migrate-{}", std::process::id()));
     let store = FsSessionStore::new(&root);
     super::block_on(store.save(RedactedSession {
+helper: None,
         version: 1,
         id: "legacy-messages".into(),
         messages: vec![

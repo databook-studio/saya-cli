@@ -16,6 +16,7 @@ use saya_config::{EscalationWhen, ResolvedAi, ResolvedConfig, ResolvedEndpoint, 
 use super::{endpoint_ai::endpoint_ai, provider};
 use crate::agent::tools::consent::Operator;
 use crate::chat::EscalationAsk;
+use crate::spending::{Payer, SpendCall};
 
 /// The chain, and the endpoints the doctor-style note says were left out.
 pub(crate) struct Composed {
@@ -57,12 +58,13 @@ fn member(
     resolver: &dyn SecretResolver,
     endpoint: &ResolvedEndpoint,
     (role, hold): (&'static str, &Arc<DataHold>),
+    payer: Payer,
 ) -> Result<RouteMember, String> {
     let ai = endpoint_ai(&resolved.ai, endpoint);
     if let Some(problem) = crate::agent::missing_key::unavailable(&ai, resolver) {
         return Err(problem);
     }
-    let built = provider::build(&ai, resolver).map_err(|error| error.to_string())?;
+    let built = provider::build(&ai, resolver, payer).map_err(|error| error.to_string())?;
     let member = RouteMember::new(
         Some(endpoint.name.clone()),
         endpoint.provider.as_str().to_owned(),
@@ -84,7 +86,7 @@ pub(crate) fn compose(
     resolver: &dyn SecretResolver,
     operator: Option<Arc<dyn Operator>>,
     review_flag: Arc<std::sync::atomic::AtomicBool>,
-    hold: &Arc<DataHold>,
+    (hold, payer): (&Arc<DataHold>, &Payer),
 ) -> Composed {
     let roles = &resolved.roles;
     let mut skipped = Vec::new();
@@ -96,7 +98,13 @@ pub(crate) fn compose(
         if same_route(ai, endpoint) {
             continue;
         }
-        match member(resolved, resolver, endpoint, ("fallback", hold)) {
+        match member(
+            resolved,
+            resolver,
+            endpoint,
+            ("fallback", hold),
+            payer.clone(),
+        ) {
             Ok(member) => fallbacks.push(member),
             Err(why) => skipped.push((name.clone(), why)),
         }
@@ -119,7 +127,13 @@ pub(crate) fn compose(
             }
         };
         if let Some(mode) = mode {
-            match member(resolved, resolver, endpoint, ("escalation", hold)) {
+            match member(
+                resolved,
+                resolver,
+                endpoint,
+                ("escalation", hold),
+                payer.clone(),
+            ) {
                 Ok(member) => escalation = Some((member, mode)),
                 Err(why) => skipped.push((name.to_owned(), why)),
             }
@@ -130,7 +144,13 @@ pub(crate) fn compose(
         && let Some(endpoint) = resolved.endpoints.get(name)
         && !same_route(ai, endpoint)
     {
-        match member(resolved, resolver, endpoint, ("review", hold)) {
+        match member(
+            resolved,
+            resolver,
+            endpoint,
+            ("review", hold),
+            payer.for_call(SpendCall::Review),
+        ) {
             Ok(member) => review = Some(member),
             Err(why) => skipped.push((name.to_owned(), why)),
         }

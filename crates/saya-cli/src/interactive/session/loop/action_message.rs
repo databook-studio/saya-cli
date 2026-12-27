@@ -14,19 +14,6 @@ fn handle_message(
 ) -> Result<TurnOutcome, Box<dyn std::error::Error>> {
     let format = ctx.format;
     let store = ctx.store;
-    // A turn starts only while the session's reported spend sits below its
-    // ceiling. The check is at the boundary and reads spend the provider has
-    // already reported: an unreported cost never trips it.
-    if let Some(sentence) = crate::interactive::ceiling_stop(
-        ctx.state.usage.cost_micros(),
-        ctx.state.session_cost_limit_micros,
-    ) {
-        session_emit::emit_action(SessionAction::Message(sentence), format, ctx.state, store)?;
-        if let Some(outcome) = persist(ctx.state, store, format, &mut ctx.save_refused)? {
-            return Ok(outcome);
-        }
-        return Ok(TurnOutcome::Completed);
-    }
     // The session's live task list: the cell the run's `checklist` writes
     // through. The record re-seeds it here, so a resumed session's list rides
     // its next request, and the cell is synced back after the turn however the
@@ -194,5 +181,6 @@ fn first_message_parts(
         skills: Arc::clone(&state.skills),
         // Only a person at a terminal states choices to be remembered.
         typed: terminal.then(|| Arc::clone(&state.typed)),
+        documents: Default::default(),
     })
 }

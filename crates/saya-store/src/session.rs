@@ -141,6 +141,20 @@ pub struct RedactedSession {
     /// re-serializes without the key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compaction_summary: Option<String>,
+    /// What a helper's own session says of the helper. Additive and absent for
+    /// every other session, so older records re-serialize unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper: Option<HelperRecord>,
+}
+
+/// A helper as its session keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HelperRecord {
+    /// The short text it was started with, redacted and on one line.
+    pub description: String,
+    /// `running`, `done`, `failed` or `cancelled`. A helper whose engine ended
+    /// before it did stays `running` here; a reader knows better.
+    pub status: String,
 }
 
 impl Default for RedactedSession {
@@ -169,6 +183,7 @@ impl Default for RedactedSession {
             parent: None,
             run: None,
             compaction_summary: None,
+            helper: None,
         }
     }
 }

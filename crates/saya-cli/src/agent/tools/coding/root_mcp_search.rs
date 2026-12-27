@@ -37,27 +37,28 @@ impl DirectCodingTools {
             .map(|definition| (definition.name.clone(), definition.description.clone()))
             .collect();
         if family.len() > mcp.search_threshold() {
-            self.mcp_search = Some(McpSearch::new(family).gated_by(Arc::clone(mcp)));
+            let search = McpSearch::new(family).gated_by(Arc::clone(mcp));
+            let _ = self.mcp_search.set(search);
         }
     }
 
     /// Whether `name` is `mcp_search` and this root searches.
     pub(super) fn is_mcp_search(&self, name: &str) -> bool {
-        name == SEARCH_TOOL && self.mcp_search.is_some()
+        name == SEARCH_TOOL && self.mcp_search.get().is_some()
     }
 
-    /// Whether the search withholds `name`: a family tool the model has not
-    /// found. Always false for a root that does not search.
+    /// Whether the search withholds `name`: a tool of its catalogue the model
+    /// has not found. Always false for a root that does not search.
     pub(super) fn mcp_search_withholds(&self, name: &str) -> bool {
         self.mcp_search
-            .as_ref()
-            .is_some_and(|search| McpTools::owns(name) && !search.is_loaded(name))
+            .get()
+            .is_some_and(|search| search.knows(name) && !search.is_loaded(name))
     }
 
     /// The refusal for a call the door turned away: a family tool the search
     /// has not loaded is told how to find it; everything else is unknown.
     pub(super) fn refusal_for(&self, name: &str) -> ToolError {
-        match &self.mcp_search {
+        match self.mcp_search.get() {
             Some(search) if search.knows(name) && !search.is_loaded(name) => ToolError::Runner(
                 format!("{name} is not loaded: call mcp_search with words from its name first"),
             ),
@@ -66,20 +67,21 @@ impl DirectCodingTools {
     }
 
     /// The searching advertisement: the composed definitions this run has
-    /// reached, without the family, then `mcp_search`, then the loaded tools.
+    /// reached, without what the search holds, then `mcp_search`, then the
+    /// loaded tools.
     pub(super) fn searching_definitions(&self, search: &McpSearch) -> Vec<ToolDefinition> {
-        let mut advertised: Vec<ToolDefinition> = self
-            .defs
-            .iter()
+        let late = self.late_mcp();
+        let composed = || self.defs.iter().chain(&late);
+        let mut advertised: Vec<ToolDefinition> = composed()
             .filter(|definition| {
-                !McpTools::owns(&definition.name) && self.advertises(&definition.name)
+                !search.knows(&definition.name) && self.advertises(&definition.name)
             })
             .cloned()
             .collect();
         advertised.push(McpSearch::definition());
         for name in search.loaded() {
             if self.advertises(&name)
-                && let Some(definition) = self.defs.iter().find(|d| d.name == name)
+                && let Some(definition) = composed().find(|d| d.name == name)
             {
                 advertised.push(definition.clone());
             }

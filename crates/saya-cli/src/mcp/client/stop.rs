@@ -7,6 +7,11 @@ use std::time::Duration;
 use super::transport::Transport;
 
 const SWEEPS: usize = 40;
+/// The kills after the first one of a [`Stop::fire`].
+const AGAIN: usize = 3;
+
+/// What a stopped server's start answers.
+pub(super) const STOPPED: &str = "it was stopped while it started";
 
 #[derive(Default)]
 struct State {
@@ -14,11 +19,12 @@ struct State {
     group: Option<u32>,
 }
 
-/// One test's handle on what it started.
+/// A handle on one started server, a test's or a session's.
 #[derive(Default)]
 pub(crate) struct Stop {
     state: Mutex<State>,
     told: tokio::sync::Notify,
+    session: bool,
 }
 
 fn kill(group: Option<u32>) {
@@ -28,6 +34,18 @@ fn kill(group: Option<u32>) {
 }
 
 impl Stop {
+    /// For a server that a session goes on using once it has started.
+    pub(super) fn for_session() -> Self {
+        Self {
+            session: true,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn is_test(&self) -> bool {
+        !self.session
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state
             .lock()
@@ -51,12 +69,18 @@ impl Stop {
         group
     }
 
-    /// Ends what was started and refuses anything further.
+    /// Ends what was started and refuses anything further. More than once: a
+    /// member being forked as the first kill lands is missed by it, and this
+    /// program may end before whoever waits for the server sweeps up.
     pub(crate) fn fire(&self) {
         {
             let mut state = self.state();
             state.stopped = true;
             kill(state.group);
+            for _ in 0..if state.group.is_some() { AGAIN } else { 0 } {
+                std::thread::sleep(Duration::from_millis(1));
+                kill(state.group);
+            }
         }
         self.told.notify_one();
     }
@@ -90,20 +114,17 @@ struct Watched {
 }
 
 /// `inner`, refusing requests once `stop` has fired.
-pub(super) fn watched(inner: Box<dyn Transport>, stop: Option<&Arc<Stop>>) -> Box<dyn Transport> {
-    match stop {
-        Some(stop) => Box::new(Watched {
-            inner,
-            stop: Arc::clone(stop),
-        }),
-        None => inner,
-    }
+pub(super) fn watched(inner: Box<dyn Transport>, stop: &Arc<Stop>) -> Box<dyn Transport> {
+    Box::new(Watched {
+        inner,
+        stop: Arc::clone(stop),
+    })
 }
 
 impl Transport for Watched {
     fn exchange(&self, frame: &[u8], id: u64, timeout: Duration) -> Result<Vec<u8>, String> {
         if self.stop.stopped() {
-            return Err("the test was stopped".to_owned());
+            return Err(STOPPED.to_owned());
         }
         self.inner.exchange(frame, id, timeout)
     }

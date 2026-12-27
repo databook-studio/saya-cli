@@ -15,7 +15,9 @@ use super::{Classification, ProgressClassifier};
 impl ProgressClassifier {
     pub(super) fn event_kind(&self, observation: ToolObservation<'_>) -> &'static str {
         match observation.name {
-            "write" | "edit" | "notebook_edit" | "delete" | "rewind" => "workspace_change",
+            "write" | "edit" | "notebook_edit" | "create_document" | "delete" | "rewind" => {
+                "workspace_change"
+            }
             "shell" | "run_command" | "shell_output" | "shell_kill" => "outcome_change",
             "read" | "grep" | "glob" | "list" => "new_read",
             "checklist" => "checklist",
@@ -34,7 +36,9 @@ impl ProgressClassifier {
         }
         match observation.name {
             // A successful write family call changed bytes.
-            "write" | "edit" | "notebook_edit" | "delete" | "rewind" => Classification::Progress,
+            "write" | "edit" | "notebook_edit" | "create_document" | "delete" | "rewind" => {
+                Classification::Progress
+            }
             "shell" | "run_command" => self.classify_shell(observation, result_digest),
             // A poll of a background run: new output or a new status is
             // progress; a silent wait on a live run is neither progress nor

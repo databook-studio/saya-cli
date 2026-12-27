@@ -26,7 +26,6 @@ use crate::agent::tools::coding::plan_gate::PlanGate;
 use crate::interactive::session::lifecycle::recovery::RecoveryHandle;
 use crate::interactive::session_host::{self, SessionHost};
 use crate::interactive::session_workspace::{SessionWorkspace, bind_from_pins};
-use crate::mcp::client::McpTools;
 
 /// The full composition's inputs, including the PATH seam: `path: None`
 /// is the no-PATH environment. Production fills it from the environment in
@@ -44,12 +43,6 @@ pub(crate) struct SessionComposition<'a> {
     /// to an acquisition. The wrappers (no runtime behind them) and the
     /// test fixtures pass `None`.
     pub(crate) recovery: Option<RecoveryHandle>,
-    /// The session's MCP servers, already started. Carried forward across a
-    /// recomposition rather than composed again: a server starts once per
-    /// session process, and a recomposition is not a restart. Each turn
-    /// takes this lane's servers under that turn's own consent
-    /// ([`crate::mcp::client::McpTools::with_consent`]).
-    pub(crate) mcp: Option<Arc<McpTools>>,
 }
 
 /// One interactive session's tool universe.
@@ -78,10 +71,6 @@ pub(crate) struct SessionUniverse {
     /// checkpoint recorder from it. Every recomposition carries the same
     /// handle — one flag and one id for the session process.
     recovery: Option<RecoveryHandle>,
-    /// The session's MCP servers, started once. `None` where no server is
-    /// configured or the mode reaches none, and then no `mcp__` tool is
-    /// advertised.
-    mcp: Option<Arc<McpTools>>,
     /// The plan gate: the one place the plan posture's write surface opens.
     /// Composed for every session — a mode switch can enter `plan`
     /// mid-session, and the gate the approval opens is the same one the

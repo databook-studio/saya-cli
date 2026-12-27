@@ -20,6 +20,7 @@ fn factory(sandbox: &Sandbox, checkout_id: &saya_types::ManagedCheckoutId) -> Cl
         test_ai(),
         Arc::new(saya_config::MapSecretResolver::new([])),
     )
+    .with_payer(crate::spending::test_support::nobody())
 }
 
 fn has(definitions: &[ToolDefinition], name: &str) -> bool {

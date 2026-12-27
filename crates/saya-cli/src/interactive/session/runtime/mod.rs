@@ -19,7 +19,6 @@ use crate::interactive::session::universe::{SessionComposition, SessionUniverse}
 use crate::local_metrics::{LocalMetrics, LocalPhaseSnapshot};
 
 pub(crate) mod context_key;
-mod mcp_lane;
 
 pub(crate) struct SessionRuntime {
     universe: Arc<SessionUniverse>,

@@ -105,9 +105,6 @@ impl SessionRuntime {
             launch: None,
             path: std::env::var_os("PATH").map(|value| value.to_string_lossy().into_owned()),
             recovery: Some(recovery.clone()),
-            // The session's MCP servers, started here once for the whole
-            // session process and carried across every recomposition.
-            mcp: mcp_lane::compose(runtime, mode),
         })?;
         let explicit = explicit.map(Path::to_path_buf).or(asked);
         // The session's policy holds the composed gate's own cell, so the

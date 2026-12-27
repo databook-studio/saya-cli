@@ -7,6 +7,7 @@ use saya_store::{CHILD_ROTATION_MARK, ParentLink};
 
 fn child_of(sessions: &Path, id: &str, parent: &str, mark: &str) {
     let record = RedactedSession {
+helper: None,
         id: id.to_owned(),
         parent: Some(ParentLink {
             id: parent.to_owned(),

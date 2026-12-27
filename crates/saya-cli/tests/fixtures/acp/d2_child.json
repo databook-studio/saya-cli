@@ -38,6 +38,24 @@
                 "maxItems": 8,
                 "maxTotalBytes": 65536
               },
+              "documents": {
+                "maxBytes": 10485760,
+                "maxDocuments": 4,
+                "maxPages": 300,
+                "types": [
+                  "application/pdf",
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                  "application/vnd.ms-word.document.macroEnabled.12",
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                  "application/vnd.ms-excel.sheet.macroEnabled.12",
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
+                  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                  "application/vnd.ms-powerpoint.presentation.macroEnabled.12",
+                  "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+                  "application/vnd.openxmlformats-officedocument.presentationml.template"
+                ]
+              },
               "forkSession": {
                 "messageIds": "msg-<n>"
               },
@@ -63,12 +81,17 @@
               "maxRequestBytes": 20971520,
               "mcp": {
                 "config": {
+                  "cancelTest": true,
                   "maxConfigured": 8,
-                  "testSeconds": 30,
+                  "testSeconds": 60,
                   "version": 1
                 },
                 "maxErrorChars": 200,
-                "maxServers": 32
+                "maxServers": 32,
+                "signIn": {
+                  "seconds": 300,
+                  "version": 1
+                }
               },
               "memory": {
                 "add": true,
@@ -108,6 +131,17 @@
                 "byFolder": true,
                 "maxSkills": 50
               },
+              "spending": {
+                "currency": "USD",
+                "limits": [
+                  "chat",
+                  "day",
+                  "month"
+                ],
+                "maxPrices": 50,
+                "nearPercent": 80,
+                "version": 1
+              },
               "team": {
                 "maxBackground": 3,
                 "maxMessageBytes": 2048,
@@ -134,7 +168,7 @@
         },
         "agentInfo": {
           "name": "saya",
-          "title": "Saya",
+          "title": "SAYA",
           "version": "<version>"
         },
         "authMethods": [],
@@ -447,8 +481,10 @@
       "result": {
         "_meta": {
           "saya": {
+            "description": "look around",
             "parentSessionId": "<session>",
-            "readOnly": true
+            "readOnly": true,
+            "status": "done"
           }
         },
         "modes": {

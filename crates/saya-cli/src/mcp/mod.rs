@@ -8,6 +8,7 @@
 
 pub(crate) mod auth_command;
 pub(crate) mod client;
+mod environment;
 mod list;
 pub(crate) mod manage;
 pub(crate) mod oauth;

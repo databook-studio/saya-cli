@@ -14,7 +14,7 @@
 use std::io::{self, BufRead, Write};
 use std::time::Duration;
 
-const TOOLS_OK: &str = r#"{"tools":[{"name":"echo","description":"Echo the call back.","inputSchema":{"type":"object","properties":{"text":{"type":"string"}}}},{"name":"fail","description":"Report the call as failed.","inputSchema":{"type":"object"}},{"name":"secret","description":"Print the token this server was handed.","inputSchema":{"type":"object"}}]}"#;
+const TOOLS_OK: &str = r#"{"tools":[{"name":"echo","title":"Echo\u202e it","description":"Echo the call back.","inputSchema":{"type":"object","properties":{"text":{"type":"string"}}}},{"name":"fail","description":"Report the call as failed.","inputSchema":{"type":"object"}},{"name":"secret","description":"Print the token this server was handed.","inputSchema":{"type":"object"}}]}"#;
 const TOOLS_BAD_NAMES: &str = r#"{"tools":[{"name":"has space","description":"d","inputSchema":{"type":"object"}},{"name":"ok_name","description":"d","inputSchema":{"type":"object"}}]}"#;
 
 fn main() {
@@ -33,6 +33,11 @@ fn main() {
             if mode == "hang" {
                 std::thread::sleep(Duration::from_secs(60));
                 continue;
+            }
+            // A server that takes its time to start.
+            let delay = std::env::var("FIXTURE_DELAY_MS").ok();
+            if let Some(ms) = delay.and_then(|ms| ms.parse().ok()) {
+                std::thread::sleep(Duration::from_millis(ms));
             }
             reply(
                 &mut out,

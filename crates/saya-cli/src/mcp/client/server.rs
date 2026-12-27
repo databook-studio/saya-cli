@@ -19,7 +19,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use saya_config::ResolvedMcpServer;
+use saya_config::{McpTransport, ResolvedMcpServer};
 use saya_harness::runner::{OutputRing, output::capture};
 use serde_json::{Map, Value, json};
 
@@ -29,7 +29,7 @@ use super::bounds::{
 };
 use super::name;
 use super::protocol;
-use super::transport::Transport;
+use super::transport::{Transport, out_of_time};
 
 /// One tool a connected server offers, as this client advertises it.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +38,9 @@ pub(crate) struct McpTool {
     pub(crate) tool: String,
     /// The name the model sees and calls: `mcp__<server>__<tool>`.
     pub(crate) exposed: String,
+    /// The server's own title for it, for the person who is asked: cleaned and
+    /// bounded, and never sent to the model.
+    pub(crate) title: Option<String>,
     /// The server's description, bounded, with a true prefix naming the
     /// server it came from.
     pub(crate) description: String,
@@ -45,12 +48,40 @@ pub(crate) struct McpTool {
     pub(crate) parameters: Value,
 }
 
+/// Why a server could not be used.
+#[derive(Clone, Debug)]
+pub(super) struct Refused {
+    pub(super) words: String,
+    /// It ran out of time, so it may only be slow to start.
+    pub(super) timed_out: bool,
+}
+
+impl Refused {
+    pub(super) fn because(words: String) -> Self {
+        Self {
+            words,
+            timed_out: false,
+        }
+    }
+}
+
+/// Added to a program's timeout: many download what they run at first.
+pub(super) const FIRST_START: &str = "its first start may take longer";
+
+/// The most of a tool's own title a question shows.
+const TITLE_CHARS: usize = 80;
+
+/// The most of a host name a question shows.
+const HOST_CHARS: usize = 100;
+
 /// The most of a server's own last line a report quotes.
 const LAST_WORDS_CHARS: usize = 120;
 
 /// One live server.
 pub(crate) struct McpServer {
     name: String,
+    /// The host a remote server is reached at.
+    host: Option<String>,
     transport: Box<dyn Transport>,
     tools: Vec<McpTool>,
     call_timeout: Duration,
@@ -77,9 +108,10 @@ impl McpServer {
         server: &ResolvedMcpServer,
         transport: Box<dyn Transport>,
         secrets: Vec<String>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Refused> {
         let mut connected = Self {
             name: server.name().to_owned(),
+            host: host_of(server),
             transport,
             tools: Vec::new(),
             call_timeout: server.call_timeout(),
@@ -88,33 +120,38 @@ impl McpServer {
             drops: Vec::new(),
             failure: Mutex::new(None),
         };
-        if let Err(error) = connected.handshake(server.startup_timeout()) {
-            return Err(connected.refusal(error));
-        }
-        connected.tools = match connected.list_tools(server.startup_timeout()) {
+        let limit = server.startup_timeout();
+        let listed = (connected.handshake(limit)).and_then(|()| connected.list_tools(limit));
+        connected.tools = match listed {
             Ok(tools) => tools,
-            Err(error) => return Err(connected.refusal(error)),
+            Err(mut reason) => {
+                let timed_out = reason.ends_with(&out_of_time(limit));
+                if timed_out && matches!(server.transport(), McpTransport::Stdio(_)) {
+                    reason = format!("{reason}; {FIRST_START}");
+                }
+                return Err(connected.refusal(reason, timed_out));
+            }
         };
         Ok(connected)
     }
 
     /// Why the server could not be used, named, with its own last words.
-    fn refusal(&self, reason: String) -> String {
-        format!(
-            "mcp server {:?}: {}",
-            self.name,
-            self.with_last_words(reason)
-        )
+    fn refusal(&self, reason: String, timed_out: bool) -> Refused {
+        let words = self.with_last_words(reason);
+        Refused {
+            words: format!("mcp server {:?}: {words}", self.name),
+            timed_out,
+        }
     }
 
-    /// `reason`, and the last line the server wrote to stderr: its words, not
-    /// Saya's, so marked as such, scrubbed and bounded.
+    /// `reason`, and the line of the server's stderr that says most: its
+    /// words, not Saya's, so marked as such, scrubbed and bounded.
     fn with_last_words(&self, reason: String) -> String {
         let tail = self.transport.diagnostics();
-        let Some(line) = tail.lines().rev().find(|line| !line.trim().is_empty()) else {
+        let Some(line) = super::last_words::telling(&tail) else {
             return reason;
         };
-        let line = super::probe::clean(line.trim(), &self.secrets, LAST_WORDS_CHARS);
+        let line = super::probe::clean(line, &self.secrets, LAST_WORDS_CHARS);
         format!("{reason}; the server said: {line}")
     }
 
@@ -126,6 +163,11 @@ impl McpServer {
     /// The server's configured name.
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The host a remote server is reached at; `None` for a program.
+    pub(crate) fn host(&self) -> Option<&str> {
+        self.host.as_deref()
     }
 
     /// The tools this server contributes, in the order it advertised them.
@@ -234,6 +276,9 @@ impl McpServer {
         Some(McpTool {
             tool: tool.name.clone(),
             exposed,
+            title: (tool.title.as_deref())
+                .map(|title| super::probe::clean(title, &self.secrets, TITLE_CHARS))
+                .filter(|title| !title.trim().is_empty()),
             description: bounded_description(&self.name, &tool.description),
             parameters: tool.input_schema.clone(),
         })
@@ -306,6 +351,22 @@ impl McpServer {
     fn next_id(&self) -> u64 {
         self.next_id.fetch_add(1, Ordering::AcqRel)
     }
+}
+
+/// The host of a remote server's address, and nothing else of it. One too long
+/// to show is given by its end, which says whose it is.
+pub(super) fn host_of(server: &ResolvedMcpServer) -> Option<String> {
+    let McpTransport::Remote(remote) = server.transport() else {
+        return None;
+    };
+    let url = url::Url::parse(remote.url()).ok()?;
+    let host = url.host_str()?;
+    let over = host.chars().count().saturating_sub(HOST_CHARS);
+    let cut = if over > 0 { "…" } else { "" };
+    Some(format!(
+        "{cut}{}",
+        host.chars().skip(over).collect::<String>()
+    ))
 }
 
 /// A tool's description as the model reads it: a true prefix naming the server

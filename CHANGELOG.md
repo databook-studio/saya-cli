@@ -3,6 +3,140 @@
 All notable changes to SAYA CLI are recorded here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## 0.5.13 — 2026-12-27
+
+### The name
+
+- **SAYA is written one way** in what the terminal, the commands' help, the sign-in page and the protocol
+  say. Commands, files and settings are `saya` as before.
+
+### Building from source
+
+- **Rust 1.92 or newer is needed** to build SAYA CLI, `cargo install saya-cli`
+  included (it was 1.89). The prebuilt binaries, Homebrew and
+  `cargo binstall saya-cli` need no Rust compiler.
+- **The program is smaller.** Release builds are made for size.
+
+### Documents
+
+- **A PDF can be attached.** Name one in the folder with `@report.pdf`, or send
+  one from an editor or app. SAYA reads its text in a confined process of its
+  own and gives the model the first pages.
+- **Word, Excel and PowerPoint files are read too**, in the same process. A slide,
+  about a page of a text, or some rows of a sheet stands for a page, and SAYA
+  says which. Cells come with their address, their saved value and their
+  formula; dates, amounts and percentages as the sheet shows them.
+- **What an Office file holds and SAYA does not read is said**: pictures, charts,
+  packed files, tracked changes, macros, rows there was no room for. Macros are
+  named and never run. Older `.doc`, `.xls` and `.ppt` files are refused with what
+  to do.
+- **A new Word, Excel or PowerPoint file can be made** when you ask for one. The
+  approval shows its content as text, and `/rewind` takes it back. Simple formulas
+  of a workbook get their results, so that a preview shows them. The tool,
+  `create_document`, is in a request only once it is asked for. It does not
+  change a file that exists.
+- **Further pages when they are needed.** While a chat holds a document, the
+  model can read more of it with `read_attachment`. Requests of a chat without
+  one are unchanged.
+- **What could not be read is said**, by page, to you and to the model: letters
+  without a name, pages that are pictures, damaged parts, form fields. The
+  document's guide lists what cannot be noticed.
+- **Arabic and Hebrew come out as plain letters**, also when a PDF names the
+  joined shapes. A shape that Arabic shares with Persian or Urdu becomes the
+  Arabic letter in an Arabic text; Persian keeps its own yeh and has the plain
+  heh, and elsewhere the letter stays as the file names it.
+- **Right-to-left pages say that their order may be wrong**, to you and to the
+  model. Number cells of a table are read from the right, and percent signs,
+  currency signs and minus signs stay with their number.
+- **Nothing of a document is written to disk.** A saved chat keeps its name and
+  number of pages.
+- Over the protocol: `documents` in `initialize`, an embedded resource with a
+  `blob`, and `_meta.saya.documents` in the prompt's result, whose `unit` says
+  what a page is.
+- **A chat that is loaded again shows its steps in the same words**, so also which pages of a document
+  were read. What was asked of a database, a search or the web is still not kept.
+- **What was not read of a workbook is said by its place**: the sheet, and the cell or the rows.
+
+### MCP servers
+
+- **Servers start on Windows.** A server was given only `PATH`, and programs such as `node.exe`
+  stopped as they started. It now also gets a fixed list of system settings (folders, the command
+  processor, the processor's description), never the whole environment and no key. On macOS and
+  Linux it also gets `HOME`. The statement's `alsoPassed` names what is added.
+- **An entry's own variable wins**, `PATH` included.
+- **A slow first start is no longer a failure.** `npx` and `uvx` download a server the first time.
+  A test waits up to 60 seconds and says that it may take a while. In a chat the first message waits
+  about 5 seconds as before; a server that is ready later joins at the next message. A
+  `startup_timeout_ms` you set stays as it is.
+- **A server that ran out of time says so**, that its first start may take longer, and how to test
+  it. The terminal now says in every chat why a server did not start.
+- **Servers start side by side**, and only once for a chat in the terminal. One that is still
+  starting when the chat ends is stopped with everything it started.
+- **A failed start says why.** The quoted line of a server's stderr is the first that reads as an
+  error, not the bottom of a stack trace.
+- **Signing in over the protocol.** An editor or app can sign in to and out of a saved MCP server
+  (`_saya/mcp/lookUpSignIn`, `signIn`, `cancelSignIn`, `signInAddress`, `signOut`) with the sign-in
+  `saya mcp login` runs. The look-up says which hosts it goes to, for the question a host asks, and
+  the sign-in goes just there. `_saya/mcp/list` says how each server stands, and a session's details mark one that needs a
+  sign-in.
+- **A web server can be saved with sign-in on**, with `saya mcp add --sign-in` or over the protocol,
+  and testing one says whether it wants a sign-in or a key. Removing a server, or moving it to
+  another address, forgets its sign-in.
+- **An open session follows the sign-in.** It takes up one made since it started, and no longer
+  brings back one that was signed out of. A sign-in the server has ended is listed as expired.
+- **A sign-in is stored, renewed and removed in one step** among all SAYA processes that share the
+  key store. One that could not be stored whole leaves none, and a server that is removed or changed
+  while you sign in gets no tokens.
+- **Other hosts are named before the browser opens.** Where a server signs people in at another host
+  than its own, `saya mcp login` says which, and waits for Enter.
+- **Stricter checks when signing in** to an MCP server.
+- The statement's `usualSettings` says which variables in `alsoPassed` are usual system settings.
+- **Closing a chat ends its servers first**, one that is still starting too, and only then says that
+  the chat is closed. When the connection to an editor or app ends, every chat's servers are stopped
+  at once, also those of a chat that was still opening.
+- **A test can be cancelled** over the protocol, with `_saya/mcp/cancelTest`, and the next one can start
+  at once.
+- **The question about a call names the server**, the host it is at and the server's own title for the
+  tool, in the terminal and over the protocol (`_meta.saya.mcp`).
+
+### Approvals
+
+- **Nobody is asked about an edit that cannot be made.** An edit of a file the model has not read, and
+  a new document whose name is taken, are refused before the question, in the words the model always
+  got after it. It then reads the file and asks. The file is checked again when it is written.
+- **A call you said no to is marked** over the protocol (`_meta.saya.rejected`), live and when the chat
+  is loaded again, so that an app does not show it as something that went wrong.
+
+### Spending limits
+
+- **A limit for a day and for a month**, beside the one for a chat: `/usage --day <usd>` and
+  `/usage --month <usd>`, or `[limits] day_cost_usd` and `month_cost_usd` in the new `spending.toml`
+  beside `config.toml`, a file older versions leave alone. All are unset until you state one. Every model call counts, from every chat, helper, worker and job, `saya ask`, `saya -p` and
+  `saya acp`, and several running at once count together.
+- SAYA says when 80 % of a limit is used. At 100 % no further request starts, a request already sent
+  finishes, and the turn or job pauses with what it made. Raise the limit and it goes on, in sessions
+  that are already running too.
+- **Changed for `session_cost_usd`:** it now also counts estimates, from your own price or the list
+  price, where the provider reports no cost, so a chat that never stopped before may now pause. It
+  counts helpers, titles and memory too, and what the chat cost before it was reopened.
+- A model with no known price is never taken as free: SAYA names it and says that a limit cannot
+  count it. State a price with `[ai.prices."<model>"]` in `spending.toml`.
+- An answer that is stopped or cut off counts, as an estimate from the request and the text that had
+  arrived where the provider had not yet said what it used.
+- A `spending.toml` that cannot be read is said, and never taken for no limit: what it stated before
+  holds, and with nothing before it, requests that cost money wait until it is repaired or removed.
+- `[ai] price_*_per_mtok` now holds only for the model stated beside it, and a project's file can no
+  longer state a price.
+- `/usage` shows what this chat, today and this month cost, and the limits.
+- Over the protocol: `_saya/spending/get`, `spending` in setup plans, a notice for clients that ask
+  for it, and the limit in a paused prompt's result.
+- Deleting a chat takes its id out of the spending record; the amounts stay in their day and month.
+- A spending record that is deleted while SAYA runs is made again with what this SAYA spent, and SAYA
+  says so.
+- A negative cost from a provider is no longer read as zero.
+- A helper that a limit stopped does not look finished: the call that ran it is shown as failed, and a
+  chat that is loaded again still says how each helper ended.
+
 ## 0.5.12 — 2026-12-25
 
 ### Editors and apps

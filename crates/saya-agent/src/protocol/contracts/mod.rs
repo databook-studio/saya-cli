@@ -49,7 +49,7 @@ pub use coding_admission::{
 };
 pub use coding_usage::{EffectCallKind, PhysicalAttempt};
 pub use context::{CONTEXT_COMPACT_PERCENT, CONTEXT_WARN_PERCENT, context_utilisation_percent};
-pub use error::{ProviderError, ToolError};
+pub use error::{ProviderError, SpendingStop, ToolError};
 pub use event::{AgentEvent, ProviderContinuationPhase};
 pub(crate) use failure_kind::CONTEXT_TOO_LONG;
 pub use failure_kind::{ProviderFailureKind, ProviderWaitCause};

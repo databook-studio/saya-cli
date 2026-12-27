@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use super::remote::{self, McpAuthFile, RemoteMcpServer};
 use super::{
-    DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_SEARCH_THRESHOLD, DEFAULT_MCP_STARTUP_TIMEOUT_MS,
-    MAX_MCP_ARG_BYTES, MAX_MCP_ARGS, MAX_MCP_CALL_TIMEOUT_MS, MAX_MCP_COMMAND_BYTES,
-    MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_SEARCH_THRESHOLD, MAX_MCP_SERVER_NAME_CHARS,
-    MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, McpServerFile, McpServersFile, McpTransport,
-    ResolvedMcpServer, ResolvedMcpServers, StdioMcpServer, is_valid_server_name,
+    DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_FIRST_WAIT, DEFAULT_MCP_SEARCH_THRESHOLD,
+    DEFAULT_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_ARG_BYTES, MAX_MCP_ARGS, MAX_MCP_CALL_TIMEOUT_MS,
+    MAX_MCP_COMMAND_BYTES, MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_SEARCH_THRESHOLD,
+    MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, McpServerFile,
+    McpServersFile, McpTransport, ResolvedMcpServer, ResolvedMcpServers, StdioMcpServer,
+    is_valid_server_name,
 };
 use crate::ConfigError;
 
@@ -37,6 +38,7 @@ pub(crate) fn resolve(
     Ok(ResolvedMcpServers {
         servers,
         search_threshold,
+        first_wait: DEFAULT_MCP_FIRST_WAIT,
     })
 }
 
@@ -69,6 +71,7 @@ fn resolve_one(name: &str, entry: &McpServerFile) -> Result<ResolvedMcpServer, C
             DEFAULT_MCP_STARTUP_TIMEOUT_MS,
             MAX_MCP_STARTUP_TIMEOUT_MS,
         )?),
+        startup_stated: entry.startup_timeout_ms.is_some(),
         call_timeout: Duration::from_millis(checked_timeout(
             name,
             "call_timeout_ms",

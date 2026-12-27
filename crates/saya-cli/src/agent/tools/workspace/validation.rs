@@ -9,7 +9,15 @@ use super::search_lifetime::refusal;
 pub(crate) fn is_tool_name(name: &str) -> bool {
     matches!(
         canonical_name(name),
-        "read" | "list" | "write" | "edit" | "notebook_edit" | "delete" | "glob" | "grep"
+        "read"
+            | "list"
+            | "write"
+            | "edit"
+            | "notebook_edit"
+            | "create_document"
+            | "delete"
+            | "glob"
+            | "grep"
     )
 }
 
@@ -21,6 +29,8 @@ pub(in crate::agent::tools) fn validate_arguments(
     let object = arguments.as_object().ok_or(ToolError::ArgumentsNotObject)?;
     if name == "edit" {
         super::edit::validate_arguments(arguments)?;
+    } else if name == super::CREATE_DOCUMENT {
+        super::document::validate_arguments(object)?;
     } else if name == "notebook_edit" {
         super::notebook::validate_arguments(arguments)?;
     } else {

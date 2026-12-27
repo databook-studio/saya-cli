@@ -101,6 +101,7 @@ fn session(folder: &Path, records: &Path, state_root: Option<PathBuf>) -> LineSe
         facts: None,
         seed: Vec::new(),
         typed: None,
+        documents: Default::default(),
         skills: Default::default(),
     }
 }

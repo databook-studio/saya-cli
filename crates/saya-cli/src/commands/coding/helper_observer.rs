@@ -11,6 +11,11 @@ pub(crate) enum HelperEnd {
     Cancelled,
 }
 
+/// A helper that stopped on a cost: the limit it names, when it was one the
+/// person set.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CostStop(pub(crate) Option<super::PausedAt>);
+
 /// What a helper was composed as, stated with its start: the facts a host shows
 /// beside its row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -34,6 +39,7 @@ pub(crate) trait HelperObserver: Send + Sync {
     /// Helper `agent` was admitted with this assignment.
     fn started(&self, agent: &str, description: &str, prompt: &str, facts: &HelperFacts);
 
-    /// Helper `agent` ended, with what it reported (or why it could not).
-    fn finished(&self, agent: &str, end: HelperEnd, report: &str);
+    /// Helper `agent` ended, with what it reported (or why it could not), and
+    /// the cost it stopped on when that ended it.
+    fn finished(&self, agent: &str, end: HelperEnd, report: &str, cost: Option<&CostStop>);
 }

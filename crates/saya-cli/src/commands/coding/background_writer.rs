@@ -178,6 +178,7 @@ impl NativeCodingJob {
         self.apply_choices(&mut hook, extras)?;
         // A worker of the team: it holds the team's tools and ends its report
         // with what it leaves open.
+        application.set_paid_by(self.paid_by());
         let link = self.handles.team().link_for(task.agent_id.as_str());
         if link.is_some() {
             hook.instructions = Some(match hook.instructions.take() {
@@ -230,6 +231,9 @@ impl NativeCodingJob {
             .team()
             .set_changes(agent.as_str(), changes.paths.clone());
         let tail = self.team_tail(&agent, &answer);
+        let cost = (failure.as_ref())
+            .filter(|failure| failure.class == saya_types::CodingFailureClass::Cost)
+            .map(|failure| super::CostStop(super::PausedAt::of(failure)));
         let class = failure.map(|failure| failure.class.as_str().to_owned());
         let body = writer_body(
             &agent,
@@ -241,7 +245,7 @@ impl NativeCodingJob {
             tail,
         );
         let finished = self.background.finish(&agent, done, body, class);
-        self.observe_ended(&agent, finished.as_ref(), &answer);
+        self.observe_ended(&agent, finished.as_ref(), &answer, cost);
         self.announce(&agent, finished);
     }
 }

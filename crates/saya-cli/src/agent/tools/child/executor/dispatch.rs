@@ -60,6 +60,20 @@ impl ToolExecutor for ChildTools {
         }
     }
 
+    /// A write this helper may make is looked at before anyone is asked; one it
+    /// may not make is the admission's to refuse, as before.
+    fn refused_before_asking(
+        &self,
+        name: &str,
+        arguments: &serde_json::Value,
+    ) -> Option<ToolError> {
+        let name = workspace::canonical_name(name);
+        if !self.admits(name) || self.admit_mutation(arguments).is_err() {
+            return None;
+        }
+        self.tools.refused_before_asking(name, arguments)
+    }
+
     async fn execute_with_context(
         &self,
         name: &str,

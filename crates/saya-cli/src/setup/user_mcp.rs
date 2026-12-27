@@ -1,6 +1,6 @@
 //! The user config's `[mcp_servers]` entries, as a host asks to change them:
 //! add or replace one server's way of being reached, or remove it. Settings a
-//! host does not send (timeouts, sign-in) are kept. Pure: writes nothing.
+//! host does not send (timeouts, whether it signs in) are kept. Pure: writes nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -22,6 +22,8 @@ pub(crate) enum Reach {
     Web {
         url: String,
         headers: BTreeMap<String, SecretRef>,
+        /// Whether it signs in; `None` keeps what the entry says.
+        sign_in: Option<bool>,
     },
 }
 
@@ -56,7 +58,20 @@ fn merged(before: Option<&McpServerFile>, reach: &Reach) -> McpServerFile {
             call_timeout_ms: entry.call_timeout_ms,
             ..McpServerFile::default()
         },
-        Reach::Web { url, headers } => {
+        Reach::Web {
+            url,
+            headers,
+            sign_in,
+        } => {
+            match sign_in {
+                Some(true) => entry.auth = Some(McpAuthFile::Oauth),
+                Some(false) => {
+                    entry.auth = None;
+                    entry.oauth_client_id = None;
+                    entry.oauth_client_secret = None;
+                }
+                None => {}
+            }
             if entry.url.as_deref() != Some(url.as_str()) {
                 entry.oauth_client_id = None;
                 entry.oauth_client_secret = None;
@@ -69,6 +84,12 @@ fn merged(before: Option<&McpServerFile>, reach: &Reach) -> McpServerFile {
             entry
         }
     }
+}
+
+/// A sign-in sends the `Authorization` header itself.
+fn sent_twice(entry: &McpServerFile) -> bool {
+    let by_hand = |name: &String| name.eq_ignore_ascii_case("authorization");
+    entry.auth.is_some() && entry.headers.keys().any(by_hand)
 }
 
 fn quoted(text: &str) -> String {
@@ -193,6 +214,12 @@ pub(crate) fn apply(
         }
         if before == after {
             continue;
+        }
+        if after.as_ref().is_some_and(sent_twice) {
+            return Err(SetupError::InvalidResult(format!(
+                "{name} signs in, so it cannot also be sent an Authorization header: leave one of \
+                 the two out"
+            )));
         }
         let block = after.as_ref().map(|entry| block(name, entry));
         planned.content = rewrite(&planned.content, "mcp_servers", name, block.as_deref())

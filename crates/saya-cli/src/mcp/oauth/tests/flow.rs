@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use super::fake_auth::{Browser, FakeAuth, ScriptedBrowser, param};
 use crate::mcp::client::remote::tests::fake::FakeServer;
 use crate::mcp::client::remote::tests::harness::{connect, reports, servers};
-use crate::mcp::oauth::{login, sign_out};
+use crate::mcp::oauth::{Terminal, login, sign_out};
 
 pub(super) fn start(auth: &FakeAuth) -> FakeServer {
     let auth = auth.clone();
@@ -34,16 +34,32 @@ async fn sign_in(
     keys: &Arc<MemoryKeyStore>,
     browser: &ScriptedBrowser,
 ) -> (Result<(), String>, String) {
+    sign_in_with(servers, Arc::clone(keys) as Arc<dyn KeyStore>, browser).await
+}
+
+/// A terminal over `resolver` whose person goes on and whose configuration
+/// stays as it is.
+pub(super) fn terminal<'a>(
+    resolver: &'a MapSecretResolver,
+    browser: &'a ScriptedBrowser,
+) -> Terminal<'a> {
+    Terminal {
+        resolver,
+        opener: browser,
+        wait: Duration::from_secs(10),
+        goes_on: &|| true,
+        still: &|_| true,
+    }
+}
+
+pub(super) async fn sign_in_with(
+    servers: &ResolvedMcpServers,
+    keys: Arc<dyn KeyStore>,
+    browser: &ScriptedBrowser,
+) -> (Result<(), String>, String) {
     let mut out = Vec::new();
-    let outcome = login(
-        servers,
-        "fake",
-        &resolver_over(keys),
-        browser,
-        Duration::from_secs(10),
-        &mut out,
-    )
-    .await;
+    let resolver = MapSecretResolver::new([]).with_key_store(keys);
+    let outcome = login(servers, "fake", &terminal(&resolver, browser), &mut out).await;
     (outcome, String::from_utf8_lossy(&out).into_owned())
 }
 
@@ -152,15 +168,10 @@ async fn nobody_answering_times_out() {
     let keys = Arc::new(MemoryKeyStore::new());
     let browser = ScriptedBrowser::new(Browser::Nothing, &auth);
     let mut out = Vec::new();
-    let outcome = login(
-        &oauth_servers(&server),
-        "fake",
-        &resolver_over(&keys),
-        &browser,
-        Duration::from_millis(300),
-        &mut out,
-    )
-    .await;
+    let resolver = resolver_over(&keys);
+    let mut terminal = terminal(&resolver, &browser);
+    terminal.wait = Duration::from_millis(300);
+    let outcome = login(&oauth_servers(&server), "fake", &terminal, &mut out).await;
     assert!(outcome.expect_err("times out").contains("timed out"));
 }
 
@@ -263,4 +274,19 @@ fn a_session_with_no_sign_in_says_how_to_sign_in() {
         server.requests().is_empty(),
         "nothing is sent without a token"
     );
+}
+
+#[tokio::test]
+async fn an_answer_of_another_issuer_ends_the_login_and_its_code_goes_nowhere() {
+    let auth = FakeAuth::new();
+    let server = start(&auth);
+    let keys = Arc::new(MemoryKeyStore::new());
+    let issuer = Browser::ApproveAs("https%3A%2F%2Flogin.provider.example");
+    let browser = ScriptedBrowser::new(issuer, &auth);
+    let (outcome, _) = sign_in(&oauth_servers(&server), &keys, &browser).await;
+    let error = outcome.expect_err("another issuer");
+    assert!(error.contains("issuer mismatch"), "{error}");
+    assert!(!error.contains("login.provider.example"), "{error}");
+    assert!(auth.token_calls().is_empty());
+    assert!(keys.get("mcp-oauth:fake:access").is_err());
 }

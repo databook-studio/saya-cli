@@ -33,7 +33,7 @@ fn no_configured_server_composes_no_lane() {
     assert!(
         McpTools::connect(
             &servers,
-            &resolver,
+            Arc::new(resolver),
             ApprovalPolicy::Bypass,
             None,
             &Caller::Session,

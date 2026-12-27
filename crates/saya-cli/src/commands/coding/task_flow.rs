@@ -53,14 +53,14 @@ impl NativeCodingJob {
             Ok(waiters) => waiters,
             Err(error) => {
                 if let Some(observer) = &observer {
-                    observer.finished(&agent, HelperEnd::Failed, &error.to_string());
+                    observer.finished(&agent, HelperEnd::Failed, &error.to_string(), None);
                 }
                 return Err(error);
             }
         };
         let result = self.summarize_helpers(waiters).await;
         if let Some(observer) = &observer {
-            announce_end(observer.as_ref(), &agent, &result);
+            self.announce_end(observer.as_ref(), &agent, &result);
         }
         result
     }
@@ -136,27 +136,36 @@ impl NativeCodingJob {
     }
 }
 
-/// Tells an observer how the helper's call ended: from its summary when it
-/// produced one, else from the error that ended the call.
-fn announce_end(observer: &dyn HelperObserver, agent: &str, result: &Result<Value, CodingError>) {
-    let Ok(Value::Array(items)) = result else {
-        let reason = result.as_ref().err().map(ToString::to_string);
-        observer.finished(agent, HelperEnd::Failed, &reason.unwrap_or_default());
-        return;
-    };
-    for item in items {
-        let text = |key: &str| item.get(key).and_then(Value::as_str).unwrap_or_default();
-        let end = match text("outcome") {
-            "completed" => HelperEnd::Done,
-            "cancelled" => HelperEnd::Cancelled,
-            _ => HelperEnd::Failed,
+impl NativeCodingJob {
+    /// Tells an observer how the helper's call ended: from its summary when it
+    /// produced one, else from the error that ended the call.
+    fn announce_end(
+        &self,
+        observer: &dyn HelperObserver,
+        agent: &str,
+        result: &Result<Value, CodingError>,
+    ) {
+        let Ok(Value::Array(items)) = result else {
+            let reason = result.as_ref().err().map(ToString::to_string);
+            let reason = reason.unwrap_or_default();
+            observer.finished(agent, HelperEnd::Failed, &reason, None);
+            return;
         };
-        let named = if text("agent").is_empty() {
-            agent
-        } else {
-            text("agent")
-        };
-        observer.finished(named, end, text("summary"));
+        for item in items {
+            let text = |key: &str| item.get(key).and_then(Value::as_str).unwrap_or_default();
+            let end = match text("outcome") {
+                "completed" => HelperEnd::Done,
+                "cancelled" => HelperEnd::Cancelled,
+                _ => HelperEnd::Failed,
+            };
+            let named = if text("agent").is_empty() {
+                agent
+            } else {
+                text("agent")
+            };
+            let cost = self.cost_stop(named, Some(text("failure_class")));
+            observer.finished(named, end, text("summary"), cost.as_ref());
+        }
     }
 }
 

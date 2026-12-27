@@ -5,6 +5,9 @@ looks for project files in `.saya/` and user files in the platform config
 directory (`$XDG_CONFIG_HOME/saya`, `$APPDATA/saya`, or `~/.config/saya`).
 Explicit `--config` and `--connections` paths override discovered files.
 
+The limits for a day and a month and your own prices per model are in a third user
+file, `spending.toml`; see [Spending limits](config-limits.md#spending-limits).
+
 Run `saya config init` to create a safe starting pair — `config.toml` and
 `connections.toml` — in your user config directory, the layer saya trusts. Pass
 `--project` to write the `.saya/` pair in the current directory instead, for

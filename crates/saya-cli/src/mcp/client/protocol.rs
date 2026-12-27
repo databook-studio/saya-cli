@@ -69,6 +69,8 @@ pub(crate) fn call_params(tool: &str, arguments: &Value) -> Value {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RawTool {
     pub(crate) name: String,
+    /// The name the server gives the tool for people, when it gives one.
+    pub(crate) title: Option<String>,
     pub(crate) description: String,
     pub(crate) input_schema: Value,
 }
@@ -150,6 +152,11 @@ pub(crate) fn read_tool_page(reply: &Value) -> Result<ToolPage, String> {
         };
         page.push(RawTool {
             name: name.to_owned(),
+            title: tool
+                .get("title")
+                .or_else(|| tool.get("annotations")?.get("title"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             description: tool
                 .get("description")
                 .and_then(Value::as_str)

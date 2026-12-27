@@ -121,6 +121,10 @@ pub(crate) fn child_toolset(
     // after this list can move it to the very end (see `notebook_edit_last`)
     // without the tools that existed before it ever shifting.
     workspace::append_notebook_edit(&mut definitions, permit);
+    // Offered only where a document is asked for, and then after every other.
+    if permit {
+        definitions.push(workspace::document_definition());
+    }
     require_decider_for_writes(&mut definitions);
     let tools = DatabaseTools::for_child_checkout(Arc::clone(&pair.root));
     let executor = ChildTools {
@@ -231,6 +235,12 @@ impl ChildTools {
                 &definition.name,
             )
         });
+    }
+
+    /// Leaves the new document to the surface that dispatches here: the root's
+    /// evidence grows with each message, and this executor's does not.
+    pub(crate) fn follow_the_root(&mut self) {
+        self.evidence.add_office_file();
     }
 
     /// Whether this executor serves `name`: the job's `[tools] allow` list,

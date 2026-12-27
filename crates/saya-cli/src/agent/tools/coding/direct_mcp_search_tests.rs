@@ -27,7 +27,7 @@ fn lane(
     let servers = fixture.servers_searching(&[], TIMEOUTS, threshold);
     McpTools::connect(
         &servers,
-        &fixture.resolver(&[]),
+        std::sync::Arc::new(fixture.resolver(&[])),
         policy,
         operator,
         &crate::agent::tools::consent::Caller::Root {

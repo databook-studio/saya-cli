@@ -108,3 +108,25 @@ fn test_says_what_it_starts_and_a_failed_test_saves_nothing() {
             .contains("no MCP server with that name")
     );
 }
+
+/// What happens and for how long is said before the start; a server that ran
+/// out of time is not a bare failure.
+#[cfg(unix)]
+#[test]
+fn a_test_says_that_a_first_start_may_take_long_and_what_ran_out() {
+    let (rig, settings) = fresh("mcp-term-slow");
+    let server = |more: &str| {
+        let toml = format!("[mcp_servers.x]\ncommand = \"sleep\"\nargs = [\"300\"]\n{more}");
+        rig.write_config("config.toml", &toml);
+    };
+    server("startup_timeout_ms = 1000\n");
+    let (outcome, said) = typed(&settings, &["test", "x"], None);
+    assert!(said.contains("may download something"), "{said}");
+    assert!(said.contains("up to 1 s"), "{said}");
+    let why = outcome.unwrap_err();
+    assert!(
+        why.contains("did not answer within 1 s; its first start may take longer"),
+        "{why}"
+    );
+    assert!(why.contains("Run this again"), "{why}");
+}

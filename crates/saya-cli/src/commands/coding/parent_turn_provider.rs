@@ -14,7 +14,7 @@ use wire::{answer, answer_chunks, ollama, read_request, tool_call};
 
 use std::{
     io::Write,
-    net::TcpListener,
+    net::{TcpListener, TcpStream},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -117,14 +117,16 @@ impl Scripted {
         let listing: Arc<Mutex<Option<String>>> = Arc::default();
         let listed = Arc::clone(&listing);
         let worker = thread::spawn(move || {
+            let mut quiet = Vec::new();
             while !done.load(Ordering::Acquire) {
-                let (mut stream, _) = match listener.accept() {
-                    Ok(pair) => pair,
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                        thread::sleep(Duration::from_millis(5));
-                        continue;
-                    }
+                match listener.accept() {
+                    Ok((stream, _)) => quiet.push(stream),
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
                     Err(_) => break,
+                }
+                let Some(mut stream) = speaking(&mut quiet) else {
+                    thread::sleep(Duration::from_millis(5));
+                    continue;
                 };
                 stream.set_nonblocking(false).unwrap();
                 stream
@@ -272,6 +274,31 @@ impl Scripted {
     pub(crate) fn bodies(&self) -> Vec<String> {
         self.bodies.lock().unwrap().clone()
     }
+}
+
+/// The first connection that has said something or was closed. One that was
+/// opened and says nothing is left waiting, so it holds up no other.
+fn speaking(quiet: &mut Vec<TcpStream>) -> Option<TcpStream> {
+    let ready = quiet.iter().position(|stream| {
+        stream.set_nonblocking(true).unwrap();
+        !matches!(stream.peek(&mut [0]), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock)
+    })?;
+    Some(quiet.remove(ready))
+}
+
+#[test]
+fn a_connection_that_says_nothing_holds_up_no_other() {
+    let scripted = Scripted::start();
+    let address = scripted.endpoint["http://".len()..].trim_end_matches("/v1");
+    let _silent = TcpStream::connect(address).unwrap();
+    // Taken up before the one that speaks is there.
+    thread::sleep(Duration::from_millis(50));
+    let mut speaks = TcpStream::connect(address).unwrap();
+    let wait = Some(Duration::from_secs(10));
+    speaks.set_read_timeout(wait).unwrap();
+    let request = b"POST /v1/chat/completions HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}";
+    std::io::Write::write_all(&mut speaks, request).unwrap();
+    assert!(std::io::Read::read(&mut speaks, &mut [0; 16]).unwrap() > 0);
 }
 
 impl Drop for Scripted {

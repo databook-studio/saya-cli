@@ -112,6 +112,26 @@ async fn helpers_completion_follows_the_call() {
         ),
         (
             serde_json::json!({}),
+            serde_json::json!([{"agent": "a", "outcome": "completed"}]),
+            "helper finished",
+        ),
+        (
+            serde_json::json!({}),
+            serde_json::json!([{"agent": "a", "outcome": "failed", "failure_class": "cost"}]),
+            "helper failed to finish: a spending limit stopped it",
+        ),
+        (
+            serde_json::json!({}),
+            serde_json::json!([{"agent": "a", "outcome": "cancelled"}]),
+            "helper failed to finish: it was stopped",
+        ),
+        (
+            serde_json::json!({}),
+            serde_json::json!([{"agent": "a", "outcome": "failed"}]),
+            "helper failed to finish",
+        ),
+        (
+            serde_json::json!({}),
             serde_json::json!({"ok": true}),
             "helper finished",
         ),

@@ -40,7 +40,7 @@ impl DirectCodingTools {
             return false;
         }
         let evidence = self.evidence();
-        self.defs.iter().any(|definition| {
+        let offered = |definition: &ToolDefinition| {
             definition.name == name
                 && (name != "notebook_edit" || self.advertises_notebook())
                 && (!shell_policy::reaches_background(name)
@@ -49,7 +49,8 @@ impl DirectCodingTools {
                 && self.plan_permits(definition)
                 && self.mode_permits(definition)
                 && crate::agent::tools::advertisement::advertised(&evidence, &self.tools, name)
-        })
+        };
+        self.defs.iter().any(&offered) || self.late_mcp().iter().any(offered)
     }
 
     /// Whether the team tools are offered now: the lead's while a worker lives,
@@ -85,6 +86,12 @@ impl DirectCodingTools {
         } else {
             evidence.add(text);
         }
+    }
+
+    /// Notes that a Word, Excel or PowerPoint file came with a turn's message.
+    pub(super) fn note_office_file(&self) {
+        let mut evidence = self.evidence.lock().unwrap_or_else(PoisonError::into_inner);
+        evidence.add_office_file();
     }
 
     /// Whether the notebook edit is advertised: the workspace holds a
@@ -123,13 +130,15 @@ impl DirectCodingTools {
     /// The advertisement itself: the composed definitions this run has
     /// reached, in composition order.
     pub(super) fn advertised_definitions(&self) -> Vec<ToolDefinition> {
-        if let Some(search) = &self.mcp_search {
-            return self.searching_definitions(search);
-        }
-        self.defs
-            .iter()
-            .filter(|definition| self.advertises(&definition.name))
-            .cloned()
-            .collect()
+        let mut advertised = match self.mcp_search.get() {
+            Some(search) => self.searching_definitions(search),
+            None => (self.defs.iter())
+                .chain(&self.late_mcp())
+                .filter(|definition| self.advertises(&definition.name))
+                .cloned()
+                .collect(),
+        };
+        crate::agent::tools::workspace::document_last(&mut advertised);
+        advertised
     }
 }

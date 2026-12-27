@@ -29,7 +29,10 @@ impl Call {
     }
 
     fn is_write(&self) -> bool {
-        matches!(self.name.as_str(), "write" | "edit" | "notebook_edit")
+        matches!(
+            self.name.as_str(),
+            "write" | "edit" | "notebook_edit" | "create_document"
+        )
     }
 
     /// Old non-read output: anything that is neither a read nor a write.

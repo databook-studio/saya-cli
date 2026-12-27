@@ -1,13 +1,16 @@
-//! `/usage`: the session's one usage panel, and the ceiling it states.
+//! `/usage`: the session's one usage panel, and the spending limits it states
+//! and sets.
 //!
 //! Both fronts answer through [`answer`], so the words, the window the context
-//! share is measured against, and the ceiling `--limit` sets cannot differ
-//! between them. Nothing here probes: every figure is one the session already
-//! holds, and the window is the configuration's.
+//! share is measured against, and the limits it sets cannot differ
+//! between them. Nothing here asks a provider: the figures are the session's own and
+//! the spending record's, and the window is the configuration's.
 
 use crate::config::runtime::RuntimeConfig;
 use crate::interactive::session::state::SessionState;
-use crate::slash::UsageRequest;
+use crate::setup::user_spending::{self, SpendingChange};
+use crate::slash::{UsageLimit, UsageRequest};
+use crate::spending::LimitKind;
 
 /// The window of `model` in force: the configured override, otherwise the
 /// built-in table's row for that model. One function, because `/usage`,
@@ -43,22 +46,41 @@ pub(crate) fn window_with_listing(
         .or_else(|| saya_config::context_window_tokens(base))
 }
 
-/// The panel, and the ceiling in force after the request: `--limit <usd>`
-/// states this session's ceiling, and bare shows the one already in force.
+/// The panel after the request: what this session used, what the chat, the day
+/// and the month cost, and the limits in force. An option sets its limit first;
+/// one that could not be set is said above the panel.
 pub(crate) fn answer(
     state: &mut SessionState,
     runtime: &RuntimeConfig,
     request: UsageRequest,
 ) -> String {
-    if let Some(micros) = request.limit_micros {
-        state.session_cost_limit_micros = Some(micros);
-    }
-    let estimate = state.usage.estimated_cost(&runtime.resolved.ai.prices);
-    state.usage.panel_with_estimate(
-        window_tokens(runtime, &state.model),
-        state.session_cost_limit_micros,
-        estimate.as_ref(),
-    )
+    let spending = &runtime.spending;
+    let problem = request.change.and_then(|change| match change {
+        UsageLimit::Chat(micros) => {
+            spending.set_chat_limit(&state.id, micros);
+            None
+        }
+        UsageLimit::Day(micros) => write_limit(LimitKind::Day, micros),
+        UsageLimit::Month(micros) => write_limit(LimitKind::Month, micros),
+    });
+    let estimate = state.usage.estimated_cost(&runtime.resolved.prices);
+    let session = state
+        .usage
+        .panel_with_estimate(window_tokens(runtime, &state.model), estimate.as_ref());
+    let spent = spending.report(Some(&state.id));
+    let spent = spent.map(|report| crate::spending::words::panel(&report));
+    let parts = [problem, Some(session), spent];
+    parts.into_iter().flatten().collect::<Vec<_>>().join("\n")
+}
+
+/// Writes a limit into the user's own config, where every running session finds
+/// it before its next request. The error in words, when it could not be.
+fn write_limit(kind: LimitKind, micros: Option<u64>) -> Option<String> {
+    let usd = micros.map(|micros| micros as f64 / 1_000_000.0);
+    let home = crate::config::sources::user_config_dir();
+    user_spending::write(&home, SpendingChange::Limit(kind, usd))
+        .err()
+        .map(|error| format!("The limit was not changed: {error}"))
 }
 
 #[cfg(test)]

@@ -27,7 +27,7 @@ fn helper_lane(fixture: &Fixture) -> (Arc<McpTools>, Arc<RecordingOperator>) {
     let operator = recording_operator(true);
     let lane = McpTools::connect(
         &servers,
-        &resolver,
+        std::sync::Arc::new(resolver),
         ApprovalPolicy::Ask,
         Some(operator.clone() as Arc<dyn crate::agent::tools::consent::Operator>),
         &Caller::Helper {

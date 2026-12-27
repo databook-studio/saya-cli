@@ -123,7 +123,7 @@ fn mcp_names() -> Vec<String> {
             let resolver = fixture.resolver(&[]);
             let lane = McpTools::connect(
                 &servers,
-                &resolver,
+                std::sync::Arc::new(resolver),
                 ApprovalPolicy::Bypass,
                 None,
                 &crate::agent::tools::consent::Caller::Session,

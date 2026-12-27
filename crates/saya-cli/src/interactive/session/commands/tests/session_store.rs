@@ -6,6 +6,7 @@ fn sessions_list_text_renders_the_shared_listing() {
     let root = scratch("list");
     let store = FsSessionStore::new(&root);
     block_on(store.save(RedactedSession {
+helper: None,
         id: "other".into(),
         messages: vec![RedactedMessage {
             role: "user".into(),
@@ -88,7 +89,7 @@ fn sessions_export_text_writes_refuses_and_overwrites() {
     let (ok, text) = sessions_export_text(&record, &root, &request);
     assert!(ok, "{text}");
     assert!(text.starts_with("Exported 0 of 0 turns to "), "{text}");
-    assert!(std::fs::read_to_string(&out).unwrap().contains("# Saya session"));
+    assert!(std::fs::read_to_string(&out).unwrap().contains("# SAYA session"));
     let (ok, text) = sessions_export_text(&record, &root, &request);
     assert!(!ok && text.contains("--overwrite"), "{text}");
     let forced = crate::slash::SessionsExportRequest {

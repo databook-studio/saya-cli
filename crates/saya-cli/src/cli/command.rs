@@ -75,11 +75,11 @@ pub enum Command {
     #[cfg_attr(
         not(feature = "databases"),
         command(
-            about = "Manage the choices Saya remembers for you (MEMORY.md). They are guidance, never permissions.",
-            long_about = "Manage the choices Saya remembers for you (MEMORY.md). They are guidance, never permissions."
+            about = "Manage the choices SAYA remembers for you (MEMORY.md). They are guidance, never permissions.",
+            long_about = "Manage the choices SAYA remembers for you (MEMORY.md). They are guidance, never permissions."
         )
     )]
-    /// Manage the choices Saya remembers for you (MEMORY.md), kept apart from
+    /// Manage the choices SAYA remembers for you (MEMORY.md), kept apart from
     /// database knowledge. They are guidance, never permissions.
     Preferences {
         #[command(subcommand)]
@@ -206,7 +206,7 @@ pub enum Command {
         #[command(subcommand)]
         command: McpCommand,
     },
-    /// Serve the Agent Client Protocol over stdio, so an editor can use Saya
+    /// Serve the Agent Client Protocol over stdio, so an editor can use SAYA
     /// as its agent: the editor speaks newline-delimited JSON-RPC on this
     /// process's stdin/stdout (protocol frames only; logs go to stderr) and the
     /// process exits when stdin closes. Approvals are asked in the editor;
@@ -226,7 +226,7 @@ pub enum Command {
         #[command(subcommand)]
         command: PackageCommand,
     },
-    /// Manage Saya's locally installed, managed runtimes.
+    /// Manage SAYA's locally installed, managed runtimes.
     Runtime {
         #[command(subcommand)]
         command: super::RuntimeCommand,

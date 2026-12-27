@@ -11,6 +11,7 @@ fn step(n: usize, title: &str) -> RedactedStep {
         lines_added: None,
         lines_removed: None,
         command: Some(title.into()),
+        rejected: false,
     }
 }
 

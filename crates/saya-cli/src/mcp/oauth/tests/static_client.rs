@@ -2,14 +2,13 @@
 //! is one) only on token requests and never printed or stored.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use saya_config::{KeyStore, MapSecretResolver, MemoryKeyStore, ResolvedMcpServers};
 
 use super::fake_auth::{Browser, FakeAuth, ScriptedBrowser, param};
-use super::flow::{resolver_over, start};
+use super::flow::{resolver_over, start, terminal};
 use crate::mcp::client::remote::tests::fake::FakeServer;
 use crate::mcp::client::remote::tests::harness::{connect, reports, servers};
 use crate::mcp::oauth::login;
@@ -44,15 +43,7 @@ pub(super) async fn sign_in(
     browser: &ScriptedBrowser,
 ) -> (Result<(), String>, String) {
     let mut out = Vec::new();
-    let outcome = login(
-        servers,
-        "fake",
-        resolver,
-        browser,
-        Duration::from_secs(10),
-        &mut out,
-    )
-    .await;
+    let outcome = login(servers, "fake", &terminal(resolver, browser), &mut out).await;
     (outcome, String::from_utf8_lossy(&out).into_owned())
 }
 

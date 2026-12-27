@@ -46,7 +46,7 @@ struct Entry {
 
 /// The searchable catalogue and the set of tools the model has loaded.
 pub(crate) struct McpSearch {
-    entries: Vec<Entry>,
+    entries: Mutex<Vec<Entry>>,
     loaded: Mutex<VecDeque<String>>,
     /// The lane whose per-session switch hides a server's tools: a tool of a
     /// switched-off server is neither found nor loaded.
@@ -57,19 +57,27 @@ impl McpSearch {
     /// A catalogue over `(exposed name, description)` pairs, in the order the
     /// family would have been advertised.
     pub(crate) fn new(entries: impl IntoIterator<Item = (String, String)>) -> Self {
-        let entries = entries
-            .into_iter()
-            .map(|(name, description)| Entry {
-                haystack: format!("{name} {description}").to_lowercase(),
-                name,
-                description,
-            })
-            .collect();
-        Self {
-            entries,
+        let search = Self {
+            entries: Mutex::default(),
             loaded: Mutex::new(VecDeque::new()),
             lane: None,
-        }
+        };
+        search.add(entries);
+        search
+    }
+
+    /// Adds the tools of servers that joined later, behind the others.
+    pub(crate) fn add(&self, entries: impl IntoIterator<Item = (String, String)>) {
+        let added = entries.into_iter().map(|(name, description)| Entry {
+            haystack: format!("{name} {description}").to_lowercase(),
+            name,
+            description,
+        });
+        self.entries().extend(added);
+    }
+
+    fn entries(&self) -> std::sync::MutexGuard<'_, Vec<Entry>> {
+        self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The same catalogue, hiding the tools of any server `lane` has switched
@@ -131,7 +139,7 @@ impl McpSearch {
 
     /// Whether `name` is in the catalogue at all, loaded or not.
     pub(crate) fn knows(&self, name: &str) -> bool {
-        self.entries.iter().any(|entry| entry.name == name)
+        self.entries().iter().any(|entry| entry.name == name)
     }
 
     /// The loaded names, oldest first.
@@ -158,8 +166,8 @@ impl McpSearch {
                 "mcp_search needs a query with at least one word".to_owned(),
             ));
         }
-        let mut scored: Vec<(usize, usize)> = self
-            .entries
+        let entries = self.entries();
+        let mut scored: Vec<(usize, usize)> = entries
             .iter()
             .enumerate()
             .filter_map(|(index, entry)| {
@@ -175,10 +183,7 @@ impl McpSearch {
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         scored.truncate(MAX_RESULTS);
-        let hits: Vec<&Entry> = scored
-            .iter()
-            .map(|(_, index)| &self.entries[*index])
-            .collect();
+        let hits: Vec<&Entry> = scored.iter().map(|(_, index)| &entries[*index]).collect();
         self.load(hits.iter().map(|entry| entry.name.as_str()));
         let note = if hits.is_empty() {
             "no tool matched; try other words"

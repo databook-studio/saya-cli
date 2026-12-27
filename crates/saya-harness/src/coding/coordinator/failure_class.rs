@@ -46,6 +46,7 @@ pub fn agent_class(error: &AgentError) -> CodingFailureClass {
         AgentError::Provider(ProviderError::StreamEnded | ProviderError::StreamCut { .. }) => {
             Class::ProviderStreamEnded
         }
+        AgentError::Provider(ProviderError::SpendingLimit(_)) => Class::Cost,
         AgentError::Provider(_) => Class::ProviderError,
         AgentError::Limit(_) => Class::LimitReached,
         AgentError::InvalidToolCall | AgentError::InvalidHistory => Class::InvalidToolCall,

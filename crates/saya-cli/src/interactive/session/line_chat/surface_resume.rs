@@ -52,6 +52,8 @@ impl Line {
     fn resumed_parts(&self, loaded: &crate::interactive::session::state::SessionState) -> LineSession {
         let mut parts = self.parts.clone();
         parts.session = loaded.id.clone();
+        // Another conversation: it holds none of this one's documents.
+        parts.documents = Arc::default();
         parts.folder = loaded.workspace_root.as_deref().map(std::path::PathBuf::from);
         // The user's skills stay; the workspace's are the record's own folder's.
         parts.skills = Arc::new(parts.skills.rebased(parts.folder.as_deref()));

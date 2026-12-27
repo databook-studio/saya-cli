@@ -27,7 +27,7 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/release-candidate.yml`, whose job
 run in order:
 
 1. **build** — a matrix over Linux x86_64 / Linux arm64 / Linux musl x86_64 / Linux musl arm64 / macOS-arm64 / macOS-x86_64 / Windows builds
-   `saya` in release mode (Linux arm64 builds natively on `ubuntu-24.04-arm`;
+   `saya` in release mode (Linux arm64 builds natively on `ubuntu-22.04-arm`;
    macOS x86_64 is cross-compiled on the Apple Silicon
    runner — GitHub's Intel runners are scarce; the musl builds use the
    `musl-tools` C toolchain on the matching Linux runner and are run inside an
@@ -119,7 +119,7 @@ PAT.
 ## Cutting a release
 
 1. Ensure `main` is green. The branch ruleset requires it: `fmt`, Clippy
-   `-D warnings`, and tests on Linux/macOS/Windows, plus the Rust 1.89 MSRV check.
+   `-D warnings`, and tests on Linux/macOS/Windows, plus the `Rust MSRV` check.
 2. Date the `CHANGELOG.md` section heading: change `## X.Y.Z — unreleased` to
    `## X.Y.Z — YYYY-MM-DD`. The unreleased section is keyed by its version;
    there is no separate `## Unreleased` heading.
@@ -178,9 +178,12 @@ scripts/generate-package-manifests.sh X.Y.Z
   `bucket/saya.json` in the scoop bucket (the manifest carries `checkver` and
   `autoupdate`, so a bucket's automatic updater can follow later releases).
 
-The glibc floor in `scripts/install.sh` (`GLIBC_MIN`) is the glibc of the Linux
-runner image that builds the glibc archive; raise it when `ubuntu-latest` moves
-to a newer image.
+The glibc archives are built on the oldest Ubuntu runner images, because a binary
+built on a new image can need that image's glibc.
+`scripts/check_glibc_floor.py` fails the build when a glibc archive needs more
+than 2.35. The floor in `scripts/install.sh` (`GLIBC_MIN`) is set higher: below
+it the script picks the static musl build. When GitHub retires the image, move to
+the next oldest and let the check decide.
 
 ### Recovering a partial publish
 

@@ -80,23 +80,34 @@ impl TranscriptBudget {
     /// even that is left bare, because the row's metadata is the fact that must
     /// survive.
     pub(super) fn attach(&self, row: &mut Value, transcript: &ToolCallTranscript) -> bool {
-        let call = self.calls.fetch_add(1, Ordering::AcqRel).saturating_add(1);
-        let Some(object) = row.as_object_mut() else {
+        let Some(call) = self.attach_call(row, transcript) else {
             return false;
         };
-        object.insert("transcript".to_owned(), compact_value(transcript));
-        if record_bytes(row) > MAX_RECORD_BYTES {
-            if let Some(object) = row.as_object_mut() {
-                object.remove("transcript");
-            }
-            return false;
-        }
         if let Some(result) = transcript.result()
             && !self.fit_result(row, &saya_types::redact(result))
         {
             self.note_body_dropped(call);
         }
         true
+    }
+
+    /// [`attach`](Self::attach) without the result: for a call whose result is
+    /// kept out of every file. The call's number, when it was recorded.
+    pub(super) fn attach_call(
+        &self,
+        row: &mut Value,
+        transcript: &ToolCallTranscript,
+    ) -> Option<u64> {
+        let call = self.calls.fetch_add(1, Ordering::AcqRel).saturating_add(1);
+        let object = row.as_object_mut()?;
+        object.insert("transcript".to_owned(), compact_value(transcript));
+        if record_bytes(row) > MAX_RECORD_BYTES {
+            if let Some(object) = row.as_object_mut() {
+                object.remove("transcript");
+            }
+            return None;
+        }
+        Some(call)
     }
 
     /// Inserts the result body at the largest field budget the record and the

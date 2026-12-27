@@ -62,7 +62,7 @@ fn mcp_lane(label: &str) -> Arc<crate::mcp::client::McpTools> {
     let resolver = fixture.resolver(&[]);
     crate::mcp::client::McpTools::connect(
         &servers,
-        &resolver,
+        std::sync::Arc::new(resolver),
         ApprovalPolicy::Bypass,
         None,
         &crate::agent::tools::consent::Caller::Root {

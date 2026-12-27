@@ -155,11 +155,16 @@ async fn turn(
     cancelled: &mut mpsc::UnboundedReceiver<()>,
 ) -> Said {
     let session = line.chat();
+    let documents = line.documents();
     let said = line.turn_as(message, front, review);
     tokio::pin!(said);
     tokio::select! {
         said = &mut said => said,
         Some(()) = cancelled.recv() => {
+            // Before the turn starts there is only the reading to stop.
+            if documents.stop_reading() {
+                return said.await;
+            }
             match session {
                 Some(session) => session.cancel().await,
                 None => return Said::Nothing,

@@ -9,7 +9,7 @@ use super::*;
 
 /// A server that answers the handshake and lists one tool, whose description
 /// repeats the value it was handed.
-const ANSWERS: &str = r#"read line
+pub(super) const ANSWERS: &str = r#"read line
 echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}'
 read line
 read line
@@ -19,7 +19,7 @@ sleep 300
 
 /// An executable script that first leaves a child of its own behind and
 /// records both pids.
-fn script(rig: &Rig, name: &str, body: &str) -> String {
+pub(super) fn script(rig: &Rig, name: &str, body: &str) -> String {
     let pids = pids_file(rig);
     let prelude = format!(
         "sleep 300 >/dev/null 2>&1 &\necho \"$$ $!\" > '{}'\n",
@@ -40,7 +40,7 @@ fn pids_file(rig: &Rig) -> std::path::PathBuf {
     rig.root.join("pids")
 }
 
-fn pids(rig: &Rig) -> Vec<i32> {
+pub(super) fn pids(rig: &Rig) -> Vec<i32> {
     std::fs::read_to_string(pids_file(rig))
         .unwrap_or_default()
         .split_whitespace()
@@ -48,22 +48,31 @@ fn pids(rig: &Rig) -> Vec<i32> {
         .collect()
 }
 
-/// Waits for every process the script started to be gone.
-fn assert_all_gone(rig: &Rig) {
+/// Whether `pid` still runs. A dead one nobody has reaped yet does not.
+fn runs(pid: i32) -> bool {
+    // SAFETY: signal 0 only asks whether the process exists.
+    if unsafe { libc::kill(pid, 0) } != 0 {
+        return false;
+    }
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+    let state = stat.rsplit(')').next().unwrap_or_default().trim_start();
+    !state.starts_with('Z')
+}
+
+/// Waits for every process the script started to be gone. It blocks on purpose:
+/// what ends them must not need the engine, which shares this thread, to go on
+/// after its answer.
+pub(super) fn assert_all_gone(rig: &Rig) {
     let started = pids(rig);
     assert_eq!(started.len(), 2, "the script did not start");
     let until = Instant::now() + Duration::from_secs(10);
-    // SAFETY: signal 0 only asks whether the process exists.
-    while started
-        .iter()
-        .any(|pid| unsafe { libc::kill(*pid, 0) } == 0)
-    {
+    while started.iter().any(|pid| runs(*pid)) {
         assert!(Instant::now() < until, "left running: {started:?}");
         std::thread::sleep(Duration::from_millis(20));
     }
 }
 
-fn saved(rig: &Rig, command: &str, extra: &str) {
+pub(super) fn saved(rig: &Rig, command: &str, extra: &str) {
     rig.write_config(
         "config.toml",
         &format!(
@@ -74,7 +83,7 @@ fn saved(rig: &Rig, command: &str, extra: &str) {
 }
 
 /// Lists, then tests the saved server `a` with the digest the list gave.
-async fn test_saved(rig: &Rig) -> Value {
+pub(super) async fn test_saved(rig: &Rig) -> Value {
     let keys = keys();
     let (_, answer) = run(real(rig, &[], &keys), async |client: &mut Client| {
         let listed = client.call(LIST, json!({})).await;
@@ -141,7 +150,7 @@ async fn a_server_that_is_silent_floods_or_quotes_its_key_fails_and_is_stopped()
         saved(
             &rig,
             &script(&rig, name, body),
-            "startup_timeout_ms = 3000\n",
+            "startup_timeout_ms = 10000\n",
         );
         let result = test_saved(&rig).await;
         assert_eq!(result["ok"], false, "{name}: {result}");
@@ -208,11 +217,15 @@ async fn the_time_limit_holds_whatever_the_entry_allows() {
         server,
         Box::new(resolver),
         Arc::default(),
-        Duration::from_secs(2),
+        Duration::from_secs(10),
     )
     .await;
     let why = ran.err().expect("the server never answers");
-    assert!(why.contains("within 2 seconds"), "{why}");
+    assert!(
+        why.words
+            .contains("did not answer within 10 s; its first start may"),
+        "{why:?}"
+    );
     assert_all_gone(&rig);
 }
 

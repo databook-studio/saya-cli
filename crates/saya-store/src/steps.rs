@@ -46,6 +46,10 @@ pub struct RedactedStep {
     /// A shell step's command as the approval showed it, redacted and cut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
+    /// A person was asked about the call and said no. Additive, and absent
+    /// when nobody did.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rejected: bool,
 }
 
 impl RedactedStep {

@@ -11,6 +11,8 @@
 //! - anything but `GET /callback` gets a `404` and the wait goes on;
 //! - on `/callback`, the `state` must match exactly or the login **ends** — an
 //!   answer for some other login is never accepted and never retried;
+//! - an `iss` (RFC 9207) must be the authorization server this login asked, and
+//!   must be there where that server says it always is;
 //! - nothing the client sent is echoed back.
 
 use std::time::Duration;
@@ -19,9 +21,19 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use url::Url;
 
+use super::AuthError;
+
 const MAX_HEAD_BYTES: usize = 8 * 1024;
 const READ_DEADLINE: Duration = Duration::from_secs(5);
 const PATH: &str = "/callback";
+
+/// What the answer to one login has to carry.
+pub(super) struct Expected<'a> {
+    pub(super) state: &'a str,
+    pub(super) issuer: &'a str,
+    /// Whether that server says that its answers name it.
+    pub(super) names_itself: bool,
+}
 
 pub(super) struct Listener {
     listener: TcpListener,
@@ -45,31 +57,35 @@ impl Listener {
     }
 
     /// Waits for the redirect and returns the authorization code.
-    pub(super) async fn wait(self, state: &str, limit: Duration) -> Result<String, String> {
+    pub(super) async fn wait(
+        self,
+        expected: &Expected<'_>,
+        limit: Duration,
+    ) -> Result<String, AuthError> {
         let deadline = tokio::time::Instant::now() + limit;
         loop {
             let accepted = tokio::time::timeout_at(deadline, self.listener.accept())
                 .await
-                .map_err(|_| "timed out waiting for the browser to finish signing in".to_owned())?;
+                .map_err(|_| AuthError::TimedOut)?;
             let Ok((stream, _)) = accepted else {
                 continue;
             };
-            match self.serve(stream, state).await {
+            match self.serve(stream, expected).await {
                 Outcome::Code(code) => return Ok(code),
-                Outcome::Fail(reason) => return Err(reason),
+                Outcome::Fail(reason) => return Err(AuthError::Protocol(reason)),
                 Outcome::Ignore => {}
             }
         }
     }
 
-    async fn serve(&self, mut stream: TcpStream, state: &str) -> Outcome {
+    async fn serve(&self, mut stream: TcpStream, expected: &Expected<'_>) -> Outcome {
         let Ok(Some(head)) = tokio::time::timeout(READ_DEADLINE, read_head(&mut stream))
             .await
             .unwrap_or(Ok(None))
         else {
             return Outcome::Ignore;
         };
-        let (outcome, status, message) = self.judge(&head, state);
+        let (outcome, status, message) = self.judge(&head, expected);
         let body = format!("{message}\n");
         let response = format!(
             "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\n\
@@ -81,7 +97,7 @@ impl Listener {
         outcome
     }
 
-    fn judge(&self, head: &str, state: &str) -> (Outcome, &'static str, &'static str) {
+    fn judge(&self, head: &str, expected: &Expected<'_>) -> (Outcome, &'static str, &'static str) {
         let mut lines = head.split("\r\n");
         let request = lines.next().unwrap_or_default();
         let mut parts = request.split(' ');
@@ -113,13 +129,24 @@ impl Listener {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.into_owned())
         };
-        if !param("state").is_some_and(|got| same(got.as_bytes(), state.as_bytes())) {
+        if !param("state").is_some_and(|got| same(got.as_bytes(), expected.state.as_bytes())) {
             return (
                 Outcome::Fail(
                     "the sign-in answered for a different request (state mismatch)".to_owned(),
                 ),
                 "400 Bad Request",
-                "Saya refused this sign-in: the request did not match. Run the login again.",
+                "SAYA refused this sign-in: the request did not match. Run the login again.",
+            );
+        }
+        if !answered_by(&url, expected) {
+            return (
+                Outcome::Fail(
+                    "the sign-in was answered by another authorization server than the one \
+                     asked (issuer mismatch)"
+                        .to_owned(),
+                ),
+                "400 Bad Request",
+                "SAYA refused this sign-in: another server answered it.",
             );
         }
         if let Some(error) = param("error") {
@@ -140,14 +167,27 @@ impl Listener {
             Some(code) => (
                 Outcome::Code(code),
                 "200 OK",
-                "Saya is signed in. You can close this tab.",
+                "SAYA is signed in. You can close this tab.",
             ),
             None => (
                 Outcome::Fail("the sign-in answered with no authorization code".to_owned()),
                 "400 Bad Request",
-                "Saya got no authorization code.",
+                "SAYA got no authorization code.",
             ),
         }
+    }
+}
+
+/// Whether every `iss` of the answer names the expected issuer, a closing `/`
+/// aside as in its metadata.
+fn answered_by(answer: &Url, expected: &Expected<'_>) -> bool {
+    let mut named = answer.query_pairs().filter(|(key, _)| key == "iss");
+    let issuer = expected.issuer.trim_end_matches('/');
+    match named.next() {
+        None => !expected.names_itself,
+        Some(first) => std::iter::once(first)
+            .chain(named)
+            .all(|(_, value)| value.trim_end_matches('/') == issuer),
     }
 }
 

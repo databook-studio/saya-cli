@@ -2,11 +2,12 @@
 //!
 //! - every key a `[limits…]` example states is a key the config reads — the
 //!   `[limits]` tables refuse an unknown field, so a typo in the page fails
-//!   here rather than sending a reader to a setting that does nothing;
+//!   here rather than sending a reader to a setting that does nothing (the
+//!   `spending.toml` example is read as that file);
 //! - the defaults the page states are the resolver's own, built from
 //!   `ResolvedLimits::default()` rather than copied beside it.
 
-use saya_config::{ConfigFile, ResolvedLimits};
+use saya_config::{ConfigFile, ResolvedLimits, SpendingSettings};
 
 const PAGE: &str = include_str!("../../../../docs/reference/config-limits.md");
 
@@ -64,6 +65,14 @@ fn every_limits_key_the_page_states_is_a_key_the_config_reads() {
         blocks.len()
     );
     for block in &blocks {
+        // The one example of the other file: read as that file, every key known.
+        if block.contains("day_cost_usd") {
+            let read = SpendingSettings::from_toml(block).expect("spending.toml reads it");
+            assert!(read.day_cost_micros.is_some() && read.month_cost_micros.is_some());
+            assert_eq!(read.prices.len(), 1);
+            assert_eq!(read.unknown, Vec::<String>::new());
+            continue;
+        }
         if let Err(error) = toml::from_str::<ConfigFile>(block) {
             panic!(
                 "docs/reference/config-limits.md states a [limits] key the config does not read:\n{block}\n{error}"

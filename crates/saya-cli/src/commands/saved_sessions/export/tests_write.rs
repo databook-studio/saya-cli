@@ -44,7 +44,7 @@ fn an_existing_file_is_refused_without_overwrite_and_left_alone() {
     };
     export_record(&fixture(), &base.join("sessions"), &request).unwrap();
     let written = std::fs::read_to_string(&target).unwrap();
-    assert!(written.starts_with("# Saya session"), "{written}");
+    assert!(written.starts_with("# SAYA session"), "{written}");
 }
 
 #[cfg(unix)]

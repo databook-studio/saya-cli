@@ -28,6 +28,7 @@ fn temp_root(tag: &str) -> PathBuf {
 fn test_runtime() -> crate::config::runtime::RuntimeConfig {
     crate::config::runtime::RuntimeConfig {
         resolved: ResolvedConfig {
+            prices: Default::default(),
             hooks: Default::default(),
             web_search: Default::default(),
             mcp_servers: Default::default(),
@@ -98,6 +99,7 @@ fn test_runtime() -> crate::config::runtime::RuntimeConfig {
         cache_scope: PathBuf::from("/tmp/saya-recover-acquire"),
         investigations_root: crate::config::runtime::temp_investigations_root(),
         secret_values: Default::default(),
+        spending: Default::default(),
     }
 }
 

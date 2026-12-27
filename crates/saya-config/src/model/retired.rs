@@ -113,6 +113,24 @@ const RETIRED_KEYS: &[(&str, &str, &str)] = &[
         "[coding] automatic_lsp_profile was moved: write job.automatic_lsp_profile instead.",
     ),
     (
+        "limits",
+        "day_cost_usd",
+        "[limits] day_cost_usd belongs in spending.toml, in your own SAYA configuration \
+         folder: move it there, under the same table. A project cannot set it.",
+    ),
+    (
+        "limits",
+        "month_cost_usd",
+        "[limits] month_cost_usd belongs in spending.toml, in your own SAYA configuration \
+         folder: move it there, under the same table. A project cannot set it.",
+    ),
+    (
+        "ai",
+        "prices",
+        "[ai.prices] belongs in spending.toml, in your own SAYA configuration folder: move \
+         it there, under the same table. A project cannot set it.",
+    ),
+    (
         "ai",
         "investigation_max_logical_answering_requests",
         "[ai] investigation_max_logical_answering_requests was moved: write \

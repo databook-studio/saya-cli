@@ -1,6 +1,6 @@
 [package]
 name = "saya-cli"
-version = "0.5.12"
+version = "0.5.13"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -202,12 +202,12 @@ async-trait.workspace = true
 clap.workspace = true
 clap_complete = "4.6.12"
 futures-util.workspace = true
-saya-agent = { path = "../saya-agent", version = "0.5.12" }
-saya-config = { path = "../saya-config", version = "0.5.12" }
-saya-connectors = { path = "../saya-connectors", version = "0.5.12", optional = true }
-saya-harness = { path = "../saya-harness", version = "0.5.12" }
-saya-store = { path = "../saya-store", version = "0.5.12" }
-saya-types = { path = "../saya-types", version = "0.5.12" }
+saya-agent = { path = "../saya-agent", version = "0.5.13" }
+saya-config = { path = "../saya-config", version = "0.5.13" }
+saya-connectors = { path = "../saya-connectors", version = "0.5.13", optional = true }
+saya-harness = { path = "../saya-harness", version = "0.5.13" }
+saya-store = { path = "../saya-store", version = "0.5.13" }
+saya-types = { path = "../saya-types", version = "0.5.13" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
@@ -218,10 +218,10 @@ toml.workspace = true
 tokio = { workspace = true, features = ["io-std"] }
 sha2.workspace = true
 reqwest.workspace = true
-# Release archives unpack in memory; already in Cargo.lock through the
+# Release archives and Office files unpack in memory; already in Cargo.lock through the
 # connectors' dev-dependencies and reqwest's gzip support.
 flate2 = "1.1.11"
-chrono.workspace = true
+chrono = { workspace = true, features = ["clock"] }
 ratatui.workspace = true
 # MCP stdio server (ADR 0008): pinned exactly, minimal features — `server`
 # (handler + service, which carries schemars transitively) and `transport-io`
@@ -229,6 +229,11 @@ ratatui.workspace = true
 rmcp = { workspace = true, optional = true }
 base64.workspace = true
 url.workspace = true
+# Reading the text of an attached PDF, in a process of its own. Pinned: what
+# is checked before a file is given to it follows how this version reads one.
+hayro-interpret = "=0.10.0"
+# The XML inside Word, Excel and PowerPoint files, in that same process.
+quick-xml = { version = "0.43.0", default-features = false }
 terminal-colorsaurus.workspace = true
 # Transcript wrapping measures display cells and breaks on grapheme bounds.
 # Both are already in Cargo.lock (transitive via ratatui); these pins add no

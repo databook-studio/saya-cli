@@ -19,15 +19,17 @@
 //! [`MAX_CHILDREN`] are made per session: past that the helpers still run,
 //! with no child session of their own.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use saya_store::RedactedSession;
 
+use serde_json::{Value, json};
+
 use super::server::Out;
-use crate::commands::coding::{HelperEnd, HelperFacts, HelperObserver};
+use crate::commands::coding::{CostStop, HelperEnd, HelperFacts, HelperObserver};
 use tokio::sync::{mpsc, oneshot};
 
 /// The most child sessions one session makes.
@@ -47,6 +49,29 @@ pub(super) fn parent_of(record: &RedactedSession) -> Option<&str> {
     link.rotation_id
         .starts_with(MARK)
         .then_some(link.id.as_str())
+}
+
+/// The guard a helper's record names when a spending limit stopped it.
+const COST: &str = "cost";
+
+/// What a helper's session says of itself in `_meta.saya`. `live`: this engine
+/// is running the helper; one whose engine ended did not finish.
+pub(super) fn meta(record: &RedactedSession, parent: &str, live: bool) -> Value {
+    let mut saya = json!({ "parentSessionId": parent });
+    let Some(helper) = &record.helper else {
+        return saya;
+    };
+    saya["description"] = json!(helper.description);
+    saya["status"] = match helper.status.as_str() {
+        "running" if !live => json!("failed"),
+        status => json!(status),
+    };
+    let ended = record.turns.last().and_then(|turn| turn.ended.as_ref());
+    if let Some(ended) = ended.filter(|ended| ended.guard.as_deref() == Some(COST)) {
+        let limit = crate::commands::coding::PausedAt::of_ending(ended);
+        saya["stopped"] = super::client_words::cost_stop(&CostStop(limit));
+    }
+    saya
 }
 
 fn bounded(text: &str, bytes: usize) -> String {
@@ -101,6 +126,7 @@ enum Event {
         agent: String,
         end: HelperEnd,
         report: String,
+        cost: Option<CostStop>,
     },
     /// The turn ended: everything before this is sent, then what is open ends.
     EndTurn {
@@ -119,6 +145,8 @@ pub(super) struct Children {
     cancelling: Arc<AtomicBool>,
     /// Every worker announced, by the id the engine and the host each use.
     known: Arc<Mutex<Vec<Known>>>,
+    /// The child sessions whose helper is running now.
+    running: Arc<Mutex<HashSet<String>>>,
     /// The session's team, once its run states it.
     hub: Mutex<Option<std::sync::Weak<crate::commands::coding::team::TeamHub>>>,
 }
@@ -137,6 +165,7 @@ struct Worker {
     open: HashMap<String, Open>,
     cancelling: Arc<AtomicBool>,
     known: Arc<Mutex<Vec<Known>>>,
+    running: Arc<Mutex<HashSet<String>>>,
 }
 
 impl Children {
@@ -162,7 +191,9 @@ impl Children {
         let (events, queue) = mpsc::unbounded_channel();
         let cancelling = Arc::new(AtomicBool::new(false));
         let known = Arc::new(Mutex::new(Vec::new()));
+        let running = Arc::<Mutex<HashSet<String>>>::default();
         let worker = Worker {
+            running: Arc::clone(&running),
             titles,
             known: Arc::clone(&known),
             cancelling: Arc::clone(&cancelling),
@@ -178,8 +209,15 @@ impl Children {
             events,
             cancelling,
             known,
+            running,
             hub: Mutex::new(None),
         }
+    }
+
+    /// Whether the helper of child session `id` is running now.
+    pub(super) fn is_running(&self, id: &str) -> bool {
+        let running = self.running.lock();
+        (running.unwrap_or_else(std::sync::PoisonError::into_inner)).contains(id)
     }
 
     /// The host cancelled the turn in flight.
@@ -208,11 +246,12 @@ impl HelperObserver for Children {
         });
     }
 
-    fn finished(&self, agent: &str, end: HelperEnd, report: &str) {
+    fn finished(&self, agent: &str, end: HelperEnd, report: &str, cost: Option<&CostStop>) {
         let _ = self.events.send(Event::Finished {
             agent: agent.to_owned(),
             end,
             report: report.to_owned(),
+            cost: cost.cloned(),
         });
     }
 }

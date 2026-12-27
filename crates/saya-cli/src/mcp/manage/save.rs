@@ -5,7 +5,7 @@ use std::path::Path;
 
 use crate::setup::user_ai::{UserAiPlan, plan_edits};
 use crate::setup::user_mcp::{self, McpChange};
-use crate::setup::{CONFIG_FILE, SetupError, commit_expecting};
+use crate::setup::{SetupError, commit_expecting};
 
 /// The file as it would be, and the stored keys nothing would name any more.
 pub(crate) fn planned_change(
@@ -23,6 +23,5 @@ pub(crate) fn save(
     planned: &UserAiPlan,
     reload: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), SetupError> {
-    let expected = [(CONFIG_FILE, planned.snapshot.as_deref())];
-    commit_expecting(dir, &planned.setup_plan(), &expected, reload).map(|_| ())
+    commit_expecting(dir, &planned.setup_plan(), &planned.expected(), reload).map(|_| ())
 }

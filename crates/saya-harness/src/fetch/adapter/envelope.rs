@@ -85,7 +85,7 @@ pub fn bounded_block_envelope(
 
 /// Largest byte index `<= idx` on a UTF-8 character boundary, so a
 /// backstop cut never splits a multi-byte sequence.
-/// (`str::floor_char_boundary` is stable only since 1.91, above the MSRV.)
+/// `str::floor_char_boundary` does the same since Rust 1.91.
 fn floor_char_boundary(text: &str, mut idx: usize) -> usize {
     if idx >= text.len() {
         idx = text.len();

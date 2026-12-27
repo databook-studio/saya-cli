@@ -124,7 +124,7 @@ pub(crate) fn process_env() -> BTreeMap<String, String> {
 
 /// Both config adapters read the same opened regular file under a byte cap.
 /// Config symlinks remain supported; Unix nonblocking open refuses FIFO traps.
-fn read_config_text(path: &Path) -> io::Result<String> {
+pub(crate) fn read_config_text(path: &Path) -> io::Result<String> {
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]

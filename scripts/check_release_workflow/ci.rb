@@ -84,7 +84,7 @@ raise "MSRV build is not serialized" unless msrv.dig("env", "CARGO_BUILD_JOBS") 
 raise "MSRV debug info is enabled" unless msrv.dig("env", "CARGO_PROFILE_DEV_DEBUG") == "0"
 msrv_action = msrv.fetch("steps").find { |step| step["uses"]&.include?("dtolnay/rust-toolchain@") }
 # The MSRV job must pin the exact toolchain release the workspace MSRV names:
-# a two-component rust-version (1.89) maps to its patch-0 toolchain (1.89.0).
+# a two-component rust-version (1.92) maps to its patch-0 toolchain (1.92.0).
 msrv_toolchain = rust_version.count(".") == 1 ? "#{rust_version}.0" : rust_version
 raise "MSRV job toolchain #{msrv_action&.dig("with", "toolchain").inspect} does not match the workspace rust-version #{rust_version.inspect}" unless msrv_action&.dig("with", "toolchain") == msrv_toolchain
 raise "MSRV action is not pinned" unless msrv_action["uses"].end_with?("4cda84d5c5c54efe2404f9d843567869ab1699d4")

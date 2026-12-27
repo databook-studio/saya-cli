@@ -14,6 +14,8 @@ use super::test_client::{Client, run};
 use crate::cli::{Cli, Command, McpCommand};
 use crate::mcp::terminal::{Env, Outcome, run_with};
 
+#[path = "mcp_both_tests/sign_in.rs"]
+mod sign_in;
 #[path = "mcp_both_tests/terminal.rs"]
 mod terminal;
 
@@ -136,6 +138,45 @@ fn cases() -> Vec<Case> {
             "a query in the address",
             json!({"name": "a", "url": "https://mcp.example.com/?k=1"}),
             &["add", "a", "--url", "https://mcp.example.com/?k=1"],
+            "must not carry a query",
+        ),
+        case(
+            "a server that signs in",
+            json!({"name": "a", "url": "https://mcp.example.com/mcp", "signIn": true}),
+            &[
+                "add",
+                "a",
+                "--url",
+                "https://mcp.example.com/mcp",
+                "--sign-in",
+            ],
+            "",
+        ),
+        case(
+            "a sign-in beside a key of its own",
+            json!({"name": "a", "url": "https://mcp.example.com/mcp", "signIn": true,
+                   "headers": {"Authorization": {"keyring": "mcp.a.auth"}}}),
+            &[
+                "add",
+                "a",
+                "--url",
+                "https://mcp.example.com/mcp",
+                "--sign-in",
+                "--header",
+                "Authorization=keyring:mcp.a.auth",
+            ],
+            "cannot also be sent an Authorization header",
+        ),
+        case(
+            "a sign-in to an address with a query",
+            json!({"name": "a", "url": "https://mcp.example.com/?k=1", "signIn": true}),
+            &[
+                "add",
+                "a",
+                "--url",
+                "https://mcp.example.com/?k=1",
+                "--sign-in",
+            ],
             "must not carry a query",
         ),
         case(

@@ -25,6 +25,9 @@ pub(crate) fn apply(view: &mut TranscriptView, event: &ChatEvent) {
         ChatEvent::Notice { message } => view.current().push(Entry::Notice(Notice {
             message: message.clone(),
         })),
+        ChatEvent::Spending(notice) => view.current().push(Entry::Notice(Notice {
+            message: crate::spending::words::notice(notice),
+        })),
         ChatEvent::TurnEnded(outcome) => end_turn(view.current(), outcome),
         // A prepared run and a call put to the operator are read by the status
         // line and the approval card, not by the transcript.

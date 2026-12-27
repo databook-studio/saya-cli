@@ -14,7 +14,7 @@ impl ChildTools {
             return Ok(result);
         };
         let operation = match name {
-            "write" => KnownWorkspaceMutationOperation::Write,
+            "write" | "create_document" => KnownWorkspaceMutationOperation::Write,
             "edit" | "notebook_edit" => KnownWorkspaceMutationOperation::Edit,
             _ => return Ok(result),
         };
@@ -58,9 +58,9 @@ impl ChildTools {
                     .into(),
             ));
         }
-        // The notebook edit is journaled like any other committed write; it has
-        // no document diagnostics of its own.
-        if name == "notebook_edit" {
+        // These two are journaled like any other committed write; they have no
+        // document diagnostics of their own.
+        if matches!(name, "notebook_edit" | "create_document") {
             return Ok(result);
         }
         match coding

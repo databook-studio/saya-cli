@@ -151,6 +151,9 @@ impl Server {
         )
         .await?;
         reopened.told.replace(old.told.take());
+        // The chat goes on: what it held at that message it holds still.
+        let held = old.line.borrow().documents();
+        (reopened.line.borrow().documents()).go_on_from(&held, upto);
         reopened.announce_access().await;
         reopened.set_mode(mode)?;
         if let Some(effort) = effort {

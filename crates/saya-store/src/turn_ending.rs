@@ -23,6 +23,15 @@ pub enum TurnEndKind {
     Failed,
 }
 
+/// The limit a pause named: its configuration key, its value and what was
+/// measured against it, in the key's own unit (micro-USD for a cost).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndingLimit {
+    pub key: String,
+    pub value: u64,
+    pub measured: u64,
+}
+
 /// Why a turn has no full answer, and what it changed. The turn's `assistant`
 /// holds only the agent's own words; the note a model reads is composed from
 /// this and never stored as prose.
@@ -38,6 +47,10 @@ pub struct TurnEnding {
     /// The class of the guard that paused it, when one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guard: Option<String>,
+    /// The limit it paused on, when it named one. Additive and absent
+    /// otherwise: a version that does not know it reads the record without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<EndingLimit>,
     /// How many further changed paths are not named.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub more_files: u32,
@@ -49,6 +62,7 @@ impl TurnEnding {
             how,
             reason: reason.to_owned(),
             guard: None,
+            limit: None,
             files: Vec::new(),
             more_files: 0,
         };
@@ -72,6 +86,9 @@ impl TurnEnding {
         self.more_files = self
             .more_files
             .saturating_add(u32::try_from(dropped).unwrap_or(u32::MAX));
+        if let Some(limit) = &mut self.limit {
+            limit.key = clip(redact(&limit.key), ENDING_PATH_MAX_BYTES);
+        }
         for file in &mut self.files {
             *file = clip(redact(file), ENDING_PATH_MAX_BYTES);
         }
@@ -89,4 +106,29 @@ fn clip(mut text: String, max: usize) -> String {
 
 fn is_zero(count: &u32) -> bool {
     *count == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a version without the field does with it, and the other way round.
+    #[test]
+    fn an_ending_with_and_without_a_limit_is_read_by_either_version() {
+        let mut ending = TurnEnding::new(TurnEndKind::Paused, "a limit");
+        let without = serde_json::to_value(&ending).unwrap();
+        assert!(without.get("limit").is_none());
+        assert_eq!(
+            serde_json::from_value::<TurnEnding>(without).unwrap(),
+            ending
+        );
+        ending.limit = Some(EndingLimit {
+            key: "limits.day_cost_usd".into(),
+            value: 5,
+            measured: 6,
+        });
+        let mut later = serde_json::to_value(&ending).unwrap();
+        later["not_known_yet"] = true.into();
+        assert_eq!(serde_json::from_value::<TurnEnding>(later).unwrap(), ending);
+    }
 }

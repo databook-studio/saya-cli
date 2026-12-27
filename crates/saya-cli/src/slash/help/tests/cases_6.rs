@@ -77,7 +77,7 @@ Session
   /reload — Re-read the configuration between turns: applies what is safe now, says what needs a new session. Data sharing and host commands never change in a running session.
   /doctor — Diagnose config: secrets, provider endpoint
   /status — One panel: the session, the model, the workspace, the instruction sources and the limits in force. It only reads; /doctor is the command that checks
-  /usage [--limit <usd>] — This session's requests, prompt, cached and completion tokens, reported cost and context share; --limit <usd> sets a cost ceiling
+  /usage [--limit <usd>|--day <usd|off>|--month <usd|off>] — This session's requests, tokens, cost and context share, and what the chat, the day and the month cost; --limit, --day or --month <usd> sets that spending limit
   /thinking [on|off] — Toggle display of the model's chain-of-thought
   /notes [set <text>|clear] — Your notes on this session's saved summary: show, set, clear; separate from /preferences and /remember
   /tasks [clear] — Show the session's task list, or clear it with /tasks clear
@@ -90,4 +90,4 @@ Memory
   /contracts <list|show|queue|confirm|reject|confirm-all|export|import> — The knowledge store: list every contract, show one object's contract, review and decide the queue, and export or import the context
   /remember <table> <kind> <value…> — Store a confirmed contract claim
   /forget <id> — Tombstone a contract claim so recall excludes it
-  /preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all] — What Saya remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember"#;
+  /preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all] — What SAYA remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember"#;

@@ -10,8 +10,6 @@
 //! deadline, not a future — and the turn's cancellation races it, so a turn
 //! that ends does not leave the runtime holding a third-party program's reply.
 
-use std::sync::Arc;
-
 use saya_agent::ToolError;
 use serde_json::Value;
 
@@ -37,7 +35,6 @@ impl McpTools {
         if let Some(reason) = server.failure() {
             return Err(ToolError::Runner(reason));
         }
-        let server = Arc::clone(server);
         let tool = entry.tool.clone();
         let arguments = arguments.clone();
         let call = tokio::task::spawn_blocking(move || server.call(&tool, &arguments));

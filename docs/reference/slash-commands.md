@@ -42,7 +42,7 @@ is not in this table.
 | `/compact` | `[--new-session]` | Summarise older turns to shrink working memory; --new-session continues in a smaller successor | `/rotate` |
 | `/notes` | `[set <text>\|clear]` | Your notes on this session's saved summary: show, set, clear; separate from /preferences and /remember | — |
 | `/sessions` | `[list\|delete <id>\|export [path]]` | Browse saved sessions: list, delete or export one; bare opens the picker, and choosing a row resumes it | `/history` |
-| `/preferences` | `[list\|add <text>\|edit <id> <text>\|forget <id>\|forget-all]` | What Saya remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember | `/memory` |
+| `/preferences` | `[list\|add <text>\|edit <id> <text>\|forget <id>\|forget-all]` | What SAYA remembers for you (MEMORY.md): list, add, edit, forget; never permissions; separate from /remember | `/memory` |
 | `/resume` | `[<id>]` | Resume a saved session by id, in a running session too; bare opens the picker (the recent ids on the line REPL) | — |
 | `/setup` | — | Run the guided setup (full-screen terminal only) | — |
 | `/reload` | — | Re-read the configuration between turns: applies what is safe now, says what needs a new session. Data sharing and host commands never change in a running session. | — |
@@ -54,7 +54,7 @@ is not in this table.
 | `/permissions` | — | One read-only view: the mode, the grant store, the deny list, the host lane and data sharing; `saved` lists and `forget <prefix>` removes always-allow rules | `/grants` |
 | `/doctor` | — | Diagnose config: secrets, provider endpoint | — |
 | `/status` | — | One panel: the session, the model, the workspace, the instruction sources and the limits in force. It only reads; /doctor is the command that checks | `/workspace`, `/context` |
-| `/usage` | `[--limit <usd>]` | This session's requests, prompt, cached and completion tokens, reported cost and context share; --limit <usd> sets a cost ceiling | — |
+| `/usage` | `[--limit <usd>\|--day <usd\|off>\|--month <usd\|off>]` | This session's requests, tokens, cost and context share, and what the chat, the day and the month cost; --limit, --day or --month <usd> sets that spending limit | — |
 | `/thinking` | `[on\|off]` | Toggle display of the model's chain-of-thought | — |
 | `/tasks` | `[clear]` | Show the session's task list, or clear it with /tasks clear | — |
 | `/skills` | — | List the skills this session loaded: your own and the workspace's, and any it skipped | — |

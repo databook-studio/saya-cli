@@ -183,22 +183,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: python3 -m unittest discover -s scripts/tests/file_limits -t scripts/tests/file_limits
       - run: python3 -m unittest discover -s scripts/tests -p 'test_perf_compare_report.py'
+      - run: python3 -m unittest discover -s scripts/tests -p 'test_glibc_floor.py'
       - run: python3 scripts/check_file_limits.py --view index
 
   msrv:
-    name: Rust 1.89 MSRV
+    name: Rust MSRV
     runs-on: ubuntu-latest
     env:
       CARGO_BUILD_JOBS: "1"
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # 1.89.0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
-          toolchain: 1.89.0
+          toolchain: 1.92.0
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
         with:
-          shared-key: "msrv-1.89"
+          shared-key: "msrv-1.92"
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo check --workspace --locked
 

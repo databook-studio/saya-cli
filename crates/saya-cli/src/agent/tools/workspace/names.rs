@@ -12,11 +12,12 @@ pub(in crate::agent::tools) fn canonical_name(name: &str) -> &str {
 }
 
 /// Whether this call is one of the anchored workspace writes: the three
-/// text writes, and the notebook edit that follows their rules.
+/// text writes, and the notebook edit and the new document that follow their
+/// rules.
 pub(in crate::agent::tools) fn is_write_tool(name: &str) -> bool {
     matches!(
         canonical_name(name),
-        "write" | "edit" | "delete" | "notebook_edit"
+        "write" | "edit" | "delete" | "notebook_edit" | "create_document"
     )
 }
 

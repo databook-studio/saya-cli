@@ -17,6 +17,7 @@ use super::open::{LineSession, open_run};
 use super::run::{Next, Run, Sent};
 use crate::agent::tools::shell_policy::ModeCell;
 use crate::agent::turn_config::PromptOverrides;
+use crate::chat::document_attach::ReadDocuments;
 use crate::chat::{
     ChatFront, ChatOutcome, ChatSession, Compaction, Rollover, RunComposition, RunPort, Transcript,
     WorkspaceShape,

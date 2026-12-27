@@ -74,7 +74,7 @@ pub(crate) fn note_call(link: &TeamLink, name: &str, arguments: &Value) {
     link.hub.note_step(&link.me, &step_of(name, arguments));
     let path = arguments.get("path").and_then(Value::as_str);
     match (name, path) {
-        ("write" | "edit" | "notebook_edit" | "delete", Some(path)) => {
+        ("write" | "edit" | "notebook_edit" | "create_document" | "delete", Some(path)) => {
             link.hub.note_file(&link.me, path);
         }
         ("shell" | "run_command", _) => {

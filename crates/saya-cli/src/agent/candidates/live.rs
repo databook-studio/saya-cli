@@ -113,6 +113,7 @@ impl<'a> LiveAttemptRunner<'a> {
             // The attempt says what it was asked and nothing else.
             seed: Vec::new(),
             typed: None,
+            documents: Default::default(),
             skills: Default::default(),
         }
     }

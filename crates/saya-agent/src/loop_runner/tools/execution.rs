@@ -1,6 +1,6 @@
 #[cfg(test)]
 use crate::CancellationToken;
-use crate::{ToolDefinition, ToolExecutionContext, ToolExecutor};
+use crate::{ToolDefinition, ToolError, ToolExecutionContext, ToolExecutor};
 use serde_json::Value;
 
 use super::super::tool_outcome::ToolOutcome;
@@ -72,10 +72,32 @@ pub(in crate::loop_runner) async fn execute_with_outcome(
         // differently from a runtime failure. The fourth value records
         // whether the executor proved the failure changed nothing: the
         // result JSON stays the plain error text either way.
-        Err(error) => {
-            let (_, failed) = completion_summaries(definition, name, &arguments, None);
-            let summary = failure_summary_with_reason(&failed, &error.to_string());
-            ToolOutcome::failed(name, &arguments, &error, summary)
-        }
+        Err(error) => failure(name, &arguments, definition, &error),
     }
+}
+
+fn failure(
+    name: &str,
+    arguments: &Value,
+    definition: Option<&ToolDefinition>,
+    error: &ToolError,
+) -> ToolOutcome {
+    let (_, failed) = completion_summaries(definition, name, arguments, None);
+    let summary = failure_summary_with_reason(&failed, &error.to_string());
+    ToolOutcome::failed(name, arguments, error, summary)
+}
+
+/// The outcome of a call that was refused before it ran: the one its run would
+/// have had, and it changed nothing.
+pub(in crate::loop_runner) fn failed_unrun(
+    name: &str,
+    arguments: &Value,
+    definition: Option<&ToolDefinition>,
+    error: ToolError,
+) -> ToolOutcome {
+    let error = match error {
+        already @ ToolError::NoEffect(_) => already,
+        error => ToolError::NoEffect(Box::new(error)),
+    };
+    failure(name, arguments, definition, &error)
 }

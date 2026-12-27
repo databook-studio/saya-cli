@@ -45,13 +45,21 @@ impl CliChildFactory {
         self
     }
 
+    pub(crate) fn with_payer(mut self, payer: crate::spending::Payer) -> Self {
+        self.payer = Some(payer);
+        self
+    }
+
     /// The provider a helper on `ai` talks to.
     pub(super) fn provider(
         &self,
         ai: &ResolvedAi,
     ) -> Result<Box<dyn ChatProvider>, ChildFactoryError> {
         let build = |ai: &ResolvedAi| {
-            provider::build(ai, self.resolver.as_ref()).map_err(ChildFactoryError::new)
+            let payer = self.payer.clone().ok_or_else(|| {
+                ChildFactoryError::new(std::io::Error::other("nobody pays for this helper"))
+            })?;
+            provider::build(ai, self.resolver.as_ref(), payer).map_err(ChildFactoryError::new)
         };
         match &self.guard {
             Some((hold, own)) if !data_allowed(ai) && data_allowed(own) => Ok(Box::new(Guarded {
@@ -148,6 +156,7 @@ impl CliChildFactory {
             tools: saya_config::ResolvedTools::default(),
             hooks: None,
             guard: None,
+            payer: None,
             write_scope: None,
             write_ask: None,
             read_witnesses: None,

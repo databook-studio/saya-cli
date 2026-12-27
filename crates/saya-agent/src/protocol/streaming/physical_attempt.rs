@@ -4,6 +4,8 @@ use crate::{
     EffectPermit, EffectSettlement, PhysicalAttempt, ProviderError, TokenUsage,
 };
 use std::error::Error;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 mod pending;
 
@@ -39,7 +41,8 @@ pub struct PhysicalAttemptControl<'a> {
     next_ordinal: u8,
     active: Option<(PhysicalAttempt, EffectPermit, bool)>,
     pending_response: Option<(PhysicalAttempt, EffectPermit)>,
-    dispatched_any: bool,
+    /// Shared, so whoever is dropped with the send still knows.
+    dispatched_any: Arc<AtomicBool>,
     dispatch_started_ns: Option<u64>,
     usage_complete: bool,
     pending: Option<pending::Pending<'a>>,
@@ -63,7 +66,7 @@ impl<'a> PhysicalAttemptControl<'a> {
             next_ordinal: 0,
             active: None,
             pending_response: None,
-            dispatched_any: false,
+            dispatched_any: Arc::default(),
             dispatch_started_ns: None,
             usage_complete: true,
             pending: None,
@@ -158,7 +161,7 @@ impl<'a> PhysicalAttemptControl<'a> {
         }
         self.dispatch_started_ns = Some(super::physical_observation::stamp()?);
         *dispatched = true;
-        self.dispatched_any = true;
+        self.dispatched_any.store(true, Ordering::Release);
         Ok(())
     }
 
@@ -261,8 +264,14 @@ impl<'a> PhysicalAttemptControl<'a> {
         .await
     }
 
-    pub(crate) const fn dispatched_any(&self) -> bool {
-        self.dispatched_any
+    pub(crate) fn dispatched_any(&self) -> bool {
+        self.dispatched_any.load(Ordering::Acquire)
+    }
+
+    /// Whether any send of this request may have left, for a caller that can be
+    /// dropped before the provider answers it.
+    pub fn dispatch_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.dispatched_any)
     }
 
     pub(crate) const fn usage_complete(&self) -> bool {

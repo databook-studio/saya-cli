@@ -82,6 +82,7 @@ pub(super) fn next_run(front: Arc<dyn ChatFront>, session: &str) -> SessionRun {
         skipped_primary: None,
         skills: Default::default(),
         typed: None,
+        documents: Default::default(),
     }
 }
 

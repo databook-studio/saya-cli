@@ -52,6 +52,12 @@ fn classifies_each_child_failure_into_its_closed_class() {
             CodingFailureClass::ProviderError,
         ),
         (
+            ScheduleChildError::Run(ChildRunError::Agent(AgentError::Provider(
+                ProviderError::SpendingLimit(Box::default()),
+            ))),
+            CodingFailureClass::Cost,
+        ),
+        (
             ScheduleChildError::Run(ChildRunError::Agent(AgentError::Limit("cap"))),
             CodingFailureClass::LimitReached,
         ),

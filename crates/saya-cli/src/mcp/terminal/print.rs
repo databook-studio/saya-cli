@@ -4,6 +4,7 @@
 use serde_json::Value;
 
 use crate::mcp::client::Offered;
+use crate::mcp::manage::Forgotten;
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
@@ -114,6 +115,20 @@ pub(super) fn unused(keys: &[String]) -> String {
             format!("Nothing uses the stored key {key} now; delete it with `saya config key delete {key}`.\n")
         })
         .collect()
+}
+
+/// What became of the sign-in of a server that went or moved.
+pub(super) fn forgotten(forgotten: &Forgotten) -> String {
+    let mut out = String::new();
+    if !forgotten.names.is_empty() {
+        out.push_str("Its sign-in was forgotten.\n");
+    }
+    for name in &forgotten.left {
+        out.push_str(&format!(
+            "Its sign-in could not be removed from the key store (mcp-oauth:{name}:*).\n"
+        ));
+    }
+    out
 }
 
 pub(super) fn offered(offered: &Offered) -> String {

@@ -52,21 +52,6 @@ fn context_line(input_tokens: Option<u64>, window_tokens: Option<u64>, requested
     }
 }
 
-/// The ceiling line: none, the ceiling and the spend, or the ceiling and why
-/// an unreported spend cannot reach it.
-fn ceiling_line(spend_micros: Option<u64>, ceiling_micros: Option<u64>) -> String {
-    let Some(ceiling) = ceiling_micros else {
-        return "none (set one with /usage --limit <usd>)".into();
-    };
-    match spend_micros {
-        Some(spent) => format!("{} — {} spent", cost_text(ceiling), cost_text(spent)),
-        None => format!(
-            "{} — spend is not reported by the provider, so the ceiling cannot stop a turn",
-            cost_text(ceiling)
-        ),
-    }
-}
-
 /// Session-wide token usage accumulator. Sums every field `TokenUsage`
 /// accounts for, kept in two labelled totals: the answering call and the
 /// post-turn extraction (learning) call. The `Option` fields are
@@ -95,34 +80,13 @@ pub(crate) struct SessionUsage {
     per_model: per_model::PerModel,
 }
 
-/// The one sentence a turn boundary says when the session's provider-reported
-/// spend has reached its ceiling, or `None` when the next request may start.
-///
-/// Only reported spend can trip a ceiling. A provider that reports no cost
-/// leaves the spend unknown (`None`), and an unknown spend never stops a turn:
-/// the panel says so, and this function returns nothing.
-pub(crate) fn ceiling_stop(
-    spend_micros: Option<u64>,
-    ceiling_micros: Option<u64>,
-) -> Option<String> {
-    let (spent, ceiling) = (spend_micros?, ceiling_micros?);
-    (spent >= ceiling).then(|| {
-        format!(
-            "Session cost ceiling reached: the provider reports {} spent against the {} ceiling \
-             — raise it with `/usage --limit <usd>`, or start a new session.",
-            cost_text(spent),
-            cost_text(ceiling)
-        )
-    })
-}
-
 impl SessionUsage {
     /// The one bounded `/usage` panel: this session's requests, prompt,
     /// cached and completion tokens, the reported cost (or that the provider
-    /// reported none), the context share, and the ceiling in force.
+    /// reported none) and the context share.
     #[cfg(test)]
-    pub(crate) fn panel(&self, window_tokens: Option<u64>, ceiling_micros: Option<u64>) -> String {
-        self.panel_with_estimate(window_tokens, ceiling_micros, None)
+    pub(crate) fn panel(&self, window_tokens: Option<u64>) -> String {
+        self.panel_with_estimate(window_tokens, None)
     }
 
     /// The session's cost as an estimate from the catalogue's prices, for a
@@ -132,7 +96,7 @@ impl SessionUsage {
     /// unknown price is never a zero.
     pub(crate) fn estimated_cost(
         &self,
-        prices: &saya_config::PriceOverrides,
+        prices: &saya_config::PriceBook,
     ) -> Option<saya_config::Estimate> {
         if self.cost_micros().is_some() || self.answering.turns == 0 {
             return None;
@@ -144,7 +108,6 @@ impl SessionUsage {
     pub(crate) fn panel_with_estimate(
         &self,
         window_tokens: Option<u64>,
-        ceiling_micros: Option<u64>,
         estimate: Option<&saya_config::Estimate>,
     ) -> String {
         let requests = self.answering_requests;
@@ -190,10 +153,8 @@ impl SessionUsage {
              \x20 Cached tokens: {cached}\n\
              \x20 Completion tokens: {completion}\n\
              \x20 Cost: {cost}\n\
-             \x20 Context: {context}\n\
-             \x20 Ceiling: {ceiling}",
+             \x20 Context: {context}",
             context = context_line(self.last_input_tokens(), window_tokens, requests > 0),
-            ceiling = ceiling_line(self.cost_micros(), ceiling_micros),
         )
     }
 

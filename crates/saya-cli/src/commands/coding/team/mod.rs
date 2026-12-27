@@ -104,6 +104,8 @@ pub(crate) struct WorkerView {
     /// while it has reported none.
     pub(crate) tokens: Option<(u64, u64)>,
     pub(crate) tail: Option<Tail>,
+    /// The cost it stopped on, when that ended it.
+    pub(crate) cost_stop: Option<super::CostStop>,
 }
 
 /// One message of the log. `from` and `to` are worker ids, `lead` or `user`.

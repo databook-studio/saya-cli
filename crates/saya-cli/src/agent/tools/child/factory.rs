@@ -65,6 +65,9 @@ pub(crate) struct CliChildFactory {
     /// The run's hold on database data and its own model, for a helper model
     /// that may not receive query data.
     guard: Option<(Arc<DataHold>, ResolvedAi)>,
+    /// Who pays for the helper's requests. A factory given none builds no
+    /// provider.
+    payer: Option<crate::spending::Payer>,
     coding: Option<Arc<crate::commands::coding::checks::ChildCodingOperations>>,
     team: Option<crate::commands::coding::team::TeamLink>,
     /// The job's `[tools] allow` set as a helper sees it: the job's list minus
@@ -182,6 +185,7 @@ impl CliChildFactory {
         // moved back to the end so the tools that existed before it keep the
         // positions they had, and the request's cached prefix stays intact.
         super::super::workspace::notebook_edit_last(&mut definitions);
+        super::super::workspace::document_last(&mut definitions);
         self.attach_team_tools(&mut tools, &mut definitions);
         // The job's `[tools] allow` list, applied after the composition above
         // so it can only ever take a tool away, and with `helpers` already

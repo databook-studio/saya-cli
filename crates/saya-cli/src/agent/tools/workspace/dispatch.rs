@@ -9,7 +9,7 @@ use super::names::{canonical_name, normalize_arguments};
 /// the read witness, the checkpoint recorder and every containment check see
 /// one form. Any other path is left as it is, so each tool refuses it with the
 /// same typed error it always has.
-fn relative_path(workspace: &Workspace, arguments: Value) -> Value {
+pub(super) fn relative_path(workspace: &Workspace, arguments: Value) -> Value {
     let Some(object) = arguments.as_object() else {
         return arguments;
     };
@@ -48,7 +48,7 @@ pub(in crate::agent::tools) async fn execute_with_context(
     match name {
         "read" => tools.workspace_read(&effective_arguments, context).await,
         "list" => tools.workspace_list(&effective_arguments, context).await,
-        "write" | "edit" | "notebook_edit" => {
+        "write" | "edit" | "notebook_edit" | "create_document" => {
             if context.cancellation.is_cancelled() {
                 return Err(ToolError::NoEffect(Box::new(ToolError::Runner(
                     "workspace mutation was cancelled before dispatch".into(),
@@ -56,6 +56,7 @@ pub(in crate::agent::tools) async fn execute_with_context(
             }
             match name {
                 "write" => tools.workspace_write(&effective_arguments).await,
+                "create_document" => tools.workspace_create_document(&effective_arguments),
                 "notebook_edit" => tools.workspace_notebook_edit(&effective_arguments).await,
                 _ => {
                     tools

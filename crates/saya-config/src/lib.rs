@@ -33,6 +33,7 @@ mod roles;
 mod secret;
 mod sensitive;
 mod small_model;
+mod spending;
 mod tools;
 mod values;
 mod web_search;
@@ -43,8 +44,9 @@ pub use agents::{
     parse_agent_markdown,
 };
 pub use catalogue::{
-    CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceOverrides, accepts_images,
-    all_models, context_window_tokens, cost, default_model, model_info, models_for, routed_base,
+    CostBasis, CostUsage, Estimate, ListPrice, ModelInfo, PriceBook, PriceOverrides,
+    accepts_images, all_models, context_window_tokens, cost, default_model, model_info, models_for,
+    routed_base,
 };
 pub use cloud::{CloudAuth, CloudFile, CloudRoute, ResolvedCloud};
 pub use coding::{
@@ -71,20 +73,20 @@ pub use instructions::{
 pub use jobs::{ResolvedFetchJobs, ResolvedHostCommands, ResolvedJobs, ResolvedSessionDeny};
 pub use key_shadow::shadowed_preset_key;
 pub use key_store::{
-    BackendKeyStore, KEY_NAME_MAX, KEYRING_SERVICE, KeyStore, KeyStoreError, MemoryKeyStore,
+    BackendKeyStore, KEY_NAME_MAX, KEYRING_SERVICE, KeyStore, KeyStoreError, MemoryKeyStore, Turn,
     os_key_store, validate_key_name, validate_new_key_name,
 };
 pub use limits::{
     BudgetLimit, ResolvedAnsweringLimits, ResolvedJobLimits, ResolvedLimits, ResolvedRunLimits,
 };
 pub use mcp::{
-    DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_SEARCH_THRESHOLD, DEFAULT_MCP_STARTUP_TIMEOUT_MS,
-    MAX_MCP_ARG_BYTES, MAX_MCP_ARGS, MAX_MCP_CALL_TIMEOUT_MS, MAX_MCP_COMMAND_BYTES,
-    MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_HEADERS, MAX_MCP_SEARCH_THRESHOLD,
-    MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVERS, MAX_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_URL_BYTES,
-    McpAuthFile, McpServerFile, McpServersFile, McpTransport, RemoteMcpServer, ResolvedMcpServer,
-    ResolvedMcpServers, StdioMcpServer, check_mcp_env_name, check_mcp_header_name, check_mcp_url,
-    is_valid_server_name,
+    DEFAULT_MCP_CALL_TIMEOUT_MS, DEFAULT_MCP_FIRST_WAIT, DEFAULT_MCP_SEARCH_THRESHOLD,
+    DEFAULT_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_ARG_BYTES, MAX_MCP_ARGS, MAX_MCP_CALL_TIMEOUT_MS,
+    MAX_MCP_COMMAND_BYTES, MAX_MCP_ENV_NAME_CHARS, MAX_MCP_ENV_VARS, MAX_MCP_HEADERS,
+    MAX_MCP_SEARCH_THRESHOLD, MAX_MCP_SERVER_NAME_CHARS, MAX_MCP_SERVERS,
+    MAX_MCP_STARTUP_TIMEOUT_MS, MAX_MCP_URL_BYTES, McpAuthFile, McpServerFile, McpServersFile,
+    McpTransport, RemoteMcpServer, ResolvedMcpServer, ResolvedMcpServers, StdioMcpServer,
+    check_mcp_env_name, check_mcp_header_name, check_mcp_url, is_valid_server_name,
 };
 pub use memory::ResolvedMemory;
 pub use model::{
@@ -114,6 +116,7 @@ pub use roles::{
 pub use saya_types::{CodingBudgetMode, SecretRef};
 pub use secret::{MapSecretResolver, ResolvedSecret, SecretResolver};
 pub use sensitive::sensitive_path;
+pub use spending::{ModelPriceFile, SPENDING_FILE, SpendingSettings};
 pub use tools::{
     DATABASE_TOOLS, DEPRECATED_TOOL_ALIASES, GOVERNED_TOOLS, MAX_MCP_TOOL_NAME_CHARS,
     MCP_TOOL_PREFIX, ResolvedTools, ToolsAllow, ToolsAllowError, allow_list_name,

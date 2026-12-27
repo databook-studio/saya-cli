@@ -16,7 +16,7 @@ use super::server::Server;
 use super::updates::one_line;
 use super::wire::{self, BUSY, INTERNAL_ERROR, INVALID_PARAMS, RESOURCE_NOT_FOUND};
 use crate::setup::user_ai::UserAiPlan;
-use crate::setup::{CONFIG_FILE, SetupError, commit_expecting};
+use crate::setup::{SetupError, commit_expecting};
 
 /// A plan whose file changed since it was made: the host plans again.
 pub(super) const STALE_PLAN: i64 = -32003;
@@ -34,7 +34,7 @@ pub(super) struct SetupState {
     /// The waiting plans that state web search settings.
     web_search: VecDeque<String>,
     /// The one MCP server test under way.
-    mcp_test: Option<Arc<crate::mcp::client::Stop>>,
+    mcp_test: Option<(String, Arc<crate::mcp::client::Stop>)>,
     probing: bool,
     /// Model lists kept for ten minutes, per provider and address.
     pub(super) models: super::setup_models::Cache,
@@ -72,21 +72,33 @@ impl SetupState {
     }
 
     /// Takes the one MCP test slot; false when taken.
-    pub(super) fn begin_mcp_test(&mut self, stop: &Arc<crate::mcp::client::Stop>) -> bool {
+    pub(super) fn begin_mcp_test(
+        &mut self,
+        name: &str,
+        stop: &Arc<crate::mcp::client::Stop>,
+    ) -> bool {
         if self.mcp_test.is_some() {
             return false;
         }
-        self.mcp_test = Some(Arc::clone(stop));
+        self.mcp_test = Some((name.to_owned(), Arc::clone(stop)));
         true
     }
 
-    pub(super) fn end_mcp_test(&mut self) {
-        self.mcp_test = None;
+    /// Frees the slot, unless a later test has it by now.
+    pub(super) fn end_mcp_test(&mut self, stop: &Arc<crate::mcp::client::Stop>) {
+        self.mcp_test.take_if(|(_, held)| Arc::ptr_eq(held, stop));
+    }
+
+    /// Stops the test of `name` and frees its slot at once. False when no test
+    /// of that server is running.
+    pub(super) fn cancel_mcp_test(&mut self, name: &str) -> bool {
+        let held = self.mcp_test.take_if(|(tested, _)| tested == name);
+        held.inspect(|(_, stop)| stop.fire()).is_some()
     }
 
     /// Stops a test under way, and everything it started.
     pub(super) fn stop_mcp_test(&self) {
-        if let Some(stop) = &self.mcp_test {
+        if let Some((_, stop)) = &self.mcp_test {
             stop.fire();
         }
     }
@@ -156,9 +168,8 @@ fn change_rows(plan: &UserAiPlan) -> Vec<Value> {
         .changes
         .iter()
         .map(|change| (format!("ai.{}", change.key), &change.before, &change.after));
-    let profiles = plan
-        .profile_changes
-        .iter()
+    let spending = plan.spending.iter().flat_map(|plan| &plan.changes);
+    let profiles = (plan.profile_changes.iter().chain(spending))
         .map(|change| (change.path.clone(), &change.before, &change.after));
     rows.chain(profiles)
         .map(|(path, before, after)| {
@@ -222,10 +233,11 @@ impl Server {
         let mut state = self.setup.borrow_mut();
         state.next += 1;
         let plan_id = format!("plan-{}", state.next);
+        let (file, created) = plan.main_file();
         let mut answer = json!({
             "planId": plan_id,
-            "file": home.join(CONFIG_FILE),
-            "created": plan.created,
+            "file": home.join(file),
+            "created": created,
             "changes": change_rows(&plan),
         });
         let content = plan.content.clone();
@@ -298,11 +310,15 @@ impl Server {
         let home = &self.settings.config_home;
         let loader = Arc::clone(&self.settings.runtime);
         let reload = || loader(home).map(|_| ());
-        let expected = [(CONFIG_FILE, plan.snapshot.as_deref())];
-        match commit_expecting(home, &plan.setup_plan(), &expected, reload) {
+        // Whose sign-in goes with this change is known only before it is made.
+        let leaving = match loader(home) {
+            Ok(runtime) => crate::mcp::manage::leaving_sign_in(&runtime, &plan.content),
+            Err(_) => Vec::new(),
+        };
+        match commit_expecting(home, &plan.setup_plan(), &plan.expected(), reload) {
             Ok(report) => {
                 let written: Vec<_> = report.written.iter().map(|file| home.join(file)).collect();
-                Some(wire::response(id, json!({"written": written})))
+                self.applied(id, json!({ "written": written }), leaving)
             }
             Err(error) => Some(refused(id, &error)),
         }
@@ -353,8 +369,8 @@ async fn probe(server: &Rc<Server>) -> Value {
     let resolver = saya_config::MapSecretResolver::new(runtime.secret_values.clone())
         .with_key_store(Arc::clone(&settings.keys));
     let timeout = Duration::from_secs(PROBE_SECONDS);
-    let result =
-        crate::setup::probe_provider::configured(&runtime.resolved.ai, &resolver, timeout).await;
+    let (ai, spending) = (&runtime.resolved.ai, &runtime.spending);
+    let result = crate::setup::probe_provider::configured(ai, &resolver, timeout, spending).await;
     let code = crate::setup::probe_code::code(result.ok, &result.message, false);
     json!({"ok": result.ok, "code": code, "message": one_line(&result.message)})
 }

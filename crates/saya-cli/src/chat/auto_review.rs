@@ -11,7 +11,13 @@ use saya_agent::ToolMetadata;
 use saya_config::ReviewAuto;
 
 /// The tools whose completed call changed the working tree.
-const WORKSPACE_CHANGE: [&str; 4] = ["write", "edit", "notebook_edit", "delete"];
+const WORKSPACE_CHANGE: [&str; 5] = [
+    "write",
+    "edit",
+    "notebook_edit",
+    "create_document",
+    "delete",
+];
 
 /// Whether any call of the turn completed a change to the working tree.
 pub(crate) fn changed_files(tools: &[ToolMetadata]) -> bool {

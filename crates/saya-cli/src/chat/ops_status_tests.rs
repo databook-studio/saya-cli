@@ -146,7 +146,9 @@ fn usage_is_its_own_panel_and_carries_the_ceiling_it_states() {
     );
     assert_eq!(
         state.apply(parse("/usage --limit 2.5"), &[]),
-        SessionAction::Usage(crate::slash::UsageRequest::limit(2_500_000)),
+        SessionAction::Usage(crate::slash::UsageRequest::set(
+            crate::slash::UsageLimit::Chat(2_500_000)
+        )),
         "`--limit` is carried to the loop, which owns the ceiling"
     );
 }

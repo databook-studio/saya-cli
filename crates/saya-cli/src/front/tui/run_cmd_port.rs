@@ -145,13 +145,6 @@ impl SessionPort {
 
 impl CmdPort for SessionPort {
     fn send(&self, message: String) {
-        // A typed line is a turn, and a turn starts only while the session's
-        // reported spend sits below its ceiling. A slash command never reaches
-        // here — it is an `op`, so `/usage --limit` can always raise it.
-        if let Some(sentence) = self.ceiling_stop() {
-            self.front.say(sentence);
-            return;
-        }
         self.state().typed.record(&message);
         let Some(message) = self.expanded(message) else {
             return;

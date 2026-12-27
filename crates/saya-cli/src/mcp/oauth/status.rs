@@ -40,6 +40,15 @@ impl SignIn {
         }
     }
 
+    /// What a host is told: whether a person has to sign in.
+    pub(crate) fn state(self) -> &'static str {
+        match self {
+            Self::SignedIn | Self::Expired { refreshable: true } => "signed-in",
+            Self::SignedOut | Self::Expired { refreshable: false } => "needed",
+            Self::Unknown => "unknown",
+        }
+    }
+
     /// The stable identifier machine output carries.
     pub(crate) fn code(self) -> &'static str {
         match self {

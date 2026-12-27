@@ -57,6 +57,12 @@ pub(crate) trait RunPort: Send + Sync {
         None
     }
 
+    /// What a person has not been told yet about the run's MCP servers; each
+    /// line is given once.
+    fn server_notices(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Steers `text` into the turn in flight, to be read before its next model
     /// request. A refusal — no turn running, or the turn's mailbox full — leaves
     /// the words with the caller. The default is a port with nothing to steer.

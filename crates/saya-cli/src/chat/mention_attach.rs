@@ -11,6 +11,9 @@
 
 use saya_harness::workspace::Workspace;
 
+use super::document_attach::{self, Taken};
+use crate::documents::kinds::is_document_name;
+
 /// The most files one message carries, however many it mentions.
 pub(crate) const MAX_MENTIONS: usize = 8;
 
@@ -50,24 +53,48 @@ pub(crate) fn mentioned(message: &str) -> Vec<String> {
 /// exactly the words that were typed — and so is one whose run has no
 /// workspace: there is no file a run without one is allowed to read.
 pub(crate) fn attach(message: &str, workspace: Option<&Workspace>) -> String {
-    attach_noting(message, workspace, &mut Vec::new())
+    attach_noting(message, workspace, &[], &mut Vec::new()).0
 }
 
-/// [`attach`], adding a line to `left_out` for each file that was not carried.
+/// [`attach`], adding a line to `left_out` for each file that was not carried,
+/// with the bytes the files took. `documents` are the ones the message names,
+/// read before (`document_attach`): each leaves one line here, and its text
+/// goes ahead of the message.
 pub(crate) fn attach_noting(
     message: &str,
     workspace: Option<&Workspace>,
+    documents: &[Taken],
     left_out: &mut Vec<String>,
-) -> String {
+) -> (String, usize) {
     // An image is attached as an image (`image_attach`), never inlined as text.
     let mut paths = mentioned(message);
     paths.retain(|path| !super::image_paths::is_image_name(path));
     if paths.is_empty() {
-        return message.to_owned();
+        return (message.to_owned(), 0);
     }
     let mut carried = format!("{message}\n\n{HEADER}\n");
-    let mut spent = 0usize;
+    // The documents are sure of some of the room.
+    let reserved = document_attach::reserved(documents.len());
+    let mut spent = reserved;
     for path in paths {
+        if let Some(document) = documents.iter().find(|taken| taken.name == path) {
+            match &document.read {
+                Ok(read) => carried.push_str(&document_attach::line(&path, read)),
+                Err(why) => {
+                    carried.push_str(&block(&path, &format!("not attached: {why}")));
+                    left_out.push(format!("not attached: {path} ({why})"));
+                }
+            }
+            continue;
+        }
+        // Its bytes are no text: a surface that did not read it says so.
+        if is_document_name(&path) && workspace.is_some() {
+            carried.push_str(&block(&path, "not attached: documents are not read here"));
+            left_out.push(format!(
+                "not attached: {path} (documents are not read here)"
+            ));
+            continue;
+        }
         let before = spent;
         let block = entry(&path, workspace, &mut spent);
         // A block with no body is a header that states why.
@@ -77,7 +104,7 @@ pub(crate) fn attach_noting(
         }
         carried.push_str(&block);
     }
-    carried
+    (carried, spent - reserved)
 }
 
 /// One mentioned file's block: its bytes, its size, or the refusal that kept

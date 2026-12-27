@@ -144,3 +144,73 @@ fn a_live_session_is_refused_and_left_intact() {
     assert!(text.contains(&pid.to_string()), "{text}");
     let _ = std::fs::remove_dir_all(base);
 }
+
+fn spent_by(chat: &str) -> saya_store::SpendingEntry {
+    saya_store::SpendingEntry {
+        day: saya_store::SpendingDay::new(2026, 12, 26),
+        chat: chat.to_owned(),
+        call: "main",
+        provider: "p".into(),
+        model: "m".into(),
+        basis: saya_store::SpendingBasis::Reported,
+        input_tokens: 1,
+        output_tokens: 1,
+        micros: 5,
+    }
+}
+
+/// A delete that stopped after its tombstone was written: the next one, which
+/// `saya acp` runs when it starts, takes the id out of the spending record too.
+#[test]
+fn a_delete_finished_later_takes_the_chat_out_of_the_spending_record() {
+    let sessions = scratch("spending-later");
+    let store = FsSessionStore::new(&sessions);
+    let day = spent_by("").day;
+    let record = block_on(saya_store::SpendingStore::open(&crate::spending::record_path())).unwrap();
+    block_on(record.add(&spent_by("spent-then-gone"))).unwrap();
+    let before = block_on(record.totals(&day, None)).unwrap().day;
+    store.begin_delete("spent-then-gone").unwrap();
+    let outcome = delete_saved_session(
+        &store,
+        &sessions,
+        &jobs(&sessions),
+        "spent-then-gone",
+        None,
+        false,
+    );
+    assert_eq!(outcome, DeleteOutcome::Deleted, "{outcome:?}");
+    let after = block_on(record.totals(&day, Some("spent-then-gone"))).unwrap();
+    assert_eq!(after.chat.calls, 0);
+    assert_eq!(after.day.micros(), before.micros());
+}
+
+/// A version that kept no spending record deleted the chat and left its id in
+/// it: naming the chat again takes it out, once.
+#[test]
+fn an_id_left_in_the_spending_record_can_still_be_deleted() {
+    let sessions = scratch("left-id");
+    let base = sessions.parent().unwrap().to_path_buf();
+    let store = FsSessionStore::new(&sessions);
+    let id = "left-in-the-record";
+    block_on(async {
+        let path = crate::spending::record_path();
+        let record = saya_store::SpendingStore::open(&path).await.unwrap();
+        let entry = saya_store::SpendingEntry {
+            day: saya_store::SpendingDay::new(2026, 12, 1),
+            chat: id.into(),
+            call: "main",
+            provider: "p".into(),
+            model: "m".into(),
+            basis: saya_store::SpendingBasis::Reported,
+            input_tokens: 1,
+            output_tokens: 1,
+            micros: 5,
+        };
+        record.add(&entry).await.unwrap();
+        record.close().await;
+    });
+    let delete = || delete_saved_session(&store, &sessions, &jobs(&sessions), id, None, false);
+    assert_eq!(delete(), DeleteOutcome::Deleted);
+    assert_eq!(delete(), DeleteOutcome::NoSuchSession);
+    let _ = std::fs::remove_dir_all(base);
+}

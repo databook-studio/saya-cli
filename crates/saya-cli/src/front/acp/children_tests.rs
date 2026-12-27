@@ -183,6 +183,8 @@ async fn the_listing_marks_children_with_their_parent() {
         parent.as_str()
     );
     assert_eq!(child_row["title"], "find the tracked file in this folder");
+    assert_eq!(child_row["_meta"]["saya"]["description"], "look around");
+    assert_eq!(child_row["_meta"]["saya"]["status"], "done");
     let parent_row = find(&parent).unwrap_or_else(|| panic!("the parent is listed: {rows:?}"));
     assert!(parent_row.get("_meta").is_none(), "{parent_row}");
 }
@@ -213,6 +215,46 @@ async fn cancelling_the_parent_cancels_its_running_child() {
         .map(|note| note["status"].as_str().unwrap())
         .collect();
     assert_eq!(statuses, ["running", "cancelled"], "{seen:?}");
+}
+
+/// The status `session/list` gives the helper's session.
+async fn listed_status(client: &mut Client, rig: &Rig, child: &Value) -> Value {
+    let list = client
+        .call("session/list", json!({"cwd": rig.folder}))
+        .await;
+    let rows = list["result"]["sessions"].as_array().unwrap().clone();
+    let row = rows.iter().find(|row| row["sessionId"] == *child).unwrap();
+    row["_meta"]["saya"]["status"].clone()
+}
+
+#[tokio::test]
+async fn a_helper_reads_as_running_only_while_its_engine_does() {
+    let rig = Rig::new("child-crash", script());
+    rig.provider.hold_request(1);
+    let (_, (child, left)) = run(rig.settings("coding"), async |client| {
+        let id = open(client, &rig).await;
+        let turn = client.begin("session/prompt", prompt(&id)).await;
+        while announced_len(client) == 0 {
+            client.pump().await;
+        }
+        let child = announced(client)[0]["childSessionId"].clone();
+        assert_eq!(listed_status(client, &rig, &child).await, "running");
+        // What an engine that ends here leaves behind.
+        let dir = rig.settings("coding").session_dir;
+        let file = dir.join(format!("{}.json", child.as_str().unwrap()));
+        let left = (file.clone(), std::fs::read(&file).unwrap());
+        rig.provider.release();
+        client.finish(turn).await;
+        assert_eq!(listed_status(client, &rig, &child).await, "done");
+        (child, left)
+    })
+    .await;
+    std::fs::write(left.0, left.1).unwrap();
+    run(rig.settings("coding"), async |client| {
+        client.initialize().await;
+        assert_eq!(listed_status(client, &rig, &child).await, "failed");
+    })
+    .await;
 }
 
 fn announced_len(client: &Client) -> usize {

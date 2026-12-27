@@ -47,7 +47,7 @@ fn command_help_session(name: &str) -> Option<&'static str> {
         ),
         "preferences" | "memory" => Some(
             "preferences [list|add <text>|edit <id> <text>|forget <id>|forget-all] — the choices \
-             you asked Saya to remember, kept in MEMORY.md in its data folder: never permissions, \
+             you asked SAYA to remember, kept in MEMORY.md in its data folder: never permissions, \
              and stored separately from /remember and the typed contract knowledge. Bare or `list` \
              prints \
              what applies here and the file's path, `add <text>` keeps one for this project and \
@@ -80,13 +80,15 @@ fn command_help_session(name: &str) -> Option<&'static str> {
             "doctor — diagnose configuration: secrets resolve? provider endpoint? Example: /doctor",
         ),
         "usage" => Some(
-            "usage [--limit <usd>] — this session's usage panel: how many requests it has made, \
-             the prompt, cached and completion tokens the provider reported, the reported cost \
-             (or that the provider reported none), the share of the model's window the last \
-             request used, and the cost ceiling in force. --limit <usd> sets this session's \
-             ceiling: when the next request would start with reported spend at or above it, the \
-             turn stops instead of running. An unreported cost never trips the ceiling. \
-             Example: /usage   or   /usage --limit 2.50",
+            "usage [--limit <usd> | --day <usd|off> | --month <usd|off>] — this session's usage \
+             panel: how many requests it has made, the tokens and the cost the provider reported \
+             (or an estimate, called one), the share of the model's window the last request used, \
+             and what this chat, today and this month cost against their limits. --limit sets this \
+             chat's limit while SAYA runs; --day and --month write theirs to your config, for \
+             every chat and job. SAYA says when a limit is 80 % used; once it is used up no \
+             further request starts and the turn pauses. Calls to a model without a known price \
+             are not counted, and the panel names them. \
+             Example: /usage   or   /usage --day 5",
         ),
         "workspace" => Some(
             "workspace — deprecated alias of /status, removed in the next release: it opens the \
